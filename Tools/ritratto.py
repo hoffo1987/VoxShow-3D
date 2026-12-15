@@ -174,7 +174,9 @@ def sample(coords, weights, panel, course):
     if rib == "sleeve":
         # Lo scalfo è concavo. All'interno i punti si comprimono prima di girare.
         seam *= np.clip(1-v.ravel()*3, 0, 1)
-        width = np.asarray(width)*(1+.391*np.clip(1-v*4, 0, 1))
+        width = np.asarray(width)*(1+.43*np.clip(1-v*4, 0, 1))
+        cap = np.exp(-((p[:, 2]-131.7)/3.3)**2)*np.clip(1-v.ravel()*6, 0, 1)
+        width = width*(1+.21*cap.reshape(u.shape))
         p[:, 0] -= np.sign(p[:, 0])*seam*.85
         p[:, 2] += seam*.54
         # La gomitiera è cucita sul diritto. Nei limiti dell'ovale lo
@@ -209,6 +211,9 @@ def sample(coords, weights, panel, course):
             keep = (np.abs(p[:, 0]) < gap*1.02+.11) & (level < 136.89+.014*p[:, 0]**2)
         line = line[np.all(keep[line], axis=1)]
     radius = np.broadcast_to(width, u.shape).ravel()*(1-.28*seam)
+    if rib is True and not cyclic and rows == 3:
+        # La mano nel saluto tende il bordo della tasca sinistra.
+        radius *= 1+.17*(p[:, 0] > 0)
     return p/100, line, radius/100, skin, normal
 
 
@@ -394,24 +399,25 @@ def finishes(person):
     rest = np.asarray([v.co[:] for v in person.data.vertices], dtype="f")
     person.data.attributes.new("Tintura", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", rest.ravel())
     xyz = rest*100
-    x, y, z = np.abs(xyz[:, 0]), xyz[:, 1], xyz[:, 2]
+    # Le velature del viso sono definite sul profilo prima della calzata.
+    x, y, z = np.abs(xyz[:, 0])/1.052, xyz[:, 1]+3.14, xyz[:, 2]
 
     def glaze(x0, y0, z0, a, b, c):
         return np.exp(-((x-x0)/a)**2-((y-y0)/b)**2-((z-z0)/c)**2)
 
-    blush = (.49*glaze(6.6, -8.5, 155.29, 2.52, 4, 2.19)
-             + .72*glaze(.1, -14.9, 152.9, 3.78, 3.2, 2.37)
-             + .55*glaze(11, -.83, 157, 2.7, 3.88, 4.12))
-    shade = (.52*glaze(4.5, -10.06, 156.52, 2.81, 3.9, .92)
+    blush = (.57*glaze(6.18, -8.5, 154.79, 2.52, 4, 2.19)
+             + .64*glaze(.1, -14.9, 152.9, 3.78, 3.2, 2.37)
+             + .48*glaze(11, -.83, 157, 2.7, 3.88, 4.12))
+    shade = (.43*glaze(4.5, -10.06, 156.52, 2.81, 3.9, .92)
              + .30*glaze(5.72, -10.11, 159.22, 3.22, 3.9, 2.36)
              + .44*glaze(2.26, -11.3, 156.43, 1.3, 1.6, 4.1)
              + .42*glaze(1.47, -12.91, 151.84, 1.05, 2.95, .63)
-             + .58*glaze(4.33, -10.68, 161.76, 3.39, 3.49, 1.85)
-             + .34*glaze(0, -9.83, 147.91, 7.4, 6, 1.03)
+             + .39*glaze(4.33, -10.68, 161.76, 3.39, 3.49, 1.85)
+             + .27*glaze(0, -9.83, 147.91, 7.4, 6, 1.03)
              + .22*glaze(1.89, -11.46, 163.73, 1.15, 2.4, 1.73))
     colors = np.ones((len(x), 4))
     colors[:, :3] = [.598, .307, .179] - blush[:, None]*[.073, .207, .119] - shade[:, None]*[.444, .288, .162]
-    skin.data.foreach_set("color", colors.astype("f").ravel())
+    skin.data.foreach_set("color", colors.clip(.013, 1).astype("f").ravel())
 
     def texture(mat, color, scale, height, roughness, tint=.13, sheen=0):
         tree = mat.node_tree
@@ -484,6 +490,41 @@ def finishes(person):
     cord = mats["MI_Tela"].copy()
     texture(mats["MI_Pelle"], (.65, .322, .188), 279, .00094, .61)
     texture(mats["MI_Capelli"], (.059, .027, .018), 207, .00206, .55, .28)
+    # Il disco dell'iride usa lo slot dei capelli per l'FBX. Nel ritratto
+    # il colore del castano si schiarisce sul bordo inferiore dell'iride.
+    eyes = person.data.color_attributes.new(name="Iride", type="FLOAT_COLOR", domain="POINT")
+    color = np.zeros((len(x), 4), dtype="f")
+    color[:, :3] = [.157, .067, .026]
+    color[:, 3] = ((x < 6.4) & (x > 2.9) & (y < -7.1) &
+                   (z > 157.82) & (z < 159.53))*np.clip((159.51-z)*.81, 0, .93)
+    eyes.data.foreach_set("color", color.ravel())
+    tree = mats["MI_Capelli"].node_tree
+    iris = tree.nodes.new("ShaderNodeVertexColor")
+    iris.layer_name = eyes.name
+    iris.location = (-543, 692)
+    mix = tree.nodes.new("ShaderNodeMixRGB")
+    mix.location = (-145, 630)
+    base = tree.nodes.get("Principled BSDF").inputs["Base Color"]
+    tree.links.new(iris.outputs["Alpha"], mix.inputs[0])
+    tree.links.new(base.links[0].from_socket, mix.inputs[1])
+    tree.links.new(iris.outputs["Color"], mix.inputs[2])
+    tree.links.new(mix.outputs[0], base)
+    # Un minimo di luce diffusa nella cavità mantiene il tono caldo anche
+    # dietro ai denti, dove i pochi rimbalzi del ritratto lasciano nero pieno.
+    dark = mats["MI_Bocca"]
+    dark.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (.023, .009, .006, 1)
+    palate = dark.copy()
+    palate.name = "Palato"
+    slots = person.data.materials
+    slots.append(palate)
+    dark_index = slots.find(dark.name)
+    for face in person.data.polygons:
+        if face.material_index == dark_index and 145 < z[face.vertices[0]] < 152:
+            face.material_index = len(slots)-1
+    mouth = palate.node_tree.nodes.get("Principled BSDF").inputs
+    mouth["Base Color"].default_value = (.074, .015, .012, 1)
+    mouth["Emission Color"].default_value = (.089, .016, .012, 1)
+    mouth["Emission Strength"].default_value = .139
     texture(mats["MI_Ocra"], (.286, .126, .023), 910, .00121, .94, .36, .12)
     texture(mats["MI_Tela"], (.029, .028, .034), 907, .00118, .96, .53, .22)
     texture(mats["MI_Suola"], (.105, .062, .045), 412, .0016, .84, .44, .145)
@@ -566,16 +607,18 @@ def poses(scene, person):
     scene.frame_set(1)
 
 
-def arrange(scene, collection, angles):
+def arrange(scene, collection, angles, pivot=(0, 0, 0)):
     # Le copie condividono la geometria del modello già in posa.
     scene.collection.children.unlink(collection)
-    for angle, x in angles:
+    for angle, x, *pitch in angles:
         ref = bpy.data.objects.new("Vista " + str(angle), None)
         ref.instance_type = "COLLECTION"
         ref.instance_collection = collection
         scene.collection.objects.link(ref)
-        ref.location.x = x
-        ref.rotation_euler.z = math.radians(angle)
+        ref.matrix_world = (Matrix.Translation((x, 0, pivot[2]))
+                            @ Matrix.Rotation(math.radians(pitch[0] if pitch else 0), 4, "X")
+                            @ Matrix.Rotation(math.radians(angle), 4, "Z")
+                            @ Matrix.Translation(-Vector(pivot)))
 
 
 def group(scene, objects):
@@ -704,6 +747,24 @@ def photograph(scene, folder, kind):
     if kind == "Viste":
         arrange(scene, figures, [(0, -1.096), (44, -.345), (90, .301), (180, 1.046)])
         camera(scene, (0, -7, 1.08), (0, 0, .91), 3.034, 1816, 1162)
+    elif kind == "Volto":
+        arrange(scene, figures, [(0, -.394), (39, .023), (90, .396)])
+        camera(scene, (0, -7, 1.606), (0, 0, 1.566), 1.205, 1872, 876)
+    elif kind == "Profilo":
+        # Ripete la prova del parlato da sopra, sotto, di lato e di spalle.
+        # Isola la posa nella copia per lo scatto. Altrimenti, al render
+        # l'azione del fotogramma 2 richiude la bocca e riapre gli occhi.
+        keys = person.data.shape_keys
+        if keys.animation_data:
+            keys.animation_data.action = None
+        for label in ("BoccaAperta", "OcchiChiusi"):
+            keys.key_blocks[label].value = 1
+        arrange(scene, figures, [(-34, -.561, 30), (-17, -.187, -33),
+                                 (-88, .187, -12), (-155, .561, 27)], (0, -.038, 1.58))
+        camera(scene, (0, -7, 1.58), (0, 0, 1.58), 1.496, 1920, 629)
+    elif kind == "Nuca":
+        arrange(scene, figures, [(-47, -.461), (-136, -.018), (171, .435)])
+        camera(scene, (0, -7, 3.546), (0, 0, 1.58), 1.324, 1616, 720)
     elif kind == "Cardigan":
         arrange(scene, figures, [(0, -.972), (48, -.284), (-96, .248), (180, .92)])
         camera(scene, (0, -7, 1.129), (0, 0, 1.053), 2.667, 2096, 742)
@@ -729,7 +790,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--cartella", type=Path, default=ROOT / "Saved/ProveAstra")
-    parser.add_argument("--foto", choices=("Saluto", "Viste", "Cardigan", "Pantaloni", "Scarpe"))
+    parser.add_argument("--foto", choices=("Saluto", "Viste", "Volto", "Profilo", "Nuca", "Cardigan", "Pantaloni", "Scarpe"))
     parser.add_argument("--apri", action="store_true", help="Riapri il modello salvato per una fotografia")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     directory = args.cartella.resolve()

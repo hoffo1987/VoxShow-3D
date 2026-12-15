@@ -12,5 +12,8 @@ public class VoxShow : ModuleRules
 		// Rete (sessioni e lobby di Steam), impostazioni delle mappe e il menu di prova in Slate.
 		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystemUtils", "EngineSettings", "Slate",
 			"SlateCore" });
+
+		// Lo schermo della scena (compito 009): il lettore video di Unreal e il suono calcolato da noi.
+		PublicDependencyModuleNames.AddRange(new string[] { "MediaAssets", "AudioMixer" });
 	}
 }

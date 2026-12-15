@@ -12,6 +12,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |
 | 007 Modelli da Blender a Unreal | Claude | da fare: parte con il primo modello di Astra |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | consegnato, aspetta la revisione di Astra |
+| 009 Schermo della scena: video e suono a tempo | Claude | consegnato, aspetta la revisione di Astra |
 
 ## Aspetta l'utente
 

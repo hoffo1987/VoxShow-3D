@@ -1,0 +1,28 @@
+﻿VoxShow 3D, versione di prova (la rete con Steam)
+=================================================
+
+Serve Steam, aperto e con l'accesso fatto. Il gioco non è ancora su Steam: per ora si presenta come «Spacewar»,
+il gioco di prova che Valve dà a chi sviluppa. Quindi sulla tua lista amici risulterai «in gioco: Spacewar».
+È normale, e non devi comprare né installare niente su Steam.
+
+Per entrare nella serata di un amico
+1. Apri Steam.
+2. Apri VoxShow.exe, in questa cartella. Vedi un corridoio e un menu.
+3. Chi ospita ti manda un invito da Steam. Accettalo dalla chat di Steam, o dall'overlay di Steam dentro il gioco
+   (Maiusc+Tab).
+   Prima apri VoxShow, poi accetti. Se accetti a gioco chiuso, Steam prova ad aprire Spacewar: chiudilo, apri
+   VoxShow e accetta di nuovo.
+4. Ti ritrovi nel corridoio con gli altri, con il tuo nome di Steam sopra la testa.
+
+Per ospitare
+1. Apri Steam, poi VoxShow.exe.
+2. Premi «Ospita una serata», poi «Invita amici» e scegli chi invitare nella finestra di Steam.
+   Si entra solo su invito. Al massimo si è in 8, tu compreso.
+
+Comandi: W A S D per camminare, il mouse per guardare, spazio per saltare, Esc per il menu.
+
+Se qualcosa non va
+- Se Windows chiede il permesso di rete per VoxShow, rispondi di sì.
+- Se il gioco non parte, installa «Microsoft Visual C++ Redistributable» (x64) dal sito di Microsoft e riprova.
+- Se dentro il gioco Maiusc+Tab non apre Steam: in Steam, Impostazioni, In gioco, attiva l'overlay di Steam.
+- Il registro che serve per capire i problemi è VoxShow\Saved\Logs\VoxShow.log, in questa cartella.

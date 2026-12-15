@@ -31,6 +31,19 @@ del progetto, con PowerShell.
   - `-Filtro VoxShow.Pack`: solo una parte dei test;
   - `-SenzaBuild`: non compila prima.
   Il codice di uscita è 0 se passano tutti.
+- **Provare la rete**: `powershell -ExecutionPolicy Bypass -File Tools\rete.ps1`. Senza amici e senza Steam, su
+  questo PC: un host apre una serata con due posti, un ospite entra, un secondo trova la serata piena e lo legge; poi
+  il gioco parte senza Steam in «Doppia da solo» e lo dice. Rapporto in `Saved\rete-report.txt`. Opzioni:
+  - `-ConSteam`, con Steam aperto: anche la lobby privata di Steam e il relay di Valve (con il tuo account);
+  - `-Pacchetto`: la stessa prova con il gioco cucinato di `Saved\Pacchetto` invece dell'editor, da fare prima di
+    dare lo zip agli amici;
+  - `-SenzaBuild`.
+  Servono circa 4 GB di RAM liberi. Le istanze ascoltano solo su questo PC, quindi il firewall non chiede niente.
+- **Il pacchetto per gli amici**: `powershell -ExecutionPolicy Bypass -File Tools\pacchetto.ps1` compila e cucina il
+  gioco e lo chiude in `Saved\VoxShow-3D-<versione>.zip`, con il `LEGGIMI.txt` per chi lo riceve
+  (`Tools/LEGGIMI-amici.txt`). La prima volta ci vuole qualche minuto. Prima di darlo, alza `ProjectVersion` in
+  `Config/DefaultGame.ini` (host e ospiti devono avere la stessa) e lancia `Tools\rete.ps1 -Pacchetto`. I simboli
+  per leggere i crash (`.pdb`) restano fuori dallo zip, in `Saved\Pacchetto`.
 - La mappa grezza: `powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1` la rifà da `Data/pianta.json`
   (serve il progetto compilato). Non è nel repository: la prima volta la genera `build.ps1`. Con un editor aperto si
   ferma (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza

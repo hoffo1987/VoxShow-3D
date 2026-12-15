@@ -163,14 +163,14 @@ def eye(m, s, blink):
         arc = sqrt(max(.003, 1-t*t))
         top = lid(u)
         bottom = top-1.92*arc
-        line = top-1.42*arc
+        line = top-1.56*arc
         # I tre anelli della sclera rientrano sotto il bordo della palpebra.
         opened = [(bottom-.7*arc, -.12), (bottom-.32*arc, .13), (bottom, .06),
-                  ((bottom+top)/2, 0), (top, .04), (top+.28*arc, .18),
-                  (top+1.6*arc, .08), (top+2.25*arc, -.32)]
-        closed = [opened[0], (line-.66*arc, .11), (line-.04*arc, .18),
-                  (line-.02*arc, .16), (line, .26), (line+.19*arc, .41),
-                  (top+.32*arc, .50), opened[-1]]
+                  ((bottom+top)/2, 0), (top, .04), (top+.28*arc, .235),
+                  (top+1.22*arc, .174), (top+2.25*arc, -.32)]
+        closed = [opened[0], (line-.66*arc, .11), (line-.04*arc, .032),
+                  (line-.02*arc, -.048), (line, .05), (line+.19*arc, .46),
+                  (top+.20*arc, .51), opened[-1]]
         for (v, offset), (h, bias) in zip(opened, closed):
             p = Vector(surf(u, v, offset))
             blink[len(m.vertices)] = Vector(surf(u, h, bias))-p
@@ -190,7 +190,6 @@ def eye(m, s, blink):
             low = -.03-d
             high = min(lid(u), -.03+d)
             for v in (low, (low+high)/2, high):
-                blink[len(m.vertices)] = (0, .055, 0)
                 m.vertices.append(Vector(surf(u, v, h)))
             if i:
                 for j in (0, 1):

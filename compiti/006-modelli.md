@@ -163,7 +163,8 @@ nessun vertice isolato e nessun bordo aperto. Restano 1.000 triangoli di margine
 **Forme del viso per il 007**
 
 - `BoccaAperta` muove 195 vertici, comprese mandibola e labbra. È l'unico canale da pilotare con la voce.
-- `OcchiChiusi` muove 776 vertici. È facoltativa e indipendente. Il valore 0 lascia le palpebre
+- `OcchiChiusi` muove 464 vertici. Le palpebre scorrono davanti alle iridi, che rimangono ferme.
+  È facoltativa e indipendente. Il valore 0 lascia le palpebre
   nella posizione di riposo della tavola 07, il valore 1 le chiude.
 - Entrambe le forme partono da 0 e si riferiscono a `Basis`. Verificati i due insiemi disgiunti di vertici
   e 15 combinazioni dopo l'esportazione e la reimportazione. Tre aperture della bocca (0, 0,5 e 1)

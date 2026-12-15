@@ -1,0 +1,353 @@
+{
+ "generato": "Tools/vettori_packs.js da VoxShow 2D 9be5e2b",
+ "packs": [
+  {
+   "key": "prova:P3",
+   "source": "prova",
+   "title": "alfa",
+   "authors": [],
+   "subtitle": "",
+   "readme": "",
+   "icon": null,
+   "video": "dub_video.ogv",
+   "videoSize": 1,
+   "backing": null,
+   "clips": [
+    {
+     "id": "01",
+     "audio": "01.mp3",
+     "image": null,
+     "caption": "",
+     "timestamps": [
+      1
+     ],
+     "characters": [
+      "alfa"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "alfa",
+     "lines": 1,
+     "preselected": false
+    }
+   ]
+  },
+  {
+   "key": "prova:P4",
+   "source": "prova",
+   "title": "Beta",
+   "authors": [],
+   "subtitle": "",
+   "readme": "",
+   "icon": null,
+   "video": "dub_video.ogv",
+   "videoSize": 1,
+   "backing": null,
+   "clips": [
+    {
+     "id": "01",
+     "audio": "01.mp3",
+     "image": null,
+     "caption": "",
+     "timestamps": [
+      1
+     ],
+     "characters": [
+      "Beta"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "Beta",
+     "lines": 1,
+     "preselected": false
+    }
+   ]
+  },
+  {
+   "key": "prova:P1",
+   "source": "prova",
+   "title": "Èlite",
+   "authors": [],
+   "subtitle": "",
+   "readme": "",
+   "icon": null,
+   "video": "dub_video.ogv",
+   "videoSize": 1,
+   "backing": null,
+   "clips": [
+    {
+     "id": "01",
+     "audio": "01.mp3",
+     "image": null,
+     "caption": "",
+     "timestamps": [
+      1
+     ],
+     "characters": [
+      "Èlite"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "Èlite",
+     "lines": 1,
+     "preselected": false
+    }
+   ]
+  },
+  {
+   "key": "prova:P2",
+   "source": "prova",
+   "title": "Elmo",
+   "authors": [],
+   "subtitle": "",
+   "readme": "",
+   "icon": null,
+   "video": "dub_video.ogv",
+   "videoSize": 1,
+   "backing": null,
+   "clips": [
+    {
+     "id": "01",
+     "audio": "01.mp3",
+     "image": null,
+     "caption": "",
+     "timestamps": [
+      1
+     ],
+     "characters": [
+      "Elmo"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "Elmo",
+     "lines": 1,
+     "preselected": false
+    }
+   ]
+  },
+  {
+   "key": "prova:Livelli/a/b/c",
+   "source": "prova",
+   "title": "Profondo",
+   "authors": [],
+   "subtitle": "",
+   "readme": "",
+   "icon": null,
+   "video": "dub_video.ogv",
+   "videoSize": 1,
+   "backing": null,
+   "clips": [
+    {
+     "id": "01",
+     "audio": "01.mp3",
+     "image": null,
+     "caption": "",
+     "timestamps": [
+      1
+     ],
+     "characters": [
+      "(senza nome)"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "(senza nome)",
+     "lines": 1,
+     "preselected": false
+    }
+   ]
+  },
+  {
+   "key": "prova:Semplice",
+   "source": "prova",
+   "title": "Semplice",
+   "authors": [
+    "Uno",
+    "Due",
+    "3"
+   ],
+   "subtitle": " Sottotitolo ",
+   "readme": "Leggimi",
+   "icon": "icona.png",
+   "video": "dub_video.ogv",
+   "videoSize": 11,
+   "backing": "_backing_track.mp3",
+   "clips": [
+    {
+     "id": "05_Ini",
+     "audio": "05_Ini.mp3",
+     "image": "05_Ini.png",
+     "caption": "",
+     "timestamps": [
+      0.5
+     ],
+     "characters": [
+      "Carlo"
+     ]
+    },
+    {
+     "id": "02_Bruno",
+     "audio": "02_Bruno.wav",
+     "image": "foto.PNG",
+     "caption": "Due tempi",
+     "timestamps": [
+      1.5,
+      5
+     ],
+     "characters": [
+      "Bruno",
+      "Anna"
+     ]
+    },
+    {
+     "id": "01_Anna",
+     "audio": "01_Anna.mp3",
+     "image": "icona.png",
+     "caption": "[Anna] Ciao",
+     "timestamps": [
+      3.25
+     ],
+     "characters": [
+      "Anna"
+     ]
+    },
+    {
+     "id": "07_Cfg",
+     "audio": "07_Cfg.mp3",
+     "image": "icona.png",
+     "caption": "",
+     "timestamps": [
+      6
+     ],
+     "characters": [
+      "Anna"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "Carlo",
+     "lines": 1,
+     "preselected": false
+    },
+    {
+     "name": "Bruno",
+     "lines": 1,
+     "preselected": false
+    },
+    {
+     "name": "Anna",
+     "lines": 3,
+     "preselected": true
+    }
+   ]
+  },
+  {
+   "key": "prova:Strano",
+   "source": "prova",
+   "title": "Strano",
+   "authors": [
+    "Autore Solo"
+   ],
+   "subtitle": "Sottotitolo da file",
+   "readme": "",
+   "icon": "_icon.webp",
+   "video": "Dub_Video.OGV",
+   "videoSize": 1,
+   "backing": null,
+   "clips": [
+    {
+     "id": "10_X",
+     "audio": "10_X.mp3",
+     "image": "_pack_filler_image.jpg",
+     "caption": "",
+     "timestamps": [
+      0,
+      0,
+      0,
+      0,
+      0.5,
+      1,
+      1.5,
+      2,
+      3,
+      3,
+      3,
+      5,
+      7,
+      7,
+      10,
+      16
+     ],
+     "characters": [
+      "Solo"
+     ]
+    },
+    {
+     "id": "11_Y",
+     "audio": "11_Y.mp3",
+     "image": "_pack_filler_image.jpg",
+     "caption": "",
+     "timestamps": [
+      2
+     ],
+     "characters": [
+      "(senza nome)"
+     ]
+    },
+    {
+     "id": "12_Z",
+     "audio": "12_Z.mp3",
+     "image": "_pack_filler_image.jpg",
+     "caption": "",
+     "timestamps": [
+      2
+     ],
+     "characters": [
+      "(senza nome)"
+     ]
+    },
+    {
+     "id": "13_K",
+     "audio": "13_K.ogg",
+     "image": "_pack_filler_image.jpg",
+     "caption": "",
+     "timestamps": [
+      8
+     ],
+     "characters": [
+      "Solo",
+      "Altro"
+     ]
+    }
+   ],
+   "characters": [
+    {
+     "name": "Solo",
+     "lines": 2,
+     "preselected": false
+    },
+    {
+     "name": "(senza nome)",
+     "lines": 2,
+     "preselected": false
+    },
+    {
+     "name": "Altro",
+     "lines": 1,
+     "preselected": false
+    }
+   ]
+  }
+ ],
+ "log": 1
+}

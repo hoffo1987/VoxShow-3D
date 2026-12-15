@@ -117,7 +117,7 @@ Per il rullo la presa e la rotazione si riferiscono al centro del foro.
 
 | Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
 |---|---:|---:|---|
-| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 145556 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 165748 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
 | [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 844 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
 | [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 2884 | 4 | `MI_Metallo`, `MI_Ocra` |
 | [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 920 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
@@ -156,16 +156,17 @@ il superamento di 20.000 triangoli per questa prova. Il personaggio misura 180,0
 condividono i vertici dello scalfo. Le mani proseguono dal polso fino alle cinque dita. Il cardigan ha collo
 a scialle, quattro bottoni di legno, due tasche applicate, trecce sul davanti, sul dorso e sulle maniche.
 Prima di applicare i pesi delle ossa lo script assesta la maglia su sezioni di busto e bacino.
-Nella seconda prova lo scalfo segue la pendenza della spalla. Sezioni più fitte sulle maniche
+Lo scalfo segue la pendenza della spalla. Sezioni più fitte sulle maniche
 modellano le pieghe sul lato interno del gomito e sopra il polsino. Le gomitiere seguono la superficie
-della manica. Sono pieghe della forma di riposo che si muovono con lo scheletro, senza simulazione
-del tessuto durante il gioco.
+della manica. Le trecce seguono le stesse sezioni del capo. Il fondo della maglia rientra sotto gli incroci.
+Le pieghe di riposo seguono lo scheletro. All’orlo il peso si distribuisce sulle due cosce.
 
 I pantaloni hanno passanti, patta, tasche, toppe cucite e risvolti. Le pieghe si raccolgono dietro
 le ginocchia e alla caviglia. Le scarpe hanno tomaia in tela avorio, rinforzi in camoscio sabbia,
-bande senape, occhielli e cuciture lungo la suola.
+bande senape, occhielli e cuciture lungo la suola. La calza sale sotto il risvolto. Il tallone ruota con il
+piede, la punta si piega sul metatarso. La posizione delle ginocchia tiene conto della distanza fra le caviglie.
 
-- L’FBX ha **145.556 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
+- L’FBX ha **165.748 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
   Comprende le toppe, le cuciture, i bottoni e i lacci. Per il 007 importarlo separatamente e misurare il costo di
   geometria e slot prima di decidere i livelli di dettaglio. Il riferimento da 20.000 resta per gli altri personaggi.
 - [Tools/ritratto.py](../Tools/ritratto.py) ricostruisce il file Blender locale a partire dalla stessa mesh.
@@ -177,13 +178,29 @@ bande senape, occhielli e cuciture lungo la suola.
 - Nella timeline di `Doppiatore-03.blend`, 1 mostra il saluto a V con la mano opposta in tasca,
   2 la figura a riposo. La forma `Saluto` esiste solo nel file Blender. Per alleggerire la vista si possono
   nascondere `Lana`, `Girocollo` e `Coste`. Con tutti i modificatori attivi il personaggio arriva a
-  6.540.020 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
+  7.084.192 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
   La posa seduta del vecchio prototipo va ricontrollata con questo cardigan.
+
+**Movimento e controlli**
+
+- [Tools/movimento.py](../Tools/movimento.py) anima la figura a 24 fotogrammi al secondo. Riprodurre
+  dal 2 al 74. Il doppiatore flette le ginocchia, ruota il busto, saluta a mano aperta, chiude le dita
+  e si rilassa. Le suole restano a terra durante l'intera prova.
+- Le 30 ossa delle dita sono in catene di tre per ciascun dito. `_l` e `_r` indicano i lati del personaggio.
+  La rotazione locale positiva su X chiude le dita. `grip` regola presa e apertura. Quando si usa la forma
+  `Saluto` per la V del fotogramma 1 lasciare neutre le dita della mano destra.
+- Il modificatore Cloth di Blender agisce su `Caduta della lana`, una maglia leggera ricavata dai pannelli
+  del cardigan. Tiene fermi attacchi e polsini. `Effetto lana` trasferisce al capo e ai fili lo scarto dalla
+  posa dello scheletro, fino a 23 mm. Il calcolo dei 73 fotogrammi è salvato nel file Blender. Se cambia
+  l'animazione, rendere visibile `Caduta della lana`, liberare la cache di Cloth e ricalcolarla.
+  La prova usa i pesi di ancoraggio senza collisioni con il corpo. Controllare i contatti nelle nuove pose.
+  L'FBX non porta in Unreal la simulazione, la sequenza di prova o i fili.
 
 Con Blender 5.3.1, dalla radice del progetto, per il file locale e le viste in `Saved/ProveAstra/`
 
 ```powershell
 blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/ritratto.py -- --foto Saluto
+blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/movimento.py
 foreach ($vista in "Viste", "Cardigan", "Pantaloni", "Scarpe") {
     blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/ritratto.py -- --apri --foto $vista
 }
@@ -199,9 +216,24 @@ foreach ($vista in "Viste", "Cardigan", "Pantaloni", "Scarpe") {
   e 15 combinazioni dopo l'esportazione e la reimportazione. Tre aperture della bocca (0, 0,5 e 1)
   per cinque posizioni delle palpebre (dallo 0 al 100% a passi del 25%).
 
+**Altre forme facciali**
+
+L'FBX contiene in tutto 32 forme. Sono disponibili sopracciglia, palpebre indipendenti, sguardo, naso,
+guance, zigomi, sorriso, tristezza, labbra, mandibola e visemi. I canali `_L` e `_R` seguono i lati
+anatomici. Usare `OcchiChiusi` oppure `OcchioChiuso_L` e `OcchioChiuso_R` separatamente.
+Sfumare a zero lo sguardo verticale e l'apertura degli occhi durante la chiusura. Per parlare si può usare
+`BoccaAperta` per A e sfumare verso `VisemaE`, `VisemaI`, `VisemaO`, `VisemaU`, `VisemaFV` e `VisemaMBP`.
+Mantenere la somma dei sette pesi entro 1. La prova in Blender usa chiavi manuali. Il solo volume della voce
+nel 007 continua a pilotare `BoccaAperta`.
+
+Dopo la reimportazione controllati i 32 canali a quattro intensità e 42 combinazioni a coppie.
+Sulle mani isolate controllate 49 pose per ognuno dei tre casi, con conservazione del volume, pesi
+lineari e suddivisione della superficie. Il comando con `Tools/movimento.py` riapre il file locale,
+controlla la gerarchia delle dita, le forme, la cache, l'appoggio e l'assestamento della lana.
+
 **Resta da provare in Unreal**
 
-Lo scheletro ridotto di 26 ossa è provvisorio. Per ora provare l'importazione del personaggio separatamente
+Lo scheletro di 56 ossa è provvisorio. Per ora provare l'importazione del personaggio separatamente
 dal manichino del gioco. Restano da verificare gerarchia, posa di riposo, deformazione di spalle, polsi e bacino
 durante camminata e corsa e apertura della bocca guidata dalla voce. La decisione 21 richiede questa prova
 prima di estendere il lavoro agli altri personaggi.

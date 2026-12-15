@@ -10,7 +10,9 @@ from mathutils import Matrix, Quaternion, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Modelli/Personaggi"))
+sys.path.insert(0, str(ROOT / "Tools"))
 from SK_Persona import COAT, build, wrist_frame
+from movimento import dress, simulate
 
 
 def norm(v):
@@ -45,12 +47,12 @@ def courses(grid, columns, rows, rib, cyclic):
     if cross:
         columns, rows = rows, columns
     pitch = min(circumference/(rows if cross else columns), distance[-1]/(columns if cross else rows))
-    size = min(.394, max(.108, .327*pitch))
+    size = min(.394, max(.108, .349*pitch))
     k = len(shape)-1
     u, v, h = shape[np.arange(k*columns+1) % k].T
     j, i = np.meshgrid(np.arange(k*columns+1), np.arange(rows))
-    rise = .06*np.sin(i*1.35+j*.081)+.043*np.cos(.21*i+j*.237)
-    side = .044*np.cos(i*1.11+j*.131)+.03*np.sin(.26*i-.135*j)
+    rise = .034*np.sin(i*1.35+j*.081)+.028*np.cos(.21*i+j*.237)
+    side = .025*np.cos(i*1.11+j*.131)+.024*np.sin(.26*i-.135*j)
     u = (u+j//k+side)/columns
     v = (v+i+.11+rise)/(rows+.25)
     h = (h+.59+rise+.132*np.sin(i*.65+j*.031))*size
@@ -71,32 +73,34 @@ def courses(grid, columns, rows, rib, cyclic):
 tau = math.tau
 
 
-CABLES = {"body": [7.6, 25.4], "back": [8, 16.5, 25], "sleeve": [21.91]}
+CABLES = {"body": [7.22, 25.78], "back": [7.25, 16.5, 25.75], "sleeve": [21.91]}
 
 
 def cables(grid, columns, rows, rib):
     """Tre fasce di maglia si scambiano di posto sullo stesso cartamodello."""
     # Gli anelli del filo seguono la diagonale di ogni passaggio.
-    u, v, h, _, distance = courses(grid, 3, int(rows*1.12), False, False)
-    start, end = {"body": (.24, .963), "back": (.011, .995), "sleeve": (.143, .926)}[rib]
-    f = np.clip(np.minimum(v-start, end-v)*17, 0, 1)
-    f = f*f*(3-2*f)
     sleeve = rib == "sleeve"
-    t = v*rows*tau/14.1
-    span = .753 if sleeve else 1.
+    u, v, h, _, distance = courses(grid, 3, int(rows*1.26), False, False)
+    start, end = {"body": (.24, .966), "back": (.009, .992), "sleeve": (.153, .916)}[rib]
+    f = np.clip(np.minimum(v-start, end-v)*16, 0, 1)
+    f = f*f*(3-2*f)
+    span = .674 if sleeve else 1.
+    scale = 34 if sleeve else 33
+    cross = (u-.5)*2
     for center in CABLES[rib]:
-        center *= columns/(34 if sleeve else 33)
         for phase in (0, tau/3, -tau/3):
-            a = t+phase
-            cross = (u-.5)*2
-            x = (1.62*np.sin(a)+cross*1.06)*columns/(34 if sleeve else 33)
-            y = v-.73*cross*np.cos(a)/rows
-            # Ad ogni incrocio una fascia sprofonda e l'altra passa sul diritto.
-            arch = .361*(1-cross**2)
-            lift = .465+.618*np.sin(2*a)+arch+1.21*(h-.184)
+            a = v*tau*rows/13.7+phase
+            # Proietta la larghezza di ogni fascia sulla normale al suo percorso.
+            slope = .98*np.cos(a)
+            normal = 1/np.sqrt(1+slope**2)
+            x = 1.65*np.sin(a)+1.18*cross*normal
+            y = v-.76*cross*slope*normal/rows
+            # Solo il bordo del punto inferiore sparisce nel solco. Il punto
+            # superiore si arrotonda e resta continuo per tutto l'incrocio.
+            lift = .595+.592*np.sin(2*a)+.443*(1-cross**2)+.85*(h-.17)
             depth = span*lift*f-.46*(1-f)
-            radius = .32*span*(.61+.39*f)
-            yield (center+span*x)/columns, y, depth, radius, distance
+            radius = .331*span*(.61+.39*f)
+            yield (center+span*x)/scale, y, depth, radius, distance
 
 
 def sample(coords, weights, panel, course):
@@ -170,7 +174,7 @@ def sample(coords, weights, panel, course):
     if rib == "sleeve":
         # Lo scalfo è concavo. All'interno i punti si comprimono prima di girare.
         seam *= np.clip(1-v.ravel()*3, 0, 1)
-        width = np.asarray(width)*(1+.17*np.clip(1-v*4, 0, 1))
+        width = np.asarray(width)*(1+.391*np.clip(1-v*4, 0, 1))
         p[:, 0] -= np.sign(p[:, 0])*seam*.85
         p[:, 2] += seam*.54
         # La gomitiera è cucita sul diritto. Nei limiti dell'ovale lo
@@ -184,7 +188,7 @@ def sample(coords, weights, panel, course):
         depth = depth.ravel()-.96*np.clip((1.22-r)*3.6, 0, 1)
     if rib == "cross":
         # I punti girano a coppie sui bordi delle due asole rimaste libere.
-        for center_x, center_z in ((3.28, 74.7), (2.01, 85.61)):
+        for center_x, center_z in ((3.60, 78.20), (2.24, 88.28)):
             d = p[:, 2]-center_z-.092*(p[:, 0]-center_x)
             edge = np.exp(-((p[:, 0]-center_x)/1.13)**4-(d/.55)**2)
             p[:, 2] += .28*np.tanh(d/.12)*edge
@@ -197,10 +201,10 @@ def sample(coords, weights, panel, course):
     if rib in ("body", "hem", "vest"):
         # Ritaglia il motivo lungo la scollatura, senza spezzare la maglia in fasce.
         z, _, _, opening = np.asarray(COAT).T
-        gap = np.interp(p[:, 2]+.75, z, opening)
+        gap = np.interp(p[:, 2]-1.22, z, opening)
         keep = (p[:, 1] > 0) | (np.abs(p[:, 0]) > gap-.46)
         if rib == "vest":
-            keep = (np.abs(p[:, 0]) < gap+.23) & (p[:, 2] < 134.73+.014*p[:, 0]**2)
+            keep = (np.abs(p[:, 0]) < gap*1.02+.11) & (p[:, 2] < 136.89+.014*p[:, 0]**2)
         line = line[np.all(keep[line], axis=1)]
     radius = np.broadcast_to(width, u.shape).ravel()*(1-.28*seam)
     return p/100, line, radius/100, skin, normal
@@ -213,7 +217,7 @@ def nap(p, edges, radius, weights, normal, rng):
     a, b = edges.T
     steps = norm(p[b]-p[a])
     run = np.cumsum(steps)
-    n = int(run[-1]*218)
+    n = int(run[-1]*239)
     idx = np.searchsorted(run, rng.random(n)*run[-1])
     i, j = a[idx], b[idx]
     t = rng.random((n, 1))
@@ -223,10 +227,10 @@ def nap(p, edges, radius, weights, normal, rng):
     across = np.cross(direction, axis)
     start = p[i]*(1-t)+p[j]*t+axis*(.84*radius[i, None])
     end = direction*rng.uniform(.0024, .0081, (n, 1))
-    curve = axis*rng.uniform(.0006, .004, (n, 1))+across*rng.normal(0, .0011, (n, 1))
+    curve = axis*rng.uniform(.0007, .0042, (n, 1))+across*rng.normal(0, .0011, (n, 1))
     points = np.stack((start, start+end*.47+curve, start+end+curve*.81), axis=1)
     links = (np.arange(n)[:, None, None]*3+np.array([[0, 1], [1, 2]])).reshape(-1, 2)
-    return points.reshape(-1, 3), links, np.tile([.000148, .000101, .000021], n), np.repeat(w, 3, 0)
+    return points.reshape(-1, 3), links, np.tile([.000174, .000124, .000028], n), np.repeat(w, 3, 0)
 
 
 def armhole(grid):
@@ -235,12 +239,12 @@ def armhole(grid):
     distance = np.r_[0, np.cumsum(norm(np.diff(grid, axis=0)).mean(axis=1))]
     a = np.linspace(.235, 1.045, 434)
     t = (a-.235)/.81
-    phase = tau*t*31
+    phase = tau*t*36
     offset = np.sin(phase)
     u = a + .009*np.cos(phase)
-    v = (distance[2]+.3+offset*.47+1.35*np.sin(t*np.pi))/distance[-1]
+    v = (distance[2]+.12+offset*.45+1.09*np.sin(t*np.pi))/distance[-1]
     ease = np.clip(np.minimum(t, 1-t)*9, 0, 1)
-    return u[None, :], v[None, :], ((.58+.18*np.sin(phase*2))*ease)[None, :], .229, distance
+    return u[None, :], v[None, :], ((.48+.115*np.sin(phase*2))*ease)[None, :], .252, distance
 
 
 def strands(obj, mat, sides):
@@ -279,10 +283,16 @@ def strands(obj, mat, sides):
 def knit(person, panels, name, mat, sides):
     data = person.data
     coords = np.array([v.co[:] for v in data.vertices])*100
-    skin = np.zeros((len(coords), len(person.vertex_groups)), dtype=np.float32)
+    # Le dita e il viso non influenzano il tessuto. Mantieni solo le
+    # colonne non nulle per evitare una matrice densa per ogni fibra.
+    used = {i for grid, *_ in panels for row in grid for i in row}
+    groups = sorted({w.group for i in used for w in data.vertices[i].groups})
+    columns_used = {group: j for j, group in enumerate(groups)}
+    skin = np.zeros((len(coords), len(groups)), dtype=np.float32)
     for v in data.vertices:
         for g in v.groups:
-            skin[v.index, g.group] = g.weight
+            if g.group in columns_used:
+                skin[v.index, columns_used[g.group]] = g.weight
     vertices, links, radii, masks = [], [], [], []
     offset = 0
     rng = np.random.default_rng(3121)
@@ -297,7 +307,7 @@ def knit(person, panels, name, mat, sides):
                 start = .25 if rib == "body" else .01
                 for center in CABLES[rib]:
                     edge = np.abs(u*33-center)
-                    valley = -.536*np.exp(-(edge/2.83)**6)+.176*np.exp(-((edge-3.23)/.325)**2)
+                    valley = -.543*np.exp(-(edge/2.95)**8)+.145*np.exp(-((edge-3.51)/.354)**2)
                     depth += valley*np.clip((v-start)*16, 0, 1)
             paths.extend(cables(grid, columns, rows, rib))
         if rib == "sleeve":
@@ -327,7 +337,8 @@ def knit(person, panels, name, mat, sides):
     bpy.context.scene.collection.objects.link(obj)
     obj.parent = person.parent
     weights = np.concatenate(masks)
-    for i, g in enumerate(person.vertex_groups):
+    for i, group_index in enumerate(groups):
+        g = person.vertex_groups[group_index]
         bins = np.rint(weights[:, i]*255).astype(int)
         if not bins.any():
             continue
@@ -440,7 +451,7 @@ def finishes(person):
     cord = mats["MI_Tela"].copy()
     texture(mats["MI_Pelle"], (.65, .322, .188), 279, .00094, .61)
     texture(mats["MI_Capelli"], (.059, .027, .018), 207, .00206, .55, .28)
-    texture(mats["MI_Ocra"], (.357, .168, .036), 910, .00121, .94, .36, .12)
+    texture(mats["MI_Ocra"], (.286, .126, .023), 910, .00121, .94, .36, .12)
     texture(mats["MI_Tela"], (.029, .028, .034), 907, .00118, .96, .53, .22)
     texture(mats["MI_Suola"], (.105, .062, .045), 412, .0016, .84, .44, .145)
     texture(mats["MI_Legno"], (.38, .165, .05), 709, .0011, .9, .34, .12)
@@ -450,7 +461,7 @@ def finishes(person):
     texture(mats["MI_Camoscio"], (.31, .178, .086), 738, .00135, .9, .385, .18)
     texture(mats["MI_Avorio"], (.715, .608, .443), 780, .00056, .8)
     yarn.name = "Lana merino"
-    texture(yarn, (.53, .286, .077), 584, .00153, .93, .448, .34)
+    texture(yarn, (.519, .271, .058), 791, .00116, .95, .342, .31)
     cord.name = "Velluto a coste"
     texture(cord, (.056, .055, .061), 773, .0011, .95, .53, .25)
     return yarn, cord
@@ -487,25 +498,28 @@ def poses(scene, person):
     scene.timeline_markers.new("Saluto", frame=1)
     scene.timeline_markers.new("Riposo", frame=2)
     for s, suffix in [(-1, "_r"), (1, "_l")]:
-        turn("upperarm"+suffix, (.197*s, .096, -.96))
-        turn("lowerarm"+suffix, (.111*s, -.352, -1))
-        orient(s, (-.084*s, -.13, -1), (-.83*s, .567, .084))
+        turn("upperarm"+suffix, (.224*s, .112, -.96))
+        turn("lowerarm"+suffix, (.122*s, -.323, -1))
+        orient(s, (-.124*s, -.15, -1), (-.83*s, .567, .084))
     rest = {b.name: b.matrix_basis.copy() for b in rig.pose.bones}
     for b in rig.pose.bones:
         b.matrix_basis = Matrix.Identity(4)
-    turn("upperarm_r", (.032, -.409, -.914))
-    turn("lowerarm_r", (-.363, -.687, .628), 7)
+    turn("upperarm_r", (-.036, -.549, -.833))
+    turn("lowerarm_r", (-.185, -.720, .674), 7)
     orient(-1, (-.431, -.076, .917), (.22, -1, .19))
-    turn("upperarm_l", (.192, .528, -.827))
-    turn("lowerarm_l", (-.279, -.891, -.35), -23)
+    turn("upperarm_l", (.18, .518, -.843))
+    turn("lowerarm_l", (-.313, -.881, -.388), -23)
     orient(1, (-.293, .434, -.873), (-.652, .78, .28))
-    for name, angle in [("foot_r", -.385), ("foot_l", .104)]:
+    for name, angle in [("foot_r", -.146), ("foot_l", .051)]:
         foot = rig.pose.bones[name]
         p = Matrix.Translation(foot.head)
         foot.matrix = p @ Matrix.Rotation(angle, 4, "Z") @ p.inverted() @ foot.matrix
-    turn("neck_01", (-.21, -.18, 1))
-    turn("neck_02", (-.39, -.22, 1))
-    turn("head", (-.214, -.081, 1), 8)
+    # Nel saluto il peso si sposta verso la mano alzata.
+    turn("spine_02", (-.066, -.046, 1))
+    turn("spine_04", (-.043, -.061, 1))
+    turn("neck_01", (-.27, -.19, 1))
+    turn("neck_02", (-.389, -.19, 1))
+    turn("head", (-.218, -.073, 1), 7)
     greeting = {b.name: b.matrix_basis.copy() for b in rig.pose.bones}
     for frame, transforms in [(1, greeting), (2, rest)]:
         for name, matrix in transforms.items():
@@ -543,7 +557,7 @@ def group(scene, objects):
 def studio(scene):
     scene.name = "VoxShow_006_Doppiatore_03"
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 13
+    scene.cycles.samples = 10
     scene.cycles.max_bounces = 4
     scene.cycles.use_denoising = True
     scene.render.image_settings.file_format = "JPEG"
@@ -608,6 +622,8 @@ def make_studio():
     panels = []
     person = build("SK_Persona", panels)
     poses(scene, person)
+    proxy, tree = simulate(scene, person, panels)
+    scene.frame_set(1)
     sub = person.modifiers.new("Finitura", "SUBSURF")
     sub.levels = 1
     sub.render_levels = 1
@@ -615,7 +631,10 @@ def make_studio():
     wool = knit(person, [p for p in panels if p[3] not in ("cord", "ivory", "vest")], "Lana", yarn, 6)
     ribs = knit(person, [p for p in panels if p[3] == "cord"], "Coste", cord, 5)
     neck = knit(person, [p for p in panels if p[3] in ("ivory", "vest")], "Girocollo", bpy.data.materials["MI_Avorio"], 6)
-    group(scene, [person.parent, person, wool, ribs, neck])
+    dress(person, tree)
+    dress(wool, tree)
+    group(scene, [person.parent, person, wool, ribs, neck, proxy])
+    proxy.hide_set(True)
     camera(scene, (0, -7, 1.56), (-.035, 0, .92), 1.981, 1072, 1720)
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = person
@@ -638,7 +657,7 @@ def photograph(scene, folder, kind):
     figures = bpy.data.collections["Doppiatore 03"]
     person = figures.objects["SK_Persona"]
     if kind != "Saluto":
-        scene.cycles.samples = 9
+        scene.cycles.samples = 7
         scene.frame_set(2)
     if kind == "Viste":
         arrange(scene, figures, [(0, -1.096), (44, -.345), (90, .301), (180, 1.046)])

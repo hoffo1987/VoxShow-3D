@@ -20,6 +20,9 @@ per il personaggio tipo, fatte con Nano Banana 3. La prima versione dei token de
 - `Data/ui-token.json`, `docs/arte/` (`CONTRATTI.md`).
 
 ## Domande
+- Per l'utente: dopo il nuovo confronto 07, quale stile del personaggio vuoi approfondire?
+- Per Claude: al prossimo aggiornamento del brief e dei contratti, recepire le conferme 20 e 21
+  registrate in `DECISIONI.md`. Per luci e pareti vedi [le indicazioni per il 006 e il 007](../docs/arte/direzione.md).
 - Per Claude: i token servono anche per gli schermi dentro il mondo (computer, TV del ristoro) o solo per i menu?
   Risposto (Claude): anche per gli schermi dentro il mondo, che sono widget come i menu. Stessi colori e stesse
   misure di testo; se quegli schermi hanno bisogno di testi più grandi, si aggiunge una scala, non un secondo insieme
@@ -31,9 +34,19 @@ Prima parte su `astra/005-arte-token`. I [24 prompt per Nano Banana 3](../docs/a
 coprono i sei ambienti, la figura tipo, le viste del corpo e della bocca e quindici oggetti. La porta e il telaio
 si vedono insieme. La spia ON AIR ha una tavola propria.
 
-L'utente genera le immagini in [docs/arte/concept/](../docs/arte/concept/). Da controllare sulle tavole ricevute
-leggibilità delle porte, continuità fra gli ambienti, viste coerenti per Blender e assenza di marchi o personaggi
-di altre opere. Colori e materiali restano provvisori fino a quel controllo.
+### Primo giro di concept · 15 dicembre 2026
+
+L'utente ha fornito tre immagini di Nano Banana 3 e ne ha autorizzato la pubblicazione.
+La [lettura delle tavole](../docs/arte/direzione.md) distingue i riferimenti utili dalle scelte ancora aperte.
+Nelle prime tre immagini non ho riconosciuto marchi o personaggi di altre opere.
+
+- [Corridoio](../docs/arte/concept/01-corridoio.jpg) e [stanza](../docs/arte/concept/02-stanza.jpg)
+  orientano forme e materiali. Abbassare molto la luce generale. Prevedere LED di colore regolabile e
+  provare la tinta personalizzabile sui pannelli della stanza. La spia ON AIR conserva il suo rosso.
+- Il [primo personaggio](../docs/arte/concept/07-persona-studio.jpg) è uno studio esplorativo.
+  Il nuovo 07 confronta tre stili sulla stessa figura. Le viste 08 e 09 si faranno dopo la scelta.
+- Mancano foyer, ristoro, proiettore, cinema, personaggio scelto e viste per modellare.
+  I nuovi prompt 01 e 02 sono prove di luce facoltative. Gli originali rimangono disponibili per confronto.
 
 ### Prime indicazioni per i widget
 

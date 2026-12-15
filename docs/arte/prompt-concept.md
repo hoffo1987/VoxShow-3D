@@ -1,12 +1,12 @@
 # VoxShow 3D · Prompt per Nano Banana 3
 
 Genera **una sola immagine per blocco**. Salvala in [concept/](concept/) con il nome indicato sopra il blocco.
-Va bene anche il formato JPG con lo stesso nome. Per partire bastano **01, 02 e 07**.
+Va bene anche il formato JPG con lo stesso nome. [I primi riferimenti e la direzione aggiornata](direzione.md) sono già disponibili.
 
-1. Parti dal corridoio. Scegli la variante in cui, anche in piccolo, distingui subito la porta in registrazione.
-2. Allega il corridoio scelto alle altre scene per tenere fermi materiali, proporzioni e lampade. Per il cinema aggiungi
-   anche la cabina del proiettore. Se un dettaglio della pianta viene male, correggi solo quello nella stessa conversazione.
-3. Per le viste del personaggio allega la figura 07. Per ogni oggetto allega la scena indicata nel titolo della sezione.
+1. **Prossima prova consigliata — 07.** Genera un solo confronto fra tre stili senza allegare il primo personaggio.
+2. I blocchi 01 e 02 permettono di provare la nuova illuminazione, se vuoi. Allega la rispettiva immagine originale.
+   Per 03–06 usa il corridoio come riferimento per le forme. Per il cinema aggiungi anche la cabina del proiettore.
+3. Per 08 e 09 aspetta di avere scelto un personaggio e allega solo la variante scelta. Per gli oggetti usa la scena indicata.
    Tieni le immagini prive di firme, filigrane, marchi e personaggi riconoscibili di opere esistenti.
 
 **Della «Sala buia»** restano la luce ambrata sul foglio e il copione in Courier Prime. Il resto appartiene a uno studio
@@ -18,44 +18,44 @@ e [i contratti](../../CONTRATTI.md). Le scritte definitive si applicano nel gioc
 
 ## Luoghi
 
-### 01 · Corridoio · `01-corridoio.png`
+### 01 · Corridoio · `01-corridoio-sera.png`
 
-**Luce** soffusa, a intervalli regolari, con un solo richiamo rosso.
+**Luce** indiretta molto bassa, accenti caldi sulle targhe e un solo richiamo rosso.
 
-**Materiali** rovere miele, feltro blu petrolio, alluminio color grafite.
+**Materiali** rovere miele, feltro opaco colorabile, alluminio color grafite.
 
 ```text
-VoxShow, studio di doppiaggio dove otto amici si ritrovano la sera. Un solo fotogramma orizzontale 16:9 di un videogioco 3D stilizzato originale, in prima persona, senza persone né interfaccia. Forme solide e semplici, spigoli appena smussati, colori pieni opachi. Guarda lungo il corridoio dalla soglia del ristoro, leggermente fuori asse, occhi a 1,60 m, obiettivo 28 mm, verticali dritte. Il corridoio rettilineo è lungo 48 m, largo 3,60 m, alto 3,20 m. Quattro porte di doppiaggio per lato, a coppie contrapposte, due coppie prima e due dopo il foyer aperto a metà sulla destra. Sul fondo una porta distinta, quella del proiettore. Accanto a ogni porta una finestra acustica orizzontale sullo studio. Metti bene a fuoco la prima porta a destra, rovere miele, telaio sottile grafite, maniglia a leva, targhetta avorio con numero scuro e spazio per un nome. Sopra questa sola porta è accesa la spia rossa «ON AIR». Le altre spie sono spente. Feltro petrolio alle pareti, pavimento scuro opaco. Ogni sei metri una plafoniera bassa con tre asole arrotondate come perforazioni di pellicola disegna una pozza di luce calda. Conserva ombre leggibili tra le lampade. Niente insegne decorative, loghi o persone.
+Usa il corridoio allegato come base per una seconda prova serale. Mantieni inquadratura 16:9 in prima persona, architettura e proporzioni. Otto cabine di doppiaggio su un corridoio di 48 m, quattro per lato, porte in rovere miele con maniglia a leva, finestre acustiche e targhette avorio. Apertura sul foyer a metà a destra e porta del proiettore sul fondo. È tardi e gli amici sono rimasti a chiacchierare dopo aver registrato. Abbassa molto la luce generale. Le plafoniere centrali hanno il diffusore quasi spento. Dalle tre asole laterali esce un riflesso morbido sul soffitto, in parte in ombra. Piccole luci ambrate radenti fanno leggere le targhe. LED nascosti dietro le cornici alte sfumano sul feltro petrolio. Attraverso due finestre si intuiscono studi diversi, uno albicocca e l'altro lilla tenue. Solo la spia rossa «ON AIR» sopra la prima porta a destra è accesa. Lascia leggibili il pavimento e le soglie. Stile videogioco 3D originale e accogliente, materiali opachi, niente neon a vista, arcobaleni, fumo, bagliori bianchi, marchi, persone o HUD.
 ```
 
-### 02 · Stanza di doppiaggio · `02-stanza.png`
+### 02 · Stanza di doppiaggio · `02-stanza-sera.png`
 
-**Luce** regolabile, con una zona calda sul leggio e riflessi tenui dello schermo.
+**Luce** LED nascosti, lampada bassa e ambra sul leggio, illuminazione generale molto attenuata.
 
 **Materiali** pannelli di feltro, piano in rovere e metallo satinato.
 
 ```text
-Usa il corridoio allegato come riferimento per uno studio di VoxShow visto da dentro. Una sola immagine 16:9, videogioco 3D stilizzato, prima persona a 1,60 m, dalla posizione di chi sta per dire una battuta. In basso a sinistra un leggio inclinato con un foglio avorio e una breve battuta in Courier Prime «Ci sei ancora?». In primo piano a destra un microfono da studio a capsula su braccio con filtro circolare. Tra i due resta libera la visuale sul grande schermo 16:9 a parete, con una piccola scena originale di un traghetto nella nebbia. Di lato una scrivania in rovere con un computer più piccolo per scegliere il cast, sedia imbottita girevole spostata indietro. Sulla parete laterale vedi il corridoio oltre un vetro acustico, la porta chiusa, la spia «ON AIR» accesa e gli interruttori. Due poster astratti senza titoli fra pannelli di feltro petrolio. Luce soffusa, una lama ambrata illumina solo il copione. Il vetro non riflette lo schermo. Niente persone, marchi, HUD o altre scritte.
+Riparti dalla stanza di doppiaggio allegata. Mantieni la prospettiva in prima persona, una sola immagine 16:9. Crea un angolo dove viene voglia di fermarsi anche dopo la registrazione. Riduci molto la luce ambientale, spegni il faretto a soffitto e lascia ampie zone di penombra. Una sorgente nascosta dietro il bordo superiore dei pannelli acustici blu ardesia e sotto il piano in rovere diffonde un riflesso lilla molto tenue, morbido, senza singoli LED visibili. Una lampada bassa color miele accanto alla postazione e una piccola luce calda schermata sul leggio illuminano solo ciò che serve. Carta avorio e «Ci sei ancora?» in Courier Prime in basso a sinistra. Sposta il microfono e il filtro antipop verso il margine destro, interamente fuori dal rettangolo del film. Lo schermo mostra un traghetto nella nebbia al crepuscolo. Tutti e quattro gli angoli e il bordo dei sottotitoli sono liberi. Conserva finestra acustica sul corridoio, porta in rovere, spia rossa «ON AIR», interruttori, due poster astratti, terminale e poltrona. Videogioco 3D stilizzato originale, forme morbide, materiali opachi. Evita luce bianca uniforme, strisce appariscenti, riflessi sullo schermo, loghi, persone e HUD.
 ```
 
 ### 03 · Foyer · `03-foyer.png`
 
-**Luce** diffusa e piena all'ingresso, più bassa verso i due rami del corridoio.
+**Luce** calda riflessa, più alta all'ingresso e più bassa verso il corridoio.
 
 **Materiali** terrazzo chiaro, rovere sulle imbotti e inserti di ottone opaco.
 
 ```text
-Una sola vista 16:9 del foyer del medesimo studio di doppiaggio, videogioco 3D stilizzato in prima persona. Posizione sulla soglia d'ingresso, sguardo verso l'apertura larga quattro metri che si innesta a T esattamente a metà del corridoio allegato. Oltre quella soglia il corridoio corre trasversalmente e prosegue sia a sinistra sia a destra. Inquadra entrambi gli imbocchi. Sul muro di fronte metti due grandi pittogrammi in ottone, tazza con freccia a sinistra verso il ristoro e bobina con freccia a destra verso il proiettore. Una panca bassa in legno occupa solo un lato del foyer. Tre intarsi arrotondati nel terrazzo chiaro portano lo sguardo alla soglia. Soffitto luminoso con luce calda uniforme, lampade del corridoio più soffuse ben visibili ai bordi. Proporzioni umane, volumi compatti, ombre morbide. Nessun bancone che chiuda il passaggio, nessuna persona, testo, marchio o interfaccia.
+Una sola vista 16:9 del foyer del medesimo studio di doppiaggio, videogioco 3D stilizzato in prima persona. Posizione sulla soglia d'ingresso, sguardo verso l'apertura larga quattro metri che si innesta a T esattamente a metà del corridoio allegato. Oltre quella soglia il corridoio corre trasversalmente e prosegue sia a sinistra sia a destra. Inquadra entrambi gli imbocchi. Sul muro di fronte metti due grandi pittogrammi in ottone, tazza con freccia a sinistra verso il ristoro e bobina con freccia a destra verso il proiettore. Una panca bassa in legno occupa solo un lato del foyer. Tre intarsi arrotondati nel terrazzo chiaro portano lo sguardo alla soglia. Una gola nasconde LED color albicocca che sfumano sul soffitto. Una luce calda e bassa accompagna la panca. Il foyer è un po’ più luminoso del corridoio, con angoli in penombra. Proporzioni umane, volumi compatti, ombre morbide. Nessun bancone che chiuda il passaggio, nessuna persona, testo, marchio o interfaccia.
 ```
 
 ### 04 · Sala ristoro · `04-ristoro.png`
 
-**Luce** accesa e calda in tutta la sala, senza riflessi sulla TV.
+**Luce** calda concentrata sulle sedute e sui giochi, senza riflessi sulla TV.
 
 **Materiali** tessuto color zafferano, laminato avorio e acciaio spazzolato.
 
 ```text
-Una sola vista del ristoro all'estremità del corridoio di VoxShow allegato, formato 16:9, videogioco 3D stilizzato, occhi a 1,60 m appena dentro il passaggio aperto largo due metri. Questa è la stanza più luminosa e vissuta dello studio. In primo piano il bracciolo di un divano color zafferano, due divani bassi disposti a L lasciano libero il percorso centrale. Di fronte, TV grande su parete petrolio con otto indicatori di stato molto semplici in due righe da quattro, simboli di microfono, pausa e spunta ben distinti anche per forma. Su un lato due distributori senza marca, sul fondo un piccolo gioco da tavolo e due tazze lasciate sul tavolino. Le tre asole del corridoio ricompaiono nella griglia dei distributori. Luce calda piena, ombre corte e morbide, materiali opachi con pochi dettagli larghi. Tutta la grafica appartiene alla TV. Niente scritte, marchi, persone o interfaccia sovrapposta.
+Una sola vista del ristoro all'estremità del corridoio di VoxShow allegato, formato 16:9, videogioco 3D stilizzato, occhi a 1,60 m appena dentro il passaggio aperto largo due metri. Questa è la stanza più luminosa e vissuta dello studio. In primo piano il bracciolo di un divano color zafferano, due divani bassi disposti a L lasciano libero il percorso centrale. Di fronte, TV grande su parete petrolio con otto indicatori di stato molto semplici in due righe da quattro, simboli di microfono, pausa e spunta ben distinti anche per forma. Su un lato due distributori senza marca, sul fondo un piccolo gioco da tavolo e due tazze lasciate sul tavolino. Le tre asole del corridoio ricompaiono nella griglia dei distributori. Lampade da lettura vicino ai divani, luce ambrata sul tavolo e un debole riflesso di LED nascosti dietro la TV. Lascia il soffitto in ombra e gli angoli morbidi. Materiali opachi, tessuti fitti e cuscini un po’ stropicciati. Tutta la grafica appartiene alla TV. Niente scritte, marchi, persone o interfaccia sovrapposta.
 ```
 
 ### 05 · Stanza del proiettore · `05-proiettore.png`
@@ -65,7 +65,7 @@ Una sola vista del ristoro all'estremità del corridoio di VoxShow allegato, for
 **Materiali** metallo verniciato petrolio, ottone satinato e gomma scura.
 
 ```text
-Una sola inquadratura 16:9 in prima persona dalla porta in fondo al corridoio allegato, dentro la cabina di proiezione moderna di VoxShow. Stile videogioco 3D, volumi netti, piccoli smussi, nessuna persona. In primo piano a sinistra, a portata di mano, un'unica bobina di pellicola con tre grandi aperture su un ripiano circolare illuminato. Al centro un proiettore compatto su piedistallo, corpo petrolio con tre asole, obiettivo in ottone rivolto verso il vetro di proiezione. Il perno di carico vuoto sul fianco è ben visibile e ha il diametro del foro centrale del rullo. La macchina è spenta. A destra l'inizio di una scala che scende al cinema sottostante, con corrimano e luce bassa sui primi gradini. Rendi leggibile in un colpo d'occhio il percorso dal rullo alla macchina e poi alle scale. Atmosfera raccolta, accento caldo sul rullo, niente insegne, loghi o grafica in sovrimpressione.
+Una sola inquadratura 16:9 in prima persona dalla porta in fondo al corridoio allegato, dentro la cabina di proiezione moderna di VoxShow. Stile videogioco 3D, volumi netti, piccoli smussi, nessuna persona. In primo piano a sinistra, a portata di mano, un'unica bobina di pellicola con tre grandi aperture su un ripiano circolare illuminato. Al centro un proiettore compatto su piedistallo, corpo petrolio con tre asole, obiettivo in ottone rivolto verso il vetro di proiezione. Il perno di carico vuoto sul fianco è ben visibile e ha il diametro del foro centrale del rullo. La macchina è spenta. A destra l'inizio di una scala che scende al cinema sottostante, con corrimano e luce bassa sui primi gradini. Rendi leggibile in un colpo d'occhio il percorso dal rullo alla macchina e poi alle scale. Atmosfera raccolta, soffitto in ombra, LED nascosti sotto il corrimano e accento caldo sul rullo, niente insegne, loghi o grafica in sovrimpressione.
 ```
 
 ### 06 · Cinema · `06-cinema.png`
@@ -80,20 +80,20 @@ Il piccolo cinema privato sotto la cabina di VoxShow, una sola scena 16:9 di vid
 
 ## Personaggio
 
-### 07 · Personaggio tipo · `07-persona.png`
+### 07 · Tre stili a confronto · `07-confronto.png`
 
 **Luce** morbida sul viso con un riflesso caldo sul profilo.
 
-**Materiali** cotone opaco, tela pesante e gomma chiara alle suole.
+**Materiali** tessuto opaco, pantaloni in tela e scarpe a suola chiara. Tre varianti, stesso abito.
 
 ```text
-Disegna un personaggio adulto originale per VoxShow, un amico che ha appena improvvisato una battuta e sta trattenendo una risata. Figura intera, tre quarti frontale, ritratto verticale 4:5, scarpe comprese. Alto circa 180 cm, proporzioni umane di sette teste, mani appena grandi per leggere i gesti, spalle rilassate. Pelle bruna, capelli scuri ricci raccolti in poche ciocche scolpite, sopracciglio sinistro sollevato. Occhi piccoli espressivi, bocca visibile socchiusa con labbro inferiore ben distinto. Giacca corta petrolio a maniche rimboccate con tre piccole impunture color miele sul polsino sinistro, maglia avorio, pantaloni grafite e scarpe chiare. Una mano al petto e l'altra aperta verso un amico fuori campo. Stile videogioco 3D stilizzato, silhouette chiara, grandi superfici opache, tono buffo e complice. Riprendi la luce calda dello studio allegato con sfondo molto semplice. Niente cuffie o accessori davanti al viso, estetica kawaii, fotorealismo, personaggi esistenti, marchi o testo.
+Una sola tavola orizzontale 16:9 per VoxShow, party game 3D originale sul doppiaggio. Mostra in tre colonne ben separate lo STESSO amico adulto, circa 180 cm, pelle bruna e capelli scuri mossi, in tre diverse stilizzazioni 3D. A tutta figura, compresi i piedi, stessa scala, stessa inquadratura a tre quarti, corpo di proporzioni adulte compatibile con uno scheletro umano standard. Stessa felpa color ocra a maniche rimboccate, pantaloni scuri e scarpe chiare. Ha appena sbagliato la battuta, cerca lo sguardo di un amico e alza una mano come per dire «aspetta». Bocca socchiusa visibile in tutti e tre, spalle leggermente asimmetriche. A sinistra volumi angolari, tagli netti, zigomi larghi, naso a cuneo, sopracciglia grafiche, capelli in tre masse scolpite. Al centro forme compatte, testa leggermente più larga, occhi piccoli a trattino, naso corto, bocca molto leggibile e comica, mani un poco grandi. A destra proporzioni più slanciate, profilo lungo, palpebre pesanti, sopracciglio alzato e smorfia storta trattenuta, pochi piani morbidi come una marionetta di argilla. Devono distinguersi anche come sagome piccole. Sfondo grigio caldo uniforme, luce morbida uguale per tutti. Evita pelle fotorealistica, denti perfetti in posa, pori, ciocche singole, occhi enormi, proporzioni infantili, mascotte, marchi, personaggi esistenti, testo e accessori che coprono la bocca.
 ```
 
 ### 08 · Viste per il corpo · `08-persona-viste.png`
 
 ```text
-Usa la figura 07 allegata come riferimento esatto. Su una sola tavola larga 3:1 disponi tre viste ortografiche della stessa persona adulta, da sinistra a destra fronte, profilo sinistro esatto e schiena. Posa a T identica, braccia dritte aperte orizzontali all'altezza delle spalle, palmi verso il basso, dita rilassate separate, gambe dritte, piedi paralleli leggermente divaricati. Nel profilo le braccia si sovrappongono per proiezione. Mantieni altezza, fisionomia, capelli, vestiti, impunture sul solo polsino sinistro anatomico e colori. Allinea sommità della testa e suole nelle tre viste. Lascia margine tra le dita delle figure vicine. Sfondo grigio chiaro uniforme, luce diffusa neutra, nessuna prospettiva, ombra portata, posa espressiva, scritta o quota. Mostra tutto il corpo senza tagli.
+Usa solo la figura scelta dal confronto 07, allegata da sola. Su una sola tavola larga 3:1 disponi tre viste ortografiche della stessa persona adulta, da sinistra a destra fronte, profilo sinistro esatto e schiena. Posa a T identica, braccia dritte aperte orizzontali all'altezza delle spalle, palmi verso il basso, dita rilassate separate, gambe dritte, piedi paralleli leggermente divaricati. Nel profilo le braccia si sovrappongono per proiezione. Mantieni altezza, fisionomia, capelli, vestiti, asimmetrie e colori. Allinea sommità della testa e suole nelle tre viste. Lascia margine tra le dita delle figure vicine. Sfondo grigio chiaro uniforme, luce diffusa neutra, nessuna prospettiva, ombra portata, posa espressiva, scritta o quota. Mostra tutto il corpo senza tagli.
 ```
 
 La posa a T aiuta a leggere le forme. Per lo scheletro in Blender vale la posa di riposo del manichino UE5.
@@ -101,7 +101,7 @@ La posa a T aiuta a leggere le forme. Per lo scheletro in Blender vale la posa d
 ### 09 · Viste per la bocca · `09-bocca.png`
 
 ```text
-Prendi il viso della figura 07 e riempi una tavola 2:1 con due primi piani frontali ortografici affiancati, ritagliati dalle spalle in su. Stessa testa, stessi occhi aperti, sopracciglia rilassate, stessa inclinazione e stessa luce neutra su fondo grigio. A sinistra labbra a riposo chiuse. A destra cambia soltanto la parte inferiore del volto per una «a» parlata, con mandibola abbassata, labbra separate e interno della bocca scuro ben leggibile. Allinea occhi e naso. Conserva lo stile 3D semplificato, niente scritte, microfono o accessori.
+Prendi il viso della sola variante scelta nel confronto 07 e riempi una tavola 2:1 con due primi piani frontali ortografici affiancati, ritagliati dalle spalle in su. Stessa testa, stessi occhi aperti, sopracciglia rilassate, stessa inclinazione e stessa luce neutra su fondo grigio. A sinistra labbra a riposo chiuse. A destra cambia soltanto la parte inferiore del volto per una «a» parlata, con mandibola abbassata, labbra separate e interno della bocca scuro ben leggibile. Allinea occhi e naso. Conserva lo stile 3D semplificato, niente scritte, microfono o accessori.
 ```
 
 ## Oggetti per Blender
@@ -126,7 +126,7 @@ Isola la targhetta dello studio allegato. Placca orizzontale avorio a bordi smus
 #### 12 · Lampada · `12-lampada.png`
 
 ```text
-Isola la plafoniera bassa del corridoio allegato. Guscio rettangolare grafite con angoli ampi, tre asole longitudinali parallele con estremità tonde e diffusore opalino caldo. Una tavola 16:9 su grigio neutro con vista ortografica dal basso, profilo e tre quarti dal basso. Stessa scala, lampada spenta per distinguere il diffusore dal guscio, luce da studio diffusa. Forme 3D semplici. Niente soffitto, cavi, testo o quote.
+Isola la plafoniera bassa del corridoio allegato. Guscio rettangolare grafite con angoli ampi, tre asole arrotondate sul fianco per la luce indiretta, diffusore inferiore opalino incassato e attenuabile. Una tavola 16:9 su grigio neutro con vista ortografica dal basso, profilo e tre quarti dal basso. Stessa scala, lampada spenta per distinguere il diffusore dal guscio, luce da studio diffusa. Forme 3D semplici. Niente soffitto, cavi, testo o quote.
 ```
 
 #### 13 · Spia di registrazione · `13-on-air.png`

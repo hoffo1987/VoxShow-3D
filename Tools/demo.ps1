@@ -1,0 +1,72 @@
+﻿# Prova locale della sala. Prova-Sala.cmd apre il gioco e lascia i comandi al giocatore.
+# -Verifica avvia invece il controllo automatico senza finestra né audio.
+param([switch]$Verifica)
+
+$ErrorActionPreference = 'Stop'
+try {
+    . "$PSScriptRoot\comune.ps1"
+    Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
+
+    if (-not (Test-Path -LiteralPath $Uproject -PathType Leaf)) {
+        throw "Manca $Uproject. Apri Prova-Sala.cmd dalla cartella del progetto."
+    }
+    $exe = Join-Path (Get-VoxEngine) 'Engine\Binaries\Win64\UnrealEditor.exe'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw "Manca $exe. Controlla l'installazione di Unreal Engine o il percorso UE_ROOT."
+    }
+    $necessari = @(
+        'Binaries\Win64\UnrealEditor-VoxShow.dll'
+        'Content\VoxShow\Mappa\L_Casa.umap'
+        'Content\VoxShow\Modelli\Prova\S_ProvaVoce.uasset'
+        'Content\VoxShow\Materiali\M_VoxTessuto.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
+        'Content\VoxShow\Modelli\Personaggi\SK_Persona.uasset'
+        'Content\VoxShow\Modelli\Personaggi\SK_Persona_Skeleton.uasset'
+        'Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_Fermo.uasset'
+        'Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_Cammina.uasset'
+        'Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_Corsa.uasset'
+    )
+    foreach ($file in $necessari) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Progetto $file) -PathType Leaf)) {
+            throw "Manca $file. Prepara il progetto con Tools\build.ps1 prima di aprire la sala."
+        }
+    }
+
+    $log = Join-Path $Logs 'demo.log'
+    # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
+    $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed -ResX=1600 -ResY=900 " +
+        '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
+        "`"-ExecCmds=t.MaxFPS 60`" `"-abslog=$log`""
+    if ($Verifica) {
+        $riga += ' -VoxDemoVerifica -nosound -unattended'
+        $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
+        if (-not $p.WaitForExit(180000)) { throw "Controllo non concluso in 180 s. Registro in $log" }
+        $esito = Select-String -Path $log -Pattern 'sala: (OK|ERRORE)' -Encoding UTF8 | Select-Object -Last 1
+        if ($p.ExitCode -ne 0 -or -not $esito -or $esito.Line -notmatch 'sala: OK') {
+            throw "Verifica fallita (codice $($p.ExitCode)). $($esito.Line) Registro in $log"
+        }
+        Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
+        exit 0
+    } else {
+        Write-Output 'Apertura della Stanza 1 in Unreal. Il caricamento può richiedere un paio di minuti.'
+        Write-Output 'Lascia aperta questa finestra. Si chiude appena la sala è pronta.'
+        $avvio = [DateTime]::UtcNow
+        $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -PassThru
+        while (([DateTime]::UtcNow - $avvio).TotalSeconds -lt 180) {
+            if ($p.WaitForExit(750)) { throw "Unreal si è chiuso all'avvio. Registro in $log" }
+            $fileLog = Get-Item -LiteralPath $log -ErrorAction SilentlyContinue
+            if ($fileLog -and $fileLog.LastWriteTimeUtc -ge $avvio) {
+                $coda = Get-Content -LiteralPath $log -Tail 160 -Encoding UTF8 -ErrorAction SilentlyContinue
+                if ($coda -match 'sala: ERRORE') { throw "La sala non è pronta. Registro in $log" }
+                if ($coda -match 'sala: pronta') { exit 0 }
+            }
+        }
+        Write-Output "Unreal è ancora aperto. Registro in $log"
+    }
+} catch {
+    Write-Output "Impossibile aprire la sala. $($_.Exception.Message)"
+    exit 1
+}
+exit 0

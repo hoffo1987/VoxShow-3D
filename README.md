@@ -69,6 +69,28 @@ del progetto, con PowerShell.
 - Con un editor di UE 5.9 aperto `build.ps1`, `test.ps1` (anche con `-SenzaBuild`) e `genera_mappa.ps1` non partono:
   dicono quale editor è aperto ed escono con codice 2. Un secondo editor darebbe un esito su moduli vecchi.
 
+## Sala prove locale
+
+Con la copia Windows compilata e i modelli generati, apri **[Prova-Sala.cmd](Prova-Sala.cmd)**. Avvia la Stanza 1
+in finestra con il motore installato. Chiudi prima eventuali altri editor di Unreal. Il lanciatore riusa la build
+e i contenuti locali. Per preparare un clone nuovo esegui `.\Tools\build.ps1 -Gioco`.
+
+| Comandi | Azione |
+| --- | --- |
+| WASD, mouse | Cammina e guarda intorno. Da fermo puoi girare la visuale attorno al personaggio. |
+| Maiusc sinistro, spazio | Tieni premuto per correre, premi spazio per saltare. |
+| F vicino al microfono | Avvia o ferma gli otto secondi di voce sintetica. Osserva la bocca e la spia. |
+| F vicino al computer | Cambia il colore dei LED e delle pareti fra Lavanda, Laguna e Tramonto. |
+| F vicino allo schermo | Spegne e riaccende lo schermo. |
+| V, R | Cambia fra prima e terza persona oppure torna al punto di partenza. |
+| H, Esc | Mostra o nasconde la guida, apre il menu da cui si esce dal gioco. |
+
+Quando due oggetti sono vicini, guarda verso quello che vuoi usare e controlla il suggerimento in basso.
+La prova è fittizia. Non acquisisce il microfono, non salva take e non cambia la mappa condivisa. La stanza
+allestita e la visuale esterna sono riservate al lanciatore locale. La verifica automatica
+`.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
+e chiude soltanto la propria partita.
+
 ## Modelli, materiali e foto
 
 Dalla radice del progetto, dopo la prima compilazione, PowerShell può aggiornare i modelli e fotografarli.

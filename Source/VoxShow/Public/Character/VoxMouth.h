@@ -42,6 +42,9 @@ struct VOXSHOW_API FVoxMouthTrack
 {
 	GENERATED_BODY()
 
+#if WITH_EDITOR
+	void BuildFromWave(const USoundWave* Wave);
+#endif
 	void Build(TConstArrayView<float> Samples, int32 SampleRate, int32 Channels = 1);
 	float LevelAt(double Seconds, bool bLoop) const;
 	double GetDuration() const { return Duration; }

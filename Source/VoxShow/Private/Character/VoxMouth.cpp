@@ -4,6 +4,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "Sound/SoundWave.h"
+#include "VoxShow.h"
 
 namespace
 {
@@ -46,6 +47,34 @@ TArray<float> FVoxMouthFollower::Envelope(TConstArrayView<float> Samples, int32 
 	}
 	return Out;
 }
+
+#if WITH_EDITOR
+void FVoxMouthTrack::BuildFromWave(const USoundWave* Wave)
+{
+	*this = FVoxMouthTrack();
+	if (!Wave)
+	{
+		return;
+	}
+	TArray<uint8> PCM;
+	uint32 Rate = 0;
+	uint16 Channels = 0;
+	if (!Wave->GetImportedSoundWaveData(PCM, Rate, Channels) || PCM.IsEmpty())
+	{
+		UE_LOG(LogVoxShow, Warning, TEXT("Bocca: nessun campione nella voce %s"), *Wave->GetName());
+		return;
+	}
+	// Il PCM originale a 16 bit è disponibile solo nell'editor. Nel livello bastano 100 valori al secondo.
+	const int16* Data = reinterpret_cast<const int16*>(PCM.GetData());
+	TArray<float> Samples;
+	Samples.SetNumUninitialized(PCM.Num() / sizeof(int16));
+	for (int32 Index = 0; Index < Samples.Num(); ++Index)
+	{
+		Samples[Index] = Data[Index] / 32768.f;
+	}
+	Build(Samples, Rate, Channels);
+}
+#endif
 
 void FVoxMouthTrack::Build(TConstArrayView<float> Samples, int32 SampleRate, int32 Channels)
 {

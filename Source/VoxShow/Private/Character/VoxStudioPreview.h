@@ -1,0 +1,70 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/VoxMouth.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "VoxDemoRoom.h"
+#include "VoxStudioPreview.generated.h"
+
+class AVoxCharacter;
+class AVoxPlayerController;
+class UCameraComponent;
+class USpringArmComponent;
+class UAudioComponent;
+class STextBlock;
+class SWidget;
+
+/** Solo per -VoxDemo in una partita locale. Non scrive sulla mappa né apre il microfono. */
+UCLASS()
+class UVoxStudioPreview : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual bool IsTickable() const override;
+	virtual TStatId GetStatId() const override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void Deinitialize() override;
+
+private:
+	enum class EStation { None, Mic, Desk, Screen };
+	bool Start(AVoxPlayerController* Controller, AVoxCharacter* Character);
+	void ReturnToStart();
+	void SetFirstPerson(bool bFirst);
+	void SetPlayback(bool bPlay);
+	EStation Nearby() const;
+	void Interact();
+	void CreateOverlay();
+	void UpdateOverlay();
+	void CheckDemo();
+	void FinishCheck(bool bSuccess, const TCHAR* Reason);
+	FVoxDemoRoom Room;
+	FVector Origin = FVector::ZeroVector;
+	TWeakObjectPtr<AVoxCharacter> Player;
+	TWeakObjectPtr<AVoxPlayerController> PC;
+	TWeakObjectPtr<UCameraComponent> Lens;
+	TWeakObjectPtr<USpringArmComponent> Boom;
+	TWeakObjectPtr<UAudioComponent> Voice;
+	TWeakObjectPtr<UVoxMouthComponent> Mouth;
+	FVoxMouthTrack Speech;
+	TSharedPtr<SWidget> Overlay;
+	TSharedPtr<STextBlock> Status;
+	TSharedPtr<STextBlock> Prompt;
+	TSharedPtr<SWidget> Controls;
+	FVector Eye;
+	float Fov = 90.f;
+	float VoiceTime = 0.f;
+	int32 Lighting = 0;
+	bool bStarted = false;
+	bool bFirstPerson = false;
+	bool bScreen = true;
+	bool bSpeaking = false;
+	bool bChecking = false;
+	bool bFinished = false;
+	bool bShowControls = true;
+	int32 Phase = 0;
+	double StartedAt = 0.;
+	double Since = 0.;
+	FString PendingPhoto;
+};

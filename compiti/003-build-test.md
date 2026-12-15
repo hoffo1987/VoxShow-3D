@@ -76,4 +76,8 @@ Corretti tutti e due i punti, il 15 dicembre 2026.
   tutto verde. Il rapporto tiene il dettaglio dei test e in fondo dice con che codice è uscito l'editor.
 - In più, `test.ps1` lancia prima `Tools/prova_pianta.py` (le prove della pianta senza Unreal, dalla revisione del
   001), se c'è Python.
+- **Provato sul PC** (dal ramo del 002): con l'editor MCP aperto `test.ps1` e `test.ps1 -SenzaBuild` escono con 2
+  e dicono quale editor chiudere; non parte un secondo editor e `Saved\test-report.txt` resta quello di prima.
+  A editor chiuso: build OK, test 6 su 6 e prove della pianta 15 su 15. Con i test verdi l'editor esce con 0
+  («TEST COMPLETE. EXIT CODE: 0»), quindi il nuovo controllo non dà falsi errori.
 

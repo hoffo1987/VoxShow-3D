@@ -96,6 +96,24 @@ def export_static(script, build):
     export_model(script, build)
 
 
+def _bones_in_centimetres():
+    """Per Unreal lo scheletro va in centimetri e senza scala (compito 007). In metri, l'FBX porta la scala 100
+    sull'armatura, Unreal la mette sull'osso root e le animazioni riportate dal manichino spostano il corpo 100
+    volte tanto. Qui la scena passa in centimetri e la scala 100 si applica a ossa e maglie: misure uguali."""
+    scene = bpy.context.scene
+    scene.unit_settings.scale_length = 0.01
+    roots = [obj for obj in scene.objects if obj.parent is None]
+    for obj in roots:
+        obj.location *= 100
+        obj.scale *= 100
+    bpy.context.view_layer.update()
+    objects = [obj for obj in scene.objects if obj.type in {"MESH", "ARMATURE"}]
+    with bpy.context.temp_override(selected_editable_objects=objects, selected_objects=objects,
+                                   active_object=objects[0] if objects else None):
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.context.view_layer.update()
+
+
 def export_model(script, build, *, character=False):
     """Da riga di comando, con un processo di Blender dedicato al singolo modello."""
     if not bpy.app.background:
@@ -113,6 +131,8 @@ def export_model(script, build, *, character=False):
     units.scale_length = 1.0
     build(name)
     bpy.context.view_layer.update()
+    if character:
+        _bones_in_centimetres()
     result = bpy.ops.export_scene.fbx(
         filepath=str(path), object_types={"MESH", "ARMATURE"} if character else {"MESH"}, bake_anim=False,
         # Assi nativi di Blender. L'FBX dichiara fronte −Y, Z in alto e 100 cm per unità.

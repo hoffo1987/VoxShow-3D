@@ -1,0 +1,168 @@
+﻿# Porta i modelli di Astra da Blender a Unreal (compito 007). Per ogni script di Modelli\ (SM_*.py e SK_*.py; non
+# comune.py, che non è un modello):
+#   1. Blender senza finestra lancia lo script e scrive l'FBX in Saved\Modelli\fbx;
+#   2. l'editor senza finestra lo importa in /Game/VoxShow/Modelli/<Area>/<Nome> (Tools\modelli.py), con i materiali
+#      di /Game/VoxShow/Materiali agganciati per nome di slot quando ci sono.
+# Per i personaggi (SK_*) copia prima dal motore il manichino di UE5 in Content\Characters\Mannequins (non si
+# versiona): l'editor ne riporta le animazioni sul personaggio e fa il livello di prova (Tools\modelli.py).
+# Un modello si rifà solo se in Unreal manca o se è cambiato qualcosa da cui dipende: il suo script,
+# Modelli\comune.py, Data\pianta.json, Tools\modelli.py o la versione di Blender. Le impronte stanno in
+# Saved\Modelli\impronte.json.
+# Uso:
+#   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1                         quelli cambiati
+#   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Tutti                  tutti
+#   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Modello SM_Porta,SM_Telaio   solo questi, comunque
+#   -SeServe: senza Blender non è un errore, lo dice e basta (lo usa Tools\build.ps1).
+# Blender: la variabile BLENDER, se no quello di Steam, se no quello di blender.org.
+# Dice in una riga com'è andata; i registri di ogni modello in Saved\Modelli\log, quello dell'editor in Saved\Logs.
+
+param(
+    [string[]]$Modello = @(),
+    [switch]$Tutti,
+    [switch]$SeServe
+)
+
+. "$PSScriptRoot\comune.ps1"
+
+$cartella = Join-Path $Saved 'Modelli'
+$fbx = Join-Path $cartella 'fbx'
+$registri = Join-Path $cartella 'log'
+$fileImpronte = Join-Path $cartella 'impronte.json'
+New-Item -ItemType Directory -Force $fbx, $registri | Out-Null
+$inizio = Get-Date
+
+$blender = Get-VoxBlender
+if (-not $blender) {
+    $riga = "non trovo Blender: installalo da Steam o da blender.org, o metti il suo percorso nella variabile BLENDER"
+    if ($SeServe) { Write-Output "modelli: SALTATI, $riga"; exit 0 }
+    Write-Output "modelli: ERRORE, $riga"
+    exit 1
+}
+$versione = (& $blender --version 2>$null | Select-Object -First 1)
+if (-not $versione) { $versione = (Get-Item -LiteralPath $blender).LastWriteTimeUtc.ToString('o') }
+
+# Gli script dei modelli, con l'area (la cartella: Stanze, Personaggi) e l'impronta di tutto quello da cui dipendono.
+$comuni = @(
+    (Join-Path $Progetto 'Modelli\comune.py'),
+    (Join-Path $Progetto 'Data\pianta.json'),
+    (Join-Path $PSScriptRoot 'modelli.py')
+) | Where-Object { Test-Path $_ }
+$base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ''
+$modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
+    ForEach-Object {
+        $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($impronta)) | ForEach-Object { $_.ToString('x2') })
+        $area = $_.Directory.Name
+        $nome = $_.BaseName
+        # Di un personaggio servono anche le animazioni riportate dal manichino.
+        $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
+        if ($nome -like 'SK_*') { $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\Animazioni\$nome\${nome}_Cammina.uasset" }
+        [pscustomobject]@{ Nome = $nome; Area = $area; Script = $_.FullName; Impronta = $hash; Asset = $asset }
+    })
+if ($modelli.Count -eq 0) { Write-Output 'modelli: OK, in Modelli\ non ci sono script di modelli'; exit 0 }
+$nomi = $modelli.Nome
+$sconosciuti = @($Modello | Where-Object { $nomi -notcontains $_ })
+if ($sconosciuti.Count -gt 0) { Write-Output "modelli: ERRORE, non conosco $($sconosciuti -join ', ') (ci sono: $($nomi -join ', '))"; exit 1 }
+
+$impronte = @{}
+if (Test-Path $fileImpronte) {
+    try { (Get-Content $fileImpronte -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $impronte[$_.Name] = $_.Value } } catch { }
+}
+$daFare = @($modelli | Where-Object {
+    if ($Modello.Count -gt 0) { return $Modello -contains $_.Nome }
+    $Tutti -or @($_.Asset | Where-Object { -not (Test-Path $_) }).Count -gt 0 -or $impronte[$_.Nome] -ne $_.Impronta
+})
+if ($daFare.Count -eq 0) { Write-Output "modelli: OK, niente da rifare ($($modelli.Count) modelli)"; exit 0 }
+
+# L'editor importa e salva: con un altro editor aperto sullo stesso progetto si pestano i piedi.
+Stop-VoxSeEditorAperto 'modelli'
+
+# 0. Il manichino di UE5, per le animazioni dei personaggi: dal motore al progetto, solo i pezzi che servono e solo
+# i file nuovi (robocopy /XO). Sta in /Game/Characters/Mannequins come nei modelli di progetto di Epic, che lo
+# cercano lì.
+if (@($daFare | Where-Object { $_.Nome -like 'SK_*' }).Count -gt 0) {
+    $sorgente = Join-Path (Get-VoxEngine) 'Templates\TemplateResources\High\Characters\Content\Mannequins'
+    $meta = Join-Path $Progetto 'Content\Characters\Mannequins'
+    if (Test-Path $sorgente) {
+        foreach ($parte in 'Meshes', 'Materials', 'Textures', 'Rigs', 'Anims\Unarmed') {
+            $null = & robocopy (Join-Path $sorgente $parte) (Join-Path $meta $parte) /E /XO /NJH /NJS /NP /NFL /NDL
+            if ($LASTEXITCODE -ge 8) { Write-Output "modelli: ERRORE, non riesco a copiare il manichino ($parte) da $sorgente"; exit 1 }
+        }
+    } else {
+        Write-Output "modelli: attenzione, nel motore non c'è il manichino ($sorgente): i personaggi restano senza animazioni"
+    }
+}
+
+# 1. Blender, quattro modelli alla volta: ognuno è un processo a sé, come vuole lo script (comune.py).
+$errori = @()
+$esportati = @()
+$coda = [Collections.Generic.Queue[object]]::new([object[]]$daFare)
+$inCorso = @()
+while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
+    while ($coda.Count -gt 0 -and $inCorso.Count -lt 4) {
+        $m = $coda.Dequeue()
+        $file = Join-Path $fbx "$($m.Nome).fbx"
+        Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+        $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$($m.Script)`" -- --esporta `"$fbx`""
+        $p = Start-Process -FilePath $blender -ArgumentList $argomenti -NoNewWindow -PassThru `
+            -RedirectStandardOutput (Join-Path $registri "$($m.Nome).log") -RedirectStandardError (Join-Path $registri "$($m.Nome).err")
+        $null = $p.Handle  # senza, in PowerShell 5.1 ExitCode resta vuoto
+        $inCorso += [pscustomobject]@{ Modello = $m; Processo = $p; File = $file }
+    }
+    Start-Sleep -Milliseconds 200
+    $finiti = @($inCorso | Where-Object { $_.Processo.HasExited })
+    foreach ($f in $finiti) {
+        $f.Processo.WaitForExit()
+        if ($f.Processo.ExitCode -eq 0 -and (Test-Path -LiteralPath $f.File)) {
+            $esportati += [pscustomobject]@{ nome = $f.Modello.Nome; area = $f.Modello.Area; fbx = ($f.File -replace '\\', '/') }
+        } else {
+            $errori += "$($f.Modello.Nome): Blender è uscito con codice $($f.Processo.ExitCode) (registro in $(Join-Path $registri "$($f.Modello.Nome).err"))"
+        }
+    }
+    # Via solo quelli appena contati: uno che finisce adesso si conta al giro dopo, non si perde.
+    $inCorso = @($inCorso | Where-Object { $finiti -notcontains $_ })
+}
+if ($esportati.Count + $errori.Count -ne @($daFare).Count) {
+    Write-Output "modelli: ERRORE, ho perso il conto dei modelli esportati ($($esportati.Count) + $($errori.Count) su $(@($daFare).Count))"
+    exit 1
+}
+
+# 2. L'editor importa tutti gli FBX in un giro solo: aprirlo costa più di importare.
+$importati = @()
+if ($esportati.Count -gt 0) {
+    $lista = Join-Path $cartella 'lista.json'
+    $esito = Join-Path $cartella 'esito.json'
+    [IO.File]::WriteAllText($lista, (ConvertTo-Json @($esportati) -Depth 3), [Text.UTF8Encoding]::new($false))
+    Remove-Item $esito -ErrorAction SilentlyContinue
+    $log = Join-Path $Logs 'modelli.log'
+    $script = (Join-Path $PSScriptRoot 'modelli.py') -replace '\\', '/'
+    $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script --lista $($lista -replace '\\', '/') " +
+            "--esito $($esito -replace '\\', '/') --esci`" `"-abslog=$log`" -unattended -nullrhi -nosplash -nosound -NoP4"
+    $codice = Invoke-VoxComando $riga (Join-Path $Logs 'modelli-console.log')
+    $risultati = if (Test-Path $esito) { @(Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json) } else { @() }
+    foreach ($e in $esportati) {
+        $r = $risultati | Where-Object { $_.nome -eq $e.nome } | Select-Object -First 1
+        if ($r -and $r.ok) {
+            $importati += $r
+            $impronte[$e.nome] = ($modelli | Where-Object { $_.Nome -eq $e.nome }).Impronta
+        } elseif ($r) {
+            $errori += "$($e.nome): $($r.errore)"
+        } else {
+            $errori += "$($e.nome): l'editor non l'ha importato (codice $codice, registro in $log)"
+        }
+    }
+    $ordinate = [ordered]@{}
+    $impronte.Keys | Sort-Object | ForEach-Object { $ordinate[$_] = $impronte[$_] }
+    [IO.File]::WriteAllText($fileImpronte, (ConvertTo-Json $ordinate), [Text.UTF8Encoding]::new($false))
+}
+
+$secondi = [int]((Get-Date) - $inizio).TotalSeconds
+$personaggi = @($importati | Where-Object { $_.nome -like 'SK_*' }).Count
+$conti = "$($importati.Count) rifatti ($($importati.Count - $personaggi) oggetti, $personaggi personaggi)"
+if ($errori.Count -gt 0) {
+    Write-Output "modelli: ERRORE, $conti, $($errori.Count) non riusciti in $secondi s: $($errori -join '; ')"
+    exit 1
+}
+Write-Output "modelli: OK, $conti in $secondi s"
+exit 0

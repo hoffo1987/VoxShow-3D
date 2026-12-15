@@ -1,16 +1,20 @@
-﻿# Compila VoxShow e dice in una riga se è andata bene. Poi rigenera la mappa grezza se la pianta è più nuova.
+﻿# Compila VoxShow e dice in una riga se è andata bene. Poi rifà i modelli di Astra cambiati (Tools\modelli.ps1) e la
+# mappa grezza, se la pianta o i modelli della porta sono più nuovi.
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File Tools\build.ps1            l'editor (serve per giocare dall'editor e per i test)
 #   powershell -ExecutionPolicy Bypass -File Tools\build.ps1 -Gioco     anche il gioco da solo (target Game)
 #   ... -Configurazione DebugGame                                       un'altra configurazione (di base Development)
 #   ... -AzioniParallele 2                                              meno compilazioni insieme (di base le sceglie UBT)
+#   ... -SenzaMappa                                                     senza rifare la mappa (i modelli sì, se cambiati)
+#   ... -SenzaModelli                                                   senza guardare i modelli (Tools\modelli.ps1)
 # Registro completo in Saved\Logs\build.log. Codice di uscita 0 se è andata bene.
 
 param(
     [switch]$Gioco,
     [string]$Configurazione = 'Development',
     [int]$AzioniParallele = 0,
-    [switch]$SenzaMappa
+    [switch]$SenzaMappa,
+    [switch]$SenzaModelli
 )
 
 . "$PSScriptRoot\comune.ps1"
@@ -46,10 +50,21 @@ foreach ($t in $target) {
 $secondi = [int]((Get-Date) - $inizio).TotalSeconds
 $riga = "build: OK, $($righe -join ' e ') $Configurazione in $secondi s"
 
-# La mappa grezza si rifà se manca o se la pianta o lo script sono più nuovi.
+# I modelli di Astra si rifanno se è cambiato qualcosa da cui dipendono (Tools\modelli.ps1); senza Blender si va
+# avanti con le porte provvisorie.
+if (-not $SenzaModelli) {
+    $esitoModelli = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'modelli.ps1') -SeServe
+    $esitoModelli = @($esitoModelli)[-1]
+    if ($LASTEXITCODE -ne 0) { Write-Output "$riga; $esitoModelli"; exit 1 }
+    if ($esitoModelli -notmatch 'niente da rifare') { $riga += '; ' + ($esitoModelli -replace '^modelli: OK, ', 'modelli ') }
+}
+
+# La mappa grezza si rifà se manca o se la pianta, lo script o i modelli che mette (anta e telaio) sono più nuovi.
 if (-not $SenzaMappa) {
     $mappa = Join-Path $Progetto 'Content\VoxShow\Mappa\L_Casa.umap'
-    $fonti = @((Join-Path $Progetto 'Data\pianta.json'), (Join-Path $PSScriptRoot 'genera_mappa.py'))
+    $fonti = @((Join-Path $Progetto 'Data\pianta.json'), (Join-Path $PSScriptRoot 'genera_mappa.py')) +
+        @('SM_Porta', 'SM_Telaio' | ForEach-Object { Join-Path $Progetto "Content\VoxShow\Modelli\Stanze\$_.uasset" } |
+            Where-Object { Test-Path $_ })
     $vecchia = -not (Test-Path $mappa)
     if (-not $vecchia) {
         $quando = (Get-Item $mappa).LastWriteTime

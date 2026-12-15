@@ -4,9 +4,9 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 
 | Compito | Di | Stato |
 |---|---|---|
-| 001 Progetto UE5 e repository | Claude | consegnato: ramo `claude/001-progetto-ue5`, da rivedere |
-| 002 Steam in sviluppo e lobby su invito | Claude | consegnato: ramo `claude/002-steam-lobby` (dopo il 003), da rivedere; provato con un amico su due PC |
-| 003 Build e test automatici sul PC | Claude, utente | consegnato: ramo `claude/003-build-test` (dopo il 001), da rivedere |
+| 001 Progetto UE5 e repository | Claude | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#1](https://github.com/hoffo1987/VoxShow-3D/pull/1)) |
+| 002 Steam in sviluppo e lobby su invito | Claude | chiuso: provato con un amico su due PC, in `main` dal 15 dicembre ([#6](https://github.com/hoffo1987/VoxShow-3D/pull/6)) |
+| 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
 | 004 Prototipo della voce spaziale | Claude | da fare |
 | 005 Direzione artistica e token dell'interfaccia | Astra | da fare |
 | 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |

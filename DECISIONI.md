@@ -17,7 +17,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 8 | Visitatori mandati via con una botola o un ventilatore gigante; si sceglie al collaudo. | da confermare |
 | 9 | ON AIR: chi doppia non sente i visitatori; loro sentono lui e vedono la clip ritardata quanto la voce. | da confermare |
 | 10 | Nelle stanze, i poster dei film doppiati davvero. | da confermare |
-| 11 | Steam Audio per la voce: HRTF, occlusione, porte, riverbero. Le regole delle porte stanno sopra la fisica. | da confermare |
+| 11 | Steam Audio per la voce: HRTF, occlusione, porte, riverbero. Le regole delle porte stanno sopra la fisica. | da confermare; la 22 propone Resonance Audio per adesso |
 | 12 | Personaggi, oggetti e animazioni da asset pronti; concept con Nano Banana 3. | da confermare; la 21 la cambia per personaggi e oggetti |
 | 13 | Interfacce costruite dal codice, con l'aspetto in un file di token. | da confermare |
 | 14 | ffmpeg (build LGPL) installato con il gioco, per convertire i video dei pack. | da confermare |
@@ -33,6 +33,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 |---|---|---|---|
 | 20 | Unreal MCP per guardare, provare e lanciare gli script dentro l'editor; quello che deve restare si scrive in script e dati di testo (vedi sotto). | Claude, compito 001 | da confermare |
 | 21 | Astra lavora sul PC dell'utente, come Claude, e fa i modelli in Blender guardandoli con Blender MCP: stanze e oggetti subito, i personaggi dopo una prova. Le animazioni restano pronte (vedi sotto). | utente e Claude | da confermare |
+| 22 | La voce con Resonance Audio, che c'è nel motore, al posto di Steam Audio; si riparla di Steam Audio 4.8.1 dopo la prima serata (vedi sotto). | Claude, compito 004 | da confermare |
 
 ### 20. Come usare Unreal MCP
 
@@ -97,3 +98,25 @@ La 12 diceva «asset pronti» perché nel gruppo nessuno fa modelli 3D; adesso l
 6. **I concept.** Le tavole di Nano Banana 3 del compito 005 sono il riferimento. Per modellare servono anche:
    - il personaggio di fronte, di lato e di dietro, a braccia aperte;
    - gli oggetti principali uno per uno, su sfondo neutro.
+
+### 22. Resonance Audio per la voce, per adesso
+
+**Perché.** Lo «Steam Audio» che c'è in UE 5.9 è un plugin vuoto, segnato come deprecato: non fa niente. Quello vero
+è il plugin di Valve, Steam Audio 4.8.1, da scaricare da GitHub (circa 228 MB) e da aggiungere al progetto. Resonance
+Audio invece c'è già nel motore e fa le due cose che servono alla prima serata:
+- la voce in binaurale (HRTF): in cuffia si capisce da dove viene;
+- il riverbero della stanza in cui si è, scelto per luogo.
+
+Le porte non dipendono dalla fisica: le decide `FVoxAcoustics`, come diceva già la 11 («le regole delle porte stanno
+sopra la fisica»). Il compito 004 lo ha provato: `Tools/voce.ps1` 6 su 6, `Tools/rete.ps1` 18 su 18.
+
+**Cosa manca rispetto a Steam Audio.** Riflessioni e occlusione calcolate sulla geometria vera: la voce che gira
+intorno a un mobile o rimbalza sulle pareti di quella stanza precisa. Resonance usa una scatola per stanza.
+
+**La proposta.**
+1. Per M1 si resta con Resonance.
+2. Dopo la prima serata, se la voce non convince, si prova Steam Audio 4.8.1. Va scaricato solo con il sì
+   dell'utente. Cambiano soltanto le impostazioni dei plugin e la riga del riverbero per stanza: le regole di chi
+   sente chi restano.
+3. Il VOIP del motore arriva al massimo a 24 kHz: basta per parlarsi. La take del doppiaggio va a 48 kHz per un'altra
+   strada (compito 010).

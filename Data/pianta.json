@@ -7,16 +7,25 @@
     "side: left (y negativa) e right (y positiva) guardando verso la stanza del proiettore; start e end sono le due testate.",
     "at: per left e right è la x del centro dell'apertura; per start e end è la y (0 = in mezzo).",
     "door: una porta con anta e targhetta; opening: un passaggio aperto, senza anta.",
-    "Per ora il generatore costruisce solo il corridoio con le sue aperture: le stanze dietro arrivano dopo."
+    "Dietro ogni apertura c'è la sua stanza: larga width (lungo il muro del corridoio, centrata su at) e profonda depth.",
+    "Le misure delle stanze vengono da kinds, per tipo; una stanza può avere le sue (room_width, depth).",
+    "reverb: il riverbero del luogo, per la voce e i suoni (compito 004)."
   ],
   "wall": { "thickness": 20, "height": 320 },
   "door": { "width": 110, "height": 220 },
   "corridor": {
     "id": "corridoio",
     "name": "Corridoio",
+    "reverb": "corridoio",
     "length": 4800,
     "width": 360,
     "light": { "spacing": 600, "intensity": 1200, "radius": 700, "color": [255, 205, 160] }
+  },
+  "kinds": {
+    "dubbing": { "room_width": 880, "depth": 600, "reverb": "studio", "light": 700 },
+    "foyer": { "room_width": 880, "depth": 700, "reverb": "foyer", "light": 1400 },
+    "lounge": { "room_width": 1000, "depth": 900, "reverb": "ristoro", "light": 1600 },
+    "projector": { "room_width": 700, "depth": 600, "reverb": "proiettore", "light": 700 }
   },
   "rooms": [
     { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "side": "left", "at": 600, "entrance": "door" },

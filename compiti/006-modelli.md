@@ -1,7 +1,7 @@
 # 006 Modelli: stanze, oggetti, personaggi
 
 Di: Astra · Stato: in corso · Tappa: M0–M1
-Brief: «Personaggi», «Rischi» punto 4; decisione 21 (da confermare)
+Brief: «Personaggi», «Rischi» punto 4, decisione 21 confermata il 15 dicembre 2026
 
 ## Cosa
 Astra fa i modelli della casa in Blender, guardandoli con Blender MCP, a partire dalle tavole del compito 005.
@@ -17,6 +17,16 @@ Primo giro, per la prima serata (M1):
   bocca che si apre. È la prova che decide se i personaggi li fa Astra (decisione 21, punto 2).
 
 Le animazioni (Game Animation Sample di Epic, Mixamo) e quello che non conviene modellare si scelgono pronti.
+
+### Dal primo giro di concept del 005
+
+Seguire le [indicazioni di direzione artistica](https://github.com/hoffo1987/VoxShow-3D/blob/14f9b1b56d32ddb41e534bddff81833da108760e/docs/arte/direzione.md).
+Le immagini sono riferimenti flessibili. Il personaggio della prima tavola rimane esplorativo.
+
+- Dare ai pannelli acustici uno slot separato dal legno e dalle cornici per poter provare tinte diverse.
+- Per la luce soffusa prevedere diffusori schermati con colore e intensità dei LED regolabili indipendentemente
+  dal materiale delle pareti. Mantenere separati il rosso ON AIR e la luce calda del leggio.
+- Il braccio del microfono deve lasciare libero l'intero schermo dalla posizione di registrazione.
 
 ## Criteri (verificabili)
 - [ ] Ogni modello del primo giro ha il suo script in `Modelli/Stanze/` o `Modelli/Personaggi/`. Lanciato con Blender
@@ -48,7 +58,7 @@ Le animazioni (Game Animation Sample di Epic, Mixamo) e quello che non conviene 
 
 ### Prima prova per il 007
 
-Ramo `astra/006-modelli`, dalla proposta 21. Per il primo test basta `SM_Porta`. Il telaio ha un suo script
+Ramo `astra/006-modelli`, dalla decisione 21. Per il primo test basta `SM_Porta`. Il telaio ha un suo script
 per restare fermo quando ruota l'anta. Entrambi leggono [la pianta](../Data/pianta.json) tramite
 [`Modelli/comune.py`](../Modelli/comune.py). Se cambia uno di questi due file vanno rigenerati entrambi gli FBX.
 
@@ -82,5 +92,5 @@ vertici, facce e indici degli slot. Fronte −Y, Z in alto, 100 cm per unità. C
 aperture con anta della pianta e il movimento a passi di 1° da chiusa ad aperta, senza contatti con il telaio.
 
 **Nel 007** restano da verificare scala, cardine, collisioni e materiali in Unreal e da scattare le foto nella casa.
-La forma e le finiture sono provvisorie in attesa delle tavole del 005. Restano aperti gli altri modelli,
+La forma e le finiture sono provvisorie in attesa della vista 10 della porta. Restano aperti gli altri modelli,
 il personaggio di prova e la tabella degli asset pronti.

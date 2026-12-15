@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "colors": {
+    "background": "#101C20",
+    "surface": "#192C30",
+    "raised": "#213A3C",
+    "outline": "#7D999A",
+    "text": "#FBF5E8",
+    "textSecondary": "#B9CCCA",
+    "action": "#F0A43A",
+    "onAction": "#1E1206",
+    "focus": "#FFD287",
+    "recording": "#FF8A7D",
+    "ready": "#57D38C",
+    "paper": "#ECE4D3",
+    "ink": "#1C1915"
+  },
+  "fonts": {
+    "script": "Courier Prime"
+  },
+  "textSizes": {
+    "label": 14,
+    "caption": 16,
+    "body": 18,
+    "dialogue": 22,
+    "title": 28,
+    "display": 40
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "xxl": 32,
+    "section": 48,
+    "page": 64
+  },
+  "radii": {
+    "tag": 2,
+    "control": 6,
+    "panel": 12
+  },
+  "durationsMs": {
+    "press": 90,
+    "transition": 180,
+    "pageTurn": 420
+  }
+}

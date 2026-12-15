@@ -104,4 +104,11 @@ Corretti tutti e due i punti, il 15 dicembre 2026.
   - Nell'editor anche la pianta sbagliata finisce nel registro, e con `--esci` l'editor si chiude lo stesso.
   - `Tools/prova_pianta.py` controlla 0, −1, NaN, infinito, testo, booleano e nullo: con `--conti`, 0 e −1 danno
     l'errore della pianta. 15 prove su 15.
+- **Provato sul PC** (dal ramo del 002, che contiene questo): con l'editor MCP aperto, `editor_mcp.ps1` di nuovo dice
+  «già aperto»; `test.ps1` (con e senza `-SenzaBuild`), `build.ps1`, `genera_mappa.ps1`, `rete.ps1` e `pacchetto.ps1`
+  escono con 2 senza aprire un secondo editor, e il rapporto dei test resta quello di prima. Senza il file d'identità
+  (come un editor aperto a mano) `editor_mcp.ps1` esce con 2 e `-Ferma` non chiude niente. Con il numero di un altro
+  programma `-Ferma` si ferma con 1 e quel programma resta aperto. Con l'ora di avvio sbagliata dice che l'editor non
+  c'era più e non lo chiude. Con il file giusto lo chiude. Un secondo lancio mentre il primo carica aspetta lo stesso
+  editor.
 

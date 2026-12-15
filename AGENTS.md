@@ -8,6 +8,9 @@ Questo repository è VoxShow 3D. Prima di fare qualsiasi cosa leggi, in quest'or
 4. `STATO.md` e `DECISIONI.md`: a che punto siamo.
 5. I tuoi compiti aperti in `compiti/`, a partire dalle domande rivolte a te.
 
+Si lavora sul PC Windows dell'utente, ognuno nella sua copia del repository (Astra in `VoxShow-3D-astra`). Come
+dividere il PC con Claude (Unreal, Blender, RAM) è scritto in `COLLABORAZIONE.md`, alla voce «Il PC in due».
+
 Le regole che non si saltano mai (tutte le altre in `COLLABORAZIONE.md`):
 
 - Con l'altro agente comunichi solo attraverso i file del repository.

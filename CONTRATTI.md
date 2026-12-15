@@ -23,12 +23,13 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `Content/VoxShow/{Mappa,Stanze,Personaggi,Interfaccia,Audio,Materiali}`: gli asset;
   - `Config/`: le impostazioni del progetto (`Default*.ini`);
   - `Data/`: JSON e CSV;
+  - `Modelli/`: gli script di Blender che costruiscono i modelli (voce «Modelli»);
   - `Tools/`: script Python dell'editor e script di build (PowerShell, e Node per quello che legge VoxShow 2D);
   - `docs/arte/`: concept e tavole di Astra;
   - `compiti/`: un file per compito (modello in `COLLABORAZIONE.md`).
   - Mai nel repository: `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `Content/Developers/`, la mappa
-    generata. I dati veri presi dal PC dell'utente per i test (per esempio i pack installati) stanno in
-    `Saved/TestData/`.
+    generata, i modelli generati (`Content/VoxShow/Modelli/`). I dati veri presi dal PC dell'utente per i test (per
+    esempio i pack installati) stanno in `Saved/TestData/`.
 - **Token dell'interfaccia.** In `Data/ui-token.json`: colori per ruolo, sei misure di testo, spazi, raggi, durate.
   Astra li propone, il codice li legge, nessun valore scritto a mano nei widget (la regola dei token di VoxShow).
 - **La pianta.** `Data/pianta.json` descrive la casa, in centimetri:
@@ -40,5 +41,32 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   `Tools/genera_mappa.py` costruisce da lì la mappa grezza `/Game/VoxShow/Mappa/L_Casa`, che è anche la mappa di
   partenza di editor e gioco. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
   nel repository e non si tocca a mano: si cambia la pianta (o lo script) e si rigenera.
+- **Modelli** (decisione 21, da confermare). Li fa Astra in Blender; nel repository vanno gli script, non i modelli.
+  - **Lo script.** Ogni modello ha uno script Python di Blender in `Modelli/<Area>/<Nome>.py` (aree: `Stanze`,
+    `Personaggi`); i pezzi in comune stanno in `Modelli/comune.py`.
+    - Parte da una scena vuota e costruisce solo il suo modello.
+    - Lanciato con `blender -b --python <script> -- --esporta <cartella>`, scrive `<cartella>/<Nome>.fbx`.
+    - Rilanciato, dà lo stesso modello: niente caso senza un seme fisso.
+  - **Nomi.** Il nome dello script è il nome dell'asset in Unreal: `SM_` per gli oggetti, `SK_` per i personaggi
+    (`SM_Porta`, `SK_Persona`).
+  - **Misure.** In Blender si lavora in metri, le unità di base: 1 m in Blender diventa 100 cm in Unreal. Le misure
+    vengono da `Data/pianta.json`: per esempio la porta è 110 × 220 cm, cioè 1,10 × 2,20 m.
+  - **Orientamento e origine.**
+    - Z verso l'alto; il davanti guarda verso −Y, cioè si vede nella vista «Front» di Blender.
+    - L'origine sta a terra, al centro; per le ante delle porte sta sul cardine.
+  - **Materiali.**
+    - Al primo giro niente texture.
+    - Ogni slot di materiale si chiama come il materiale di Unreal che lo veste (`MI_Legno`, `MI_Metallo`), in
+      `Content/VoxShow/Materiali/`.
+    - Le collisioni, se la scatola automatica non basta, sono mesh `UCX_<Nome>` nello stesso modello.
+  - **Triangoli**, per il PC di riferimento: un oggetto piccolo fino a 1.000, uno grande fino a 5.000, un
+    personaggio fino a 20.000. Si rivedono con le misure.
+  - **Personaggi.**
+    - Lo scheletro è quello del manichino di UE5: stessi nomi delle ossa, stessa gerarchia, stessa posa di riposo.
+    - Sulla testa c'è una forma `BoccaAperta`, che il codice muove con la voce.
+    - Questa regola si conferma o si cambia con la prova del compito 006.
+  - **In Unreal.** `Tools/modelli.ps1` (compito 007) lancia gli script senza finestra e importa i modelli in
+    `Content/VoxShow/Modelli/`. Quella cartella si genera, come la mappa, e non va nel repository. Un `.blend` fatto a
+    mano va nel repository solo se non c'è altro modo, in LFS e bloccato.
 - **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
   Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.

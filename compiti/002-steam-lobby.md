@@ -1,6 +1,6 @@
 # 002 Steam in sviluppo e lobby su invito
 
-Di: Claude · Stato: consegnato · Tappa: M0
+Di: Claude · Stato: chiuso · Tappa: M0
 Brief: «Decisioni di fondo», riga Online
 
 ## Cosa

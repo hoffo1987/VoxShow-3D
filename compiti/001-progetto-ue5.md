@@ -1,6 +1,6 @@
 # 001 Progetto UE5 e repository
 
-Di: Claude · Stato: consegnato · Tappa: M0
+Di: Claude · Stato: chiuso · Tappa: M0
 Brief: «Decisioni di fondo», «Rischi» punto 6
 
 ## Cosa

@@ -1,6 +1,6 @@
 # 003 Build e test automatici sul PC
 
-Di: Claude, con l'utente · Stato: consegnato · Tappa: M0
+Di: Claude, con l'utente · Stato: chiuso · Tappa: M0
 Brief: «Rischi» punto 3
 
 ## Cosa

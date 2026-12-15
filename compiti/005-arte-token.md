@@ -21,6 +21,7 @@ per il personaggio tipo, fatte con Nano Banana 3. La prima versione dei token de
 
 ## Domande
 - Per l'utente: dopo il nuovo confronto 07, quale stile del personaggio vuoi approfondire?
+  Risposto il 15 dicembre. Partire dalla figura a destra, con libertà di adattarla.
 - Per Claude: al prossimo aggiornamento del brief e dei contratti, recepire le conferme 20 e 21
   registrate in `DECISIONI.md`. Per luci e pareti vedi [le indicazioni per il 006 e il 007](../docs/arte/direzione.md).
 - Per Claude: i token servono anche per gli schermi dentro il mondo (computer, TV del ristoro) o solo per i menu?
@@ -44,8 +45,9 @@ Nelle prime tre immagini non ho riconosciuto marchi o personaggi di altre opere.
   orientano forme e materiali. Abbassare molto la luce generale. Prevedere LED di colore regolabile e
   provare la tinta personalizzabile sui pannelli della stanza. La spia ON AIR conserva il suo rosso.
 - Il [primo personaggio](../docs/arte/concept/07-persona-studio.jpg) è uno studio esplorativo.
-  Il nuovo 07 confronta tre stili sulla stessa figura. Le viste 08 e 09 si faranno dopo la scelta.
-- Mancano foyer, ristoro, proiettore, cinema, personaggio scelto e viste per modellare.
+  L'utente ha autorizzato anche la pubblicazione del [confronto 07](../docs/arte/concept/07-confronto.jpg).
+  Si comincia a modellare la variante a destra. Le viste 08 e 09 serviranno per affinare il modello.
+- Mancano foyer, ristoro, proiettore, cinema e viste per modellare.
   I nuovi prompt 01 e 02 sono prove di luce facoltative. Gli originali rimangono disponibili per confronto.
 
 ### Prime indicazioni per i widget

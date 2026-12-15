@@ -3,10 +3,10 @@
 Genera **una sola immagine per blocco**. Salvala in [concept/](concept/) con il nome indicato sopra il blocco.
 Va bene anche il formato JPG con lo stesso nome. [I primi riferimenti e la direzione aggiornata](direzione.md) sono già disponibili.
 
-1. **Prossima prova consigliata — 07.** Genera un solo confronto fra tre stili senza allegare il primo personaggio.
+1. Il [confronto 07](concept/07-confronto.jpg) è pronto. Per la prima prova in Blender si parte dalla figura a destra.
 2. I blocchi 01 e 02 permettono di provare la nuova illuminazione, se vuoi. Allega la rispettiva immagine originale.
    Per 03–06 usa il corridoio come riferimento per le forme. Per il cinema aggiungi anche la cabina del proiettore.
-3. Per 08 e 09 aspetta di avere scelto un personaggio e allega solo la variante scelta. Per gli oggetti usa la scena indicata.
+3. Per 08 e 09 allega il confronto 07. Per gli oggetti usa la scena indicata.
    Tieni le immagini prive di firme, filigrane, marchi e personaggi riconoscibili di opere esistenti.
 
 **Della «Sala buia»** restano la luce ambrata sul foglio e il copione in Courier Prime. Il resto appartiene a uno studio
@@ -93,7 +93,7 @@ Una sola tavola orizzontale 16:9 per VoxShow, party game 3D originale sul doppia
 ### 08 · Viste per il corpo · `08-persona-viste.png`
 
 ```text
-Usa solo la figura scelta dal confronto 07, allegata da sola. Su una sola tavola larga 3:1 disponi tre viste ortografiche della stessa persona adulta, da sinistra a destra fronte, profilo sinistro esatto e schiena. Posa a T identica, braccia dritte aperte orizzontali all'altezza delle spalle, palmi verso il basso, dita rilassate separate, gambe dritte, piedi paralleli leggermente divaricati. Nel profilo le braccia si sovrappongono per proiezione. Mantieni altezza, fisionomia, capelli, vestiti, asimmetrie e colori. Allinea sommità della testa e suole nelle tre viste. Lascia margine tra le dita delle figure vicine. Sfondo grigio chiaro uniforme, luce diffusa neutra, nessuna prospettiva, ombra portata, posa espressiva, scritta o quota. Mostra tutto il corpo senza tagli.
+Usa solo la figura slanciata all'estrema destra del confronto 07 allegato, con la felpa ocra e il viso lungo. Su una sola tavola larga 3:1 disponi tre viste ortografiche della stessa persona adulta, da sinistra a destra fronte, profilo sinistro esatto e schiena. Posa a T identica, braccia dritte aperte orizzontali all'altezza delle spalle, palmi verso il basso, dita rilassate separate, gambe dritte, piedi paralleli leggermente divaricati. Nel profilo le braccia si sovrappongono per proiezione. Mantieni altezza, fisionomia, capelli, vestiti, asimmetrie e colori. Allinea sommità della testa e suole nelle tre viste. Lascia margine tra le dita delle figure vicine. Sfondo grigio chiaro uniforme, luce diffusa neutra, nessuna prospettiva, ombra portata, posa espressiva, scritta o quota. Mostra tutto il corpo senza tagli.
 ```
 
 La posa a T aiuta a leggere le forme. Per lo scheletro in Blender vale la posa di riposo del manichino UE5.
@@ -101,7 +101,7 @@ La posa a T aiuta a leggere le forme. Per lo scheletro in Blender vale la posa d
 ### 09 · Viste per la bocca · `09-bocca.png`
 
 ```text
-Prendi il viso della sola variante scelta nel confronto 07 e riempi una tavola 2:1 con due primi piani frontali ortografici affiancati, ritagliati dalle spalle in su. Stessa testa, stessi occhi aperti, sopracciglia rilassate, stessa inclinazione e stessa luce neutra su fondo grigio. A sinistra labbra a riposo chiuse. A destra cambia soltanto la parte inferiore del volto per una «a» parlata, con mandibola abbassata, labbra separate e interno della bocca scuro ben leggibile. Allinea occhi e naso. Conserva lo stile 3D semplificato, niente scritte, microfono o accessori.
+Prendi il viso della sola figura a destra nel confronto 07, con palpebre pesanti e sopracciglia asimmetriche, e riempi una tavola 2:1 con due primi piani frontali ortografici affiancati, ritagliati dalle spalle in su. Stessa testa, stessi occhi aperti, sopracciglia rilassate, stessa inclinazione e stessa luce neutra su fondo grigio. A sinistra labbra a riposo chiuse. A destra cambia soltanto la parte inferiore del volto per una «a» parlata, con mandibola abbassata, labbra separate e interno della bocca scuro ben leggibile. Allinea occhi e naso. Conserva lo stile 3D semplificato, niente scritte, microfono o accessori.
 ```
 
 ## Oggetti per Blender

@@ -54,7 +54,20 @@ campioni per la prova visiva. Andranno verificati in Unreal con l'esposizione de
 - Controllare da entrambi i lati del vetro una clip chiara e una scura. Con una tinta rossa sulle pareti
   si deve ancora capire dalla scritta ON AIR se qualcuno registra.
 
-## Personaggio · Studio aperto
+## Personaggio · La figura a destra
+
+![Tre prove dello stesso adulto con felpa ocra. A destra la figura scelta per iniziare](concept/07-confronto.jpg)
+
+L'utente ha indicato la terza figura come base per il 006. Conservare il profilo lungo, le ciocche
+spazzolate di lato e il sopracciglio più alto. Le palpebre pesanti lasciano visibile la direzione dello
+sguardo. Un angolo della bocca sale prima dell'altro, come se il doppiatore trattenesse una risata.
+Provare la bocca chiusa, a metà e aperta senza perdere quel gesto.
+
+La felpa ocra stacca sia dal petrolio sia dall'ardesia. Tenere le maniche raccolte, le mani libere,
+i pantaloni scuri e la suola a contrasto. Guardare la figura anche dal corridoio e verificare in gioco
+la camminata e la corsa prima di estendere lo stile al resto del gruppo.
+
+### Prima prova, per confronto
 
 ![Prima proposta di figura intera, conservata per confronto](concept/07-persona-studio.jpg)
 
@@ -65,7 +78,5 @@ si perde alla distanza di una porta. Anche il tono della giacca si confonde con 
 bocca che cambi sagoma visibilmente sulle vocali. Valutare la figura anche piccola, come la vedrebbe
 un amico dal corridoio.
 
-L'utente non ha scelto questo design. Nel [prompt 07](prompt-concept.md#personaggio) si confrontano tre
-modi di semplificare lo stesso adulto. A parità di abito, gesto e posa si può giudicare la forma del volto
-senza scegliere in base ai colori. Le viste 08 e 09 e la modellazione del personaggio definitivo aspettano
-la scelta. La prova tecnica sul manichino UE5 resta possibile con un modello provvisorio.
+Le [viste 08 e 09](prompt-concept.md#personaggio) aiutano a controllare profilo, schiena e apertura
+della bocca. Si può già modellare dalla terza figura della tavola 07.

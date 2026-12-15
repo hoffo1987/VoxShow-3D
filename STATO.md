@@ -6,7 +6,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 |---|---|---|
 | 001 Progetto UE5 e repository | Claude | consegnato: ramo `claude/001-progetto-ue5`, da rivedere |
 | 002 Steam in sviluppo e lobby su invito | Claude | da fare |
-| 003 Build e test automatici sul PC | Claude, utente | da fare |
+| 003 Build e test automatici sul PC | Claude, utente | consegnato: ramo `claude/003-build-test` (dopo il 001), da rivedere |
 | 004 Prototipo della voce spaziale | Claude | da fare |
 | 005 Direzione artistica e token dell'interfaccia | Astra | da fare |
 | 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |

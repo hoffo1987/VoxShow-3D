@@ -17,11 +17,27 @@ Servono Unreal Engine 5.9 e Visual Studio 2026 (o 2022 17.14) con gli strumenti 
 `Tools/` trovano l'engine da soli; se non ci riescono, la variabile `UE_ROOT` dice dov'è. Si lanciano dalla cartella
 del progetto, con PowerShell.
 
+- **Compilare**: `powershell -ExecutionPolicy Bypass -File Tools\build.ps1`. Dice in una riga se è andata bene;
+  se no, dà il primo errore con file e riga. Il registro completo è in `Saved\Logs\build.log`. Poi rigenera la
+  mappa grezza se manca o se la pianta è cambiata. Opzioni:
+  - `-Gioco`: compila anche il gioco da solo, non solo l'editor;
+  - `-Configurazione DebugGame`;
+  - `-AzioniParallele 2`: meno RAM usata; di base UnrealBuildTool chiede 1,5 GB liberi per ogni compilazione in
+    parallelo;
+  - `-SenzaMappa`.
+- **Provare**: `powershell -ExecutionPolicy Bypass -File Tools\test.ps1`. Compila se serve, lancia senza finestra i
+  test di `Source/VoxShowTests` e scrive il rapporto in `Saved\test-report.txt`. In una riga dice quanti test sono
+  passati, oppure il primo fallito e perché. Opzioni:
+  - `-Filtro VoxShow.Pack`: solo una parte dei test;
+  - `-SenzaBuild`: non compila prima.
+  Il codice di uscita è 0 se passano tutti.
 - La mappa grezza: `powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1` la rifà da `Data/pianta.json`
-  (serve il progetto compilato). Non è nel repository: la prima volta va generata. Con un editor aperto si ferma
-  (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza Unreal.
+  (serve il progetto compilato). Non è nel repository: la prima volta la genera `build.ps1`. Con un editor aperto si
+  ferma (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza
+  Unreal (la lancia anche `test.ps1`).
 - L'editor per gli agenti: `Tools\editor_mcp.ps1` apre l'editor senza finestra con Unreal MCP acceso,
   `node Tools\mcp_unreal.js python <script.py>` esegue uno script dentro l'editor, `Tools\editor_mcp.ps1 -Ferma` lo
   chiude. Non apre un secondo editor se ce n'è già uno (codice 2), e `-Ferma` chiude solo quello aperto da lui:
   lo riconosce da numero, ora di avvio e progetto, salvati in `Saved\editor-mcp.json`. Nel dubbio non chiude niente.
-- Con un editor di UE 5.9 aperto non si compila (Live Coding): prima si chiude.
+- Con un editor di UE 5.9 aperto `build.ps1`, `test.ps1` (anche con `-SenzaBuild`) e `genera_mappa.ps1` non partono:
+  dicono quale editor è aperto ed escono con codice 2. Un secondo editor darebbe un esito su moduli vecchi.

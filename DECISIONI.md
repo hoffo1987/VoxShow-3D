@@ -34,6 +34,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 20 | Unreal MCP per ispezionare, provare ed eseguire script nell'editor. Le modifiche permanenti restano riproducibili da testo. | Claude, compito 001 | confermata dall'utente il 15 dicembre 2026 |
 | 21 | Astra lavora sul PC dell'utente con Blender MCP. Modella stanze e oggetti da subito, i personaggi dopo una prova. Le animazioni restano pronte. | utente e Claude | confermata dall'utente il 15 dicembre 2026 |
 | 22 | La voce con Resonance Audio, che c'è nel motore, al posto di Steam Audio; si riparla di Steam Audio 4.8.1 dopo la prima serata (vedi sotto). | Claude, compito 004 | da confermare |
+| 23 | Ad Astra (GPT) tutti i compiti più complessi su modelli, animazioni, personaggi e grafica, anche dentro Unreal; Claude resta sul codice dei sistemi (vedi sotto). | utente | decisa dall'utente il 15 dicembre 2026 |
 
 ### 20. Come usare Unreal MCP
 
@@ -131,3 +132,26 @@ intorno a un mobile o rimbalza sulle pareti di quella stanza precisa. Resonance 
    sente chi restano.
 3. Il VOIP del motore arriva al massimo a 24 kHz: basta per parlarsi. La take del doppiaggio va a 48 kHz per un'altra
    strada (compito 010).
+
+### 23. Ad Astra i compiti più complessi su modelli, animazioni e grafica
+
+Decisa dall'utente il 15 dicembre 2026: «tutti i compiti molto più complicati come creazione di modelli, animazioni
+ecc. o robe più avanzate» passano a GPT-6.3 Astra. Viene meglio che il lavoro sui modelli resti in una mano sola, da
+Blender fino al gioco.
+
+**Ad Astra.**
+- I modelli, come prima, e adesso anche il loro arrivo in Unreal: il compito 007, ripreso dal ramo di Claude (in
+  `main` con la PR #11), e quelli che verranno.
+- I materiali veri di `Content/VoxShow/Materiali/`, le texture e le mappe di normali, le luci e l'aspetto della casa.
+- Le animazioni: retarget dal manichino o da animazioni pronte, Animation Blueprint, locomozione, bocca ed emote.
+- Il personaggio dei giocatori in gioco (compito 011), al posto del cilindro provvisorio di `AVoxCharacter`.
+- Effetti, post-processo e le altre parti avanzate della grafica.
+
+Per questi compiti Astra scrive anche il C++ e gli script dell'editor che servono. Compila e prova come Claude
+(`Tools/build.ps1`, `Tools/test.ps1`, `Tools/modelli.ps1`, `Tools/foto.ps1`). Claude rivede una volta le consegne
+che toccano il codice.
+
+**A Claude.** Il codice dei sistemi: rete, voce, audio, pack e video, le regole della serata (computer dell'host,
+stanza, take, rullo, proiettore, cinema, visite), le interfacce costruite dal codice, i test e gli script di build.
+Quando ad Astra serve un pezzo di questi sistemi (un evento, un dato, una classe), lo chiede nelle «Domande» del suo
+compito con «Per Claude:».

@@ -8,11 +8,15 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 002 Steam in sviluppo e lobby su invito | Claude | chiuso: provato con un amico su due PC, in `main` dal 15 dicembre ([#6](https://github.com/hoffo1987/VoxShow-3D/pull/6)) |
 | 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
 | 004 Prototipo della voce spaziale | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
-| 005 Direzione artistica e token dell'interfaccia | Astra | in corso su `astra/005-arte-token` ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)), ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006 |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso su `astra/006-modelli` ([#5](https://github.com/hoffo1987/VoxShow-3D/pull/5)), 17 statici rifiniti e doppiatore 03 con dita articolate, mimica, simulazione e collisioni del cardigan in Blender, da provare in Unreal con il 007 |
-| 007 Modelli da Blender a Unreal | Claude | in corso su `claude/007-modelli`, con i modelli del 006 |
+| 005 Direzione artistica e token dell'interfaccia | Astra | in corso; il ramo `astra/005-arte-token` è in `main` dal 15 dicembre ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)). Ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006 |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso; il ramo `astra/006-modelli` è in `main` dal 15 dicembre, con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). 17 statici rifiniti e il doppiatore 03, ora anche in Unreal |
+| 007 Modelli da Blender a Unreal | Astra (da Claude) | passato ad Astra il 15 dicembre (decisione 23); il lavoro di Claude è in `main` ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)), cosa resta è nella «Consegna» del compito |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
+| 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
+
+Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
+grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
 ## Aspetta l'utente
 

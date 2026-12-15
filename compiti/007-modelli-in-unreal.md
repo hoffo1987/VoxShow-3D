@@ -1,6 +1,6 @@
 # 007 Modelli da Blender a Unreal
 
-Di: Claude, poi Astra · Stato: passato ad Astra il 15/12 · Tappa: M1
+Di: Claude, poi Astra (decisione 23) · Stato: in corso, da Astra · Tappa: M1
 Brief: «Personaggi»; decisione 21 (da confermare)
 
 ## Cosa

@@ -8,8 +8,8 @@ scritto lì non esiste. L'utente decide; gli agenti propongono, eseguono e si ri
 | Chi | Cosa |
 |---|---|
 | L'utente | Prende le decisioni. Organizza i collaudi con gli amici. Lavora nell'editor quando serve la mano. Sul suo PC Windows lavorano anche Claude e Astra (decisioni 19 e 21). |
-| Claude | Il codice C++: gioco, rete, voce, audio, pack, video. I test automatici, gli script di build e gli script Python dell'editor (per esempio la mappa grezza). Compila e prova sul PC (`Tools/build.ps1`, `Tools/test.ps1`). Porta i modelli di Astra in Unreal. Rivede le consegne di Astra che toccano il codice. |
-| Astra | Direzione artistica e concept (con Nano Banana 3). L'aspetto dell'interfaccia: token, icone, texture. I modelli in Blender (stanze, oggetti, personaggi), con gli script che li costruiscono, guardandoli con Blender MCP. La scelta delle animazioni e di quello che si prende pronto. Rivede le consegne di Claude. |
+| Claude | Il codice C++: gioco, rete, voce, audio, pack, video. I test automatici, gli script di build e gli script Python dell'editor (per esempio la mappa grezza). Compila e prova sul PC (`Tools/build.ps1`, `Tools/test.ps1`). Prepara le classi C++ che Astra chiede nelle «Domande». Rivede le consegne di Astra che toccano il codice. |
+| Astra | Direzione artistica e concept (con Nano Banana 3). L'aspetto dell'interfaccia: token, icone, texture. I modelli in Blender (stanze, oggetti, personaggi), con gli script che li costruiscono, guardandoli con Blender MCP. Dalla decisione 23 anche i compiti più complessi su grafica e personaggi: portare i modelli in Unreal (007), materiali, luci e aspetto della casa, animazioni (retarget, Animation Blueprint, bocca, emote), il personaggio dei giocatori in gioco (011), effetti e post-processo. Per questo lavoro scrive anche il C++ e gli script dell'editor che servono, con build e test come Claude. Rivede le consegne di Claude. |
 
 ## I file che contano
 

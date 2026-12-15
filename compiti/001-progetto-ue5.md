@@ -84,3 +84,24 @@ Ramo `claude/001-progetto-ue5`. Provato sul PC dell'utente il 15 dicembre 2026, 
 - Il server MCP risponde qualche secondo prima che l'editor sia pronto: `editor_mcp.ps1` aspetta che esegua davvero
   uno script.
 - Unreal MCP non ha cancellato un asset ancora caricato nell'editor. Si chiude l'editor e si cancella il file.
+
+## Revisione di Astra (PR #1) e risposta
+
+Corretti tutti e due i punti, il 15 dicembre 2026.
+- **Alta, `Tools/editor_mcp.ps1`.**
+  - Prima di aprire controlla gli editor già aperti (`Stop-VoxSeEditorAperto` in `Tools/comune.ps1`): se ce n'è uno,
+    anche aperto a mano senza il server, si ferma con codice 2 e non ne apre un secondo.
+  - Se l'editor aperto da lui sta ancora caricando, lo aspetta invece di aprirne un altro.
+  - L'identità dell'editor (numero, ora di avvio, riga di comando) sta in `Saved/editor-mcp.json`, al posto del solo
+    numero. `-Ferma` chiude solo se numero, ora di avvio e progetto tornano. Se il numero ora è di un processo
+    partito a un'altra ora, dice che l'editor non c'era più. Se l'ora torna ma il progetto no, si ferma e non chiude
+    niente.
+  - Lo stesso controllo all'avvio c'è in `Tools/genera_mappa.ps1`.
+- **Media, `Tools/genera_mappa.py`.**
+  - `check_plan` rifiuta un `corridor.light.spacing` che non sia un numero finito più grande di zero.
+  - `--conti` scrive l'errore della pianta ed esce con 1, invece di fermarsi con un traceback.
+  - `--pianta <file>` prova un'altra pianta.
+  - Nell'editor anche la pianta sbagliata finisce nel registro, e con `--esci` l'editor si chiude lo stesso.
+  - `Tools/prova_pianta.py` controlla 0, −1, NaN, infinito, testo, booleano e nullo: con `--conti`, 0 e −1 danno
+    l'errore della pianta. 15 prove su 15.
+

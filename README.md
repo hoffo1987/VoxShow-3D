@@ -18,8 +18,10 @@ Servono Unreal Engine 5.9 e Visual Studio 2026 (o 2022 17.14) con gli strumenti 
 del progetto, con PowerShell.
 
 - La mappa grezza: `powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1` la rifà da `Data/pianta.json`
-  (serve il progetto compilato). Non è nel repository: la prima volta va generata.
+  (serve il progetto compilato). Non è nel repository: la prima volta va generata. Con un editor aperto si ferma
+  (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza Unreal.
 - L'editor per gli agenti: `Tools\editor_mcp.ps1` apre l'editor senza finestra con Unreal MCP acceso,
   `node Tools\mcp_unreal.js python <script.py>` esegue uno script dentro l'editor, `Tools\editor_mcp.ps1 -Ferma` lo
-  chiude.
+  chiude. Non apre un secondo editor se ce n'è già uno (codice 2), e `-Ferma` chiude solo quello aperto da lui:
+  lo riconosce da numero, ora di avvio e progetto, salvati in `Saved\editor-mcp.json`. Nel dubbio non chiude niente.
 - Con un editor di UE 5.9 aperto non si compila (Live Coding): prima si chiude.

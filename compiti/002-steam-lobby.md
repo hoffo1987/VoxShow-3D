@@ -1,6 +1,6 @@
 # 002 Steam in sviluppo e lobby su invito
 
-Di: Claude · Stato: consegnato, manca la prova con due PC · Tappa: M0
+Di: Claude · Stato: consegnato · Tappa: M0
 Brief: «Decisioni di fondo», riga Online
 
 ## Cosa
@@ -8,8 +8,8 @@ Steam con l'App ID di prova 480 e il plugin SteamSockets. L'host apre una lobby 
 Steam; chi accetta entra nella partita, dove l'host fa da server. Niente porte da aprire, niente Hamachi.
 
 ## Criteri (verificabili)
-- [ ] Due PC su reti diverse, con due account Steam, entrano nella stessa partita con un invito. Da provare con
-  l'utente e un amico: vedi «Cosa resta da provare».
+- [x] Due PC su reti diverse, con due account Steam, entrano nella stessa partita con un invito. Provato dall'utente
+  con un amico il 15 dicembre 2026, con lo zip 0.0.2: vedi «Provato con un amico».
 - [x] Fino a 8 giocatori; il nono riceve un messaggio chiaro. Provato sul PC con il limite abbassato a 2.
 - [x] Senza Steam aperto il gioco parte lo stesso, in «Doppia da solo», e lo dice.
 
@@ -17,7 +17,8 @@ Steam; chi accetta entra nella partita, dove l'host fa da server. Niente porte d
 - `CONTRATTI.md`, voce «Rete» (nuova) e plugin accesi.
 
 ## Domande
-- Per l'utente: servono due account Steam per provare; hai un amico disponibile o un secondo account?
+- Per l'utente: servono due account Steam per provare; hai un amico disponibile o un secondo account? Risolta: un
+  amico, il 15 dicembre 2026.
 
 ## Consegna
 
@@ -70,12 +71,15 @@ dell'utente il 15 dicembre 2026, prima con Steam chiuso e poi con Steam aperto.
   - l'host ascolta con `SteamSocketsNetDriver` e il relay di Valve risponde.
   Al primo tentativo il relay ha dato «HTTP 504» e al secondo ha risposto: Steam Sockets riprova da solo.
 
-**Cosa resta da provare** (serve un amico)
-- La prova vera, il primo criterio: dai lo zip di `Saved\` a un amico con il suo account Steam, su un'altra rete.
-  Tutti e due aprite Steam e poi VoxShow; tu premi «Ospita una serata», poi «Invita amici»; lui accetta dalla chat
-  di Steam. Deve comparire nel corridoio con il suo nome sopra la testa, e tu devi vederlo muoversi.
-  Se non entra, servono i due registri, il tuo e il suo: `VoxShow\Saved\Logs\VoxShow.log` dentro la cartella del
-  gioco.
+**Provato con un amico** (15 dicembre 2026, zip 0.0.2, due PC e due account Steam)
+- L'utente ha aperto la serata e invitato l'amico dalla finestra di Steam. L'amico ha accettato ed è entrato: nel
+  registro dell'host «Join succeeded» e «rete: entrato un giocatore, 2 su 8», con la connessione attraverso il relay
+  di Valve (Francoforte, circa 75 ms). L'utente conferma che funziona.
+- Se in futuro qualcuno non entra, servono i due registri, quello dell'host e quello dell'ospite:
+  `VoxShow\Saved\Logs\VoxShow.log` dentro la cartella del gioco.
+- Prima di questa prova, all'apertura del gioco il PC dell'utente si è bloccato del tutto. Windows ha registrato un
+  errore hardware irreversibile, lo stesso del 23 novembre, quando VoxShow 3D non c'era: non è un errore del gioco.
+  Consigliati il BIOS nuovo e la RAM senza XMP.
 
 **Cosa resta fuori**
 - La «Doppia da solo» vera e propria: per ora è solo la casa vuota. Arriva con i compiti del gioco.
@@ -83,6 +87,9 @@ dell'utente il 15 dicembre 2026, prima con Steam chiuso e poi con Steam aperto.
   (M4, 100 dollari a Steam Direct).
 - Entrare con «Unisciti» dalla lista amici, senza invito: spento apposta, la serata è solo su invito.
 - La voce: compito 004.
+- I plugin per gli agenti (Python, Editor Scripting, Unreal MCP) finiscono anche nel pacchetto: il registro del gioco
+  carica Unreal MCP, ma senza server (si accende solo con l'opzione di `editor_mcp.ps1`). Da limitare all'editor con
+  `TargetAllowList` nel `.uproject`, al prossimo pacchetto.
 
 **Note**
 - Con l'App ID 480 VoxShow va aperto prima di accettare l'invito. A gioco chiuso, Steam prova ad aprire Spacewar.

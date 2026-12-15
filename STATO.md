@@ -5,7 +5,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | Compito | Di | Stato |
 |---|---|---|
 | 001 Progetto UE5 e repository | Claude | consegnato: ramo `claude/001-progetto-ue5`, da rivedere |
-| 002 Steam in sviluppo e lobby su invito | Claude | consegnato: ramo `claude/002-steam-lobby` (dopo il 003), da rivedere; manca la prova con due PC |
+| 002 Steam in sviluppo e lobby su invito | Claude | consegnato: ramo `claude/002-steam-lobby` (dopo il 003), da rivedere; provato con un amico su due PC |
 | 003 Build e test automatici sul PC | Claude, utente | consegnato: ramo `claude/003-build-test` (dopo il 001), da rivedere |
 | 004 Prototipo della voce spaziale | Claude | da fare |
 | 005 Direzione artistica e token dell'interfaccia | Astra | da fare |
@@ -13,8 +13,8 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 
 ## Aspetta l'utente
 
-- La prova di Steam con due PC (compito 002): un amico con il suo account Steam, lo zip di `Tools\pacchetto.ps1` e
-  un invito. La lobby di Steam su un PC solo è già provata.
+- Il PC dell'utente si è bloccato del tutto due volte con un errore hardware (23 novembre e 15 dicembre). Consigliati
+  il BIOS 1846 della scheda madre e la RAM senza XMP, poi riprovare il gioco a schermo intero.
 - Il modello del PC più debole del gruppo.
 - Il genere della musica per corridoio e ristoro.
 - Le proposte 1–18 del brief e la 20 su Unreal MCP, in `DECISIONI.md`.

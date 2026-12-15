@@ -201,21 +201,24 @@ def sample(coords, weights, panel, course):
     if rib in ("body", "hem", "vest"):
         # Ritaglia il motivo lungo la scollatura, senza spezzare la maglia in fasce.
         z, _, _, opening = np.asarray(COAT).T
-        gap = np.interp(p[:, 2]-1.22, z, opening)
+        neck = np.clip((p[:, 2]-121)/8.5, 0, 1)
+        level = p[:, 2]+4.75*neck**2*(3-2*neck)
+        gap = np.interp(level-1.22, z, opening)
         keep = (p[:, 1] > 0) | (np.abs(p[:, 0]) > gap-.46)
         if rib == "vest":
-            keep = (np.abs(p[:, 0]) < gap*1.02+.11) & (p[:, 2] < 136.89+.014*p[:, 0]**2)
+            keep = (np.abs(p[:, 0]) < gap*1.02+.11) & (level < 136.89+.014*p[:, 0]**2)
         line = line[np.all(keep[line], axis=1)]
     radius = np.broadcast_to(width, u.shape).ravel()*(1-.28*seam)
     return p/100, line, radius/100, skin, normal
 
 
-def nap(p, edges, radius, weights, normal, rng):
+def nap(p, edges, radius, weights, normal, rng, rest=None):
     """Fibre sciolte ancorate al diritto della maglia. Ogni filo segue le ossa del punto."""
     # Un ricciolo sottile parte dal filato e si assottiglia verso la punta.
     # Distribuzione in funzione della lunghezza, anche sulle trecce.
     a, b = edges.T
-    steps = norm(p[b]-p[a])
+    base = p if rest is None else rest
+    steps = norm(base[b]-base[a])
     run = np.cumsum(steps)
     n = int(run[-1]*239)
     idx = np.searchsorted(run, rng.random(n)*run[-1])
@@ -242,9 +245,9 @@ def armhole(grid):
     phase = tau*t*36
     offset = np.sin(phase)
     u = a + .009*np.cos(phase)
-    v = (distance[2]+.12+offset*.45+1.09*np.sin(t*np.pi))/distance[-1]
+    v = (distance[4]+4.42+offset*.30-2.93*np.sin(t*np.pi))/distance[-1]
     ease = np.clip(np.minimum(t, 1-t)*9, 0, 1)
-    return u[None, :], v[None, :], ((.48+.115*np.sin(phase*2))*ease)[None, :], .252, distance
+    return u[None, :], v[None, :], ((.72+.098*np.sin(phase*2))*ease)[None, :], .277, distance
 
 
 def strands(obj, mat, sides):
@@ -293,6 +296,13 @@ def knit(person, panels, name, mat, sides):
         for g in v.groups:
             if g.group in columns_used:
                 skin[v.index, columns_used[g.group]] = g.weight
+    # Campiona anche la tasca tesa, sugli stessi punti e con lo stesso seme.
+    # Il filo si muove insieme al pannello quando la mano entra nella tasca.
+    greeting = person.data.shape_keys.key_blocks["Saluto"]
+    posed = np.empty(coords.size, dtype="f")
+    greeting.data.foreach_get("co", posed)
+    posed = posed.reshape(coords.shape)*100
+    changes = []
     vertices, links, radii, masks = [], [], [], []
     offset = 0
     rng = np.random.default_rng(3121)
@@ -314,9 +324,19 @@ def knit(person, panels, name, mat, sides):
             paths.append(armhole(grid))
         for path in paths:
             p, e, r, w, normal = sample(coords, skin, panel, path)
+            shifted = not np.allclose(coords[indices], posed[indices], atol=.0001)
+            if shifted:
+                raised, _, _, _, tilted = sample(posed, skin, panel, path)
+                changes.append((offset, raised-p))
             batches = [(p, e, r, w)]
             if name == "Lana" and len(e):
+                if shifted:
+                    second = np.random.default_rng()
+                    second.bit_generator.state = rng.bit_generator.state
+                    lifted = nap(raised, e, r, w, tilted, second, rest=p)[0]
                 batches.append(nap(p, e, r, w, normal, rng))
+                if shifted:
+                    changes.append((offset+len(p), lifted-batches[-1][0]))
             for points, lines, thickness, mask in batches:
                 vertices.append(points)
                 links.append(lines+offset)
@@ -336,6 +356,19 @@ def knit(person, panels, name, mat, sides):
     obj = bpy.data.objects.new(name, data)
     bpy.context.scene.collection.objects.link(obj)
     obj.parent = person.parent
+    if changes:
+        obj.shape_key_add(name="Basis")
+        pocket = obj.shape_key_add(name="Tasca", from_mix=False)
+        adjusted = coordinates.copy().reshape(-1, 3)
+        for start, shift in changes:
+            adjusted[start:start+len(shift)] += shift
+        pocket.data.foreach_set("co", adjusted.ravel())
+        driver = pocket.driver_add("value").driver
+        driver.type = "AVERAGE"
+        source = driver.variables.new().targets[0]
+        source.id_type = "KEY"
+        source.id = person.data.shape_keys
+        source.data_path = greeting.path_from_id("value")
     weights = np.concatenate(masks)
     for i, group_index in enumerate(groups):
         g = person.vertex_groups[group_index]
@@ -498,27 +531,27 @@ def poses(scene, person):
     scene.timeline_markers.new("Saluto", frame=1)
     scene.timeline_markers.new("Riposo", frame=2)
     for s, suffix in [(-1, "_r"), (1, "_l")]:
-        turn("upperarm"+suffix, (.224*s, .112, -.96))
-        turn("lowerarm"+suffix, (.122*s, -.323, -1))
+        turn("upperarm"+suffix, (.224*s, .166, -.96))
+        turn("lowerarm"+suffix, (.122*s, -.304, -1))
         orient(s, (-.124*s, -.15, -1), (-.83*s, .567, .084))
     rest = {b.name: b.matrix_basis.copy() for b in rig.pose.bones}
     for b in rig.pose.bones:
         b.matrix_basis = Matrix.Identity(4)
-    turn("upperarm_r", (-.036, -.549, -.833))
-    turn("lowerarm_r", (-.185, -.720, .674), 7)
+    turn("upperarm_r", (.039, -.612, -.791))
+    turn("lowerarm_r", (-.158, -.737, .665), 7)
     orient(-1, (-.431, -.076, .917), (.22, -1, .19))
-    turn("upperarm_l", (.18, .518, -.843))
-    turn("lowerarm_l", (-.313, -.881, -.388), -23)
-    orient(1, (-.293, .434, -.873), (-.652, .78, .28))
+    turn("upperarm_l", (.438, .281, -.855))
+    turn("lowerarm_l", (-.537, -.811, -.239), -23)
+    orient(1, (-.019, .137, -.99), (-.457, .874, .13))
     for name, angle in [("foot_r", -.146), ("foot_l", .051)]:
         foot = rig.pose.bones[name]
         p = Matrix.Translation(foot.head)
         foot.matrix = p @ Matrix.Rotation(angle, 4, "Z") @ p.inverted() @ foot.matrix
     # Nel saluto il peso si sposta verso la mano alzata.
-    turn("spine_02", (-.066, -.046, 1))
+    turn("spine_02", (-.09, -.046, 1))
     turn("spine_04", (-.043, -.061, 1))
     turn("neck_01", (-.27, -.19, 1))
-    turn("neck_02", (-.389, -.19, 1))
+    turn("neck_02", (-.33, -.19, 1))
     turn("head", (-.218, -.073, 1), 7)
     greeting = {b.name: b.matrix_basis.copy() for b in rig.pose.bones}
     for frame, transforms in [(1, greeting), (2, rest)]:
@@ -622,8 +655,16 @@ def make_studio():
     panels = []
     person = build("SK_Persona", panels)
     poses(scene, person)
-    proxy, tree = simulate(scene, person, panels)
+    proxy, tree, body = simulate(scene, person, panels)
     scene.frame_set(1)
+    # Le bordure con l'intradosso chiuso conservano il profilo dopo la
+    # suddivisione. Evita che il grande poligono di fondo risucchi l'orlo.
+    hem = next(grid[0] for grid, _, _, rib, _ in panels if rib == "hem")
+    edges = {tuple(sorted((a, b))) for a, b in zip(hem, hem[1:]+hem[:1])}
+    crease = person.data.attributes.new("crease_edge", "FLOAT", "EDGE")
+    for e in person.data.edges:
+        if e.key in edges:
+            crease.data[e.index].value = .93
     sub = person.modifiers.new("Finitura", "SUBSURF")
     sub.levels = 1
     sub.render_levels = 1
@@ -633,7 +674,8 @@ def make_studio():
     neck = knit(person, [p for p in panels if p[3] in ("ivory", "vest")], "Girocollo", bpy.data.materials["MI_Avorio"], 6)
     dress(person, tree)
     dress(wool, tree)
-    group(scene, [person.parent, person, wool, ribs, neck, proxy])
+    group(scene, [person.parent, person, wool, ribs, neck, proxy, body])
+    body.hide_set(True)
     proxy.hide_set(True)
     camera(scene, (0, -7, 1.56), (-.035, 0, .92), 1.981, 1072, 1720)
     bpy.ops.object.select_all(action="DESELECT")
@@ -663,7 +705,7 @@ def photograph(scene, folder, kind):
         arrange(scene, figures, [(0, -1.096), (44, -.345), (90, .301), (180, 1.046)])
         camera(scene, (0, -7, 1.08), (0, 0, .91), 3.034, 1816, 1162)
     elif kind == "Cardigan":
-        arrange(scene, figures, [(0, -.972), (48, -.284), (100, .248), (180, .92)])
+        arrange(scene, figures, [(0, -.972), (48, -.284), (-96, .248), (180, .92)])
         camera(scene, (0, -7, 1.129), (0, 0, 1.053), 2.667, 2096, 742)
     elif kind in ("Pantaloni", "Scarpe"):
         mask = person.modifiers.new("Isola capo", "MASK")

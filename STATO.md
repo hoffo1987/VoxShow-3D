@@ -9,7 +9,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 003 Build e test automatici sul PC | Claude, utente | da fare |
 | 004 Prototipo della voce spaziale | Claude | da fare |
 | 005 Direzione artistica e token dell'interfaccia | Astra | in corso su `astra/005-arte-token` ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)), ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006 |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso su `astra/006-modelli` ([#5](https://github.com/hoffo1987/VoxShow-3D/pull/5)), 17 statici e doppiatore 03 con dita articolate, mimica e simulazione del cardigan in Blender, da provare in Unreal con il 007 |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso su `astra/006-modelli` ([#5](https://github.com/hoffo1987/VoxShow-3D/pull/5)), 17 statici rifiniti e doppiatore 03 con dita articolate, mimica, simulazione e collisioni del cardigan in Blender, da provare in Unreal con il 007 |
 | 007 Modelli da Blender a Unreal | Claude | da fare: parte con il primo modello di Astra |
 
 ## Aspetta l'utente

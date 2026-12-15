@@ -1,34 +1,68 @@
-"""Spia indipendente dalla luce d'ambiente. Lettere costruite senza font esterni."""
+"""Spia indipendente dalla luce d'ambiente. Lettere disegnate per la lente."""
 
 import sys
+from math import cos, pi, sin
 from pathlib import Path
-from math import atan2, degrees, hypot
+
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
+
+
+def glyph(m, x, outline, hole=(), split=1):
+    """Estrude il glifo. Le due facce piane si dividono ai lati del foro."""
+    slot = "MI_Avorio"
+    if not hole:
+        m.loft(slot, [[(x+u, y, 8+v) for u, v in outline] for y in (-3.96, -4.15)], False)
+        return
+    edges = []
+    for loop in (outline, hole):
+        first = len(m.vertices)
+        n = len(loop)
+        for y in (-3.96, -4.15):
+            m.vertices.extend(Vector((x+u, y, 8+v)) for u, v in loop)
+        for i in range(n):
+            a, b = first+i, first+(i+1) % n
+            side = (a, b, b+n, a+n)
+            m.face(side if loop is outline else reversed(side), slot)
+        edges.append((list(range(first, first+n)), list(range(first+n, first+2*n))))
+    for face in (0, 1):
+        a, b = [pair[face] for pair in edges]
+        for cap in (a[:split+1]+[b[1], b[0]], a[split:]+[a[0], b[0]]+b[:0:-1]):
+            m.face(cap if face else reversed(cap), slot)
+
+
+def oval(r):
+    # La O ha fianchi dritti e spalle circolari, come le finestre della luce.
+    ring = [(sx*.72+r*cos(a), sy*1.62+r*sin(a))
+            for i, (sx, sy) in enumerate(((1, -1), (1, 1), (-1, 1), (-1, -1)))
+            for a in ((i-1+j/4)*pi/2 for j in range(5))]
+    return ring[-1:]+ring[:-1]
 
 
 def build(name):
     m = Model()
     front = (90, 0, 0)
     m.box("MI_Metallo", (0, .65, 8), (49, 16, 6.7), 2.7, 1.3, 3, front)
+    m.box("MI_Metallo", (0, -2.6, 8), (47.92, 14.92, 1.07), 2.24, .24, 2, front)
     m.box("MI_InOnda", (0, -2.95, 8), (46, 13, 2.1), 1.8, .6, 3, front)
-    # Tratti pieni ricavati da segmenti nel piano XZ. Tutto il testo occupa un unico slot.
-    letters = [
-        (-17, [[(-2.6, -2.6), (-2.6, 2.6), (-1.6, 3.6), (1.6, 3.6), (2.6, 2.6),
-                (2.6, -2.6), (1.6, -3.6), (-1.6, -3.6), (-2.6, -2.6)]]),
-        (-9, [[(-2.4, -3.6), (-2.4, 3.6), (2.4, -3.6), (2.4, 3.6)]]),
-        (2, [[(-2.9, -3.6), (0, 3.6), (2.9, -3.6)], [(-1.9, -1.5), (1.9, -1.5)]]),
-        (8.5, [[(0, -3.6), (0, 3.6)]]),
-        (15.5, [[(-2.2, -3.6), (-2.2, 3.6), (1.35, 3.6), (2.4, 2.6),
-                 (2.4, 1.1), (1.35, .1), (-2.2, .1)], [(.15, .1), (2.6, -3.6)]])
-    ]
-    for x, strokes in letters:
-        for stroke in strokes:
-            for (u, v), (s, t) in zip(stroke, stroke[1:]):
-                a = degrees(atan2(t-v, s-u))
-                m.box("MI_Avorio", (x+(u+s)/2, -4.06, 8+(t+v)/2),
-                      (hypot(t-v, s-u)+1.08, .18, 1.28), rotation=(0, -a, 0))
+    glyph(m, -16.83, oval(2.39), oval(.91))
+    glyph(m, -9.04, [(-3, -3.92), (-1.52, -3.92), (-1.52, 1.39), (1.51, -3.92),
+                     (3, -3.92), (3, 3.92), (1.52, 3.92), (1.52, -1.39),
+                     (-1.51, 3.92), (-3, 3.92)])
+    glyph(m, 2.15, [(-3.44, -3.92), (-1.84, -3.92), (-1.29, -2.17), (1.29, -2.17),
+                    (1.84, -3.92), (3.44, -3.92), (.88, 3.92), (-.88, 3.92)],
+          [(-.93, -.8), (.93, -.8), (0, 2.19)], split=5)
+    glyph(m, 8, [(-.79, -3.92), (.79, -3.92), (.79, 3.92), (-.79, 3.92)])
+    glyph(m, 14.28, [(-2.87, -3.92), (-1.36, -3.92), (-1.36, -.81), (-.12, -.81),
+                      (1.57, -3.92), (3.33, -3.92), (1.41, -.58), (2.24, -.1),
+                      (2.74, .6), (2.9, 1.48), (2.75, 2.43), (2.28, 3.19),
+                      (1.51, 3.72), (.51, 3.92), (-2.87, 3.92)],
+          [(-1.36, .55), (.48, .55), (1.08, .81), (1.36, 1.51),
+           (1.11, 2.21), (.52, 2.5), (-1.36, 2.5)], split=6)
+    for x in (-23.45, 23.45):
+        m.rod("MI_Metallo", (x, -2.99, 8), (x, -3.27, 8), .29, 8)
     return m.finish(name, 1000)
 
 

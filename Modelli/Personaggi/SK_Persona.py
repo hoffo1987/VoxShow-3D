@@ -565,14 +565,38 @@ def pocket(m, s):
             weight = max(0, cos(a))**.74
             bulge = (.86*rise+.53+.28*sin(6.7*u+.17*z))*weight-.49
             if s > 0:
-                bulge += 1.68*weight*exp(-((h-93.13)/5.18)**2)
+                bulge += 2.44*weight*exp(-((h-91.24)/6.89)**2)
             row.append(coat_point(x, h, offset=bulge)-Vector((0, .45, 0)))
         rows.append(row)
     start = len(m.vertices)
+    # Il bordo gira all'interno. Il fondo della fodera resta sopra la
+    # cucitura inferiore della tasca, lasciando libera l'apertura in alto.
+    outside = len(rows)
+    for j in range(outside-1, 1, -1):
+        inside = []
+        for i, point in enumerate(rows[j]):
+            a = tau*i/32
+            margin = .24 if j == outside-1 else .36
+            inside.append(point+Vector((-.20*sin(a), margin*cos(a), .15 if j == outside-1 else .05)))
+        rows.append(inside)
     m.loft(SHIRT, rows)
+    if s > 0 and m.panels is not None:
+        # La mano tende la tasca solo durante il saluto. La costa superiore
+        # si allarga sulle nocche e il fondo resta cucito al pannello.
+        for j in range(len(rows)):
+            for i in range(32):
+                a = tau*i/32
+                level = min(j, 2*outside-1-j)
+                stretch = ease((level-1)/3)*max(0., cos(a))**.48
+                rise = 1.58*ease((level-4)/3)
+                # Il mignolo porta verso l'esterno la cucitura sul fianco.
+                # Anche la fodera accompagna la mano lungo il bordo.
+                rim = ease((level-1)/2)
+                spread = Vector((1.91*sin(a), -1.72*max(0., sin(a)), .27))*rim
+                m.gesture[start+32*j+i] = spread+Vector((.56*sin(a), -3.17, rise-.26))*stretch
     grid = [[start+32*j+i%32 for i in range(-8, 9)] for j in range(len(rows))]
     cloth(m, grid[:6], 13, 14, cyclic=False)
-    cloth(m, grid[5:], 12, 3, True, False)
+    cloth(m, grid[5:outside], 12, 3, True, False)
 
 
 def shawl(m):
@@ -819,7 +843,7 @@ def sleeve(m, s, rim):
     m.face(current, SHIRT)
     # Le colonne della manica proseguono sulla spalla fino alla scollatura.
     cap = rim[:14]+m.shoulders[s]+rim[23:]
-    cloth(m, [cap]+grid[:cuts[18]+1], 27, 45, "sleeve")
+    cloth(m, [cap]+grid[:cuts[18]+1], 30, 48, "sleeve")
     cloth(m, grid[cuts[18]:cuts[23]+1], 21, 6, True)
     m.arms[s] = [i for row in grid[1:] for i in row]
 
@@ -1584,6 +1608,31 @@ def limb_point(point):
     return v
 
 
+def ease(t):
+    t = min(1., max(0., t))
+    return t*t*(3-2*t)
+
+
+def drape_profile(v):
+    """Stesso taglio sui due lati della cucitura fra busto e manica, in cm."""
+    x, y, z = v
+    center = ease((23-abs(x))/9)
+    chest = ease((141-z)/17)
+    # Il pannello segue la curva della schiena e si stacca dal bacino.
+    # La costa davanti resta lunga, quella dietro supera la seduta.
+    v.y += y*(.175*center*chest+.105*(1-center)*ease((z-108)/15))
+    v.x *= 1+.039*ease((87-z)/10)*center
+    v.z += 2.67*ease((y+5)/17)*ease((95-z)/16)*center
+    # Lo scollo si abbassa al centro e conserva il risvolto alla nuca.
+    v.z -= 2.49*ease(-y/8)*ease((z-121)/13)*ease((16-abs(x))/7)
+    # Il risvolto lascia libera la gola, anche nella vista di profilo.
+    v.z -= 2.26*ease((6-y)/8)*ease((z-127)/10)*ease((16-abs(x))/6)
+    # La linea della spalla cala verso il braccio senza scalini allo scalfo.
+    outer = exp(-((abs(x)-23)/6.7)**2)*ease((z-116)/13)
+    v.z -= 1.66*outer
+    v.x += math.copysign(.48*outer, x)
+
+
 def fit(m, sections):
     for part, _, start, end in sections:
         for i in range(start, end):
@@ -1593,14 +1642,20 @@ def fit(m, sections):
                 # segue la nuova inclinazione delle clavicole.
                 v.x *= 1.098-.047*exp(-((v.z-139)/6)**2)
                 v.z += 1.91+.45*exp(-((v.z-137)/7)**2)
+                drape_profile(v)
+                v.y -= 3.14*ease((v.z-135)/7)
             elif part in ("hand", "arm"):
                 m.vertices[i] = limb_point(v)
+                if part == "arm":
+                    drape_profile(m.vertices[i])
             elif part == "trousers":
-                v.x *= STANCE
+                v.x *= STANCE*(1-.036*ease((v.z-66)/7))
+                v.y *= 1+.08*ease((v.z-16)/8)*ease((75-v.z)/11)
             elif part == "shoe":
                 v.x = math.copysign(8.97*(STANCE-1), v.x)+v.x
             elif part == "head":
                 v.x *= 1.052
+                v.y -= 3.14
 
 
 def bind_preview(obj, sections, digits):
@@ -1623,8 +1678,12 @@ def bind_preview(obj, sections, digits):
     trunk = ["pelvis", "spine_01", "spine_02", "spine_03", "spine_04", "spine_05",
              "neck_01", "neck_02", "head"]
     levels = [85, 94, 103, 112, 121, 129, 138, 143, 148, 172]
+
+    def joint(z):
+        return 0, -3.14*ease((z-135)/7), z
+
     for i, name in enumerate(trunk):
-        bone(name, trunk[i-1] if i else "root", (0, 0, levels[i]), (0, 0, levels[i+1]))
+        bone(name, trunk[i-1] if i else "root", joint(levels[i]), joint(levels[i+1]))
     for s, suffix in [(-1, "_r"), (1, "_l")]:
         shoulder = limb_point((s*16, 0, 130))
         elbow = limb_point((s*34, 0, 107))

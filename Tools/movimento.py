@@ -6,12 +6,72 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 
+def mannequin(scene, person, strips):
+    """Torace, bacino e braccia sotto la maglia. I tre volumi seguono il rig."""
+    import bmesh
+
+    mesh = bpy.data.meshes.new("Manichino")
+    vertices, faces, source = [], [], []
+    for part, rings in enumerate(strips):
+        width = len(rings[0])
+        start = len(vertices)
+        for j, row in enumerate(rings):
+            points = np.array([person.data.vertices[i].co[:] for i in row])
+            center = points.mean(axis=0)
+            # Attenua le pieghe della superficie esterna sulla sagoma interna.
+            radial = .66*points+.17*(np.roll(points, 1, 0)+np.roll(points, -1, 0))-center
+            inset = .014 if not part else .016
+            skin = center+radial-inset*radial/np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), .001)
+            if not part and not j:
+                # Il bacino prosegue sotto l'orlo anche in flessione.
+                skin[:, 2] -= .055
+            for i, index in enumerate(row):
+                if j:
+                    a = start+(j-1)*width+i
+                    b = start+(j-1)*width+(i+1) % width
+                    faces.append((a, b, b+width, a+width))
+                vertices.append(skin[i])
+                source.append(index)
+        faces.extend([tuple(range(start, start+width)), tuple(range(len(vertices)-width, len(vertices)))])
+    mesh.from_pydata(vertices, [], faces)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(mesh)
+    bm.free()
+    body = animated_surface(scene, person, "Corpo sotto la lana", mesh, source)
+    body.modifiers.new("Contatto", "COLLISION")
+    body.collision.thickness_outer = .004
+    body.collision.thickness_inner = .006
+    body.collision.cloth_friction = 4
+    return body
+
+
+def animated_surface(scene, person, name, mesh, source):
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    obj.parent = person.parent
+    obj.display_type = "WIRE"
+    obj.hide_render = True
+    for j, index in enumerate(source):
+        for w in person.data.vertices[index].groups:
+            name = person.vertex_groups[w.group].name
+            if name in obj.parent.data.bones:
+                group = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+                group.add([j], w.weight, "REPLACE")
+    arm = obj.modifiers.new("Posa", "ARMATURE")
+    arm.object = obj.parent
+    arm.use_deform_preserve_volume = True
+    return obj
+
+
 def cloth_surface(scene, person, panels):
     """Campiona gli stessi anelli della maglia. I polsi e il torace sono vincolati."""
     base = person.data
-    source, faces, pins = [], [], []
+    source, faces, pins, strips = [], [], [], []
 
     def strip(rings, weights, step):
+        strips.append([row[::step] for row in rings])
         start = len(source)
         width = len(rings[0][::step])
         for j, (row, pin) in enumerate(zip(rings, weights, strict=True)):
@@ -37,22 +97,11 @@ def cloth_surface(scene, person, panels):
     mesh.update()
     mesh.attributes.new("Taglio", "FLOAT_VECTOR", "POINT").data.foreach_set(
         "vector", np.array([base.vertices[i].co[:] for i in source], dtype="f").ravel())
-    obj = bpy.data.objects.new("Caduta della lana", mesh)
-    scene.collection.objects.link(obj)
-    obj.parent = person.parent
-    obj.display_type = "WIRE"
-    obj.hide_render = True
+    body = mannequin(scene, person, strips)
+    obj = animated_surface(scene, person, "Caduta della lana", mesh, source)
     fixed = obj.vertex_groups.new(name="Ancoraggio")
-    for j, index in enumerate(source):
-        fixed.add([j], pins[j], "REPLACE")
-        for w in base.vertices[index].groups:
-            name = person.vertex_groups[w.group].name
-            if name in obj.parent.data.bones:
-                group = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
-                group.add([j], w.weight, "REPLACE")
-    arm = obj.modifiers.new("Posa", "ARMATURE")
-    arm.object = obj.parent
-    arm.use_deform_preserve_volume = True
+    for j, pin in enumerate(pins):
+        fixed.add([j], pin, "REPLACE")
     # Memorizza per ogni vertice dov'è il tessuto prima dell'inerzia.
     tree = geometry("Posizione di riposo")
     node = tree.nodes.new
@@ -83,8 +132,11 @@ def cloth_surface(scene, person, panels):
     s.vertex_group_mass = fixed.name
     s.pin_stiffness = 8
     s.effector_weights.gravity = .46
-    physics.collision_settings.use_collision = False
-    return obj
+    contact = physics.collision_settings
+    contact.use_collision = True
+    contact.distance_min = .003
+    contact.collision_quality = 5
+    return obj, body
 
 
 def geometry(name):
@@ -277,7 +329,7 @@ def performance(scene, person):
 
 def simulate(scene, person, panels):
     performance(scene, person)
-    obj = cloth_surface(scene, person, panels)
+    obj, body = cloth_surface(scene, person, panels)
     scene.frame_set(2)
     cache = obj.modifiers[-1].point_cache
     with bpy.context.temp_override(scene=scene, active_object=obj, object=obj, point_cache=cache):
@@ -285,7 +337,8 @@ def simulate(scene, person, panels):
             raise RuntimeError("Simulazione della lana incompleta")
     print("03 Cloth", cache.info)
     obj.hide_set(True)
-    return obj, transfer(obj)
+    body.hide_set(True)
+    return obj, transfer(obj), body
 
 
 def dress(obj, tree):
@@ -296,9 +349,15 @@ def dress(obj, tree):
 
 def verify_motion(scene):
     """Verifica il file riaperto in una sessione di prova, senza salvare le modifiche."""
+    from mathutils.bvhtree import BVHTree
+
     person = scene.objects["SK_Persona"]
     rig = person.parent
-    cache = scene.objects["Caduta della lana"].modifiers["Lana pesante"].point_cache
+    cloth = scene.objects["Caduta della lana"]
+    body = scene.objects["Corpo sotto la lana"]
+    physics = cloth.modifiers["Lana pesante"]
+    assert physics.collision_settings.use_collision and body.collision.use
+    cache = physics.point_cache
     assert cache.is_baked and (cache.frame_start, cache.frame_end) == (2, 74)
     for side in ("_l", "_r"):
         for digit in ("thumb", "index", "middle", "ring", "pinky"):
@@ -335,8 +394,17 @@ def verify_motion(scene):
     contact = positions()[sole]
     assert contact[:, 0].min() < 0 < contact[:, 0].max()
     slip, peak = 0., 0.
-    for frame in range(2, 75):
+    clearance = math.inf
+    for frame in range(1, 75):
         scene.frame_set(frame)
+        graph = bpy.context.evaluated_depsgraph_get()
+        skin = BVHTree.FromObject(body, graph)
+        surface = BVHTree.FromObject(cloth, graph)
+        assert not surface.overlap(skin), f"Intersezione con il manichino al fotogramma {frame}"
+        for vertex in cloth.evaluated_get(graph).data.vertices:
+            clearance = min(clearance, skin.find_nearest(vertex.co)[3])
+        if frame == 1:  # Il saluto in posa ha un appoggio diverso dall'animazione.
+            continue
         dressed = positions()
         assert np.isfinite(dressed).all(), frame
         slip = max(slip, np.linalg.norm(dressed[sole]-contact, axis=1).max())
@@ -348,6 +416,7 @@ def verify_motion(scene):
             peak = max(peak, delta.max())
             if frame == 74:
                 assert delta.max() < .003, "La lana non si è assestata"
+    print(f"03 Nessun incrocio nei 74 fotogrammi. Distanza minima ai vertici del telo {clearance*1000:.2f} mm.")
     assert slip < .0001, slip
     assert .001 < peak < .0231, peak
     print(f"03 Appoggio, scarto massimo {slip*1000:.5f} mm. Spostamento della lana fino a {peak*1000:.2f} mm.")

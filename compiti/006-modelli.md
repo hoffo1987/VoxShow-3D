@@ -77,8 +77,8 @@ Il nome di ogni FBX coincide con quello dello script. I triangoli sono contati d
 
 | Modello | Triangoli visibili | Collisioni | Slot |
 |---|---:|---|---|
-| [SM_Porta](../Modelli/Stanze/SM_Porta.py) | 440 | 1 scatola `UCX_SM_Porta_00`, 12 triangoli | `MI_Legno`, `MI_Metallo` |
-| [SM_Telaio](../Modelli/Stanze/SM_Telaio.py) | 132 | 3 scatole `UCX_SM_Telaio_00` … `02`, 36 triangoli | `MI_Metallo` |
+| [SM_Porta](../Modelli/Stanze/SM_Porta.py) | 3904 | 1 scatola `UCX_SM_Porta_00`, 12 triangoli | `MI_Legno`, `MI_Metallo` |
+| [SM_Telaio](../Modelli/Stanze/SM_Telaio.py) | 1308 | 3 scatole `UCX_SM_Telaio_00` … `02`, 36 triangoli | `MI_Metallo` |
 
 **Montaggio in centimetri, negli assi locali di Blender** (Z in alto, fronte verso −Y).
 
@@ -96,9 +96,9 @@ vertici, facce e indici degli slot. Fronte −Y, Z in alto, 100 cm per unità. C
 aperture con anta della pianta e il movimento a passi di 1° da chiusa ad aperta, senza contatti con il telaio.
 
 **Nel 007** restano da verificare scala, cardine, collisioni e materiali in Unreal e da scattare le foto nella casa.
-La vista 10 potrà ancora servire per rifinire l'anta.
+L’anta comprende la ferramenta sui due lati, la piastra sul bordo e gli intarsi.
 
-### Primo giro di modelli in Blender
+### Modelli in Blender
 
 Nel 006 ci sono **17 modelli statici e un personaggio di prova**. I due della porta sono descritti sopra.
 Per generare tutto usare Blender 5.3.1 dalla radice della copia di lavoro. Se Blender non è nel PATH,
@@ -117,27 +117,39 @@ Per il rullo la presa e la rotazione si riferiscono al centro del foro.
 
 | Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
 |---|---:|---:|---|
-| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 165748 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
-| [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 844 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
-| [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 2884 | 4 | `MI_Metallo`, `MI_Ocra` |
-| [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 920 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
-| [SM_Leggio](../Modelli/Stanze/SM_Leggio.py) | 1488 | 2 | `MI_Metallo`, `MI_Alluminio`, `MI_Ottone`, `MI_Legno`, `MI_Avorio`, `MI_Opale` |
-| [SM_Microfono](../Modelli/Stanze/SM_Microfono.py) | 960 | 0 | `MI_Metallo`, `MI_Alluminio`, `MI_Ottone` |
-| [SM_OnAir](../Modelli/Stanze/SM_OnAir.py) | 640 | 0 | `MI_Metallo`, `MI_InOnda`, `MI_Avorio` |
-| [SM_Pannello](../Modelli/Stanze/SM_Pannello.py) | 320 | 0 | `MI_Metallo`, `MI_Parete`, `MI_LED` |
-| [SM_Poltrona](../Modelli/Stanze/SM_Poltrona.py) | 2884 | 4 | `MI_Metallo`, `MI_Petrolio`, `MI_Legno`, `MI_Ottone` |
-| [SM_Proiettore](../Modelli/Stanze/SM_Proiettore.py) | 3476 | 3 | `MI_Metallo`, `MI_Petrolio`, `MI_Legno`, `MI_Ottone`, `MI_Schermo` |
-| [SM_Rullo](../Modelli/Stanze/SM_Rullo.py) | 948 | 0 | `MI_Alluminio`, `MI_Metallo`, `MI_Ottone` |
-| [SM_Schermo](../Modelli/Stanze/SM_Schermo.py) | 388 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone` |
-| [SM_Scrivania](../Modelli/Stanze/SM_Scrivania.py) | 1668 | 3 | `MI_Legno`, `MI_Metallo`, `MI_LED`, `MI_Ottone` |
-| [SM_Sedia](../Modelli/Stanze/SM_Sedia.py) | 2800 | 2 | `MI_Metallo`, `MI_Alluminio`, `MI_Petrolio` |
-| [SM_Targhetta](../Modelli/Stanze/SM_Targhetta.py) | 492 | 0 | `MI_Metallo`, `MI_Ottone`, `MI_Avorio` |
-| [SM_TV](../Modelli/Stanze/SM_TV.py) | 880 | 0 | `MI_Avorio`, `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 166644 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
+| [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 4564 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
+| [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 4820 | 4 | `MI_Metallo`, `MI_Ocra` |
+| [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 984 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
+| [SM_Leggio](../Modelli/Stanze/SM_Leggio.py) | 3828 | 2 | `MI_Metallo`, `MI_Alluminio`, `MI_Ottone`, `MI_Legno`, `MI_Avorio`, `MI_Opale` |
+| [SM_Microfono](../Modelli/Stanze/SM_Microfono.py) | 992 | 0 | `MI_Metallo`, `MI_Alluminio`, `MI_Ottone` |
+| [SM_OnAir](../Modelli/Stanze/SM_OnAir.py) | 912 | 0 | `MI_Metallo`, `MI_InOnda`, `MI_Avorio` |
+| [SM_Pannello](../Modelli/Stanze/SM_Pannello.py) | 968 | 0 | `MI_Metallo`, `MI_Parete`, `MI_LED` |
+| [SM_Poltrona](../Modelli/Stanze/SM_Poltrona.py) | 4892 | 4 | `MI_Metallo`, `MI_Petrolio`, `MI_Legno`, `MI_Ottone` |
+| [SM_Proiettore](../Modelli/Stanze/SM_Proiettore.py) | 4964 | 3 | `MI_Metallo`, `MI_Petrolio`, `MI_Legno`, `MI_Ottone`, `MI_Schermo` |
+| [SM_Rullo](../Modelli/Stanze/SM_Rullo.py) | 996 | 0 | `MI_Alluminio`, `MI_Metallo`, `MI_Ottone` |
+| [SM_Schermo](../Modelli/Stanze/SM_Schermo.py) | 2448 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone` |
+| [SM_Scrivania](../Modelli/Stanze/SM_Scrivania.py) | 4340 | 3 | `MI_Legno`, `MI_Metallo`, `MI_LED`, `MI_Ottone` |
+| [SM_Sedia](../Modelli/Stanze/SM_Sedia.py) | 4680 | 2 | `MI_Metallo`, `MI_Alluminio`, `MI_Petrolio` |
+| [SM_Targhetta](../Modelli/Stanze/SM_Targhetta.py) | 992 | 0 | `MI_Metallo`, `MI_Ottone`, `MI_Avorio` |
+| [SM_TV](../Modelli/Stanze/SM_TV.py) | 4240 | 0 | `MI_Avorio`, `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
+
+**Aggiornamento degli statici.** Conservati i nomi degli slot, il loro ordine e il numero delle collisioni
+UCX per ciascun modello. Per confrontare i nuovi profili rigenerare tutti e 17 gli FBX.
+
+- **Corridoio.** Cornice e ferramenta della porta, lettere della spia con aperture, targhetta, diffusori
+  schermati e rivestimento del pannello. Porta e telaio hanno 2 mm di margine minimo durante l'apertura.
+- **Studio.** Tastiera e mouse fanno parte di `SM_Computer`. L’origine resta alla base del monitor.
+  L'ingombro arriva a 25,71 cm verso chi scrive e a 10,5 cm dietro. Il terminale completo è conteggiato
+  fra gli oggetti grandi. Rivisti anche braccioli, piano di lavoro, mollette e luce del leggio, sospensione
+  del microfono e bordi dello schermo.
+- **Cinema e ristoro.** Flange traforate della bobina, obiettivo e corpo del proiettore, poltrona avvolgente
+  con portabicchieri, trapuntatura del divano e cornice del televisore con comandi e diffusori.
 
 **Prova di montaggio per il 007** in cm, assi locali Blender (X / Y / Z), quote di prova per lo studio.
 La pianta specifica solo il corridoio e le aperture.
 
-- Il punto di registrazione è a (0 / 0) con lo sguardo verso +Y. Posare lo schermo a (0 / 303,625 / 95)
+- Il punto di registrazione è a (0 / 0) con lo sguardo verso +Y. Posare lo schermo a (0 / 303,57 / 95)
   con la superficie video a 300 cm dagli occhi. Il centro dell'immagine è a 165 cm di altezza.
 - Posare il leggio a (−22 / 60 / 0), la scrivania a (160 / 55 / 0) e il computer a (160 / 64 / 75).
   Stringere il morsetto al bordo sinistro del piano con l'origine del microfono a (57,1 / 28 / 67,8).
@@ -156,7 +168,10 @@ il superamento di 20.000 triangoli per questa prova. Il personaggio misura 180,0
 condividono i vertici dello scalfo. Le mani proseguono dal polso fino alle cinque dita. Il cardigan ha collo
 a scialle, quattro bottoni di legno, due tasche applicate, trecce sul davanti, sul dorso e sulle maniche.
 Prima di applicare i pesi delle ossa lo script assesta la maglia su sezioni di busto e bacino.
-Lo scalfo segue la pendenza della spalla. Sezioni più fitte sulle maniche
+Il taglio lascia più spazio davanti e dietro al busto senza allargare le spalle. L'orlo risale sul retro
+e il risvolto si abbassa alla gola. Il polsino accompagna l'avambraccio. Le tasche hanno un risvolto interno.
+Nel saluto la mano tende il bordo della tasca sinistra. La forma `Tasca` dei fili segue la forma `Saluto`
+della mesh tramite un driver. Sezioni più fitte sulle maniche
 modellano le pieghe sul lato interno del gomito e sopra il polsino. Le gomitiere seguono la superficie
 della manica. Le trecce seguono le stesse sezioni del capo. Il fondo della maglia rientra sotto gli incroci.
 Le pieghe di riposo seguono lo scheletro. All’orlo il peso si distribuisce sulle due cosce.
@@ -166,7 +181,7 @@ le ginocchia e alla caviglia. Le scarpe hanno tomaia in tela avorio, rinforzi in
 bande senape, occhielli e cuciture lungo la suola. La calza sale sotto il risvolto. Il tallone ruota con il
 piede, la punta si piega sul metatarso. La posizione delle ginocchia tiene conto della distanza fra le caviglie.
 
-- L’FBX ha **165.748 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
+- L’FBX ha **166.644 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
   Comprende le toppe, le cuciture, i bottoni e i lacci. Per il 007 importarlo separatamente e misurare il costo di
   geometria e slot prima di decidere i livelli di dettaglio. Il riferimento da 20.000 resta per gli altri personaggi.
 - [Tools/ritratto.py](../Tools/ritratto.py) ricostruisce il file Blender locale a partire dalla stessa mesh.
@@ -178,7 +193,7 @@ piede, la punta si piega sul metatarso. La posizione delle ginocchia tiene conto
 - Nella timeline di `Doppiatore-03.blend`, 1 mostra il saluto a V con la mano opposta in tasca,
   2 la figura a riposo. La forma `Saluto` esiste solo nel file Blender. Per alleggerire la vista si possono
   nascondere `Lana`, `Girocollo` e `Coste`. Con tutti i modificatori attivi il personaggio arriva a
-  7.084.192 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
+  7.284.060 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
   La posa seduta del vecchio prototipo va ricontrollata con questo cardigan.
 
 **Movimento e controlli**
@@ -193,7 +208,11 @@ piede, la punta si piega sul metatarso. La posizione delle ginocchia tiene conto
   del cardigan. Tiene fermi attacchi e polsini. `Effetto lana` trasferisce al capo e ai fili lo scarto dalla
   posa dello scheletro, fino a 23 mm. Il calcolo dei 73 fotogrammi è salvato nel file Blender. Se cambia
   l'animazione, rendere visibile `Caduta della lana`, liberare la cache di Cloth e ricalcolarla.
-  La prova usa i pesi di ancoraggio senza collisioni con il corpo. Controllare i contatti nelle nuove pose.
+  `Corpo sotto la lana` contiene tre volumi chiusi per busto, bacino e braccia, animati con gli stessi
+  pesi dei pannelli. Tenerlo attivo durante il ricalcolo. Cloth usa 4 mm di spessore esterno sul corpo
+  e 3 mm di distanza sul telo. Dopo la riapertura, il controllo geometrico verifica che le facce del telo
+  e del manichino non si intersechino nelle due pose e durante tutta la prova. Il primo fotogramma
+  è una posa statica. La verifica riguarda il telo semplificato, non ogni fibra o ogni contatto tra capi.
   L'FBX non porta in Unreal la simulazione, la sequenza di prova o i fili.
 
 Con Blender 5.3.1, dalla radice del progetto, per il file locale e le viste in `Saved/ProveAstra/`

@@ -1,0 +1,880 @@
+{
+ "source": "voxshow 9be5e2b, src/main/godotcfg.js",
+ "generator": "Tools/vettori_godotcfg.js",
+ "cases": [
+  {
+   "name": "scan-check: casi base",
+   "text": "[data]\r\n\r\ncaption=\"[A] \\\"ciao\\\"\\n\"\r\nimage=\"x.png\"\r\ndub_timestamps=[0.320, 2]\r\ndub_characters=PackedStringArray(\"A\", \"B\")\r\nflag=true\r\nbad=@@@\r\n",
+   "expected": {
+    "data": {
+     "caption": "[A] \"ciao\"\n",
+     "image": "x.png",
+     "dub_timestamps": [
+      0.32,
+      2
+     ],
+     "dub_characters": [
+      "A",
+      "B"
+     ],
+     "flag": true,
+     "bad": "@@@"
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "scan-check: tipi generici e dizionari",
+   "text": "[data]\ntags=Array[String]([\"x\", \"y\"])\nd={\n\"a\": 1,\n\"b\": [1, 2]\n}\n",
+   "expected": {
+    "data": {
+     "tags": [
+      "x",
+      "y"
+     ],
+     "d": {
+      "a": 1,
+      "b": [
+       1,
+       2
+      ]
+     }
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"Lei: \\\"Ciao!\\\"\"",
+   "text": "[data]\n\ncaption=\"Lei: \\\"Ciao!\\\"\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"Lei: \\\"Ciao!\\\"\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "Lei: \"Ciao!\"",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "Lei: \"Ciao!\"",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"C:\\\\percorso\\\\\\\"strano\\\"\\\\\"",
+   "text": "[data]\n\ncaption=\"C:\\\\percorso\\\\\\\"strano\\\"\\\\\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"C:\\\\percorso\\\\\\\"strano\\\"\\\\\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "C:\\percorso\\\"strano\"\\",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "C:\\percorso\\\"strano\"\\",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"riga uno\\nriga due\"",
+   "text": "[data]\n\ncaption=\"riga uno\\nriga due\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"riga uno\\nriga due\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "riga uno\nriga due",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "riga uno\nriga due",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"“Ha detto «no»” — poi basta…\"",
+   "text": "[data]\n\ncaption=\"“Ha detto «no»” — poi basta…\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"“Ha detto «no»” — poi basta…\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "“Ha detto «no»” — poi basta…",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "“Ha detto «no»” — poi basta…",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"faccine 😀👩‍🚀 e 日本語\"",
+   "text": "[data]\n\ncaption=\"faccine 😀👩‍🚀 e 日本語\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"faccine 😀👩‍🚀 e 日本語\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "faccine 😀👩‍🚀 e 日本語",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "faccine 😀👩‍🚀 e 日本語",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"[data]\"",
+   "text": "[data]\n\ncaption=\"[data]\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"[data]\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "[data]",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "[data]",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"a=b\"",
+   "text": "[data]\n\ncaption=\"a=b\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"a=b\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "a=b",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "a=b",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"; commento\"",
+   "text": "[data]\n\ncaption=\"; commento\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"; commento\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "; commento",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "; commento",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"# no\"",
+   "text": "[data]\n\ncaption=\"# no\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"# no\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "# no",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "# no",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"\\\\n non è un a capo\"",
+   "text": "[data]\n\ncaption=\"\\\\n non è un a capo\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"\\\\n non è un a capo\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "\\n non è un a capo",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "\\n non è un a capo",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"l'altra\"",
+   "text": "[data]\n\ncaption=\"l'altra\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"l'altra\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "l'altra",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "l'altra",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \"]\"",
+   "text": "[data]\n\ncaption=\"]\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\"]\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": "]",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      "]",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: \",\"",
+   "text": "[data]\n\ncaption=\",\"\ndub_timestamps=[1.5, 0.001]\ndub_characters=[\",\", \"B\"]\nvuoto=[]\nniente=\"\"\nn=3\n",
+   "expected": {
+    "data": {
+     "caption": ",",
+     "dub_timestamps": [
+      1.5,
+      0.001
+     ],
+     "dub_characters": [
+      ",",
+      "B"
+     ],
+     "vuoto": [],
+     "niente": "",
+     "n": 3
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "editor-check: a capo di Windows e tabulazioni",
+   "text": "[data]\n\na=\"x\\ny z\"\n",
+   "expected": {
+    "data": {
+     "a": "x\ny z"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "file vuoto",
+   "text": "",
+   "expected": {},
+   "warnings": 0
+  },
+  {
+   "name": "solo commenti",
+   "text": "; uno\n# due\n   ; tre",
+   "expected": {},
+   "warnings": 0
+  },
+  {
+   "name": "BOM in testa",
+   "text": "﻿[data]\na=1\n",
+   "expected": {
+    "data": {
+     "a": 1
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "chiave prima di ogni sezione",
+   "text": "a=1\n[data]\nb=2\n",
+   "expected": {
+    "": {
+     "a": 1
+    },
+    "data": {
+     "b": 2
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "sezione con spazi",
+   "text": "[  data  ]\na=1\n",
+   "expected": {
+    "data": {
+     "a": 1
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "sezione senza chiusura sulla riga",
+   "text": "[data\na=1\n",
+   "expected": {
+    "": {
+     "a": 1
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "riga senza uguale",
+   "text": "[data]\nsolo testo\na=1\n",
+   "expected": {
+    "data": {
+     "a": 1
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "chiave vuota",
+   "text": "[data]\n=5\na=1\n",
+   "expected": {
+    "data": {
+     "a": 1
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "chiave ripetuta: vince l’ultima",
+   "text": "[data]\na=1\na=2\n",
+   "expected": {
+    "data": {
+     "a": 2
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "chiave con spazi intorno",
+   "text": "[data]\n   chiave   =   \"v\"\n",
+   "expected": {
+    "data": {
+     "chiave": "v"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "valore mancante",
+   "text": "[data]\na=\nb=2\n",
+   "expected": {
+    "data": {
+     "a": "b"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "stringa non chiusa",
+   "text": "[data]\na=\"senza fine\nb=2\n",
+   "expected": {
+    "data": {
+     "a": "\"senza fine",
+     "b": 2
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "escape",
+   "text": "[data]\na=\"\\t\\r\\b\\f\\/\\'\\q\\\\\"\n",
+   "expected": {
+    "data": {
+     "a": "\t\r\b\f/'q\\"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "escape \\u",
+   "text": "[data]\na=\"\\u00e8 \\u20AC \\uzz12 \\u12\"\n",
+   "expected": {
+    "data": {
+     "a": "\"\\u00e8 \\u20AC \\uzz12 \\u12\""
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "escape \\U",
+   "text": "[data]\na=\"\\U01F600 \\U110000 \\U00004\"\n",
+   "expected": {
+    "data": {
+     "a": "\"\\U01F600 \\U110000 \\U00004\""
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "numeri",
+   "text": "[data]\na=-.5\nb=+3\nc=5.\nd=1e5\ne=1.5E-3\nf=-0\ng=007\nh=1e\ni=2.5e+2x\n",
+   "expected": {
+    "data": {
+     "a": -0.5,
+     "b": 3,
+     "c": 5,
+     "d": 100000,
+     "e": 0.0015,
+     "f": 0,
+     "g": 7,
+     "h": 1,
+     "i": 250
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "numero lunghissimo",
+   "text": "[data]\na=11111111111111111111111111111111111111111111111111111111111111111111111111111111\n",
+   "expected": {
+    "data": {
+     "a": 1.1111111111111112e+63
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "parole speciali",
+   "text": "[data]\na=true\nb=false\nc=null\nd=nil\ne=inf\nf=inf_neg\ng=nan\nh=parola\n",
+   "expected": {
+    "data": {
+     "a": true,
+     "b": false,
+     "c": null,
+     "d": null,
+     "e": {
+      "$number": "Infinity"
+     },
+     "f": {
+      "$number": "-Infinity"
+     },
+     "g": {
+      "$number": "NaN"
+     },
+     "h": "parola"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "StringName e NodePath",
+   "text": "[data]\na=&\"nome\"\nb=^\"a/b\"\nc=&nome\n",
+   "expected": {
+    "data": {
+     "a": "nome",
+     "b": "a/b",
+     "c": "&nome"
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "costruttori",
+   "text": "[data]\nv=Vector2(1, 2)\nc=Color(1,0.5,0,1)\np=PackedStringArray()\nq=PackedFloat32Array(0.5)\nr=Array[Dictionary]([{\"a\": 1}])\ns=Rect2 ( 1 , 2 )\n",
+   "expected": {
+    "data": {
+     "v": [
+      1,
+      2
+     ],
+     "c": [
+      1,
+      0.5,
+      0,
+      1
+     ],
+     "p": [],
+     "q": [
+      0.5
+     ],
+     "r": [
+      {
+       "a": 1
+      }
+     ],
+     "s": [
+      1,
+      2
+     ]
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "costruttore malformato",
+   "text": "[data]\na=Vector2(1 2)\nb=3\n",
+   "expected": {
+    "data": {
+     "a": "Vector2(1 2)",
+     "b": 3
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "array su più righe con commenti",
+   "text": "[data]\na=[\n  1, ; uno\n  2 # due\n  ,3\n]\n",
+   "expected": {
+    "data": {
+     "a": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "array malformato",
+   "text": "[data]\na=[1 2]\nb=[1,\n",
+   "expected": {
+    "data": {
+     "a": "[1 2]",
+     "b": "[1,"
+    }
+   },
+   "warnings": 2
+  },
+  {
+   "name": "dizionari annidati e chiavi non stringa",
+   "text": "[data]\nd={1: \"uno\", 1.5: [2], true: {}, null: 0, \"x\": {\"y\": {\"z\": []}}}\n",
+   "expected": {
+    "data": {
+     "d": {
+      "1": "uno",
+      "1.5": [
+       2
+      ],
+      "true": {},
+      "null": 0,
+      "x": {
+       "y": {
+        "z": []
+       }
+      }
+     }
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "dizionario malformato",
+   "text": "[data]\nd={\"a\" 1}\ne={\"a\": 1 \"b\": 2}\n",
+   "expected": {
+    "data": {
+     "d": "{\"a\" 1}",
+     "e": "{\"a\": 1 \"b\": 2}"
+    }
+   },
+   "warnings": 2
+  },
+  {
+   "name": "carattere inatteso",
+   "text": "[data]\na=@x\nb=)\n",
+   "expected": {
+    "data": {
+     "a": "@x",
+     "b": ")"
+    }
+   },
+   "warnings": 2
+  },
+  {
+   "name": "annidamento eccessivo",
+   "text": "[data]\na=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\nb=1\n",
+   "expected": {
+    "data": {
+     "a": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+     "b": 1
+    }
+   },
+   "warnings": 1
+  },
+  {
+   "name": "annidamento al limite",
+   "text": "[data]\na=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n",
+   "expected": {
+    "data": {
+     "a": [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    [
+                                     [
+                                      [
+                                       [
+                                        [
+                                         [
+                                          [
+                                           [
+                                            [
+                                             [
+                                              [
+                                               [
+                                                [
+                                                 [
+                                                  [
+                                                   [
+                                                    [
+                                                     [
+                                                      [
+                                                       [
+                                                        [
+                                                         [
+                                                          [
+                                                           [
+                                                            [
+                                                             [
+                                                              [
+                                                               [
+                                                                [
+                                                                 [
+                                                                  [
+                                                                   [
+                                                                    []
+                                                                   ]
+                                                                  ]
+                                                                 ]
+                                                                ]
+                                                               ]
+                                                              ]
+                                                             ]
+                                                            ]
+                                                           ]
+                                                          ]
+                                                         ]
+                                                        ]
+                                                       ]
+                                                      ]
+                                                     ]
+                                                    ]
+                                                   ]
+                                                  ]
+                                                 ]
+                                                ]
+                                               ]
+                                              ]
+                                             ]
+                                            ]
+                                           ]
+                                          ]
+                                         ]
+                                        ]
+                                       ]
+                                      ]
+                                     ]
+                                    ]
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "roba dopo il valore",
+   "text": "[data]\na=1 coda\nb=\"x\" \"y\"\nc=2\n",
+   "expected": {
+    "data": {
+     "a": 1,
+     "b": "x",
+     "c": 2
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "spazi unicode",
+   "text": "[data] \na=　\"x\"\n b=1\n",
+   "expected": {
+    "data": {
+     "a": "x",
+     "b": 1
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "a capo di Windows ovunque",
+   "text": "[data]\r\na = [1,\r\n2]\r\nb=\"c\"\r\n",
+   "expected": {
+    "data": {
+     "a": [
+      1,
+      2
+     ],
+     "b": "c"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "più sezioni",
+   "text": "[uno]\na=1\n[due]\na=2\n[uno]\nb=3\n",
+   "expected": {
+    "uno": {
+     "a": 1,
+     "b": 3
+    },
+    "due": {
+     "a": 2
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "tipo generico annidato",
+   "text": "[data]\na=Array[Array[int]]([[1], [2]])\nb=Array[int] ([3])\n",
+   "expected": {
+    "data": {
+     "a": [
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ],
+     "b": [
+      3
+     ]
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "name": "tipo generico senza costruttore",
+   "text": "[data]\na=Foo[bar]\nb=1\n",
+   "expected": {
+    "data": {
+     "a": "Foo",
+     "b": 1
+    }
+   },
+   "warnings": 0
+  }
+ ]
+}

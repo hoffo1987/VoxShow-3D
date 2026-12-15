@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "units": "cm",
+  "notes": [
+    "La pianta della casa: Tools/genera_mappa.py costruisce da qui la mappa grezza /Game/VoxShow/Mappa/L_Casa.",
+    "Il corridoio va lungo l'asse X, da 0 (sala ristoro) a length (stanza del proiettore); il centro è y = 0.",
+    "side: left (y negativa) e right (y positiva) guardando verso la stanza del proiettore; start e end sono le due testate.",
+    "at: per left e right è la x del centro dell'apertura; per start e end è la y (0 = in mezzo).",
+    "door: una porta con anta e targhetta; opening: un passaggio aperto, senza anta.",
+    "Per ora il generatore costruisce solo il corridoio con le sue aperture: le stanze dietro arrivano dopo."
+  ],
+  "wall": { "thickness": 20, "height": 320 },
+  "door": { "width": 110, "height": 220 },
+  "corridor": {
+    "id": "corridoio",
+    "name": "Corridoio",
+    "length": 4800,
+    "width": 360,
+    "light": { "spacing": 600, "intensity": 1200, "radius": 700, "color": [255, 205, 160] }
+  },
+  "rooms": [
+    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "side": "left", "at": 600, "entrance": "door" },
+    { "id": "stanza_2", "name": "Stanza 2", "kind": "dubbing", "side": "left", "at": 1500, "entrance": "door" },
+    { "id": "stanza_3", "name": "Stanza 3", "kind": "dubbing", "side": "left", "at": 3300, "entrance": "door" },
+    { "id": "stanza_4", "name": "Stanza 4", "kind": "dubbing", "side": "left", "at": 4200, "entrance": "door" },
+    { "id": "stanza_5", "name": "Stanza 5", "kind": "dubbing", "side": "right", "at": 600, "entrance": "door" },
+    { "id": "stanza_6", "name": "Stanza 6", "kind": "dubbing", "side": "right", "at": 1500, "entrance": "door" },
+    { "id": "stanza_7", "name": "Stanza 7", "kind": "dubbing", "side": "right", "at": 3300, "entrance": "door" },
+    { "id": "stanza_8", "name": "Stanza 8", "kind": "dubbing", "side": "right", "at": 4200, "entrance": "door" },
+    { "id": "foyer", "name": "Foyer", "kind": "foyer", "side": "right", "at": 2400, "entrance": "opening", "width": 400 },
+    { "id": "ristoro", "name": "Sala ristoro", "kind": "lounge", "side": "start", "at": 0, "entrance": "opening", "width": 200 },
+    { "id": "proiettore", "name": "Stanza del proiettore", "kind": "projector", "side": "end", "at": 0, "entrance": "door" }
+  ],
+  "spawn": { "x": 2400, "y": 0, "yaw": 0 }
+}

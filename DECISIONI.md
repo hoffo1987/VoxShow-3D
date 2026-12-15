@@ -27,6 +27,38 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 18 | Ripresa dell'host: la lobby passa a un altro giocatore, stato e take già copiati su un secondo PC. | da confermare |
 | 19 | Claude lavora sul PC dell'utente, per compilare e provare da solo. | confermata: sessione locale |
 
+## Altre proposte da confermare
+
+| # | Proposta | Chi | Stato |
+|---|---|---|---|
+| 20 | Unreal MCP per guardare, provare e lanciare gli script dentro l'editor; quello che deve restare si scrive in script e dati di testo (vedi sotto). | Claude, compito 001 | da confermare |
+
+### 20. Come usare Unreal MCP
+
+Provato il 15 dicembre sul PC dell'utente, con il plugin `ModelContextProtocol` di UE 5.9 (sperimentale). È un
+server HTTP sul PC (`http://localhost:8000/mcp`) con gli strumenti dell'editor. Claude ha:
+- letto il livello aperto e gli attori;
+- creato un livello, aggiunto un cubo, spostato e scalato un attore, salvato;
+- eseguito Python nell'editor: anche `genera_mappa.py` con una pianta cambiata (corridoio più lungo e una stanza in
+  più), e la mappa è cambiata;
+- fatto foto della scena da punti scelti e le ha guardate. Così ha trovato le targhette illeggibili e le ha corrette.
+
+Non è riuscito a cancellare un asset ancora caricato nell'editor.
+
+La proposta:
+1. **Si usa per guardare e provare.** Controllare livelli e asset, fare foto da punti fissi, eseguire gli script e i
+   test, vedere subito l'effetto di una modifica.
+2. **Quello che deve restare non si fa a mano con MCP.** Va in uno script di `Tools/`, in un JSON di `Data/` o nel C++,
+   che si rilanciano e si rivedono come testo. Un `.uasset` cambiato via MCP è un binario: l'altro agente non lo può
+   rivedere e va bloccato con `git lfs lock`. Resta la regola «testo prima dei binari».
+3. **Il server non si accende da solo.** Gli agenti aprono un editor senza finestra con il server acceso
+   (`Tools/editor_mcp.ps1`) e lo chiudono a fine lavoro. Nell'editor dell'utente il server si accende solo quando
+   l'utente lo chiede (Preferenze dell'editor, Agentic Workflows, Model Context Protocol). Con l'editor aperto non si compila.
+4. **Astra.** Lavora anche lui sul PC dell'utente (proposta 21), quindi può collegarsi allo stesso server. Lo usa per
+   guardare la casa con i suoi modelli dentro e per fare le foto per la direzione artistica. Si apre un editor di
+   Unreal alla volta: chi lo apre lo chiude quando ha finito, e mentre è aperto Claude non compila. Anche per Astra
+   quello che deve restare va in script e file di testo, consegnati dentro un compito.
+
 ## Registro
 
 | Data | Decisione | Chi | Perché |

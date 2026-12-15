@@ -180,9 +180,15 @@ class Model:
         rings = []
         u = None
         for i, p in enumerate(points):
-            tangent = (points[min(i+1, len(points)-1)] - points[max(i-1, 0)]).normalized()
+            direction = points[min(i+1, len(points)-1)] - points[max(i-1, 0)]
+            # Due cerchi concentrici sullo stesso piano chiudono un risvolto.
+            if direction.length_squared > 1e-10:
+                tangent = direction.normalized()
+            elif u is None or i != len(points)-1:
+                raise ValueError("Direzione del tubo indeterminata")
             if u is None:
-                u = tangent.orthogonal().normalized()
+                # Per le ruote, uno dei vertici deve toccare il pavimento.
+                u = Vector((0, 0, 1)) if abs(tangent.z) < 1e-6 else tangent.orthogonal().normalized()
             v = tangent.cross(u).normalized()
             u = v.cross(tangent)
             rings.append([p + path[i][3]*(u*math.cos(j*math.tau/sides) + v*math.sin(j*math.tau/sides))
@@ -234,7 +240,7 @@ class Model:
                 uv.data[i].uv = ((v.x-x)/width, (v.z-z)/height)
         data.calc_loop_triangles()
         count = len(data.loop_triangles)
-        if count > limit or data.validate():
+        if count > limit or any(t.area < 1e-12 for t in data.loop_triangles) or data.validate():
             raise ValueError(f"{name} da controllare, {count} triangoli su {limit}")
         obj = bpy.data.objects.new(name, data)
         bpy.context.scene.collection.objects.link(obj)

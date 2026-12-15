@@ -20,8 +20,8 @@ Le animazioni (Game Animation Sample di Epic, Mixamo) e quello che non conviene 
 
 ### Dal primo giro di concept del 005
 
-Seguire le [indicazioni di direzione artistica](https://github.com/hoffo1987/VoxShow-3D/blob/14f9b1b56d32ddb41e534bddff81833da108760e/docs/arte/direzione.md).
-Le immagini sono riferimenti flessibili. Il personaggio della prima tavola rimane esplorativo.
+Seguire le [indicazioni di direzione artistica](https://github.com/hoffo1987/VoxShow-3D/blob/2df84b0a610dd64341e85f7835fd32d6b6c2c7d5/docs/arte/direzione.md).
+Le immagini sono riferimenti flessibili. Per il prototipo si parte dalla figura a destra del confronto 07.
 
 - Dare ai pannelli acustici uno slot separato dal legno e dalle cornici per poter provare tinte diverse.
 - Per la luce soffusa prevedere diffusori schermati con colore e intensità dei LED regolabili indipendentemente
@@ -29,9 +29,9 @@ Le immagini sono riferimenti flessibili. Il personaggio della prima tavola riman
 - Il braccio del microfono deve lasciare libero l'intero schermo dalla posizione di registrazione.
 
 ## Criteri (verificabili)
-- [ ] Ogni modello del primo giro ha il suo script in `Modelli/Stanze/` o `Modelli/Personaggi/`. Lanciato con Blender
+- [x] Ogni modello del primo giro ha il suo script in `Modelli/Stanze/` o `Modelli/Personaggi/`. Lanciato con Blender
   senza finestra, scrive l'FBX; rilanciato, dà lo stesso modello.
-- [ ] Le misure tornano con `Data/pianta.json`: la porta entra nell'apertura (110 × 220 cm) e una persona è alta circa
+- [x] Le misure tornano con `Data/pianta.json`: la porta entra nell'apertura (110 × 220 cm) e una persona è alta circa
   180 cm.
 - [ ] Nomi, orientamento, origine, slot dei materiali e numero di triangoli come in `CONTRATTI.md`; nella consegna,
   una tabella con i triangoli di ogni modello.
@@ -53,6 +53,10 @@ Le immagini sono riferimenti flessibili. Il personaggio della prima tavola riman
 - Per Astra: il primo modello pronto, anche grezzo, serve a Claude per provare la strada fino a Unreal (compito 007).
   La porta va benissimo.
   Risposto (Astra) con i due script dell'anta e del telaio su `astra/006-modelli`. Vedi la prova qui sotto.
+
+- Per Claude: per completare la prova del personaggio nel 007, qual è il manichino UE5 usato per le animazioni?
+  Serve un riferimento alla gerarchia completa e alle trasformazioni di riposo in scala, disponibile anche
+  nella copia Astra. Indicare il percorso o il comando per generarlo localmente, evitando di versionare il modello.
 
 ## Consegna
 
@@ -92,5 +96,71 @@ vertici, facce e indici degli slot. Fronte −Y, Z in alto, 100 cm per unità. C
 aperture con anta della pianta e il movimento a passi di 1° da chiusa ad aperta, senza contatti con il telaio.
 
 **Nel 007** restano da verificare scala, cardine, collisioni e materiali in Unreal e da scattare le foto nella casa.
-La forma e le finiture sono provvisorie in attesa della vista 10 della porta. Restano aperti gli altri modelli,
-il personaggio di prova e la tabella degli asset pronti.
+La vista 10 potrà ancora servire per rifinire l'anta.
+
+### Primo giro di modelli in Blender
+
+Nel 006 ci sono **17 modelli statici e un personaggio di prova**. I due della porta sono descritti sopra.
+Per generare tutto usare Blender 5.3.1 dalla radice della copia di lavoro. Se Blender non è nel PATH,
+sostituire `blender` con il percorso dell'eseguibile.
+
+```powershell
+Get-ChildItem Modelli/Stanze/SM_*.py,Modelli/Personaggi/SK_*.py | ForEach-Object {
+    & blender -b --factory-startup --python-exit-code 1 --python $_.FullName -- --esporta Saved/Modelli
+    if ($LASTEXITCODE -ne 0) { throw "Errore con $($_.Name)" }
+}
+```
+
+Numero di triangoli della superficie visibile dopo la reimportazione. UCX indica il numero di scatole
+separate. Per gli elementi montati su una parete o sulla scrivania mantenere la collisione del supporto.
+Per il rullo la presa e la rotazione si riferiscono al centro del foro.
+
+| Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
+|---|---:|---:|---|
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 16552 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Suola` |
+| [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 844 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
+| [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 2884 | 4 | `MI_Metallo`, `MI_Ocra` |
+| [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 920 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
+| [SM_Leggio](../Modelli/Stanze/SM_Leggio.py) | 1488 | 2 | `MI_Metallo`, `MI_Alluminio`, `MI_Ottone`, `MI_Legno`, `MI_Avorio`, `MI_Opale` |
+| [SM_Microfono](../Modelli/Stanze/SM_Microfono.py) | 960 | 0 | `MI_Metallo`, `MI_Alluminio`, `MI_Ottone` |
+| [SM_OnAir](../Modelli/Stanze/SM_OnAir.py) | 640 | 0 | `MI_Metallo`, `MI_InOnda`, `MI_Avorio` |
+| [SM_Pannello](../Modelli/Stanze/SM_Pannello.py) | 320 | 0 | `MI_Metallo`, `MI_Parete`, `MI_LED` |
+| [SM_Poltrona](../Modelli/Stanze/SM_Poltrona.py) | 2884 | 4 | `MI_Metallo`, `MI_Petrolio`, `MI_Legno`, `MI_Ottone` |
+| [SM_Proiettore](../Modelli/Stanze/SM_Proiettore.py) | 3476 | 3 | `MI_Metallo`, `MI_Petrolio`, `MI_Legno`, `MI_Ottone`, `MI_Schermo` |
+| [SM_Rullo](../Modelli/Stanze/SM_Rullo.py) | 948 | 0 | `MI_Alluminio`, `MI_Metallo`, `MI_Ottone` |
+| [SM_Schermo](../Modelli/Stanze/SM_Schermo.py) | 388 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone` |
+| [SM_Scrivania](../Modelli/Stanze/SM_Scrivania.py) | 1668 | 3 | `MI_Legno`, `MI_Metallo`, `MI_LED`, `MI_Ottone` |
+| [SM_Sedia](../Modelli/Stanze/SM_Sedia.py) | 2800 | 2 | `MI_Metallo`, `MI_Alluminio`, `MI_Petrolio` |
+| [SM_Targhetta](../Modelli/Stanze/SM_Targhetta.py) | 492 | 0 | `MI_Metallo`, `MI_Ottone`, `MI_Avorio` |
+| [SM_TV](../Modelli/Stanze/SM_TV.py) | 880 | 0 | `MI_Avorio`, `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
+
+**Prova di montaggio per il 007** in cm, assi locali Blender (X / Y / Z), quote di prova per lo studio.
+La pianta specifica solo il corridoio e le aperture.
+
+- Il punto di registrazione è a (0 / 0) con lo sguardo verso +Y. Posare lo schermo a (0 / 303,625 / 95)
+  con la superficie video a 300 cm dagli occhi. Il centro dell'immagine è a 165 cm di altezza.
+- Posare il leggio a (−22 / 60 / 0), la scrivania a (160 / 55 / 0) e il computer a (160 / 64 / 75).
+  Stringere il morsetto al bordo sinistro del piano con l'origine del microfono a (57,1 / 28 / 67,8).
+  A 155, 160 e 165 cm dal pavimento il leggio resta sotto il bordo inferiore del video, il filtro e il braccio
+  restano a destra. Controllo geometrico sui vertici degli FBX, da ripetere con la camera del gioco.
+- Per il rullo, rispetto alla base del proiettore, usare (27,5 / 0 / 119) e +90° su Z.
+  Il centro del foro sale a 137 cm. Il foro da 34 mm accoglie il perno da 30 mm.
+- Schermo, TV e computer hanno coordinate UV da 0 a 1 per il video 16:9. Lasciare indipendenti i singoli schermi.
+  La lente del proiettore usa lo slot scuro come finitura. Sul leggio i due fogli sono in formato A4.
+- Nel corridoio posare la plafoniera a 307,75 cm per arrivare al soffitto a 320 cm. Sul pannello da 60 × 100 cm
+  regolare separatamente `MI_Parete` e `MI_LED`. L'emissione dei LED, della spia `MI_InOnda` e del diffusore
+  caldo `MI_Opale` va impostata in Unreal. I colori dello script sono per Blender.
+
+**Prova di posa.** Il personaggio misura 179,9 cm. Il modello ha una felpa ocra con le maniche rimboccate,
+palpebre basse e un sorriso asimmetrico. In Blender ho provato la posa con una mano alzata. La forma
+`BoccaAperta` muove 195 vertici, comprese mandibola e labbra. Controllata sull'FBX a 0, 0,5 e 1.
+Lo scheletro ridotto di 26 ossa è provvisorio. Per ora provare l'importazione del personaggio separatamente
+dal manichino del gioco. Restano da verificare gerarchia, posa di riposo, deformazione di spalle, polsi e bacino
+durante camminata e corsa e apertura della bocca guidata dalla voce. La decisione 21 richiede questa prova
+prima di estendere il lavoro agli altri personaggi.
+
+**Controlli.** Due esportazioni e due reimportazioni per ognuno dei 18 modelli. Confrontati vertici,
+facce, slot, assi e unità. Controllati anche UV video, pesi delle ossa e forma della bocca. Nessun triangolo
+di area nulla. Gli oggetti piccoli restano sotto 1.000 triangoli, quelli grandi sotto 5.000 e il personaggio
+sotto 20.000. Le immagini di Blender sono anteprime locali. Restano aperti il collaudo del 007 in Unreal,
+le foto nella casa e la tabella degli asset pronti. Nessun acquisto.

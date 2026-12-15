@@ -55,6 +55,8 @@ FVoxSceneAssets FVoxScene::PrepareNow(const FVoxSceneRequest& Request)
 		double MaxDuration = 0.0;
 		bool bTake = false;
 		FString Error;
+		/** Per una take: perché l'originale non si legge (allora il limite viene dalla battuta dopo). */
+		FString OriginalError;
 	};
 	TArray<FLine> Lines;
 	for (const FVoxPackClip& Clip : Pack.Clips)
@@ -73,10 +75,14 @@ FVoxSceneAssets FVoxScene::PrepareNow(const FVoxSceneRequest& Request)
 		{
 			Line.Pcm = LoadPcm(Request.Takes[Line.Clip->Id], Line.Error);
 			// La take non sborda nella battuta dopo: al massimo l'originale più un respiro.
-			FString Ignored;
-			if (FPcmRef Original = LoadPcm(Line.Clip->AudioPath, Ignored))
+			if (FPcmRef Original = LoadPcm(Line.Clip->AudioPath, Line.OriginalError))
 			{
 				Line.MaxDuration = Original->Duration() + PlayTail;
+				Line.OriginalError.Reset();
+			}
+			else if (Line.OriginalError.IsEmpty())
+			{
+				Line.OriginalError = TEXT("vuoto");
 			}
 		}
 		else
@@ -84,6 +90,24 @@ FVoxSceneAssets FVoxScene::PrepareNow(const FVoxSceneRequest& Request)
 			Line.Pcm = LoadPcm(Line.Clip->AudioPath, Line.Error);
 		}
 	});
+	// Dove comincia ogni battuta del pack (anche quelle mute): il limite di una take il cui originale non si legge.
+	TArray<double> Starts;
+	for (const FVoxPackClip& Clip : Pack.Clips)
+	{
+		Starts.Append(Clip.Timestamps);
+	}
+	Starts.Sort();
+	auto NextStart = [&Starts](double At)
+	{
+		for (const double Start : Starts)
+		{
+			if (Start > At + 0.01)
+			{
+				return Start;
+			}
+		}
+		return -1.0;
+	};
 	for (const FLine& Line : Lines)
 	{
 		if (!Line.Pcm.IsValid())
@@ -91,9 +115,21 @@ FVoxSceneAssets FVoxScene::PrepareNow(const FVoxSceneRequest& Request)
 			Assets.Warnings.Add(FString::Printf(TEXT("battuta %s: %s"), *Line.Clip->Id, *Line.Error));
 			continue;
 		}
+		const bool bOrphan = Line.bTake && !Line.OriginalError.IsEmpty();
+		if (bOrphan)
+		{
+			Assets.Warnings.Add(FString::Printf(TEXT("battuta %s: l'originale non si legge (%s), la take si ferma dove comincia la battuta dopo"),
+				*Line.Clip->Id, *Line.OriginalError));
+		}
 		for (const double At : Line.Clip->Timestamps)
 		{
-			Mix->Add({ Line.Pcm, At, Line.bTake ? TakeGain : OriginalGain, Line.MaxDuration });
+			double MaxDuration = Line.MaxDuration;
+			if (bOrphan)
+			{
+				const double Next = NextStart(At);
+				MaxDuration = Next > At ? Next - At : OrphanTakeLimit;
+			}
+			Mix->Add({ Line.Pcm, At, Line.bTake ? TakeGain : OriginalGain, MaxDuration });
 			++Assets.Lines;
 		}
 	}

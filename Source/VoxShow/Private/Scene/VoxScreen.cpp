@@ -98,8 +98,7 @@ void AVoxScreen::SetMix(TSharedPtr<const FVoxSceneMix, ESPMode::ThreadSafe> Mix)
 
 void AVoxScreen::StartAt(double FromScene)
 {
-	Stats = FVoxScreenStats();
-	OverSince = -1.0;
+	Meter = FVoxDriftMeter();
 	StartTime = FPlatformTime::Seconds();
 	LastMediaTime = -1.0;
 	Sound->StartAt(FromScene);
@@ -109,7 +108,6 @@ void AVoxScreen::StopScene()
 {
 	Sound->StopScene();
 	PlayRequested = -1000.0;
-	MeasureLead = EVoxVideoMove::Nothing;
 	if (Player && Player->IsPlaying())
 	{
 		Player->Pause();
@@ -158,9 +156,6 @@ void AVoxScreen::SeekVideo(double Seconds)
 {
 	Player->Seek(FTimespan::FromSeconds(FMath::Max(0.0, Seconds)));
 	LastSeekTime = FPlatformTime::Seconds();
-	SettledSince = -1.0;
-	SettledSum = 0.0;
-	SettledCount = 0;
 }
 
 void AVoxScreen::Tick(float DeltaSeconds)
@@ -199,61 +194,21 @@ void AVoxScreen::Tick(float DeltaSeconds)
 	const double MediaTime = GetVideoTime();
 	const bool bPlaying = Player->IsPlaying() || Now - PlayRequested < 1.0;
 	const double SinceSeek = Now - LastSeekTime;
-	if (Stats.FirstMotion < 0.0 && Player->IsPlaying() && LastMediaTime >= 0.0 && MediaTime > LastMediaTime)
+	if (Meter.Stats.FirstMotion < 0.0 && Player->IsPlaying() && LastMediaTime >= 0.0 && MediaTime > LastMediaTime)
 	{
-		Stats.FirstMotion = Now - StartTime;
+		Meter.Stats.FirstMotion = Now - StartTime;
 	}
 	LastMediaTime = MediaTime;
-	const double Drift = MediaTime - Clock;
-	if (FMath::Abs(Drift) <= Follow.SeekThreshold || !bPlaying)
-	{
-		OverSince = -1.0;
-	}
-	else if (OverSince < 0.0)
-	{
-		OverSince = Now;
-	}
-	if (bPlaying && SinceSeek >= Follow.SettleSeconds)
-	{
-		if (SettledSince < 0.0)
-		{
-			SettledSince = Now;
-		}
-		SettledSum += Drift;
-		++SettledCount;
-		// Lo scarto medio del primo mezzo secondo assestato dice quanto il lettore ci ha messo a ripartire: la prossima
-		// volta si salta avanti tanto di più (o di meno).
-		if (MeasureLead != EVoxVideoMove::Nothing && Now - SettledSince >= 0.5)
-		{
-			const double Mean = SettledSum / SettledCount;
-			double& Lead = MeasureLead == EVoxVideoMove::Play ? Follow.PlayLead : Follow.SeekLead;
-			Lead = FMath::Clamp(Lead - Mean, 0.0, 0.5);
-			MeasureLead = EVoxVideoMove::Nothing;
-			if (!Stats.bStartMeasured)
-			{
-				Stats.bStartMeasured = true;
-				Stats.StartDrift = Mean;
-			}
-		}
-		else if (Stats.bStartMeasured)
-		{
-			Stats.LastDrift = Drift;
-			Stats.MaxAbsDrift = FMath::Max(Stats.MaxAbsDrift, FMath::Abs(Drift));
-			Stats.SumAbsDrift += FMath::Abs(Drift);
-			Stats.AbsDrifts.Add(FMath::Abs(Drift));
-			++Stats.Samples;
-		}
-	}
+	Meter.Sample(Now, MediaTime - Clock, bPlaying, SinceSeek, Follow);
 	FVoxVideoState State;
 	State.Clock = Clock;
 	State.MediaTime = MediaTime;
 	State.bPlaying = bPlaying;
 	State.VideoDuration = GetVideoDuration();
 	State.SinceSeek = SinceSeek;
-	State.OverFor = OverSince < 0.0 ? 0.0 : Now - OverSince;
-	State.AverageDrift = SettledCount > 0 ? SettledSum / SettledCount : 0.0;
-	State.AverageFor = SettledSince < 0.0 ? 0.0 : Now - SettledSince;
+	Meter.Fill(State, Now);
 	const FVoxVideoDecision Decision = Follow.Decide(State);
+	Meter.OnMove(Decision.Move);
 	switch (Decision.Move)
 	{
 	case EVoxVideoMove::Pause:
@@ -264,12 +219,9 @@ void AVoxScreen::Tick(float DeltaSeconds)
 		SeekVideo(Decision.Target);
 		Player->Play();
 		PlayRequested = Now;
-		MeasureLead = EVoxVideoMove::Play;
 		break;
 	case EVoxVideoMove::Seek:
-		++Stats.Seeks;
 		SeekVideo(Decision.Target);
-		MeasureLead = EVoxVideoMove::Seek;
 		break;
 	default:
 		break;

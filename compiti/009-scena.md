@@ -1,6 +1,6 @@
 # 009 Schermo della scena: video e suono a tempo
 
-Di: Claude · Stato: consegnato, aspetta la revisione di Astra · Tappa: M1
+Di: Claude · Stato: rivisto da Astra, corretto · Tappa: M1
 Brief: «Rischi» (il video a tempo), «La stanza di doppiaggio», «Voce e audio», «Cosa si porta da VoxShow 2D»
 (`watch.js`)
 
@@ -21,7 +21,8 @@ proprio questo, quindi la consegna lo misura.
 - [x] Il video resta a tempo con il suono. Misurato con pack veri: scarto medio sotto 40 ms, 95% delle misure sotto
   100 ms, partenza sotto 150 ms.
 - [x] Le battute di chi doppia si possono togliere; una take non dura più del suo originale più 0,25 s (`PLAY_TAIL`
-  di VoxShow 2D). Una clip che non si legge non ferma la scena.
+  di VoxShow 2D), e se l'originale non si legge si ferma dove comincia la battuta dopo. Una clip che non si legge non
+  ferma la scena.
 - [x] Test automatici, una prova in gioco con pack veri e una prova nel gioco impacchettato.
 
 ## Contratti usati
@@ -77,18 +78,24 @@ ramo. Provato sul PC dell'utente il 15 dicembre 2026.
 | Lo stesso, finestra 3440×1440 | 15 ms | 33 ms | 222 ms (lo stesso fotogramma) | 0 | −10 ms |
 | Video 1080p di 119 s, 60 s dal secondo 20 | 13 ms | 23 ms | 356 ms | 3 | +4 ms |
 | Gioco impacchettato, 10 s | 32 ms | 78 ms | 87 ms | 1 | −70 ms |
+| Dopo la revisione: il primo video, 17 s | 14 ms | 26 ms | 206 ms (lo stesso fotogramma) | 0 | +10 ms |
+| Dopo la revisione: un altro pack vero, 20 s dal secondo 30 | 39 ms | 54 ms | 57 ms | 0 | +38 ms |
 
 - Il lettore ci ha messo 190–290 ms a ripartire da fermo e 120–160 ms a saltare mentre va. I valori di partenza sono
   0,22 e 0,14 s.
 - Nella prova a 1080p i tre salti sono intorno ai secondi 43 e 49 della scena. In tutti e due i casi l'aggancio è
   tornato entro un secondo.
+- L'ultima prova sta al limite del medio (39 su 40 ms): il video resta avanti di poco meno di un fotogramma, sotto la
+  soglia della correzione fine (40 ms). Se in gioco si vede, si abbassa quella soglia.
 
 **Provato**
-- `Tools/test.ps1`: 14 su 14. Nuovi:
+- `Tools/test.ps1`: 16 su 16. Nuovi:
   - `VoxShow.Scena.Mix`: tempi, volumi, dissolvenza, blocchi;
   - `VoxShow.Scena.Inseguimento`: le regole;
+  - `VoxShow.Scena.Partenza`: la misura della partenza, anche quando un salto la corregge subito;
+  - `VoxShow.Scena.Orologio`: l'orologio del suono quando la scena riparte con un blocco in corso;
   - `VoxShow.Scena.Audio`: MP3 e OGG veri, cache, video muto, file rotto o che manca;
-  - `VoxShow.Scena.Preparazione`: un pack finto con take e battute tolte.
+  - `VoxShow.Scena.Preparazione`: un pack finto con take e battute tolte, e una take senza il suo originale.
 - `Tools/build.ps1 -Gioco`: editor e gioco compilano.
 - `Tools/scena.ps1` con due pack veri, anche a 3440×1440: le misure qui sopra.
 - Il gioco impacchettato, cucinato in una cartella a parte per non toccare `VoxShow-3D-0.0.2.zip`: lo schermo si vede
@@ -99,7 +106,9 @@ ramo. Provato sul PC dell'utente il 15 dicembre 2026.
   `powershell -ExecutionPolicy Bypass -File Tools\scena.ps1 -Suono`.
 - La misura dice quale fotogramma sceglie il lettore, non quando arriva sul monitor (uno o due fotogrammi del gioco
   dopo). Si può giudicare solo a occhio. Se il video sembra in ritardo sulla voce, si aggiunge uno spostamento fisso.
-- Lo schermo sembra più scuro del video: è l'esposizione automatica della stanza. Ad Astra, con le luci.
+- Lo schermo sembra più scuro del video: è l'esposizione automatica della stanza. Astra propone di tenere la luce del
+  video regolabile a parte dalle luci della stanza: si fa quando ci sono le stanze vere, con l'esposizione fissa nel
+  loro volume di post-processo o un moltiplicatore sul materiale dello schermo.
 - Il suono della scena non sta ancora nello spazio: si sente uguale ovunque. Uscirà dallo schermo quando ci saranno le
   stanze del 004.
 - La cache dei suoni cresce con i pack suonati (circa 11 MB al minuto) e non si svuota da sola. Una regola (le scene
@@ -114,3 +123,18 @@ ramo. Provato sul PC dell'utente il 15 dicembre 2026.
   Media Plate funziona, con la texture in «modo nuovo» (`NewStyleOutput`), come fa il Media Plate.
 - Sul piano base di Unreal la texture va lungo X e Y del piano. Il verso giusto l'ho ricavato confrontando la fotografia
   con un fotogramma estratto con ffmpeg.
+- Dopo la revisione di Astra:
+  - **La partenza poteva risultare buona anche se non lo era.** Con 200 ms di scarto alla partenza, il primo salto
+    poteva arrivare prima della fine della misura; la partenza diventava allora lo scarto dopo il salto. Ora la misura
+    sta in `FVoxDriftMeter` (`Scene/VoxVideoFollow.h`, senza motore): la partenza si fissa con quello che si è visto
+    prima della prima correzione, separata dalla misura dell'anticipo. Provato con 200 ms alla partenza e 0 dopo il
+    salto: la partenza resta 200 ms e la prova la boccia.
+  - **Ripartire con un blocco audio in corso.** Un blocco cominciato prima di una nuova partenza poteva riscrivere
+    l'orologio, e il ritardo dei buffer era letto da due thread senza lucchetto. Ora c'è `FVoxSceneClock`: punto di
+    partenza, generazione e ritardo si prendono insieme, e un blocco di una partenza vecchia non tocca l'orologio (il
+    suono di quel blocco si rifà dal punto nuovo). Provato fermando un blocco a metà, e con 2000 partenze mentre un
+    altro thread calcola blocchi.
+  - **Una take senza originale non aveva limite.** Se la clip originale non si leggeva, la take suonava tutta. Ora si
+    ferma dove comincia la battuta dopo del pack (anche se è muta), o dopo 30 s se non ce n'è una, e la scena lo dice
+    in un avviso.
+  - `test.ps1` 16 su 16; `scena.ps1` con due pack veri, misure qui sopra.

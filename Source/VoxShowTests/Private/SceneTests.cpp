@@ -1,3 +1,4 @@
+#include "Async/Async.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/AutomationTest.h"
@@ -7,6 +8,7 @@
 #include "Packs/VoxVideo.h"
 #include "Scene/VoxScene.h"
 #include "Scene/VoxSceneMix.h"
+#include "Scene/VoxSceneSound.h"
 #include "Scene/VoxVideoFollow.h"
 
 // La scena del compito 009: il mix (musica e battute ai loro tempi), le regole con cui il video insegue l'audio, e i
@@ -134,6 +136,113 @@ bool FVoxVideoFollowTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("salta un filo avanti"), Follow.Decide(State(5.0, 4.0, true)).Target, 5.1);
 	TestEqual(TEXT("parte più avanti"), Follow.Decide(State(5.0, 0.0, false)).Target, 5.2);
 	TestEqual(TEXT("si parte con gli anticipi misurati su Protron"), FVoxVideoFollow().PlayLead + FVoxVideoFollow().SeekLead, 0.36);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneStartTest, "VoxShow.Scena.Partenza",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxSceneStartTest::RunTest(const FString& Parameters)
+{
+	// Lo schermo come in AVoxScreen::Tick, a 60 fotogrammi al secondo: il video parte con StartOff di scarto e ci resta
+	// finché un salto non lo rimette a posto.
+	auto Run = [](double StartOff, FVoxDriftMeter& Meter)
+	{
+		FVoxVideoFollow Follow;
+		double LastSeek = 0.0;
+		bool bCorrected = false;
+		Meter.OnMove(EVoxVideoMove::Play);
+		for (int32 Frame = 0; Frame < 5 * 60; ++Frame)
+		{
+			const double Now = Frame / 60.0;
+			const double Drift = bCorrected ? 0.0 : StartOff;
+			Meter.Sample(Now, Drift, true, Now - LastSeek, Follow);
+			FVoxVideoState State;
+			State.Clock = 10.0 + Now;
+			State.MediaTime = State.Clock + Drift;
+			State.bPlaying = true;
+			State.VideoDuration = 100.0;
+			State.SinceSeek = Now - LastSeek;
+			Meter.Fill(State, Now);
+			const FVoxVideoDecision Decision = Follow.Decide(State);
+			Meter.OnMove(Decision.Move);
+			if (Decision.Move == EVoxVideoMove::Seek)
+			{
+				LastSeek = Now;
+				bCorrected = true;
+			}
+		}
+	};
+	// Il caso della revisione: 200 ms alla partenza, un salto appena assestato, poi tutto a posto. La partenza resta
+	// quella di prima del salto, e la prova la boccia.
+	FVoxDriftMeter Late;
+	Run(0.2, Late);
+	TestEqual(TEXT("un salto solo"), Late.Stats.Seeks, 1);
+	TestTrue(TEXT("la partenza è misurata"), Late.Stats.bStartMeasured);
+	TestTrue(FString::Printf(TEXT("la partenza è quella prima del salto (%.0f ms)"), Late.Stats.StartDrift * 1000.0),
+		FMath::IsNearlyEqual(Late.Stats.StartDrift, 0.2, 1e-9));
+	TestTrue(TEXT("dopo il salto a posto"), Late.Stats.Samples > 0 && Late.Stats.MeanAbsDrift() < 1e-9);
+	const FString Problem = Late.Stats.Problem(0.04, 0.1, 0.15);
+	TestTrue(FString::Printf(TEXT("la prova la boccia: «%s»"), *Problem), Problem.Contains(TEXT("partenza")));
+
+	// Una partenza buona: niente salti, passa.
+	FVoxDriftMeter Good;
+	Run(0.02, Good);
+	TestEqual(TEXT("senza salti"), Good.Stats.Seeks, 0);
+	TestTrue(TEXT("partenza 20 ms"), FMath::IsNearlyEqual(Good.Stats.StartDrift, 0.02, 1e-9));
+	TestTrue(FString::Printf(TEXT("passa («%s»)"), *Good.Stats.Problem(0.04, 0.1, 0.15)), Good.Stats.Problem(0.04, 0.1, 0.15).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneClockTest, "VoxShow.Scena.Orologio",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxSceneClockTest::RunTest(const FString& Parameters)
+{
+	FVoxSceneClock Clock;
+	Clock.Restart(10.0, 0.05, 100.0);
+	TestTrue(TEXT("prima del primo blocco: ferma alla partenza meno il ritardo"), FMath::IsNearlyEqual(Clock.GetPosition(100.5), 9.95, 1e-9));
+	const FVoxSceneClock::FBlock A = Clock.BeginBlock(480);
+	TestEqual(TEXT("il primo blocco comincia dalla partenza"), A.First, static_cast<int64>(10 * FVoxPcm::Rate));
+	TestTrue(TEXT("il primo blocco conta"), Clock.EndBlock(A, 100.0));
+	TestTrue(TEXT("poi l'orologio va"), FMath::IsNearlyEqual(Clock.GetPosition(100.1), 10.05, 1e-9));
+
+	// Il caso della revisione: un blocco si sta calcolando e la scena riparte da un altro punto.
+	const FVoxSceneClock::FBlock B = Clock.BeginBlock(480);
+	Clock.Restart(30.0, 0.04, 100.2);
+	TestFalse(TEXT("il blocco di prima non tocca più l'orologio"), Clock.EndBlock(B, 100.21));
+	TestTrue(TEXT("l'orologio resta alla ripartenza"), FMath::IsNearlyEqual(Clock.GetPosition(100.3), 29.96, 1e-9));
+	TestTrue(TEXT("con il ritardo nuovo"), FMath::IsNearlyEqual(Clock.GetLatency(), 0.04, 1e-12));
+	const FVoxSceneClock::FBlock C = Clock.BeginBlock(480);
+	TestEqual(TEXT("il blocco dopo comincia dal punto nuovo"), C.First, static_cast<int64>(30 * FVoxPcm::Rate));
+	TestTrue(TEXT("con il suo ritardo"), FMath::IsNearlyEqual(C.Latency, 0.04, 1e-12));
+	TestTrue(TEXT("e conta"), Clock.EndBlock(C, 100.22));
+	TestTrue(TEXT("da lì l'orologio segue il punto nuovo"), FMath::IsNearlyEqual(Clock.GetPosition(100.22), 29.96, 1e-9));
+
+	// Tanti blocchi su un altro thread mentre la scena riparte di continuo: alla fine l'orologio è sull'ultima partenza.
+	std::atomic<bool> bStop { false };
+	TFuture<void> Audio = Async(EAsyncExecution::Thread, [&Clock, &bStop]()
+	{
+		while (!bStop.load())
+		{
+			const FVoxSceneClock::FBlock Block = Clock.BeginBlock(256);
+			FPlatformProcess::Sleep(0.f);
+			Clock.EndBlock(Block, FPlatformTime::Seconds());
+		}
+	});
+	double Last = 0.0;
+	for (int32 Index = 0; Index < 2000; ++Index)
+	{
+		Last = 5.0 + (Index % 97) * 0.7;
+		Clock.Restart(Last, 0.03, FPlatformTime::Seconds());
+	}
+	bStop.store(true);
+	Audio.Wait();
+	const FVoxSceneClock::FBlock After = Clock.BeginBlock(256);
+	TestTrue(TEXT("il prossimo blocco viene dall'ultima partenza"), After.First >= FMath::RoundToInt64(Last * FVoxPcm::Rate));
+	const double Now = FPlatformTime::Seconds();
+	TestTrue(FString::Printf(TEXT("e l'orologio pure (%.3f, partenza %.3f)"), Clock.GetPosition(Now), Last),
+		FMath::Abs(Clock.GetPosition(Now) - (Last - 0.03)) < 0.25);
 	return true;
 }
 
@@ -281,6 +390,42 @@ bool FVoxScenePrepareTest::RunTest(const FString& Parameters)
 	const FVoxSceneAssets Partial = FVoxScene::PrepareNow(Request);
 	TestTrue(TEXT("pronta lo stesso"), Partial.bOk);
 	TestEqual(TEXT("un avviso"), Partial.Warnings.Num(), 1);
+
+	// Una take la cui battuta originale non si legge: si ferma dove comincia la battuta dopo, con un avviso (revisione
+	// di Astra: prima suonava tutta). La take dura 3 s da 0,5 s; la battuta dopo comincia a 2,5 s, anche se è muta.
+	{
+		FVoxSceneRequest Orphan;
+		Orphan.Pack = Pack;
+		Orphan.Pack.Clips[0].AudioPath = FPaths::Combine(Dir, TEXT("manca-anche.wav"));
+		Orphan.Takes.Add(TEXT("1"), Take);
+		Orphan.Muted.Add(TEXT("2"));
+		const FVoxSceneAssets WithTake = FVoxScene::PrepareNow(Orphan);
+		FVoxSceneRequest Silent = Orphan;
+		Silent.Takes.Reset();
+		Silent.Muted.Add(TEXT("1"));
+		const FVoxSceneAssets Background = FVoxScene::PrepareNow(Silent);
+		if (TestTrue(TEXT("pronte tutte e due"), WithTake.bOk && Background.bOk))
+		{
+			TestEqual(TEXT("un avviso"), WithTake.Warnings.Num(), 1);
+			TestTrue(TEXT("che dice perché"), WithTake.Warnings.Num() == 1 && WithTake.Warnings[0].Contains(TEXT("battuta dopo")));
+			auto Differs = [&](double Second)
+			{
+				TArray<float> X, Y;
+				X.SetNumZeroed(480 * FVoxPcm::Channels);
+				Y.SetNumZeroed(480 * FVoxPcm::Channels);
+				WithTake.Mix->Render(FMath::RoundToInt64(Second * FVoxPcm::Rate), 480, X.GetData());
+				Background.Mix->Render(FMath::RoundToInt64(Second * FVoxPcm::Rate), 480, Y.GetData());
+				float Most = 0.f;
+				for (int32 Index = 0; Index < X.Num(); ++Index)
+				{
+					Most = FMath::Max(Most, FMath::Abs(X[Index] - Y[Index]));
+				}
+				return Most > 1e-4f;
+			};
+			TestTrue(TEXT("a 1,5 s la take si sente"), Differs(1.5));
+			TestFalse(TEXT("a 3 s non più: si è fermata a 2,5"), Differs(3.0));
+		}
+	}
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
 	return true;
 }

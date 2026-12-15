@@ -66,3 +66,58 @@ struct VOXSHOW_API FVoxVideoFollow
 
 	FVoxVideoDecision Decide(const FVoxVideoState& State) const;
 };
+
+/** Come sta andando il video rispetto all'audio: per le prove e per il registro. */
+struct VOXSHOW_API FVoxScreenStats
+{
+	int32 Seeks = 0;
+	/** Scarto video − audio (secondi; positivo: il video è avanti), solo a video assestato. */
+	double LastDrift = 0.0;
+	/**
+	 * Lo scarto alla partenza: la media dei primi istanti assestati dopo Play, presa prima di qualunque correzione
+	 * (non entra nella media).
+	 */
+	double StartDrift = 0.0;
+	bool bStartMeasured = false;
+	double MaxAbsDrift = 0.0;
+	double SumAbsDrift = 0.0;
+	int32 Samples = 0;
+	TArray<double> AbsDrifts;
+	/** Dalla partenza al primo istante in cui il video va davvero; negativo finché non va. */
+	double FirstMotion = -1.0;
+
+	double MeanAbsDrift() const;
+	/** Il 95%: un fotogramma lungo del video (succede, nei video a fotogrammi irregolari) non conta. */
+	double P95AbsDrift() const;
+	/** Vuoto se il video sta a tempo secondo le soglie (secondi), altrimenti cosa non va, in italiano. */
+	FString Problem(double MeanLimit, double P95Limit, double StartLimit) const;
+};
+
+/**
+ * Misura lo scarto mentre il video insegue l'audio, senza motore (lo prova VoxShow.Scena.Inseguimento):
+ * - da quanto è oltre la soglia e la media da quando si è assestato, per FVoxVideoFollow::Decide;
+ * - dopo ogni mossa, lo scarto medio del primo mezzo secondo assestato, che regola l'anticipo di quella mossa;
+ * - la partenza, fissata prima della prima correzione (un salto subito dopo Play non la nasconde), e i numeri della prova.
+ */
+struct VOXSHOW_API FVoxDriftMeter
+{
+	/** Un fotogramma: lo scarto video − audio adesso. Può cambiare l'anticipo in Follow. */
+	void Sample(double Now, double Drift, bool bPlaying, double SinceSeek, FVoxVideoFollow& Follow);
+	/** Le misure che servono a Decide. */
+	void Fill(FVoxVideoState& State, double Now) const;
+	/** Lo schermo fa una mossa: Play o Seek ricominciano la misura dello scarto. */
+	void OnMove(EVoxVideoMove Move);
+
+	FVoxScreenStats Stats;
+
+private:
+	void FixStart();
+
+	EVoxVideoMove MeasureLead = EVoxVideoMove::Nothing;
+	double SettledSince = -1.0;
+	double SettledSum = 0.0;
+	int32 SettledCount = 0;
+	double OverSince = -1.0;
+	/** Dopo Play, finché la partenza non è misurata. */
+	bool bStartPending = false;
+};

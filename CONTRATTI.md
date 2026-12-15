@@ -123,13 +123,15 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `FVoxScene::Prepare(FVoxSceneRequest)` prepara la scena in un thread suo e risponde sul thread del gioco:
     - la musica (`_backing_track`), o l'audio del video se il pack non ce l'ha;
     - le battute originali ai loro tempi, tolte quelle in `Muted` (chi doppia non sente le sue);
-    - le take di `Takes` (id della clip → file) al posto dell'originale, lunghe al massimo l'originale più 0,25 s;
+    - le take di `Takes` (id della clip → file) al posto dell'originale, lunghe al massimo l'originale più 0,25 s
+      (se l'originale non si legge: fino alla battuta dopo del pack, con un avviso);
     - volumi di partenza di VoxShow 2D: musica 0,8, originali 0,9, take 1;
     - il video convertito, muto. Una clip che non si legge è un avviso, non un errore.
   - `FVoxAudio` porta ogni suono a WAV 48 kHz stereo 16 bit con ffmpeg. Cache in `Saved/Cache/Audio/`:
     `<impronta BLAKE3, 40 cifre>_48k16s.wav`, e `.muto` per i video senza audio.
   - `AVoxScreen` è lo schermo: `OpenVideo(mp4, quadro d'attacco)`, `SetMix`, `StartAt(secondo)`, `StopScene`.
-    L'orologio è il suono (`GetScenePosition`); il video lo insegue saltando (`FVoxVideoFollow`). Lettore
+    L'orologio è il suono (`GetScenePosition`, `FVoxSceneClock`: un blocco audio di una partenza vecchia non lo
+    tocca); il video lo insegue saltando (`FVoxVideoFollow`, misure in `FVoxDriftMeter`). Lettore
     `ElectraProtron`, materiale `/MediaPlate/M_MediaPlate_Opaque` (sempre cucinato, `DefaultGame.ini`).
   - Il suono della scena per ora non sta nello spazio: si sente uguale ovunque.
   - Le righe del registro cominciano con `schermo:` e `scena-prova:`. Comando della console:

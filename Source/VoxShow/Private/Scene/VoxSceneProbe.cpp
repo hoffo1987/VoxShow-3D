@@ -59,11 +59,8 @@ namespace
 	FString Verdict(const TSharedRef<FProbe>& Probe, AVoxScreen& Screen)
 	{
 		const FVoxScreenStats& Stats = Screen.GetStats();
-		const double Mean = Stats.Samples > 0 ? Stats.SumAbsDrift / Stats.Samples : 0.0;
-		// Il 95%: un fotogramma lungo del video (succede, nei video a fotogrammi irregolari) non boccia la prova.
-		TArray<double> Sorted = Stats.AbsDrifts;
-		Sorted.Sort();
-		const double P95 = Sorted.Num() > 0 ? Sorted[FMath::Min(Sorted.Num() - 1, static_cast<int32>(Sorted.Num() * 0.95))] : 0.0;
+		const double Mean = Stats.MeanAbsDrift();
+		const double P95 = Stats.P95AbsDrift();
 		const FString Numbers = FString::Printf(TEXT("%s, %.0f s: scarto medio %.0f ms, 95%% sotto %.0f ms, massimo %.0f ms, salti %d; alla partenza %+.0f ms, il video si muove dopo %.2f s; anticipo %.0f ms da fermo e %.0f ms nei salti, ritardo audio stimato %.0f ms, picco audio %.0f dB"),
 			*Probe->Title, Probe->Length, Mean * 1000.0, P95 * 1000.0, Stats.MaxAbsDrift * 1000.0, Stats.Seeks, Stats.StartDrift * 1000.0,
 			Stats.FirstMotion, Screen.Follow.PlayLead * 1000.0, Screen.Follow.SeekLead * 1000.0, Screen.GetSound()->GetLatency() * 1000.0,
@@ -76,9 +73,10 @@ namespace
 		{
 			return TEXT("FALLITO, la scena non ha suonato: ") + Numbers;
 		}
-		if (Mean > MeanLimit || P95 > MaxLimit || FMath::Abs(Stats.StartDrift) > StartLimit)
+		const FString Problem = Stats.Problem(MeanLimit, MaxLimit, StartLimit);
+		if (!Problem.IsEmpty())
 		{
-			return TEXT("FALLITO, il video non sta a tempo: ") + Numbers;
+			return FString::Printf(TEXT("FALLITO, il video non sta a tempo (%s): "), *Problem) + Numbers;
 		}
 		return TEXT("FATTO, ") + Numbers;
 	}

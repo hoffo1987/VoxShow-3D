@@ -3,6 +3,65 @@
 #include "AudioDevice.h"
 #include "Misc/ScopeLock.h"
 
+void FVoxSceneClock::Restart(double FromScene, double InLatency, double Now)
+{
+	FScopeLock Guard(&Lock);
+	++Generation;
+	Latency = InLatency;
+	NextFrame = FMath::RoundToInt64(FromScene * FVoxPcm::Rate);
+	Base = FromScene - InLatency;
+	Time = Now;
+	bStarted = false;
+}
+
+FVoxSceneClock::FBlock FVoxSceneClock::BeginBlock(int32 Frames)
+{
+	FScopeLock Guard(&Lock);
+	FBlock Block;
+	Block.Generation = Generation;
+	Block.First = NextFrame;
+	Block.Latency = Latency;
+	NextFrame += Frames;
+	return Block;
+}
+
+bool FVoxSceneClock::EndBlock(const FBlock& Block, double Now)
+{
+	// Questo blocco si comincerà a sentire tra Latency secondi: a quel punto la scena sarà al fotogramma First.
+	const double Heard = static_cast<double>(Block.First) / FVoxPcm::Rate - Block.Latency;
+	FScopeLock Guard(&Lock);
+	if (Block.Generation != Generation)
+	{
+		return false;
+	}
+	if (!bStarted)
+	{
+		bStarted = true;
+		Base = Heard;
+		Time = Now;
+		return true;
+	}
+	const double Predicted = Base + (Now - Time);
+	const double Error = Heard - Predicted;
+	Time = Now;
+	// Le letture arrivano a scatti (due di fila, poi una pausa): si corregge piano; uno scarto grande si prende subito.
+	Base = FMath::Abs(Error) > 0.2 ? Heard : Predicted + Error * 0.05;
+	return true;
+}
+
+double FVoxSceneClock::GetPosition(double Now) const
+{
+	FScopeLock Guard(&Lock);
+	// Prima della prima lettura l'orologio è fermo al punto di partenza (meno il ritardo).
+	return bStarted ? Base + (Now - Time) : Base;
+}
+
+double FVoxSceneClock::GetLatency() const
+{
+	FScopeLock Guard(&Lock);
+	return Latency;
+}
+
 UVoxSceneSound::UVoxSceneSound(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -28,20 +87,14 @@ void UVoxSceneSound::SetMix(TSharedPtr<const FVoxSceneMix, ESPMode::ThreadSafe> 
 void UVoxSceneSound::StartAt(double FromScene)
 {
 	// Il ritardo: i buffer della scheda audio, più un blocco del sintetizzatore.
-	Latency = 0.0;
+	double Latency = 0.0;
 	if (FAudioDevice* Device = GetAudioDevice())
 	{
 		const double DeviceRate = FMath::Max(1.f, Device->GetSampleRate());
 		Latency = Device->GetBufferLength() * FMath::Max(1, Device->GetNumBuffers()) / DeviceRate;
 	}
 	Latency += FMath::Max(PreferredBufferLength, 256) / static_cast<double>(FVoxPcm::Rate);
-	{
-		FScopeLock Lock(&ClockLock);
-		ClockBase = FromScene - Latency;
-		ClockTime = FPlatformTime::Seconds();
-		bClockStarted = false;
-	}
-	NextFrame.store(FMath::RoundToInt64(FromScene * FVoxPcm::Rate));
+	Clock.Restart(FromScene, Latency, FPlatformTime::Seconds());
 	bRunning.store(true);
 	if (!IsPlaying())
 	{
@@ -62,9 +115,7 @@ double UVoxSceneSound::GetPosition() const
 	{
 		return StoppedAt;
 	}
-	FScopeLock Lock(&ClockLock);
-	// Prima della prima lettura l'orologio è fermo al punto di partenza (meno il ritardo).
-	return bClockStarted ? ClockBase + (FPlatformTime::Seconds() - ClockTime) : ClockBase;
+	return Clock.GetPosition(FPlatformTime::Seconds());
 }
 
 float UVoxSceneSound::TakePeak()
@@ -85,8 +136,16 @@ int32 UVoxSceneSound::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 		FMemory::Memzero(OutAudio, sizeof(float) * NumSamples);
 		return NumSamples;
 	}
-	const int64 First = NextFrame.fetch_add(Frames);
-	Current->Render(First, Frames, OutAudio);
+	// Se la scena riparte mentre il blocco si calcola, lo si rifà dal punto nuovo: niente suono né orologio vecchi.
+	for (int32 Attempt = 0; Attempt < 3; ++Attempt)
+	{
+		const FVoxSceneClock::FBlock Block = Clock.BeginBlock(Frames);
+		Current->Render(Block.First, Frames, OutAudio);
+		if (Clock.EndBlock(Block, FPlatformTime::Seconds()))
+		{
+			break;
+		}
+	}
 	float BlockPeak = 0.f;
 	for (int32 Index = 0; Index < NumSamples; ++Index)
 	{
@@ -96,22 +155,5 @@ int32 UVoxSceneSound::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 	while (BlockPeak > Old && !Peak.compare_exchange_weak(Old, BlockPeak))
 	{
 	}
-
-	// Questo blocco si comincerà a sentire tra Latency secondi: a quel punto la scena sarà al fotogramma First.
-	const double Now = FPlatformTime::Seconds();
-	const double Heard = static_cast<double>(First) / FVoxPcm::Rate - Latency;
-	FScopeLock Lock(&ClockLock);
-	if (!bClockStarted)
-	{
-		bClockStarted = true;
-		ClockBase = Heard;
-		ClockTime = Now;
-		return NumSamples;
-	}
-	const double Predicted = ClockBase + (Now - ClockTime);
-	const double Error = Heard - Predicted;
-	ClockTime = Now;
-	// Le letture arrivano a scatti (due di fila, poi una pausa): si corregge piano; uno scarto grande si prende subito.
-	ClockBase = FMath::Abs(Error) > 0.2 ? Heard : Predicted + Error * 0.05;
 	return NumSamples;
 }

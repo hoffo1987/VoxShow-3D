@@ -4,8 +4,7 @@
 
 La lista è [{"nome": "SM_Porta", "area": "Stanze", "fbx": "C:/.../SM_Porta.fbx"}, ...]. Ogni modello va in
 /Game/VoxShow/Modelli/<area>/<nome>. Gli slot di materiale si chiamano come i materiali di Unreal (CONTRATTI.md,
-«Modelli»): se /Game/VoxShow/Materiali/<slot> c'è, lo slot prende quello; se no resta il materiale provvisorio che
-l'importazione fa dal colore di Blender, nella cartella del modello.
+«Modelli»): li genera Tools/materiali.py. Per la stoffa del doppiatore si usa il suffisso _03.
 
 Per i personaggi (SK_*) c'è di più, se il manichino di UE5 è nel progetto (Tools/modelli.ps1 lo copia dal motore in
 /Game/Characters/Mannequins):
@@ -15,8 +14,7 @@ Per i personaggi (SK_*) c'è di più, se il manichino di UE5 è nel progetto (To
 - il livello di prova /Game/VoxShow/Modelli/Prova/L_ProvaPersonaggio: il personaggio cammina e apre la bocca col
   volume di un file audio di prova (Saved/Modelli/prova-voce.wav, una voce finta fatta qui);
 - i suoi materiali pronti per ossa e morph target (flag «Used with Skeletal Mesh» e «Used with Morph Targets»): senza,
-  in gioco la faccia diventa grigia appena la bocca si apre. I materiali provvisori dell'importazione passano a una
-  copia del loro materiale di base in /Game/VoxShow/Modelli/Materiali, con gli stessi colori.
+  in gioco la faccia diventa grigia appena la bocca si apre.
 
 L'esito va in un file JSON, un oggetto per modello: nome, ok, errore, triangoli, collisioni, misure, slot, forme e,
 per i personaggi, animazioni, scheletro e avvisi.
@@ -38,11 +36,6 @@ MANNEQUIN_ANIMS = {
     "Cammina": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Fwd",
     "Corsa": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd",
 }
-# Le copie dei materiali di base che non stanno nel progetto (quello che l'importazione FBX usa per i colori di
-# Blender sta nel plugin Interchange del motore): servono per accendere i flag dei personaggi.
-BASE_COPIES = f"{ROOT}/Materiali"
-# Un materiale senza questi flag, su un personaggio che apre la bocca (morph target), in gioco diventa grigio.
-SKIN_FLAGS = ("used_with_skeletal_mesh", "used_with_morph_targets")
 TEST_FOLDER = f"{ROOT}/Prova"
 TEST_LEVEL = f"{TEST_FOLDER}/L_ProvaPersonaggio"
 TEST_SOUND = "S_ProvaVoce"
@@ -63,7 +56,7 @@ def _options(skeletal):
     ui.set_editor_property("mesh_type_to_import",
                            unreal.FBXImportType.FBXIT_SKELETAL_MESH if skeletal else unreal.FBXImportType.FBXIT_STATIC_MESH)
     ui.set_editor_property("automated_import_should_detect_type", False)
-    ui.set_editor_property("import_materials", True)
+    ui.set_editor_property("import_materials", False)
     ui.set_editor_property("import_textures", False)
     ui.set_editor_property("import_animations", False)
     ui.set_editor_property("create_physics_asset", skeletal)
@@ -85,7 +78,7 @@ def _options(skeletal):
 
 
 def _hook_materials(mesh, skeletal):
-    """Lo slot prende /Game/VoxShow/Materiali/<slot> se c'è. Restituisce gli slot e quali sono stati agganciati."""
+    from materiali import instance_name
     import unreal
 
     slots, hooked = [], []
@@ -94,65 +87,23 @@ def _hook_materials(mesh, skeletal):
     for slot in materials:
         name = str(slot.get_editor_property("material_slot_name"))
         slots.append(name)
-        path = f"{MATERIALS}/{name}"
+        path = f"{MATERIALS}/{instance_name(name, mesh.get_name())}"
         if unreal.EditorAssetLibrary.does_asset_exist(path):
             material = unreal.load_asset(path)
             if slot.get_editor_property("material_interface") != material:
                 slot.set_editor_property("material_interface", material)
                 changed = True
+            if skeletal:
+                base = material.get_base_material()
+                for flag in ("used_with_skeletal_mesh", "used_with_morph_targets"):
+                    if not base.get_editor_property(flag):
+                        raise RuntimeError(f"{path} senza {flag}")
             hooked.append(name)
+        else:
+            raise RuntimeError(f"manca il materiale {path}")
     if changed:
         mesh.set_editor_property("materials" if skeletal else "static_materials", materials)
     return slots, hooked
-
-
-def _ready_for_skin(material):
-    """Accende i flag di SKIN_FLAGS su un materiale di base del progetto. True se ha dovuto cambiarlo."""
-    import unreal
-
-    missing = [flag for flag in SKIN_FLAGS if not material.get_editor_property(flag)]
-    for flag in missing:
-        material.set_editor_property(flag, True)
-    if missing:
-        # Basta salvarlo: gli shader nuovi si fanno quando l'editor o il gioco lo caricano (qui non c'è renderer).
-        unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False)
-    return bool(missing)
-
-
-def _materials_for_skin(mesh):
-    """I materiali di un personaggio devono poter seguire ossa e morph target. Quelli che l'importazione fa sono
-    istanze di un materiale del motore, che non si tocca: si riattaccano a una sua copia nel progetto, coi flag accesi
-    e gli stessi parametri (i colori restano). Un materiale di base del progetto (quelli di Materiali/) prende i flag
-    e basta. Restituisce i nomi dei materiali cambiati."""
-    import unreal
-
-    changed = []
-    for slot in mesh.get_editor_property("materials"):
-        material = slot.get_editor_property("material_interface")
-        if material is None:
-            continue
-        base = material.get_base_material()
-        if base is None:
-            continue
-        if base.get_path_name().startswith("/Game/"):
-            if _ready_for_skin(base):
-                changed.append(base.get_name())
-            continue
-        if not isinstance(material, unreal.MaterialInstanceConstant) or not material.get_path_name().startswith("/Game/"):
-            continue  # un materiale del motore usato così com'è: niente da fare qui (e in gioco resterebbe grigio)
-        copy_path = f"{BASE_COPIES}/{base.get_name()}"
-        if unreal.EditorAssetLibrary.does_asset_exist(copy_path):
-            copy = unreal.load_asset(copy_path)
-        else:
-            copy = unreal.EditorAssetLibrary.duplicate_asset(base.get_path_name().split(".")[0], copy_path)
-            if copy is None:
-                raise RuntimeError(f"non riesco a copiare {base.get_path_name()} in {copy_path}")
-        _ready_for_skin(copy)
-        if material.get_editor_property("parent") != copy:
-            unreal.MaterialEditingLibrary.set_material_instance_parent(material, copy)
-            unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False)
-            changed.append(material.get_name())
-    return changed
 
 
 def _measure(mesh, skeletal):
@@ -203,10 +154,8 @@ def import_one(item):
         return {"nome": name, "ok": False, "errore": f"l'importazione non ha fatto {path}"}
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked}
-    if skeletal:
-        result["materiali_per_personaggi"] = _materials_for_skin(mesh)
     result.update(_measure(mesh, skeletal))
-    # Si salva tutto quello che l'importazione ha toccato: il modello, i materiali provvisori, lo scheletro.
+    # Si salva tutto quello che l'importazione ha toccato: il modello e lo scheletro.
     unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True)
     return result
 
@@ -383,6 +332,9 @@ def main(argv):
     try:
         with open(lista, encoding="utf-8") as f:
             items = json.load(f)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import materiali
+        materiali.prepare(items)
         for item in items:
             try:
                 result = import_one(item)
@@ -401,6 +353,8 @@ def main(argv):
                 unreal.log_error(f"modelli: ERRORE {result['nome']}: {result['errore']}")
                 code = 1
     except Exception as err:  # noqa: BLE001 - nell'editor l'errore va nel registro, non in una finestra
+        import traceback
+        unreal.log_error(traceback.format_exc())
         unreal.log_error(f"modelli: ERRORE {err}")
         code = 1
     if esito:

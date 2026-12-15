@@ -2,11 +2,11 @@
 # comune.py, che non è un modello):
 #   1. Blender senza finestra lancia lo script e scrive l'FBX in Saved\Modelli\fbx;
 #   2. l'editor senza finestra lo importa in /Game/VoxShow/Modelli/<Area>/<Nome> (Tools\modelli.py), con i materiali
-#      di /Game/VoxShow/Materiali agganciati per nome di slot quando ci sono.
+#      di /Game/VoxShow/Materiali generati da materiali.py e agganciati per nome di slot.
 # Per i personaggi (SK_*) copia prima dal motore il manichino di UE5 in Content\Characters\Mannequins (non si
 # versiona): l'editor ne riporta le animazioni sul personaggio e fa il livello di prova (Tools\modelli.py).
 # Un modello si rifà solo se in Unreal manca o se è cambiato qualcosa da cui dipende: il suo script,
-# Modelli\comune.py, Data\pianta.json, Tools\modelli.py o la versione di Blender. Le impronte stanno in
+# Modelli\comune.py, Data\pianta.json, modelli.py, materiali.py, la versione di Blender o il filato del personaggio. Le impronte stanno in
 # Saved\Modelli\impronte.json.
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1                         quelli cambiati
@@ -45,19 +45,38 @@ if (-not $versione) { $versione = (Get-Item -LiteralPath $blender).LastWriteTime
 $comuni = @(
     (Join-Path $Progetto 'Modelli\comune.py'),
     (Join-Path $Progetto 'Data\pianta.json'),
-    (Join-Path $PSScriptRoot 'modelli.py')
+    (Join-Path $PSScriptRoot 'modelli.py'),
+    (Join-Path $PSScriptRoot 'materiali.py')
 ) | Where-Object { Test-Path $_ }
 $base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ''
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
+        if ($_.BaseName -eq 'SK_Persona') {
+            foreach ($parte in 'punti.py', 'tessuto.py') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName $parte) -Algorithm SHA256).Hash
+            }
+        }
         $sha = [Security.Cryptography.SHA256]::Create()
         $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($impronta)) | ForEach-Object { $_.ToString('x2') })
         $area = $_.Directory.Name
         $nome = $_.BaseName
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
-        if ($nome -like 'SK_*') { $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\Animazioni\$nome\${nome}_Cammina.uasset" }
+        if ($nome -like 'SK_*') {
+            foreach ($clip in 'Fermo', 'Cammina', 'Corsa') {
+                $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\Animazioni\$nome\${nome}_$clip.uasset"
+            }
+        }
+        $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
+        $asset += Join-Path $materiali 'M_VoxSuperficie.uasset'
+        if ($nome -eq 'SK_Persona') {
+            $asset += Join-Path $Progetto 'Content\VoxShow\Modelli\Prova\L_ProvaPersonaggio.umap'
+            $asset += Join-Path $Progetto 'Content\VoxShow\Modelli\Prova\S_ProvaVoce.uasset'
+            foreach ($parte in 'M_VoxTessuto', 'T_03_Tinta', 'T_03_Rilievo', 'MI_Ocra_03', 'MI_Tela_03', 'MI_Avorio_03', 'MI_Risvolto_03') {
+                $asset += Join-Path $materiali "$parte.uasset"
+            }
+        }
         [pscustomobject]@{ Nome = $nome; Area = $area; Script = $_.FullName; Impronta = $hash; Asset = $asset }
     })
 if ($modelli.Count -eq 0) { Write-Output 'modelli: OK, in Modelli\ non ci sono script di modelli'; exit 0 }
@@ -69,9 +88,16 @@ $impronte = @{}
 if (Test-Path $fileImpronte) {
     try { (Get-Content $fileImpronte -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $impronte[$_.Name] = $_.Value } } catch { }
 }
+# Quando manca un'istanza condivisa, basta una delle mesh che la usa per rigenerarla.
+$fileSlot = Join-Path $cartella 'slot.json'
+$slot = @{}
+if (Test-Path $fileSlot) {
+    (Get-Content $fileSlot -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $slot[$_.Name] = $_.Value }
+}
 $daFare = @($modelli | Where-Object {
     if ($Modello.Count -gt 0) { return $Modello -contains $_.Nome }
-    $Tutti -or @($_.Asset | Where-Object { -not (Test-Path $_) }).Count -gt 0 -or $impronte[$_.Nome] -ne $_.Impronta
+    $manca = @($slot[$_.Nome] | Where-Object { $_ -and -not (Test-Path (Join-Path $Progetto "Content\VoxShow\Materiali\$_.uasset")) })
+    $Tutti -or $manca.Count -gt 0 -or @($_.Asset | Where-Object { -not (Test-Path $_) }).Count -gt 0 -or $impronte[$_.Nome] -ne $_.Impronta
 })
 if ($daFare.Count -eq 0) { Write-Output "modelli: OK, niente da rifare ($($modelli.Count) modelli)"; exit 0 }
 
@@ -145,6 +171,7 @@ if ($esportati.Count -gt 0) {
         $r = $risultati | Where-Object { $_.nome -eq $e.nome } | Select-Object -First 1
         if ($r -and $r.ok) {
             $importati += $r
+            $slot[$e.nome] = @($r.agganciati)
             $impronte[$e.nome] = ($modelli | Where-Object { $_.Nome -eq $e.nome }).Impronta
         } elseif ($r) {
             $errori += "$($e.nome): $($r.errore)"
@@ -152,6 +179,7 @@ if ($esportati.Count -gt 0) {
             $errori += "$($e.nome): l'editor non l'ha importato (codice $codice, registro in $log)"
         }
     }
+    [IO.File]::WriteAllText($fileSlot, (ConvertTo-Json $slot), [Text.UTF8Encoding]::new($false))
     $ordinate = [ordered]@{}
     $impronte.Keys | Sort-Object | ForEach-Object { $ordinate[$_] = $impronte[$_] }
     [IO.File]::WriteAllText($fileImpronte, (ConvertTo-Json $ordinate), [Text.UTF8Encoding]::new($false))

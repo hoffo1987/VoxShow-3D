@@ -714,13 +714,13 @@ def hair(m):
 # Il secondo elemento di ogni quota è la semilarghezza. L'ultimo misura
 # l'apertura davanti, dal piccolo spacco sull'orlo fino al collo a scialle.
 COAT = [
-    (71.12, 17.27, 11.76, 3.78), (71.61, 17.62, 12.03, 3.61), (73, 17.81, 12.21, 3.33),
-    (76.8, 17.88, 12.53, 2.45), (77.4, 17.91, 12.59, 2.32), (78.6, 18.42, 13.09, 2.17),
-    (81, 18.99, 13.35, 1.78), (87, 18.84, 13.36, 1.16), (93, 18.62, 12.96, .57),
+    (71.12, 17.27, 11.76, 2.97), (71.61, 17.62, 12.03, 2.85), (73, 17.81, 12.21, 2.7),
+    (76.8, 17.88, 12.53, 2.14), (77.4, 17.91, 12.59, 2.04), (78.6, 18.42, 13.09, 1.91),
+    (81, 18.99, 13.35, 1.60), (87, 18.84, 13.36, 1.09), (93, 18.62, 12.96, .57),
     (100, 17.42, 12.14, 0), (106, 16.56, 11.62, 0), (113, 15.92, 11.42, 0),
     (117, 15.78, 11.55, 1.53), (121, 16.31, 11.68, 4.05), (125, 16.58, 11.61, 6.05),
     (129, 16.92, 11.28, 7.68), (133, 16.78, 10.36, 8.44),
-    (135.6, 15.32, 9.24, 9.02), (137, 12.74, 8.49, 9.09), (139.3, 9.18, 8.11, 7.44),
+    (135.6, 15.32, 9.24, 9.02), (137, 12.74, 8.49, 9.09), (139.3, 7.18, 7.74, 7.44),
 ]
 WOOD, PATCH = "MI_Legno", "MI_Suola"
 
@@ -733,9 +733,8 @@ def interpolate(profile, z):
 
 
 def cloth(m, rows, columns, courses, rib=False, cyclic=True):
-    # La lavorazione dei punti nel ritratto di Blender usa gli stessi anelli della mesh.
-    if m.panels is not None:
-        m.panels.append((rows, columns, courses, rib, cyclic))
+    # Il ritratto e le coordinate UV usano lo stesso cartamodello.
+    m.panels.append((rows, columns, courses, rib, cyclic))
 
 
 def fabric_loft(m, slot, rows, columns, courses, rib=False, trim=0):
@@ -782,6 +781,7 @@ def coat_point(x, z, back=False, offset=0):
 
 def button(m, x, z, depth):
     center = coat_point(x, z, False, depth+.448)
+    start = len(m.vertices)
     rows = []
     for r, h in [(1.48, -.97), (1.77, -.18), (1.79, .29), (1.57, .51),
                  (1.33, .53), (1.19, .25), (.92, .23)]:
@@ -792,6 +792,7 @@ def button(m, x, z, depth):
             egg(m, DARK, *(center+Vector((s*.44, -.235, k*.44))), .225, .055, .225, 8, 4)
         m.tube("MI_Camoscio", [(*(center+Vector((.44*t, -.265-.14*(1-t*t), s*.44*t))), .103)
                        for t in (-1, 0, 1)], 7)
+    m.buttons.append((start, [v-center for v in m.vertices[start:]]))
 
 
 def pocket(m, s):
@@ -808,7 +809,7 @@ def pocket(m, s):
             weight = max(0, cos(a))**.74
             bulge = (.86*rise+.53+.28*sin(6.7*u+.17*z))*weight-.49
             if s > 0:
-                bulge += 2.44*weight*exp(-((h-91.24)/6.89)**2)
+                bulge += (2.44 if m.portrait else .52)*weight*exp(-((h-91.24)/6.89)**2)
             row.append(coat_point(x, h, offset=bulge)-Vector((0, .45, 0)))
         rows.append(row)
     start = len(m.vertices)
@@ -823,7 +824,7 @@ def pocket(m, s):
             inside.append(point+Vector((-.20*sin(a), margin*cos(a), .15 if j == outside-1 else .05)))
         rows.append(inside)
     m.loft(SHIRT, rows)
-    if s > 0 and m.panels is not None:
+    if s > 0 and m.portrait:
         # La mano tende la tasca solo durante il saluto. La costa superiore
         # si allarga sulle nocche e il fondo resta cucito al pannello.
         for j in range(len(rows)):
@@ -888,12 +889,14 @@ def shawl(m):
         halves.append(rows)
     # La costa continua da un lembo all'altro, anche al centro della nuca.
     continuous = halves[0][:-1]+[[r[-i % 16] for i in range(16)] for r in reversed(halves[1])]
+    first = len(m.faces)
     fabric_loft(m, SHIRT, continuous, 11, 144, "cross")
-    for x, z, depth in [(.04, 111.36, 2.19), (.03, 98.34, 2.18), (-1.87, 85.48, 1.81), (-2.65, 74.4, 1.44)]:
+    m.placket = m.faces[first:]
+    for x, z, depth in [(.04, 111.36, 2.19), (.03, 98.34, 2.18), (-1.75, 85.48, 1.81), (-2.43, 74.4, 1.44)]:
         button(m, x, z, depth)
     for z in (74.7, 85.61):
         x = interpolate(COAT, z)[-1]*.91+.05+.49*exp(-((z-86)/4.3)**2)
-        m.tube(PATCH, [(*coat_point(x+t, z+.092*t, offset=2.38), r)
+        m.tube(PATCH, [(*coat_point(x+t, z+.092*t, offset=2.04), r)
                        for t, r in [(-1, .107), (0, .244), (1, .107)]], 7)
 
 
@@ -933,8 +936,7 @@ def sweater(m):
                 j = (i+1) % count
                 center = abs((row[i][0]+row[j][0])/2)
                 slot = SHIRT
-                if (z == COAT[-1][0] or
-                        row[i][1] < 0 and center < opening-(1.14 if 116 <= z < 137 else 0)):
+                if row[i][1] < 0 and center < (5.83 if z > 137 else opening-(1.45 if z >= 116 else 1.03)):
                     slot = WHITE if z >= 116 else PANTS
                 m.face((grid[-1][i], grid[-1][j], current[j], p), slot, True)
         else:
@@ -1193,7 +1195,7 @@ def nail(m, sections, dorsal, salute):
 def hand(m, s):
     """Una superficie continua dall'avambraccio alle quattro dita, con archi fra le nocche."""
     wrist, axis, across, normal = wrist_frame(s)
-    salute = s < 0 and m.panels is not None
+    salute = s < 0 and m.portrait
 
     def local(t, u, v):
         return wrist + axis*(t if t < 0 else .937*t) + across*u + normal*v
@@ -1214,8 +1216,8 @@ def hand(m, s):
     start = -1 if s == 1 else -2
     gap = [(start+j) % 20 for j in range(3)]
     for t, u, a, b in [
-        (-21, -.27, 3.37, 3.32), (-17, -.29, 3.35, 3.16), (-12, -.23, 3.21, 3.02),
-        (-7, -.1, 3.07, 2.71), (-3.4, .11, 2.7, 2.31), (-1.6, .16, 2.78, 2.19),
+        (-21, -.13, 2.54, 2.44), (-17, -.15, 2.56, 2.44), (-12, -.12, 2.63, 2.48),
+        (-7, -.08, 2.77, 2.43), (-3.4, .11, 2.7, 2.31), (-1.6, .16, 2.78, 2.19),
         (0, 0, 2.7, 2.03), (1.7, -.1, 3.03, 2.06), (3.8, -.37, 4.01, 2.22),
         (5.7, -.28, 4.58, 2.15), (7.5, -.11, 4.64, 1.84), (8.65, 0, 4.56, 1.61),
     ]:
@@ -2008,7 +2010,7 @@ def neck(m, delta):
     band(m, SKIN, last, m.jaw_rim)
 
 
-def bind_preview(obj, sections, digits):
+def bind_preview(obj, sections, digits, buttons):
     """Scheletro ridotto per la prova di posa in Blender. Manca il confronto col manichino del 007."""
     data = bpy.data.armatures.new("ProvaPosa")
     rig = bpy.data.objects.new("Armature", data)
@@ -2077,12 +2079,14 @@ def bind_preview(obj, sections, digits):
         if weight > 0:
             groups[second].add([index], weight, "REPLACE")
 
+    anchors = {start+i: center for start, center, size in buttons for i in range(size)}
     for part, suffix, start, end in sections:
         if part == "hand":
             wrist, axis, _, _ = wrist_frame(1 if suffix == "_l" else -1)
             wrist = limb_point(wrist)
         for i in range(start, end):
-            x, y, z = obj.data.vertices[i].co*100
+            point = anchors[i] if i in anchors else obj.data.vertices[i].co*100
+            x, y, z = point
             if part == "trousers":
                 suffix = "_l" if x > 0 else "_r"
             x = abs(x)
@@ -2092,9 +2096,9 @@ def bind_preview(obj, sections, digits):
                 if z < 85:
                     # L'orlo appoggia sulle cosce. La parte centrale si divide
                     # fra le due gambe per tenere uniti bordo e bottoni.
-                    t = min(1., (85-z)/9)
-                    amount = .92*t*t*(3-2*t)
-                    mix = min(1., max(0., .5+obj.data.vertices[i].co.x/.096))
+                    t = ease((88-z)/14)
+                    amount = t*(.43+.4*ease(x/12))
+                    mix = ease(.5+point.x/13)
                     groups["pelvis"].add([i], 1-amount, "REPLACE")
                     for side, weight in [("_l", mix), ("_r", 1-mix)]:
                         if weight:
@@ -2105,15 +2109,7 @@ def bind_preview(obj, sections, digits):
             elif part == "arm":
                 x -= ARM_SHIFT
                 z -= 1.91
-                # Il peso dell'omero cresce con la distanza dalla cucitura.
-                # Anche i punti sul lato dell'ascella seguono le stesse sezioni.
-                row = (i-start)//28
-                if row < 7:
-                    weight = (.052, .177, .356, .576, .779, .91, 1)[row]
-                    inner = min(1., max(0., (124-z)/6))
-                    weight -= inner*(.073, .16, .237, .246, .195, .108, .03)[row]
-                    assign(i, "clavicle"+suffix, "upperarm"+suffix, weight)
-                elif z > 95:
+                if z > 95:
                     assign(i, "upperarm"+suffix, "lowerarm"+suffix, (x-34+107-z+8)/16)
                 else:
                     assign(i, "lowerarm"+suffix, "hand"+suffix, (x-50.5+84.9-z+4)/8)
@@ -2141,6 +2137,30 @@ def bind_preview(obj, sections, digits):
                     assign(i, "foot"+suffix, "ball"+suffix, bend*bend*(3-2*bend))
             else:
                 assign(i, part+suffix)
+    # Un solo campo di pesi attraversa la cucitura. Con la pelle lineare
+    # le prime file della manica non devono ruotare di colpo con l'omero.
+    for part, _, start, end in sections:
+        if part not in ("trunk", "arm"):
+            continue
+        for i in range(start, end):
+            point = anchors[i] if i in anchors else obj.data.vertices[i].co*100
+            x, z = abs(point.x), point.z
+            side = "_l" if point.x > 0 else "_r"
+            blend = 1-ease((x-24)/2) if part == "arm" else ease((z-102)/19)*ease((x-5)/6)
+            if not blend:
+                continue
+            upper = ease((x-13-.18*(z-121))/16)*ease((z-107)/10)
+            clavicle = ease((x-6)/10)*ease((z-99)/18)
+            mix = {"spine_04": (1-upper)*(1-clavicle), "clavicle"+side: (1-upper)*clavicle,
+                   "upperarm"+side: upper}
+            current = {obj.vertex_groups[g.group].name: g.weight for g in obj.data.vertices[i].groups
+                       if obj.vertex_groups[g.group].name in groups}
+            for name in sorted(current.keys() | mix.keys()):
+                w = current.get(name, 0)*(1-blend)+mix.get(name, 0)*blend
+                if w:
+                    groups[name].add([i], w, "REPLACE")
+                elif name in current:
+                    groups[name].remove([i])
     obj.parent = rig
     deform = obj.modifiers.new("ProvaPosa", "ARMATURE")
     deform.object = rig
@@ -2345,9 +2365,54 @@ def settle(m, sections):
         m.vertices[v] = Vector(p[i])
 
 
-def build(name, panels=None):
+def tailor(m):
+    """Distendi la maglia tra giromanica e collo dopo la calzata, in cm."""
+    neighbors = {}
+    fabric = set(m.body+m.arms[-1][:168]+m.arms[1][:168])
+    for face in m.faces:
+        if len(face) == 4 and face[0] in fabric:
+            for a, b in zip(face, face[1:]+face[:1]):
+                neighbors.setdefault(a, set()).add(b)
+                neighbors.setdefault(b, set()).add(a)
+    weights = {}
+    for i in fabric:
+        x, y, z = m.vertices[i]
+        w = ease((abs(x)-7)/5)*ease((23-abs(x))/6)*ease((z-111)/12)
+        if w:
+            weights[i] = .52*w
+    for _ in range(10):
+        mean = {i: sum((m.vertices[j] for j in sorted(neighbors[i])), Vector())/len(neighbors[i])
+                for i in weights}
+        for i, target in mean.items():
+            m.vertices[i] = m.vertices[i].lerp(target, weights[i])
+    # Ogni bottone, compresi occhielli e filo, si muove con il punto di
+    # cucitura. Con pesi per vertice le cosce schiacciavano il disco di legno.
+    # La costa si sposta nella calzata. Cerca il punto sul lembo già deformato
+    # e inclina il disco secondo la stoffa. La base penetra nella maglia.
+    from mathutils.bvhtree import BVHTree
+    band = BVHTree.FromPolygons(m.vertices, m.placket)
+    anchors = []
+    for start, local in m.buttons:
+        center = sum((m.vertices[start+i]-v for i, v in enumerate(local)), Vector())/len(local)
+        stitch, normal, _, _ = band.ray_cast((center.x, -40, center.z), (0, 1, 0), 40.)
+        if stitch is None:
+            raise ValueError(f"Bottone esterno alla costa a {center.z:.1f} cm")
+        if normal.y > 0:
+            normal.negate()
+        facing = Vector((0, -1, 0))
+        tilt = facing.rotation_difference(normal.lerp(facing, .38).normalized())
+        center = stitch + normal*.19
+        for i, v in enumerate(local):
+            m.vertices[start+i] = center + (tilt @ v)
+        anchors.append((start, stitch, len(local)))
+    return anchors
+
+
+def build(name, panels=None, *, fabric_folder=None):
     m = Model()
-    m.panels = panels
+    m.portrait = panels is not None
+    m.panels = panels if m.portrait else []
+    m.buttons = []
     m.gesture = {}
     m.expressions = {}
     m.arms = {}
@@ -2377,6 +2442,7 @@ def build(name, panels=None):
         section("shoe", suffix)
     settle(m, sections)
     fit(m, sections)
+    buttons = tailor(m)
     # Variante 03 ad alta definizione autorizzata per il 006. Il costo in gioco è da misurare.
     obj = m.finish(name, limit=None)
     obj.shape_key_add(name="Basis")
@@ -2396,9 +2462,13 @@ def build(name, panels=None):
             for part, _, start, end in sections:
                 if part in parts:
                     group.add(list(range(start, end)), 1, "REPLACE")
-    bind_preview(obj, sections, digits)
+    bind_preview(obj, sections, digits, buttons)
+    if fabric_folder is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from tessuto import dress
+        dress(obj.data, m.panels, fabric_folder)
     return obj
 
 
 if __name__ == "__main__":
-    export_model(__file__, build, character=True)
+    export_model(__file__, build, character=True, with_textures=True)

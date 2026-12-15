@@ -68,3 +68,26 @@ del progetto, con PowerShell.
   lo riconosce da numero, ora di avvio e progetto, salvati in `Saved\editor-mcp.json`. Nel dubbio non chiude niente.
 - Con un editor di UE 5.9 aperto `build.ps1`, `test.ps1` (anche con `-SenzaBuild`) e `genera_mappa.ps1` non partono:
   dicono quale editor è aperto ed escono con codice 2. Un secondo editor darebbe un esito su moduli vecchi.
+
+## Modelli, materiali e foto
+
+Dalla radice del progetto, dopo la prima compilazione, PowerShell può aggiornare i modelli e fotografarli.
+
+```powershell
+.\Tools\modelli.ps1 -Modello SK_Persona
+.\Tools\modelli.ps1 -Modello SM_Porta,SM_Telaio
+.\Tools\modelli.ps1 -Tutti
+.\Tools\foto.ps1 -Modello SK_Persona -Animazione Cammina -Tempo 0.5 -Bocca 0.8
+.\Tools\foto.ps1 -Livello /Game/VoxShow/Modelli/Prova/L_ProvaPersonaggio -ConSuono
+```
+
+- `modelli.ps1` senza opzioni aggiorna solo gli asset mancanti o cambiati. Cerca Blender in `BLENDER` (percorso
+  dell'eseguibile), poi in Steam e in Program Files. I sorgenti sono gli script in `Modelli/` e `Tools/materiali.py`.
+  La prima volta copia dal motore i contenuti del manichino necessari alle animazioni. Per il rapporto di importazione
+  vedere `Saved/Modelli/esito.json`, per il confronto delle ossa `Saved/Modelli/scheletri.json`.
+- `build.ps1 -Gioco` compila anche il gioco. `-SenzaModelli` salta il controllo dei modelli, `-SenzaMappa` quello
+  della casa. Se manca Blender la build può continuare, ma per provare il personaggio servono gli asset generati.
+- `foto.ps1` salva davanti, tre quarti e lato in `Saved/Foto/<nome>/`. `-Tempo` è in secondi, `-Bocca` va da 0 a 1.
+  Si può scegliere `Fermo`, `Cammina` o `Corsa`. Con `-Livello` salva uno scatto dal punto di ingresso e misura
+  l'apertura massima della bocca. Il livello di prova usa la voce sintetica originale anche senza uscita audio.
+  `-SenzaBuild` riusa l'ultima compilazione e gli asset presenti.

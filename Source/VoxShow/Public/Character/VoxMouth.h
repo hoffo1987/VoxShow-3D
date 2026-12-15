@@ -20,7 +20,7 @@ struct VOXSHOW_API FVoxMouthFollower
 	float LoudDb = -15.f;
 	/** Costanti di tempo, in secondi, per aprirsi e per chiudersi. */
 	float Attack = 0.025f;
-	float Release = 0.08f;
+	float Release = 0.042f;
 
 	/** Il volume adesso (ampiezza lineare, 0..1), DeltaSeconds dopo l'ultima volta: dà l'apertura, da 0 a 1. */
 	float Update(float Level, float DeltaSeconds);
@@ -29,17 +29,35 @@ struct VOXSHOW_API FVoxMouthFollower
 	float GetOpening() const { return Opening; }
 	void Reset() { Opening = 0.f; }
 
-	/** Il valore efficace di un suono a pezzi di Seconds secondi: per seguirlo senza suonarlo (prove, anteprime). */
-	static TArray<float> Envelope(TConstArrayView<float> Samples, int32 SampleRate, float Seconds);
+	/** Valore efficace del PCM prima del mixer. I canali interlacciati contribuiscono tutti all'energia. */
+	static TArray<float> Envelope(TConstArrayView<float> Samples, int32 SampleRate, float Seconds, int32 Channels = 1);
 
 private:
 	float Opening = 0.f;
 };
 
-/**
- * Apre la bocca di un personaggio col volume della sua voce: quello che gli dà chi lo sa (SetLevel, la voce in rete)
- * o quello di un suono che sta suonando (ListenTo). Senza volume per un po' la bocca si chiude.
- */
+/** Inviluppo salvato insieme al personaggio di prova. In gioco non serve decodificare la voce una seconda volta. */
+USTRUCT()
+struct VOXSHOW_API FVoxMouthTrack
+{
+	GENERATED_BODY()
+
+	void Build(TConstArrayView<float> Samples, int32 SampleRate, int32 Channels = 1);
+	float LevelAt(double Seconds, bool bLoop) const;
+	double GetDuration() const { return Duration; }
+
+private:
+	UPROPERTY()
+	TArray<float> Levels;
+
+	UPROPERTY()
+	double Duration = 0.0;
+
+	UPROPERTY()
+	double Step = 0.0;
+};
+
+/** Riceve il livello della voce in rete (SetLevel) oppure segue la posizione di una registrazione (ListenTo). */
 UCLASS(ClassGroup = (VoxShow), meta = (BlueprintSpawnableComponent))
 class VOXSHOW_API UVoxMouthComponent : public UActorComponent
 {
@@ -56,8 +74,8 @@ public:
 	void SetFace(USkeletalMeshComponent* InFace);
 	/** Il volume adesso, in ampiezza lineare; vale per un decimo di secondo, poi si torna al silenzio. */
 	void SetLevel(float InLevel);
-	/** Segue il volume di questo suono mentre suona (l'inviluppo del mixer). */
-	void ListenTo(UAudioComponent* Audio);
+	/** Chiamare prima di Play. Con nullptr interrompe la lettura e torna a SetLevel. */
+	void ListenTo(UAudioComponent* Audio, const FVoxMouthTrack& Track);
 	/** Tiene la bocca aperta così, senza seguire niente (le foto); un valore negativo torna a seguire il volume. */
 	void Hold(float InOpening);
 	float GetOpening() const { return Follower.GetOpening(); }
@@ -73,9 +91,15 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	void OnEnvelope(const UAudioComponent* Audio, const USoundWave* Wave, float Value);
+	void OnProgress(const UAudioComponent* Audio, const USoundWave* Wave, float Percent);
 	void Apply();
 
+	TWeakObjectPtr<UAudioComponent> Voice;
+	FVoxMouthTrack Playback;
+	double Position = 0.0;
+	float LastPercent = -1.f;
+	bool bPositionUpdated = false;
+	bool bLoop = false;
 	TWeakObjectPtr<USkeletalMeshComponent> Face;
 	float Level = 0.f;
 	double LevelTime = -1.0;

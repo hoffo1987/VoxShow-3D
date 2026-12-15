@@ -431,8 +431,8 @@ namespace
 			}
 			if (IFileManager::Get().FileSize(*File) > 0)
 			{
-				const FString Heard = *Loudest < 0.f ? FString(TEXT("dall'audio non è arrivato nessun volume"))
-					: FString::Printf(TEXT("volume dall'audio fino a %.2f"), *Loudest);
+				const FString Heard = *Loudest < 0.f ? FString(TEXT("nessun campione della voce"))
+					: FString::Printf(TEXT("livello sorgente fino a %.2f"), *Loudest);
 				const FString Mouths = *Puppets == 0 ? FString()
 					: FString::Printf(TEXT("; bocca aperta fino a %.2f, aperta per il %d%% del tempo; voci in onda %d su %d, %s"),
 						*Widest, *Ticks > 0 ? *OpenTicks * 100 / *Ticks : 0, *Playing, *Puppets, *Heard);

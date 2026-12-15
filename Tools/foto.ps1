@@ -10,8 +10,7 @@
 #   ... -Livello /Game/VoxShow/Modelli/Prova/L_ProvaPersonaggio            un'altra mappa: una sola foto da dove
 #                                                                          si entra, dopo -Attesa secondi (di solito 4),
 #                                                                          e quanto si sono aperte le bocche
-#   ... -ConSuono                                                          con l'audio (di solito è spento): serve
-#                                                                          perché la bocca segua la voce
+#   ... -ConSuono                                                          con l'audio (di solito è spento): la bocca si muove anche in silenzio
 #   ... -Risoluzione 1920x1080 -SenzaBuild
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
@@ -51,12 +50,11 @@ if ($Livello) {
 $lato = $Risoluzione -split 'x'
 if ($lato.Count -ne 2) { Write-Output "foto: la risoluzione si scrive come 1600x900, non $Risoluzione"; exit 2 }
 # -nosteam: le foto si fanno da soli; -nosound: di solito non serve sentire niente.
-# Con l'audio, il volume resta pieno anche se la finestra non è davanti: Unreal lo azzera, e con lui il volume che
-# fa muovere le bocche.
-$suono = if ($ConSuono) { ' -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0' } else { ' -nosound' }
+# Il livello di prova usa la voce originale anche senza uscita audio.
+$suono = if ($ConSuono) { '' } else { ' -nosound' }
 $riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono `"-abslog=$log`" `"-ExecCmds=$comando`""
 $inizio = Get-Date
-$p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru
+$p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
 # Larga: la prima volta che un materiale nuovo si vede, i suoi shader si compilano (il gioco li aspetta).
 $fine = (Get-Date).AddSeconds(600)
 $finale = $null

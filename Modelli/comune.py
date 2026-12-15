@@ -114,7 +114,7 @@ def _bones_in_centimetres():
     bpy.context.view_layer.update()
 
 
-def export_model(script, build, *, character=False):
+def export_model(script, build, *, character=False, with_textures=False):
     """Da riga di comando, con un processo di Blender dedicato al singolo modello."""
     if not bpy.app.background:
         raise RuntimeError("Per esportare il modello avvia Blender con -b")
@@ -129,7 +129,10 @@ def export_model(script, build, *, character=False):
     units = bpy.context.scene.unit_settings
     units.system = "METRIC"
     units.scale_length = 1.0
-    build(name)
+    if with_textures:
+        build(name, fabric_folder=path.parent)
+    else:
+        build(name)
     bpy.context.view_layer.update()
     if character:
         _bones_in_centimetres()

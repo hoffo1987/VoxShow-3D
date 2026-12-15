@@ -50,7 +50,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   partenza di editor e gioco: corridoio, stanze, un `AVoxDoor` per ogni apertura (con l'anta se `entrance` è `door`)
   e un `AVoxRoom` per ogni luogo, corridoio compreso. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
   nel repository e non si tocca a mano: si cambia la pianta (o lo script) e si rigenera.
-- **Modelli** (decisione 21, da confermare). Li fa Astra in Blender; nel repository vanno gli script, non i modelli.
+- **Modelli** (decisioni 21 e 23). Astra genera i modelli e i materiali a partire dagli script.
   - **Lo script.** Ogni modello ha uno script Python di Blender in `Modelli/<Area>/<Nome>.py` (aree: `Stanze`,
     `Personaggi`); i pezzi in comune stanno in `Modelli/comune.py`.
     - Parte da una scena vuota e costruisce solo il suo modello.
@@ -69,21 +69,24 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       provvisoria di `Tools/genera_mappa.py`. Sta 0,5 cm sopra il pavimento. L'origine è a terra sotto il cardine
       sinistro visto dal corridoio, sullo spigolo verso la stanza: l'anta gira intorno a Z senza spostarsi.
     - `SM_Telaio` è il telaio fisso, con l'origine a terra al centro del vano. Non si muove con l'anta.
-  - **Materiali.**
-    - Al primo giro niente texture.
-    - Ogni slot di materiale si chiama come il materiale di Unreal che lo veste (`MI_Legno`, `MI_Metallo`), in
-      `Content/VoxShow/Materiali/`.
-    - Le collisioni, se la scatola automatica non basta, sono mesh `UCX_<Nome>` nello stesso modello.
-  - **Triangoli**, per il PC di riferimento: un oggetto piccolo fino a 1.000, uno grande fino a 5.000, un
-    personaggio fino a 20.000. Si rivedono con le misure.
-  - **Personaggi.**
-    - Lo scheletro è quello del manichino di UE5: stessi nomi delle ossa, stessa gerarchia, stessa posa di riposo.
-    - Sulla testa c'è una forma `BoccaAperta`, che il codice muove con la voce.
-    - Questa regola si conferma o si cambia con la prova del compito 006.
-  - **In Unreal.** `Tools/modelli.ps1` (compito 007) lancia senza finestra gli script dei modelli (non `comune.py`)
-    e rifà un modello quando cambia il suo script, `Modelli/comune.py` o `Data/pianta.json`. Importa i modelli in
-    `Content/VoxShow/Modelli/`. Quella cartella si genera, come la mappa, e non va nel repository. Un `.blend` fatto a
-    mano va nel repository solo se non c'è altro modo, in LFS e bloccato.
+  - **Materiali.** `Tools/materiali.py` genera `M_VoxSuperficie`, `M_VoxTessuto` e le istanze `MI_*` in
+    `Content/VoxShow/Materiali/`. Lo slot ha il nome dell'istanza. Su `SK_Persona` soltanto, `MI_Ocra`, `MI_Avorio`,
+    `MI_Tela` e `MI_Risvolto` prendono l'istanza col suffisso `_03` e usano UV0, tinta sRGB e normale tangente
+    DirectX. Gli oggetti della casa mantengono le proprie istanze. Entrambi i materiali di base abilitano
+    `Used with Skeletal Mesh` e `Used with Morph Targets`.
+  - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
+    convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
+  - **Triangoli.** Primo obiettivo di 1.000 per oggetto piccolo, 5.000 per oggetto grande e 20.000 per personaggio.
+    Il doppiatore 03 supera il limite con l'accordo dell'utente, da misurare con sette giocatori visibili.
+  - **Personaggi.** `_bones_in_centimetres` applica la scala a ossa e mesh prima di scrivere l'FBX.
+    La posa di riferimento di `SK_Persona` ha radice a scala 1 e bacino a 85 cm. Le 56 ossa differiscono da Manny.
+    L'IK Retargeter riporta le clip in `Modelli/Personaggi/Animazioni/SK_Persona/`. Il fronte importato guarda +Y.
+    `UVoxMouthComponent` pilota `BoccaAperta` dalle finestre di 10 ms del PCM originale sincronizzate con la
+    riproduzione, oppure da `SetLevel` per dati esterni. `Hold` serve per le foto.
+  - **In Unreal.** `Tools/modelli.ps1` esporta con Blender e importa con Interchange in `Content/VoxShow/Modelli/`.
+    Controlla la versione di Blender, lo script, `Modelli/comune.py`, `Data/pianta.json`, `Tools/modelli.py` e
+    `Tools/materiali.py`. Per `SK_Persona` controlla anche `punti.py` e `tessuto.py`. Modelli, materiali e mappe
+    generati restano locali. Un `.blend` fatto a mano entra in LFS solo se indispensabile e bloccato.
 - **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
   Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.
   - `AVoxRoom` (compito 004): un luogo. `RoomId`, `DisplayName`, `Kind`, `Reverb` e `Size`; la scatola è centrata

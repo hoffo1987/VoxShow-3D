@@ -94,7 +94,7 @@ def face_y(x, z):
     return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek-nose+socket-chin
 
 
-def facial_shapes(m, start, cols, rows, dimple, jaw):
+def facial_shapes(m, start, cols, rows, jaw):
     """Movimenti in centimetri rispetto alla posa neutra, esclusi collo e capelli."""
     def add(name, index, x=0, y=0, z=0):
         if abs(x)+abs(y)+abs(z) > .0001:
@@ -105,8 +105,8 @@ def facial_shapes(m, start, cols, rows, dimple, jaw):
     # i bersagli con pesi di somma <= 1, senza aggiungere una seconda apertura.
     # Nome, apertura, allargamento, sporgenza, caduta degli angoli.
     sounds = (("VisemaE", .42, .16, -.09, .18), ("VisemaI", .21, .22, -.14, .06),
-              ("VisemaO", .84, -.47, .78, 1.16), ("VisemaU", .51, -.61, 1.03, 1.02),
-              ("VisemaFV", .19, -.04, .08, .51), ("VisemaMBP", 0, -.09, .29, .49))
+              ("VisemaO", .84, -.47, .45, 1.16), ("VisemaU", .51, -.61, .61, 1.02),
+              ("VisemaFV", .07, -.04, .08, .51), ("VisemaMBP", 0, -.06, .105, .49))
     for index in range(start, start+cols*len(rows)):
         row, col = divmod(index-start, cols)
         u = (col-cols//2)/6
@@ -170,29 +170,27 @@ def facial_shapes(m, start, cols, rows, dimple, jaw):
                 radius = 1.54*opening
                 dz = -(lift+.94*path)*height
                 if row <= 10:
-                    dz += radius*curve*(-.82, -1, -1, -.10, .87, .92, .86)[row-4]
+                    dz += radius*curve*(-.82, -1, -.94, -.10, .87, .92, .86)[row-4]
+                    dy += reach*forward*(.08, .08, .11, 0, .13, .12, -.04)[row-4]
                 if row >= 11:
                     dz += (.74 if row == 11 else .61)*forward*height
                     dz *= max(0, 1-.28*(row-11))
             if label == "VisemaFV":
-                dy += .18*lower*forward
+                dy += .39*lower*forward
                 dz += .23*lower*forward+.39*upper*forward
                 if row == 8:
                     dz -= .16*forward
-            if label == "VisemaMBP" and 5 <= row <= 10:
-                dz += (.05, .035, .018, -.008, -.034, -.04)[row-5]*forward
-                dy -= (.13, .15, -.18, -.18, .16, .11)[row-5]*forward
+            if label == "VisemaMBP" and abs(u) < 1:
+                # La chiusura segue la distanza effettiva dei due margini,
+                # anche sotto l'arco di Cupido. Conserva un filo di spazio.
+                if row in (6, 8):
+                    opposite = m.vertices[index+(14-2*row)*cols]
+                    dy += (opposite.y-y)*.5
+                    dz += (opposite.z-z)*.5+(row-7)*.003
+                elif row in (5, 9):
+                    dz += (.095 if row == 5 else -.065)*forward
+                    dy -= .04*forward
             add(label, index, dx, dy, dz)
-
-    for index in range(dimple, len(m.vertices)):
-        x, _, z = m.vertices[index]
-        # La fossetta resta appoggiata al lato del sorriso e rientra
-        # sotto la guancia quando la bocca si arrotonda.
-        add("Sorriso_L", index, .28, .076, .57)
-        add("Triste_L", index, -.17, .45, -1.32)
-        add("GuanceGonfie", index, .24, -.35)
-        for label, _, width, _, drop in sounds:
-            add(label, index, 2.52*width, .16+abs(width)*.87, -.57*drop)
 
 
 def ear(m, s):
@@ -253,8 +251,8 @@ def oral_cavity(m, start, cols):
     # il vermiglio, che risvolta verso l'interno su entrambi i lati.
     # L'arcata nasce dal palato stesso. Le prime file passano dalla
     # gengiva allo smalto e tornano in alto dietro gli incisivi.
-    enamel = [(.15, .023), (.42, .036), (.667, -.34), (.862, -.554),
-              (1.09, -.61), (1.42, -.473), (1.83, .77)]
+    enamel = [(.15, .023), (.87, .074), (1.06, -.26), (1.23, -.432),
+              (1.43, -.466), (1.63, -.38), (1.84, .77)]
     for level, (depth, radius, height, blend) in enumerate([
             (.15, .994, .023, .00), (.34, .981, .133, .012),
             (.61, .962, .59, .037), (1.07, .947, 1.13, .055),
@@ -372,27 +370,41 @@ def head(m, delta, blink):
                 motion *= jaw**.33
             if 4 <= k <= 11:
                 w = max(0, 1-u*u)
-                # Alla commissura le file si avvicinano. Conservano la
-                # stessa ascissa per non incrociarsi in fondo al sorriso.
-                if 5 <= k <= 10 and abs(u) < 1.5:
-                    x = (7.15+(width-7.15)*ease((abs(u)-1)/.5))*sin(a)
-                    y = face_y(x, z)
                 lift = min(1.0, u*u)*1.17 + .53*u
                 height += lift*smile*(.42 if k in (4, 11) else 1)
+                if 5 <= k <= 10 and abs(u) <= 1:
+                    # I due margini rientrano insieme nella guancia. La
+                    # distanza si riduce prima di calcolare la profondità.
+                    pinch = u**4*.88
+                    x = 7.15*sin(a)
+                    height += (148.95-z)*pinch
+                    height += (-.055, .024, 0, -.019, 0, 0)[k-5]*w
+                    y = face_y(x, z+(148.95-z)*pinch+lift*smile*ease(abs(u)))
+                ridge = (.62, .515, .54-.26*w, .54, .54-.11*w, .6, .50, .26)[k-4]
+                # La curva si appiattisce oltre l'angolo del sorriso, senza
+                # prolungare il solco sulla pelle della guancia.
                 if 5 <= k <= 10:
-                    height += (148.95-z)*min(1.0, abs(u)**4)*(.79 if abs(u) <= 1 else .76*smile)
-                ridge = (.426, .631, .535-.12*w, .34, .601-.087*w, .658, .50, .26)[k-4]
+                    ridge += (.54-ridge)*ease((abs(u)-.8)/.2)
                 y -= ridge*smile*(.23+.77*w)
-                # La fossetta scava il termine del sorriso senza spigoli.
-                y += .098*exp(-((abs(u)-1)/.24)**2-((k-7)/2.98)**2)
+                y += .022*exp(-((abs(u)-1)/.29)**2-((k-7)/3.45)**2)
                 if 8 <= k <= 10:
-                    height += .075*w*exp(-((abs(x)-.85)/.62)**2)
-                motion = (-2.5, -2.78, -2.92, -1.37, .105, .11, .069, .037)[k-4]*w
+                    height += .048*w*exp(-((abs(x)-.85)/.62)**2)
+                motion = (-2.50, -2.87, -2.92, -1.37, .105, .11, .069, .037)[k-4]*w**1.18
                 motion -= .25*u*u*smile if abs(u) < 1.8 else 0
                 if k <= 6:
                     motion -= (1-w)*jaw*(1.17 if k == 4 else .12)*ease((1.69-abs(u))/.79)
+                if 5 <= k <= 10 and 1 < abs(u) < 1.8:
+                    # Dopo l'angolo del labbro ridistribuire gli anelli sulla
+                    # guancia. File troppo ravvicinate lasciano una piega obliqua.
+                    spread = ease((1.8-abs(u))/.55)
+                    middle = 148.95+lift*smile
+                    end = rows[4 if k < 7 else 11]+.42*lift*smile
+                    t = abs(k-7)/(3 if k < 7 else 4)
+                    height += (middle+(end-middle)*t-height)*spread
+                    x += (measures(height)[0]*sin(a)-x)*spread
+                    y += (face_y(x, height)-y)*spread
             if abs(motion) > .0001:
-                retreat = (.228, .211, .173, .214, .169, .167, .179)[k] if k <= 6 else .169
+                retreat = (.228, .211, .173, .214, .169, .172, .183)[k] if k <= 6 else .169
                 delta[len(m.vertices)] = (0, -retreat*motion, motion)
             m.vertices.append(Vector((x, y, height)))
     for k in range(len(rows)-1):
@@ -417,13 +429,7 @@ def head(m, delta, blink):
             m.expressions.setdefault("NasoArricciato", {})[index] = (.084*s, -.08, .31)
         ear(m, s)
         eye(m, s, blink)
-        if s == 1:
-            dimple = len(m.vertices)
-            # Accenno di fossetta sul lato del sorriso sollevato.
-            sweep(m, LIP, [(x, face_y(x, z)-d, z, r)
-                           for x, z, d, r in [(3.65, 150.54, .014, .022), (4.29, 150.31, .049, .064),
-                                               (4.77, 149.95, .026, .053), (5.01, 149.46, -.05, .014)]], 8, 3)
-    facial_shapes(m, start, cols, rows, dimple, delta)
+    facial_shapes(m, start, cols, rows, delta)
     move_mouth([delta, *m.expressions.values()], bindings)
 
 

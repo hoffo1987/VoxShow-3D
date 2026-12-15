@@ -64,6 +64,21 @@ def verify(mesh):
     sounds = ["BoccaAperta", "VisemaE", "VisemaI", "VisemaO", "VisemaU", "VisemaFV", "VisemaMBP"]
     assert len(delta) == 32 and set(sounds) <= delta.keys()
 
+    # Il bordo di contatto è compreso fra due strisce di vermiglio. Escludere
+    # i vertici in comune con la pelle, il palato o i denti e quelli della lingua.
+    head = {i for tri in skin for i in tri}
+    rim = {ids[i]: i for i in head if abs(rest[i, 0]) < 3.6 and 148 < rest[i, 2] < 151 and rest[i, 1] < -10}
+    lip = mesh.materials.find("MI_Labbra")
+    for face in mesh.polygons:
+        if face.material_index != lip:
+            for v in face.vertices:
+                rim.pop(v, None)
+    pairs = sorted(rim.values(), key=lambda i: (rest[i, 0], rest[i, 2]))
+    assert len(pairs) >= 6 and len(pairs) % 2 == 0, "Margini delle labbra incompleti"
+    closed = rest+delta["VisemaMBP"]
+    gap = closed[pairs[1::2]]-closed[pairs[::2]]
+    assert np.all(gap[:, 2] > 0) and np.linalg.norm(gap, axis=1).max() < .015, "Chiusura di M, B e P"
+
     def check(label, pos):
         points = pos.tolist()
         face = BVHTree.FromPolygons(points, skin, all_triangles=True)

@@ -489,6 +489,27 @@ def finishes(person):
     yarn = mats["MI_Ocra"].copy()
     cord = mats["MI_Tela"].copy()
     texture(mats["MI_Pelle"], (.65, .322, .188), 279, .00094, .61)
+    # Il bordo esterno del labbro prende il colore della guancia. Il
+    # vermiglio resta più intenso sul margine interno e si perde agli angoli.
+    # Lo stesso slot è usato anche su orecchie e narici.
+    slots = person.data.materials
+    boundary = np.zeros(len(x), dtype=bool)
+    skin_index = slots.find("MI_Pelle")
+    for face in person.data.polygons:
+        if face.material_index == skin_index:
+            boundary[list(face.vertices)] = True
+    lip = mats["MI_Labbra"]
+    blend = np.maximum(.58*boundary, np.clip((x-3.35)/1.07, 0, 1))
+    blend *= (x < 5) & (y < -8) & (z > 147) & (z < 151)
+    tint = person.data.color_attributes.new(name="Vermiglio", type="FLOAT_COLOR", domain="POINT")
+    color = np.ones_like(colors)
+    color[:, :3] = lip.diffuse_color[:3]*(1-blend[:, None])+colors[:, :3]*blend[:, None]
+    tint.data.foreach_set("color", color.astype("f").ravel())
+    shader = lip.node_tree.nodes.get("Principled BSDF")
+    pigment = lip.node_tree.nodes.new("ShaderNodeVertexColor")
+    pigment.layer_name = tint.name
+    pigment.location = (-500, 300)
+    lip.node_tree.links.new(pigment.outputs["Color"], shader.inputs["Base Color"])
     texture(mats["MI_Capelli"], (.059, .027, .018), 207, .00206, .55, .28)
     # Il disco dell'iride usa lo slot dei capelli per l'FBX. Nel ritratto
     # il colore del castano si schiarisce sul bordo inferiore dell'iride.
@@ -515,7 +536,6 @@ def finishes(person):
     dark.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (.023, .009, .006, 1)
     palate = dark.copy()
     palate.name = "Palato"
-    slots = person.data.materials
     slots.append(palate)
     dark_index = slots.find(dark.name)
     for face in person.data.polygons:

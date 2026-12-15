@@ -54,6 +54,7 @@ bool FVoxPcm::LoadWav(const FString& File, FVoxPcm& Out, FString& OutError)
 		return false;
 	}
 	bool bFormatOk = false;
+	uint16 WavChannels = 0;
 	int64 At = 12;
 	while (At + 8 <= Bytes.Num())
 	{
@@ -63,14 +64,15 @@ bool FVoxPcm::LoadWav(const FString& File, FVoxPcm& Out, FString& OutError)
 		if (FMemory::Memcmp(Chunk, "fmt ", 4) == 0 && Body + 16 <= Bytes.Num())
 		{
 			const uint16 Format = ReadU16(Bytes.GetData() + Body);
-			const uint16 WavChannels = ReadU16(Bytes.GetData() + Body + 2);
+			WavChannels = ReadU16(Bytes.GetData() + Body + 2);
 			const uint32 WavRate = ReadU32(Bytes.GetData() + Body + 4);
 			const uint16 Bits = ReadU16(Bytes.GetData() + Body + 14);
-			// 1 = PCM; 0xFFFE = WAVE_FORMAT_EXTENSIBLE, che ffmpeg usa con più di due canali
-			bFormatOk = (Format == 1 || Format == 0xFFFE) && WavChannels == FVoxPcm::Channels && WavRate == FVoxPcm::Rate && Bits == 16;
+			// 1 = PCM; 0xFFFE = WAVE_FORMAT_EXTENSIBLE, che ffmpeg usa con più di due canali. Mono: le take (compito 010).
+			bFormatOk = (Format == 1 || Format == 0xFFFE) && (WavChannels == 1 || WavChannels == FVoxPcm::Channels)
+				&& WavRate == FVoxPcm::Rate && Bits == 16;
 			if (!bFormatOk)
 			{
-				OutError = FString::Printf(TEXT("%s: formato %u, %u canali, %u Hz, %u bit invece di PCM stereo 48 kHz 16 bit"),
+				OutError = FString::Printf(TEXT("%s: formato %u, %u canali, %u Hz, %u bit invece di PCM 48 kHz 16 bit, mono o stereo"),
 					*FPaths::GetCleanFilename(File), Format, WavChannels, WavRate, Bits);
 				return false;
 			}
@@ -83,9 +85,22 @@ bool FVoxPcm::LoadWav(const FString& File, FVoxPcm& Out, FString& OutError)
 				return false;
 			}
 			const int64 Available = FMath::Min<int64>(Size, Bytes.Num() - Body);
-			const int64 Count = Available / sizeof(int16) / FVoxPcm::Channels * FVoxPcm::Channels;
-			Out.Samples.SetNumUninitialized(Count);
-			FMemory::Memcpy(Out.Samples.GetData(), Bytes.GetData() + Body, Count * sizeof(int16));
+			const int64 Frames = Available / sizeof(int16) / WavChannels;
+			Out.Samples.SetNumUninitialized(Frames * FVoxPcm::Channels);
+			if (WavChannels == FVoxPcm::Channels)
+			{
+				FMemory::Memcpy(Out.Samples.GetData(), Bytes.GetData() + Body, Out.Samples.Num() * sizeof(int16));
+			}
+			else
+			{
+				// Mono: lo stesso campione ai due canali.
+				for (int64 Frame = 0; Frame < Frames; ++Frame)
+				{
+					const int16 Sample = static_cast<int16>(ReadU16(Bytes.GetData() + Body + Frame * sizeof(int16)));
+					Out.Samples[Frame * 2] = Sample;
+					Out.Samples[Frame * 2 + 1] = Sample;
+				}
+			}
 			return true;
 		}
 		At = Body + Size + (Size & 1);
@@ -195,6 +210,16 @@ FVoxAudioResult FVoxAudio::Decode(const FString& Source, const FString& InCacheD
 
 bool FVoxAudio::Load(const FString& Source, FVoxPcm& Out, FString& OutError, bool* bOutNoAudio, const FString& CacheDir)
 {
+	// Un WAV già a 48 kHz e 16 bit (le take, molte clip) si legge così com'è, senza ffmpeg e senza copia in cache.
+	FString Ignored;
+	if (Source.EndsWith(TEXT(".wav"), ESearchCase::IgnoreCase) && FVoxPcm::LoadWav(Source, Out, Ignored))
+	{
+		if (bOutNoAudio)
+		{
+			*bOutNoAudio = false;
+		}
+		return true;
+	}
 	const FVoxAudioResult Result = Decode(Source, CacheDir);
 	if (bOutNoAudio)
 	{

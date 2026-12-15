@@ -13,7 +13,7 @@ struct VOXSHOW_API FVoxPcm
 	int64 Frames() const { return Samples.Num() / Channels; }
 	double Duration() const { return static_cast<double>(Frames()) / Rate; }
 
-	/** Legge un WAV PCM a 16 bit, 48 kHz, stereo (quelli che scrive FVoxAudio). */
+	/** Legge un WAV PCM a 16 bit e 48 kHz, stereo (quelli che scrive FVoxAudio) o mono (le take, raddoppiate). */
 	static bool LoadWav(const FString& File, FVoxPcm& Out, FString& OutError);
 
 	/** Per le prove: un WAV così, scritto da qui. */
@@ -44,7 +44,7 @@ struct VOXSHOW_API FVoxAudio
 	/** Prepara il WAV (o lo trova in cache) e aspetta: da non chiamare sul thread del gioco. */
 	static FVoxAudioResult Decode(const FString& Source, const FString& CacheDir = FString(), const FString& Ffmpeg = FString());
 
-	/** Prepara e carica in memoria. */
+	/** Prepara e carica in memoria. Un WAV già a 48 kHz e 16 bit si legge direttamente. */
 	static bool Load(const FString& Source, FVoxPcm& Out, FString& OutError, bool* bOutNoAudio = nullptr,
 		const FString& CacheDir = FString());
 };

@@ -63,6 +63,11 @@ namespace
 	constexpr double SettleSeconds = 0.4;
 	constexpr double SilentSettleSeconds = 1.0;
 	constexpr double RecordSeconds = 0.6;
+	// Chi va ON AIR mentre l'altro parla: si registra dal cambio, e la take deve avere il via libera entro tanto.
+	constexpr double TransitionSeconds = 0.8;
+	constexpr double QuietLimitSeconds = 0.3;
+	// Il silenzio si misura a blocchi di 10 ms.
+	constexpr double BlockSeconds = 0.01;
 	// Se l'audio non va avanti per tanto tempo vero, non c'è un dispositivo.
 	constexpr double StallSeconds = 15.0;
 	// La voce finta va un poco avanti rispetto a quello che si è già sentito, a pacchetti da 20 ms come quella vera.
@@ -198,6 +203,9 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 	};
 	Add(TEXT("sinistra"), Ear, Ear + FVector(0.f, -SideDistance, -12.f), EVoxDoorState::Open, false, false);
 	Add(TEXT("destra"), Ear, Ear + FVector(0.f, SideDistance, -12.f), EVoxDoorState::Open, false, false);
+	// Subito dopo «destra», con la stessa bocca e la voce che continua: il cambio vero, senza spostare niente.
+	Add(TEXT("ON AIR mentre parla"), Ear, Ear + FVector(0.f, SideDistance, -12.f), EVoxDoorState::Open, true, true);
+	Cases.Last().bTransition = true;
 	Add(TEXT("porta aperta"), Ear, CorridorMouth, EVoxDoorState::Open, false, false);
 	Add(TEXT("porta chiusa"), Ear, CorridorMouth, EVoxDoorState::Closed, false, true);
 	Add(TEXT("chiusa a chiave"), Ear, CorridorMouth, EVoxDoorState::Locked, false, true);
@@ -252,16 +260,21 @@ void FVoxVoiceProbe::BeginCase()
 	{
 		PC->SetAudioListenerOverride(nullptr, Case.Ear, FRotator::ZeroRotator);
 	}
-	Door->SetState(Case.Door);
-	Listener->SetOnAir(Case.bOnAir);
-	Voice.MoveProbeVoice(Case.Mouth);
+	if (!Case.bTransition)
 	{
+		Voice.MoveProbeVoice(Case.Mouth);
+	}
+	{
+		// Per il cambio si registra da subito, prima di andare ON AIR: si vede anche la voce che c'era.
 		FScopeLock Lock(&Capture->Section);
-		Capture->bRecording = false;
+		Capture->bRecording = Case.bTransition;
 		Capture->Buffer.Reset();
 		CaseStartFrame = Capture->Frames;
 	}
-	bRecording = false;
+	bRecording = Case.bTransition;
+	QuietFrame = -1;
+	Door->SetState(Case.Door);
+	Listener->SetOnAir(Case.bOnAir);
 	CaseRealStart = FPlatformTime::Seconds();
 }
 
@@ -330,7 +343,13 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 		Fail(FString::Printf(TEXT("l'audio non va avanti (%s): il dispositivo non suona"), *Case.Name));
 		return true;
 	}
-	const double Settle = Case.bSilent ? SilentSettleSeconds : SettleSeconds;
+	const double Settle = Case.bTransition ? 0.0 : Case.bSilent ? SilentSettleSeconds : SettleSeconds;
+	const double Length = Case.bTransition ? TransitionSeconds : RecordSeconds;
+	if (Case.bTransition && QuietFrame < 0 && Voice.IsQuietForTake())
+	{
+		FScopeLock Lock(&Capture->Section);
+		QuietFrame = Capture->Frames - CaseStartFrame;
+	}
 	if (!bDiagnosed && Elapsed >= Settle)
 	{
 		bDiagnosed = true;
@@ -349,7 +368,7 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 		Capture->bRecording = true;
 		bRecording = true;
 	}
-	if (bRecording && Elapsed >= Settle + RecordSeconds)
+	if (bRecording && Elapsed >= Settle + Length)
 	{
 		{
 			FScopeLock Lock(&Capture->Section);
@@ -357,7 +376,14 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 			Case.Audio = MoveTemp(Capture->Buffer);
 			Capture->Buffer.Reset();
 		}
-		Measure(Case);
+		if (Case.bTransition)
+		{
+			MeasureTransition(Case);
+		}
+		else
+		{
+			Measure(Case);
+		}
 		if (++Current < Cases.Num())
 		{
 			BeginCase();
@@ -405,6 +431,41 @@ void FVoxVoiceProbe::Measure(FCase& Case) const
 		*Case.Name, Case.LeftDb, Case.RightDb, Case.HighSideDb, Case.Brightness));
 }
 
+void FVoxVoiceProbe::MeasureTransition(FCase& Case) const
+{
+	const int32 Channels = FMath::Max(1, Capture->Channels);
+	const int32 Rate = FMath::Max(1, Capture->Rate);
+	const int32 Frames = Case.Audio.Num() / Channels;
+	const int32 Block = FMath::Max(1, FMath::RoundToInt(BlockSeconds * Rate));
+	auto PowerOf = [&](int32 First, int32 Last)
+	{
+		double Sum = 0.0;
+		for (int32 Index = First * Channels; Index < Last * Channels; ++Index)
+		{
+			Sum += FMath::Square(Case.Audio[Index]);
+		}
+		return Last > First ? Sum / ((Last - First) * Channels) : 0.0;
+	};
+	// Silenzio vero: dopo l'ultimo blocco da 10 ms che è ancora a meno di 50 dB dalla stessa stanza.
+	const double Floor = Cases[0].LevelDb - 50.0;
+	int32 LastLoud = -1;
+	for (int32 First = 0; First + Block <= Frames; First += Block)
+	{
+		if (ToDb(PowerOf(First, First + Block)) > Floor)
+		{
+			LastLoud = First + Block;
+		}
+	}
+	Case.BeforeDb = ToDb(PowerOf(0, FMath::Min(Frames, 2 * Block)));
+	Case.SilentAfter = LastLoud < 0 ? 0.0 : static_cast<double>(LastLoud) / Rate;
+	Case.QuietAfter = QuietFrame < 0 ? -1.0 : static_cast<double>(QuietFrame) / Rate;
+	const int32 From = QuietFrame < 0 ? Frames : static_cast<int32>(FMath::Min<int64>(QuietFrame, Frames));
+	Case.LevelDb = ToDb(PowerOf(From, Frames));
+	Report(FString::Printf(TEXT("misura %s: prima del cambio %.1f dB, silenzio dopo %.0f ms, via libera alla take dopo %s, poi %.1f dB"),
+		*Case.Name, Case.BeforeDb, Case.SilentAfter * 1000.0,
+		Case.QuietAfter < 0.0 ? TEXT("mai") : *FString::Printf(TEXT("%.0f ms"), Case.QuietAfter * 1000.0), Case.LevelDb));
+}
+
 bool FVoxVoiceProbe::Judge()
 {
 	const FCase& Left = Cases[0];
@@ -429,6 +490,16 @@ bool FVoxVoiceProbe::Judge()
 			Check(bHeard && -Case.HighSideDb >= 6.0, Case.Name,
 				FString::Printf(TEXT("sulle alte a destra %.1f dB più forte che a sinistra (serve almeno 6; su tutto il suono %.1f)"),
 					-Case.HighSideDb, Case.RightDb - Case.LeftDb));
+		}
+		else if (Case.bTransition)
+		{
+			// Dal via libera alla take in poi non deve uscire niente: è lì che comincerebbe a registrare.
+			const double Drop = Left.LevelDb - Case.LevelDb;
+			const bool bInTime = Case.QuietAfter >= 0.0 && Case.QuietAfter <= QuietLimitSeconds;
+			const bool bSilentAfter = Case.QuietAfter >= 0.0 && Case.SilentAfter <= Case.QuietAfter;
+			Check(bHeard && bInTime && bSilentAfter && (Drop >= 50.0 || Case.LevelDb < -90.0), Case.Name,
+				FString::Printf(TEXT("via libera dopo %.0f ms (al massimo %.0f), silenzio vero dopo %.0f ms, poi %.1f dB sotto la stessa stanza (serve almeno 50)"),
+					Case.QuietAfter * 1000.0, QuietLimitSeconds * 1000.0, Case.SilentAfter * 1000.0, Drop));
 		}
 		else if (!Case.bSilent)
 		{

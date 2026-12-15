@@ -374,9 +374,10 @@ void AVoxPlayerController::ServerAnswerKnock_Implementation()
 	{
 		return;
 	}
-	for (AVoxDoor* Door : Voice->DoorsOf(Voice->SpaceAt(Body->GetActorLocation())))
+	const FName Here = Voice->SpaceAt(Body->GetActorLocation());
+	for (AVoxDoor* Door : Voice->DoorsOf(Here))
 	{
-		if (Door->AnswerKnock())
+		if (Door->AnswerKnock(Here, Body->GetActorLocation()))
 		{
 			UE_LOG(LogVoxShow, Display, TEXT("porte: %s, aperta a chi ha bussato"), *Door->DoorId.ToString());
 			ClientDoorResult(EVoxDoorResult::Opened);

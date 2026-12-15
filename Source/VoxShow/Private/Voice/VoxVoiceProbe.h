@@ -15,7 +15,9 @@ class UVoxVoiceSubsystem;
  * impostazioni della voce spaziale) e si registra quello che esce, per misurare:
  * - sinistra e destra nella stessa stanza: Resonance deve mettere la voce dalla parte giusta;
  * - porta aperta: più bassa e più ovattata;
- * - porta chiusa, porta chiusa a chiave, chi ascolta ON AIR: silenzio.
+ * - porta chiusa, porta chiusa a chiave, chi ascolta ON AIR: silenzio;
+ * - chi ascolta va ON AIR mentre l'altro parla, senza che nessuno si sposti: dal via libera alla take
+ *   (UVoxVoiceSubsystem::IsQuietForTake) non deve uscire più niente.
  * Il registro ha una riga «voce-prova:» per caso e una finale; quello che si è sentito va in Saved/voce-prova.wav, da
  * ascoltare in cuffia. Va lanciata con l'audio vero (-DeterministicAudio va bene, -nosound no).
  */
@@ -38,6 +40,12 @@ private:
 		EVoxDoorState Door = EVoxDoorState::Open;
 		bool bOnAir = false;
 		bool bSilent = false;
+		/** Si registra dal cambio in poi, con la voce che continua da dove era: niente assestamento. */
+		bool bTransition = false;
+		/** Per il cambio: dopo quanto la take ha il via libera, e dopo quanto il suono tace davvero. */
+		double QuietAfter = -1.0;
+		double SilentAfter = -1.0;
+		double BeforeDb = -200.0;
 		// Misure.
 		double LeftDb = -200.0;
 		double RightDb = -200.0;
@@ -52,6 +60,7 @@ private:
 	bool Setup(FString& OutProblem);
 	void BeginCase();
 	void Measure(FCase& Case) const;
+	void MeasureTransition(FCase& Case) const;
 	void FeedVoice();
 	bool Judge();
 	void WriteWav() const;
@@ -68,6 +77,8 @@ private:
 	int32 Current = -1;
 	bool bRecording = false;
 	int64 CaseStartFrame = 0;
+	/** Nel caso del cambio: il fotogramma audio (dall'inizio del caso) in cui IsQuietForTake è diventato vero. */
+	int64 QuietFrame = -1;
 	double CaseRealStart = 0.0;
 	int32 VoiceRate = 16000;
 	int64 Submitted = 0;

@@ -88,6 +88,18 @@ public:
 	/** Una porta ha cambiato stato: le regole si aggiornano subito, anche in rete. */
 	void OnDoorChanged(const AVoxDoor* Door);
 
+	/**
+	 * Un giocatore è andato ON AIR o ha smesso: le regole si aggiornano subito, come per le porte. Sull'host smette
+	 * subito di mandargli le voci; sul suo PC le voci tacciono senza dissolvenza.
+	 */
+	void OnOnAirChanged();
+
+	/**
+	 * Vero se chi gioca su questo PC è ON AIR e da almeno un decimo di secondo non gli suona più nessuna voce (il mixer
+	 * ha finito anche il blocco già calcolato): da qui la take può cominciare. La stanza di doppiaggio lo aspetta.
+	 */
+	bool IsQuietForTake() const;
+
 	/** Qualcuno ha bussato a questa porta: il colpo si sente secondo le regole. */
 	void PlayKnock(const AVoxDoor* Door);
 
@@ -154,6 +166,10 @@ private:
 
 	FName ListenerSpace;
 	bool bListenerOnAir = false;
+	/** Da quando (orologio dell'audio) chi ascolta è ON AIR e tutte le voci sono a zero; negativo se non lo è. */
+	double QuietSince = -1.0;
+	/** L'orologio del mixer: va col suono calcolato, anche quando l'audio corre più del tempo vero (le prove). */
+	double AudioNow() const;
 	double NextServerCheck = 0.0;
 	bool bServerDirty = true;
 	TArray<FString> RecentLatencies;

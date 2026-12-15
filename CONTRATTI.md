@@ -92,7 +92,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `UVoxVoiceSubsystem` (un sottosistema del mondo) tiene la voce di ogni altro giocatore nello spazio, il riverbero
     della stanza in cui si è e, sull'host, chi manda la voce a chi. Le regole di chi sente chi sono in
     `FVoxAcoustics` (C++ puro, con i test `VoxShow.Voce.Regole.*`).
-  - `AVoxPlayerState` ha `bOnAir` (replicato): chi è ON AIR non sente nessuno.
+  - `AVoxPlayerState` ha `bOnAir` (replicato): chi è ON AIR non sente nessuno. Si chiede con `RequestOnAir`, dal PC
+    del giocatore: lì le voci tacciono subito, senza dissolvenza e senza aspettare l'host, e l'host smette subito di
+    mandargliele. La take comincia solo quando `UVoxVoiceSubsystem::IsQuietForTake()` è vero (voci a zero da un
+    decimo di secondo, sull'orologio dell'audio).
+  - A chi bussa apre solo chi è nella stanza (`AVoxDoor::AnswerKnock` controlla luogo e lato); il colpo vale finché la
+    porta non cambia stato.
   - Il VOIP del motore a 24 kHz (`VoiPSampleRate`), Resonance Audio per spazializzatore e riverbero
     (`Config/DefaultEngine.ini`). La scelta «premi per parlare» sta in `GameUserSettings.ini`, sezione
     `[VoxShow.Voce]`, chiave `PremiPerParlare`.

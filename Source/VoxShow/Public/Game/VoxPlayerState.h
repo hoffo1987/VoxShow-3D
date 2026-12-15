@@ -19,8 +19,14 @@ public:
 
 	bool IsOnAir() const { return bOnAir; }
 
-	/** Solo sull'host. */
+	/** Solo sull'host. Le voci si aggiornano subito, sull'host e (con la replica) sul PC del giocatore. */
 	void SetOnAir(bool bInOnAir);
+
+	/**
+	 * Dal PC del giocatore (o sull'host): va ON AIR o smette. Sul proprio PC il silenzio è subito, senza aspettare il
+	 * giro dall'host; la take comincia quando UVoxVoiceSubsystem::IsQuietForTake lo dice.
+	 */
+	void RequestOnAir(bool bInOnAir);
 
 	/** Dal PC del giocatore: chiede all'host di andare in onda o di smettere. */
 	UFUNCTION(Server, Reliable)
@@ -37,7 +43,10 @@ public:
 	double GetLastVoiceOnset() const { return LastVoiceOnset; }
 
 private:
-	UPROPERTY(Replicated)
+	UFUNCTION()
+	void OnRep_OnAir();
+
+	UPROPERTY(ReplicatedUsing = OnRep_OnAir)
 	bool bOnAir = false;
 
 	double LastVoiceOnset = -1.0;

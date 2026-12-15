@@ -37,15 +37,22 @@ namespace
 	constexpr float GainSmoothing = 0.06f;
 	constexpr float PlaceSmoothing = 0.08f;
 	constexpr float NoFilterAboveHz = 19000.f;
-	// Sull'host si ricontrolla chi può sentire chi quattro volte al secondo, e subito quando cambia una porta.
+	// Sull'host si ricontrolla chi può sentire chi quattro volte al secondo, e subito quando cambia una porta o qualcuno
+	// va ON AIR.
 	constexpr double ServerCheckSeconds = 0.25;
+	// Con le voci a zero il mixer suona ancora il blocco già calcolato (circa 40 ms sul PC di casa): la take aspetta
+	// un decimo di secondo.
+	constexpr double QuietMarginSeconds = 0.1;
 	// Per il ritardo: sopra questo livello la voce si sente, e dopo questo silenzio ricomincia.
 	constexpr float HeardLevel = 0.01f;
 	constexpr double SilenceBeforeOnset = 0.6;
 	constexpr int32 KeptLatencies = 10;
 	constexpr int32 KnockSampleRate = 48000;
 
-	/** Il suono di una stanza per Resonance: materiali e coda. Provvisori: aspettano le tre parole di Astra (004). */
+	/**
+	 * Il suono di una stanza per Resonance: materiali e coda, dalle tre parole di Astra per luogo (revisione del 004).
+	 * Da confermare in cuffia su due PC.
+	 */
 	struct FVoxRoomSound
 	{
 		const TCHAR* Reverb;
@@ -59,18 +66,18 @@ namespace
 	};
 
 	const FVoxRoomSound RoomSounds[] = {
-		// Stanza di doppiaggio: secca, raccolta, calda (pannelli e tende, come uno studio).
-		{ TEXT("studio"), ERaMaterialName::CURTAIN_HEAVY, ERaMaterialName::PARQUET_ONCONCRETE, ERaMaterialName::ACOUSTIC_CEILING_TILES, 0.6f, 0.5f, 0.5f, -0.2f },
-		// Corridoio: intonaco e linoleum, un'eco chiara e un po' lunga.
-		{ TEXT("corridoio"), ERaMaterialName::PLASTER_SMOOTH, ERaMaterialName::LINOLEUM_ON_CONCRETE, ERaMaterialName::PLASTER_SMOOTH, 1.f, 1.f, 1.f, 0.f },
+		// Stanza di doppiaggio: asciutta, calda, raccolta (pannelli e tende, come uno studio).
+		{ TEXT("studio"), ERaMaterialName::CURTAIN_HEAVY, ERaMaterialName::PARQUET_ONCONCRETE, ERaMaterialName::ACOUSTIC_CEILING_TILES, 0.6f, 0.4f, 0.45f, -0.25f },
+		// Corridoio: breve, morbido, diffuso (intonaco grezzo, controsoffitto, linoleum).
+		{ TEXT("corridoio"), ERaMaterialName::PLASTER_ROUGH, ERaMaterialName::LINOLEUM_ON_CONCRETE, ERaMaterialName::ACOUSTIC_CEILING_TILES, 0.8f, 0.7f, 0.65f, -0.15f },
 		// Foyer: ampio, marmo, rimbomba.
 		{ TEXT("foyer"), ERaMaterialName::PLASTER_SMOOTH, ERaMaterialName::MARBLE, ERaMaterialName::PLASTER_SMOOTH, 1.f, 1.f, 1.2f, 0.1f },
-		// Sala ristoro: legno, viva ma calda.
-		{ TEXT("ristoro"), ERaMaterialName::WOOD_PANEL, ERaMaterialName::PARQUET_ONCONCRETE, ERaMaterialName::ACOUSTIC_CEILING_TILES, 0.8f, 0.8f, 0.8f, 0.f },
+		// Sala ristoro: calda, viva, intima (legno, una coda corta ma presente).
+		{ TEXT("ristoro"), ERaMaterialName::WOOD_PANEL, ERaMaterialName::PARQUET_ONCONCRETE, ERaMaterialName::WOOD_CEILING, 0.9f, 0.8f, 0.7f, -0.1f },
 		// Stanza del proiettore: piccola, cemento, dura.
 		{ TEXT("proiettore"), ERaMaterialName::CONCRETE_BLOCK_PAINTED, ERaMaterialName::POLISHED_CONCRETE_OR_TILE, ERaMaterialName::CONCRETE_BLOCK_PAINTED, 1.f, 0.9f, 0.9f, 0.1f },
-		// Cinema: tende pesanti e moquette, la voce resta asciutta.
-		{ TEXT("cinema"), ERaMaterialName::CURTAIN_HEAVY, ERaMaterialName::CURTAIN_HEAVY, ERaMaterialName::ACOUSTIC_CEILING_TILES, 0.5f, 0.6f, 0.7f, -0.1f },
+		// Cinema: ampio, ovattato, controllato (tende pesanti e moquette: la coda è lunga ma bassa e scura).
+		{ TEXT("cinema"), ERaMaterialName::CURTAIN_HEAVY, ERaMaterialName::CURTAIN_HEAVY, ERaMaterialName::ACOUSTIC_CEILING_TILES, 0.5f, 0.5f, 1.f, -0.3f },
 	};
 
 	/** Chiama una funzione di Blueprint con un parametro solo: la stanza di Resonance è in un header privato. */
@@ -165,14 +172,7 @@ namespace
 				return;
 			}
 			const bool bOnAir = Args.Num() > 0 ? Args[0] != TEXT("0") : !State->IsOnAir();
-			if (State->HasAuthority())
-			{
-				State->SetOnAir(bOnAir);
-			}
-			else
-			{
-				State->ServerSetOnAir(bOnAir);
-			}
+			State->RequestOnAir(bOnAir);
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs DoorCommand(TEXT("Vox.Porta"),
@@ -576,10 +576,45 @@ void UVoxVoiceSubsystem::TickLocal(float DeltaTime)
 		UE_LOG(LogVoxShow, Display, TEXT("voce: %s"), bListenerOnAir ? TEXT("sei ON AIR, non senti nessuno") : TEXT("non sei più ON AIR"));
 	}
 	SyncTalkers();
+	bool bQuiet = Listener.bOnAir;
 	for (FVoxRemoteVoice& Voice : Voices)
 	{
 		UpdateVoice(Voice, Listener, DeltaTime);
+		bQuiet &= Voice.Gain <= 0.f;
 	}
+	if (!bQuiet)
+	{
+		QuietSince = -1.0;
+	}
+	else if (QuietSince < 0.0)
+	{
+		QuietSince = AudioNow();
+	}
+}
+
+double UVoxVoiceSubsystem::AudioNow() const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (FAudioDeviceHandle Device = World->GetAudioDevice())
+		{
+			return Device->GetAudioClock();
+		}
+	}
+	return FPlatformTime::Seconds();
+}
+
+void UVoxVoiceSubsystem::OnOnAirChanged()
+{
+	// Subito, non al prossimo giro: chi va in onda non deve sentire la coda della frase di un altro.
+	bServerDirty = true;
+	TickServer(0.f);
+	TickLocal(0.f);
+}
+
+bool UVoxVoiceSubsystem::IsQuietForTake() const
+{
+	return QuietSince >= 0.0 && AudioNow() - QuietSince >= QuietMarginSeconds;
 }
 
 void UVoxVoiceSubsystem::UpdateVoice(FVoxRemoteVoice& Voice, const FVoxEar& Listener, float DeltaTime)
@@ -596,7 +631,9 @@ void UVoxVoiceSubsystem::UpdateVoice(FVoxRemoteVoice& Voice, const FVoxEar& List
 	}
 	const float TargetGain = Hearing.bBlocked ? 0.f : Hearing.Gain;
 	const float TargetLowpass = Hearing.bBlocked ? Voice.LowpassHz : Hearing.LowpassHz;
-	if (!Voice.bPlaced || DeltaTime <= 0.f && Hearing.bBlocked)
+	// Le voci si spengono di colpo quando cambia una regola (porta, ON AIR) e restano spente finché chi ascolta è ON AIR;
+	// per il resto seguono piano.
+	if (!Voice.bPlaced || (Hearing.bBlocked && (DeltaTime <= 0.f || Listener.bOnAir)))
 	{
 		Voice.Gain = TargetGain;
 		Voice.LowpassHz = TargetLowpass;

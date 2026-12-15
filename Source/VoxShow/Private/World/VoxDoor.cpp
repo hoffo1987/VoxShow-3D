@@ -119,6 +119,8 @@ void AVoxDoor::SetState(EVoxDoorState NewState)
 
 void AVoxDoor::OnRep_State()
 {
+	// Un colpo vale per la porta com'era: se intanto la si apre, chiude o chiude a chiave, non si risponde più.
+	LastKnockTime = -1000.0;
 	StartSwing();
 	if (UWorld* World = GetWorld())
 	{
@@ -193,11 +195,16 @@ EVoxDoorResult AVoxDoor::Use(const APawn* User, bool bKey, bool bSomeoneElseInsi
 	return EVoxDoorResult::Nothing;
 }
 
-bool AVoxDoor::AnswerKnock()
+bool AVoxDoor::AnswerKnock(FName FromSpace, const FVector& From)
 {
-	if (!HasAuthority() || State != EVoxDoorState::Closed
+	if (!HasAuthority() || !bHasLeaf || State != EVoxDoorState::Closed
 		|| GetWorld()->GetTimeSeconds() - LastKnockTime > KnockAnswerSeconds)
 	{
+		return false;
+	}
+	if (FromSpace != SpaceB || !IsOnRoomSide(From))
+	{
+		// Chi ha bussato, o chiunque nel corridoio, non può aprirsi da solo la stanza di un altro.
 		return false;
 	}
 	LastKnockTime = -1000.0;

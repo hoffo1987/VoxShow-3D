@@ -69,8 +69,12 @@ public:
 	 */
 	EVoxDoorResult Use(const APawn* User, bool bKey, bool bSomeoneElseInside);
 
-	/** Solo sull'host: chi è dentro risponde a chi ha bussato da poco. Vero se ha aperto. */
-	bool AnswerKnock();
+	/**
+	 * Solo sull'host: chi è nella stanza risponde a chi ha bussato da poco e apre. FromSpace è il luogo di chi risponde,
+	 * From dove si trova: deve essere la stanza di questa porta, dalla parte della stanza. Da fuori non si risponde,
+	 * nemmeno lontano dalla porta. Il colpo vale finché la porta non cambia stato. Vero se ha aperto.
+	 */
+	bool AnswerKnock(FName FromSpace, const FVector& From);
 
 	/** Quando qualcuno ha bussato l'ultima volta, in secondi del mondo. */
 	double GetLastKnockTime() const { return LastKnockTime; }

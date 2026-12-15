@@ -1,6 +1,6 @@
 # 004 Prototipo della voce spaziale
 
-Di: Claude · Stato: consegnato, da rivedere (Astra) · Tappa: M0, prima cosa di M1
+Di: Claude · Stato: rivisto da Astra, corretto · Tappa: M0, prima cosa di M1
 Brief: «Voce e audio», «Rischi» punto 1
 
 ## Cosa
@@ -21,7 +21,9 @@ Steam Audio come spazializzatore. Due stanze, un corridoio, una porta a tre stat
 
 ## Domande
 - Per Astra: che riverbero vuoi per stanza di doppiaggio, corridoio, ristoro e cinema? Bastano tre parole per luogo.
-  Intanto ci sono valori provvisori (sotto, «Riverbero»).
+  *Risposta nella revisione: studio asciutto, caldo, raccolto; corridoio breve, morbido, diffuso; ristoro caldo,
+  vivo, intimo; cinema ampio, ovattato, controllato. Applicate (sotto, «Riverbero»), da confermare in cuffia su due
+  PC.*
 
 ## Consegna
 
@@ -58,19 +60,23 @@ Steam Audio come spazializzatore. Due stanze, un corridoio, una porta a tre stat
   `AVoxRoom` per ogni luogo.
 
 ### Le prove
-- `Tools/voce.ps1`, **6 su 6**, in 20 secondi, senza microfono.
+- `Tools/voce.ps1`, **7 su 7** (dopo la revisione), in 20 secondi, senza microfono.
   - Come funziona: una voce finta passa dalla stessa strada di quella che arriva dalla rete, e si misura quello che
     esce dal mixer.
   - Sinistra: sulle alte a sinistra 9,9 dB più forte che a destra (su tutto il suono 3,5 dB: sulle voci basse la
     testa fa poca ombra). Destra: lo stesso, a destra.
   - Porta aperta: 16 dB più bassa e con le alte al 53%.
   - Porta chiusa, chiusa a chiave, ON AIR: silenzio.
-  - Il suono è in `Saved/voce-prova.wav`: sei pezzi nell'ordine qui sopra, da ascoltare in cuffia.
+  - ON AIR mentre l'altro parla, senza spostare niente: silenzio dopo 70 ms, via libera alla take dopo 107 ms e da
+    lì 71 dB sotto la stessa stanza (serve almeno 50).
+  - Il suono è in `Saved/voce-prova.wav`: sette pezzi (sinistra, destra, ON AIR mentre parla, porta aperta, porta
+    chiusa, chiusa a chiave, ON AIR), da ascoltare in cuffia.
 - `Tools/rete.ps1`, **18 su 18**, di cui 12 nuove, con host e ospite su questo PC. L'host entra in una sala di
   doppiaggio, chiude la porta, la riapre e mette l'ospite ON AIR. Si controlla che l'host smetta di mandare la voce e
   ricominci, che tutti e due smettano di sentirsi a porta chiusa e che l'ospite abbia una voce sola, quella dell'host.
   `-SoloVoce` lancia solo questa parte.
-- `Tools/test.ps1`, **10 su 10**, con le 4 nuove `VoxShow.Voce.Regole.*`: luoghi, stessa stanza, porte, bussare.
+- `Tools/test.ps1`, **11 su 11**, con le 5 nuove `VoxShow.Voce.Regole.*`: luoghi, stessa stanza, porte, bussare,
+  rispondere al colpo.
 - Il gioco da solo (target Game) compila.
 
 ### Trovato strada facendo
@@ -83,15 +89,25 @@ Steam Audio come spazializzatore. Due stanze, un corridoio, una porta a tre stat
 - Il VOIP del motore arriva al massimo a 24 kHz: basta per parlarsi. La take vera a 48 kHz passa da un'altra strada
   (compito 010).
 
-### Riverbero (provvisorio, aspetta Astra)
+### Riverbero (dalle parole di Astra)
 | Luogo | Pareti, pavimento, soffitto | Carattere |
 |---|---|---|
-| Stanza di doppiaggio (`studio`) | tende pesanti, parquet, pannelli fonoassorbenti | secca, raccolta |
-| Corridoio | intonaco, linoleum, intonaco | eco chiara e un po' lunga |
-| Foyer | intonaco, marmo, intonaco | ampio, rimbomba |
-| Sala ristoro | legno, parquet, pannelli | viva ma calda |
-| Stanza del proiettore | cemento dipinto, piastrelle | piccola, dura |
-| Cinema | tende, tende, pannelli | asciutta |
+| Stanza di doppiaggio (`studio`) | tende pesanti, parquet, pannelli fonoassorbenti | asciutta, calda, raccolta |
+| Corridoio | intonaco grezzo, linoleum, pannelli | breve, morbido, diffuso |
+| Foyer | intonaco, marmo, intonaco | ampio, rimbomba (provvisorio) |
+| Sala ristoro | legno, parquet, soffitto di legno | calda, viva, intima |
+| Stanza del proiettore | cemento dipinto, piastrelle | piccola, dura (provvisorio) |
+| Cinema | tende, tende, pannelli | ampio, ovattato, controllato: coda lunga ma bassa e scura |
+
+### Dopo la revisione di Astra
+- **Rispondere al colpo dal corridoio.** Chi aveva bussato poteva allontanarsi dalle porte, premere E entro 8 secondi
+  e aprirsi da solo la stanza. Adesso `AnswerKnock` vuole chi risponde nella stanza della porta e dalla parte della
+  stanza, e il colpo si annulla quando la porta cambia stato (aperta, chiusa a chiave). Prova:
+  `VoxShow.Voce.Regole.RispondereAlColpo`, con chi bussa lontano dalle porte e chi è dentro che risponde.
+- **ON AIR mentre qualcuno parla.** Andare ON AIR cambiava solo il valore: l'host se ne accorgeva fino a 250 ms dopo e
+  la voce sfumava in un terzo di secondo. Adesso `RequestOnAir` spegne le voci subito sul PC del giocatore e l'host
+  ricalcola subito chi manda la voce a chi. `IsQuietForTake()` dice quando la take può cominciare. La prova lo
+  controlla con la voce che continua senza spostarsi (sopra, «Le prove»).
 
 ### Da provare con le persone
 1. **La direzione in cuffia.** Ascoltare `Saved/voce-prova.wav`, poi in partita girarsi verso un amico che parla.

@@ -8,10 +8,12 @@ le luci e il punto di partenza.
 Come si lancia:
 - nell'editor: menu File > Execute Python Script, oppure nella console Python  py "<progetto>/Tools/genera_mappa.py";
 - senza finestra: Tools/genera_mappa.ps1 (apre l'editor senza grafica, genera, salva e chiude);
-- solo i conti, senza Unreal:  python Tools/genera_mappa.py --conti  (stampa i pezzi e controlla la pianta).
+- solo i conti, senza Unreal:  python Tools/genera_mappa.py --conti  (stampa i pezzi e controlla la pianta);
+  con --pianta <file> si prova un'altra pianta. Le prove della pianta: python Tools/prova_pianta.py
 """
 
 import json
+import math
 import os
 import sys
 
@@ -90,6 +92,11 @@ def check_plan(plan):
             errors.append(f"manca «{key}»")
     if errors:
         return errors
+    # Il passo delle luci deve essere un numero finito più grande di zero: con 0 o meno il ciclo delle luci non
+    # finirebbe mai.
+    spacing = plan["corridor"].get("light", {}).get("spacing", 600)
+    if isinstance(spacing, bool) or not isinstance(spacing, (int, float)) or not math.isfinite(spacing) or spacing <= 0:
+        errors.append(f"corridor.light.spacing deve essere un numero più grande di zero, non {spacing!r}")
     ids = set()
     for room in plan["rooms"]:
         rid = room.get("id", "?")
@@ -276,9 +283,13 @@ def _spawn_in_editor(pieces):
 
 
 def main(argv):
-    plan = load_plan()
-    pieces = build_layout(plan)
+    path = argv[argv.index("--pianta") + 1] if "--pianta" in argv and argv.index("--pianta") + 1 < len(argv) else None
     if "--conti" in argv:
+        try:
+            pieces = build_layout(load_plan(path))
+        except PlanError as err:
+            print(f"genera_mappa: ERRORE {err}")
+            return 1
         for p in pieces:
             print(p)
         print(f"genera_mappa: pianta valida, {summary(pieces)}")
@@ -288,6 +299,8 @@ def main(argv):
 
     exit_code = 0
     try:
+        # anche la pianta sbagliata finisce nel registro e l'editor si chiude lo stesso (--esci)
+        pieces = build_layout(load_plan(path))
         warnings = _spawn_in_editor(pieces)
         for w in warnings:
             unreal.log_warning(f"genera_mappa: {w}")

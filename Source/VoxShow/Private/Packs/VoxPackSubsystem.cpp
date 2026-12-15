@@ -35,14 +35,8 @@ namespace
 			return false;
 		}
 		UE_LOG(LogVoxShow, Display, TEXT("pack: aspetto che finisca la lettura delle cartelle"));
-		TSharedRef<FDelegateHandle> Handle = MakeShared<FDelegateHandle>();
-		*Handle = Packs->OnPacksChanged.AddLambda([Weak = TWeakObjectPtr<UVoxPackSubsystem>(Packs), WeakWorld = TWeakObjectPtr<UWorld>(World), Handle,
-			Again = MoveTemp(Again)]()
+		Packs->WhenReady([WeakWorld = TWeakObjectPtr<UWorld>(World), Again = MoveTemp(Again)]()
 		{
-			if (Weak.IsValid())
-			{
-				Weak->OnPacksChanged.Remove(*Handle);
-			}
 			if (WeakWorld.IsValid())
 			{
 				Again(WeakWorld.Get());
@@ -201,8 +195,26 @@ void UVoxPackSubsystem::Rescan()
 			Packs->Packs = MoveTemp(Found);
 			Packs->bScanning = false;
 			Packs->OnPacksChanged.Broadcast();
+			// Si prende la lista prima: chi aspetta può chiedere un'altra lettura.
+			TArray<TFunction<void()>> Ready = MoveTemp(Packs->Waiting);
+			for (TFunction<void()>& Then : Ready)
+			{
+				Then();
+			}
 		});
 	});
+}
+
+void UVoxPackSubsystem::WhenReady(TFunction<void()> Then)
+{
+	if (bScanning)
+	{
+		Waiting.Add(MoveTemp(Then));
+	}
+	else
+	{
+		Then();
+	}
 }
 
 const FVoxDubPack* UVoxPackSubsystem::FindPack(const FString& Key) const

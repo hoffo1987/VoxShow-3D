@@ -95,7 +95,7 @@ Ramo `claude/008-pack`, che parte da `main` (`28e5801`): non dipende dal 004. Pr
   - poi il gioco esce con 0.
 
 **Cosa resta fuori**
-- Far vedere l'MP4 in Unreal (MediaPlate) e far sentire le clip: compito 010.
+- Far vedere l'MP4 in Unreal e far sentire le clip a tempo: compito 009.
 - Il blocco di 90 s non ha una prova automatica, perché servirebbe un ffmpeg finto che si ferma. È la stessa logica di
   VoxShow 2D.
 - ffmpeg dentro il gioco: proposta 14, la decide l'utente. Finché non c'è, il gioco usa quello che trova sul PC.
@@ -106,5 +106,8 @@ Ramo `claude/008-pack`, che parte da `main` (`28e5801`): non dipende dal 004. Pr
   2D, che ha la sua.
 - `packs-finti.json` è l'unico file di `Source/VoxShowTests/Data/` scritto a mano: descrive i pack finti, file per
   file. `packs-casi.json` si genera.
+- Dopo la consegna: `Vox.Pack` e `Vox.PackConverti` lanciati mentre si leggono le cartelle usavano dati già liberati
+  (chi aspettava si toglieva dalla lista degli avvisi mentre girava). Ora aspettano con `WhenReady`, che fa partire
+  il comando dopo la lettura; provato lanciandoli tutti e due all'avvio del gioco.
 - Nel rapporto dei test può comparire l'avviso `LogHttp … generate_204`: è un controllo di rete dell'editor che scade
   mentre un test tiene fermo il thread principale. Non viene dal nostro codice.

@@ -97,7 +97,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `%APPDATA%\VoxShow\game\packs_voice` (origine `voxshow`) e
     `%APPDATA%\YeahMaybe\ChoicerVoicer\game\packs_voice` (origine `originale`).
   - Un pack si riconosce dalla chiave `<origine>:<cartella relativa>`, con le barre in avanti, come in VoxShow 2D.
-  - `UVoxPackSubsystem` (GameInstance) tiene l'elenco, letto all'avvio, e prepara i video.
+  - `UVoxPackSubsystem` (GameInstance) tiene l'elenco, letto all'avvio, e prepara i video. Chi ha bisogno dei pack
+    appena aperto il gioco passa da `WhenReady`: parte subito o dopo la lettura.
   - `FVoxVideo` converte `dub_video.ogv` in MP4 H.264 fino a 1080p:
     - preset veryfast, CRF 18, `-g 48`, yuv420p, faststart;
     - AAC 192k solo se il pack non ha `_backing_track`.

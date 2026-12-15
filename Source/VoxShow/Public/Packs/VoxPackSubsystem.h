@@ -27,6 +27,9 @@ public:
 	void Rescan();
 	bool IsScanning() const { return bScanning; }
 
+	/** Fa Then subito se i pack sono già letti, se no appena finisce la lettura (sul thread del gioco). */
+	void WhenReady(TFunction<void()> Then);
+
 	/** In ordine di titolo. */
 	const TArray<FVoxDubPack>& GetPacks() const { return Packs; }
 	const FVoxDubPack* FindPack(const FString& Key) const;
@@ -40,4 +43,5 @@ private:
 	TArray<FVoxDubPack> Packs;
 	bool bScanning = false;
 	int32 ScanNumber = 0;
+	TArray<TFunction<void()>> Waiting;
 };

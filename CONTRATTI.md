@@ -45,15 +45,21 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - **Lo script.** Ogni modello ha uno script Python di Blender in `Modelli/<Area>/<Nome>.py` (aree: `Stanze`,
     `Personaggi`); i pezzi in comune stanno in `Modelli/comune.py`.
     - Parte da una scena vuota e costruisce solo il suo modello.
-    - Lanciato con `blender -b --python <script> -- --esporta <cartella>`, scrive `<cartella>/<Nome>.fbx`.
+    - Lanciato con `blender -b --python <script> -- --esporta <cartella>`, scrive `<cartella>/<Nome>.fbx`: un FBX per
+      script.
     - Rilanciato, dà lo stesso modello: niente caso senza un seme fisso.
   - **Nomi.** Il nome dello script è il nome dell'asset in Unreal: `SM_` per gli oggetti, `SK_` per i personaggi
     (`SM_Porta`, `SK_Persona`).
   - **Misure.** In Blender si lavora in metri, le unità di base: 1 m in Blender diventa 100 cm in Unreal. Le misure
-    vengono da `Data/pianta.json`: per esempio la porta è 110 × 220 cm, cioè 1,10 × 2,20 m.
+    vengono da `Data/pianta.json`: per esempio 110 × 220 cm, cioè 1,10 × 2,20 m, è il vano della porta, non l'anta.
   - **Orientamento e origine.**
     - Z verso l'alto; il davanti guarda verso −Y, cioè si vede nella vista «Front» di Blender.
     - L'origine sta a terra, al centro; per le ante delle porte sta sul cardine.
+  - **La porta** è fatta di due modelli, ognuno con il suo script.
+    - `SM_Porta` è l'anta: 106 × 219 × 4 cm, cioè il vano meno 2 cm per lato e 1 cm in altezza, come l'anta
+      provvisoria di `Tools/genera_mappa.py`. Sta 0,5 cm sopra il pavimento. L'origine è a terra sotto il cardine
+      sinistro visto dal corridoio, sullo spigolo verso la stanza: l'anta gira intorno a Z senza spostarsi.
+    - `SM_Telaio` è il telaio fisso, con l'origine a terra al centro del vano. Non si muove con l'anta.
   - **Materiali.**
     - Al primo giro niente texture.
     - Ogni slot di materiale si chiama come il materiale di Unreal che lo veste (`MI_Legno`, `MI_Metallo`), in
@@ -65,7 +71,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     - Lo scheletro è quello del manichino di UE5: stessi nomi delle ossa, stessa gerarchia, stessa posa di riposo.
     - Sulla testa c'è una forma `BoccaAperta`, che il codice muove con la voce.
     - Questa regola si conferma o si cambia con la prova del compito 006.
-  - **In Unreal.** `Tools/modelli.ps1` (compito 007) lancia gli script senza finestra e importa i modelli in
+  - **In Unreal.** `Tools/modelli.ps1` (compito 007) lancia senza finestra gli script dei modelli (non `comune.py`)
+    e rifà un modello quando cambia il suo script, `Modelli/comune.py` o `Data/pianta.json`. Importa i modelli in
     `Content/VoxShow/Modelli/`. Quella cartella si genera, come la mappa, e non va nel repository. Un `.blend` fatto a
     mano va nel repository solo se non c'è altro modo, in LFS e bloccato.
 - **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.

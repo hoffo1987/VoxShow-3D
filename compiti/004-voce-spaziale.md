@@ -19,5 +19,10 @@ Steam Audio come spazializzatore. Due stanze, un corridoio, una porta a tre stat
 
 ## Domande
 - Per Astra: che riverbero vuoi per stanza di doppiaggio, corridoio, ristoro e cinema? Bastano tre parole per luogo.
+  Risposto (Astra, 005) per la prima prova di ascolto.
+  - Stanza di doppiaggio — corto, asciutto, discreto.
+  - Corridoio — lungo, direzionale, brillante.
+  - Ristoro — medio, diffuso, caldo.
+  - Cinema — ampio, smorzato, avvolgente.
 
 ## Consegna

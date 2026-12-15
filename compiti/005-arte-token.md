@@ -1,6 +1,6 @@
 # 005 Direzione artistica e token dell'interfaccia
 
-Di: Astra · Stato: da fare · Tappa: M0–M1
+Di: Astra · Stato: in corso · Tappa: M0–M1
 Brief: «La mappa» (ambientazione), «Personaggi», «Interfaccia»
 
 ## Cosa
@@ -10,7 +10,7 @@ per il personaggio tipo, fatte con Nano Banana 3. La prima versione dei token de
 
 ## Criteri (verificabili)
 - [ ] Le tavole stanno in `docs/arte/`, una per luogo, con due righe su luce e materiali.
-- [ ] Una nota dice cosa resta della «Sala buia» (luce calda, Courier Prime sul leggio) e cosa cambia.
+- [x] Una nota dice cosa resta della «Sala buia» (luce calda, Courier Prime sul leggio) e cosa cambia.
 - [ ] `Data/ui-token.json` è JSON valido: colori per ruolo, sei misure di testo, spazi, raggi, durate.
 - [ ] Nessun personaggio o marchio di altri giochi o film nelle tavole.
 - [ ] Le viste per modellare (decisione 21, punto 6): il personaggio di fronte, di lato e di dietro a braccia aperte,
@@ -26,3 +26,11 @@ per il personaggio tipo, fatte con Nano Banana 3. La prima versione dei token de
   di colori.
 
 ## Consegna
+
+Prima parte su `astra/005-arte-token`. I [24 prompt per Nano Banana 3](../docs/arte/prompt-concept.md)
+coprono i sei ambienti, la figura tipo, le viste del corpo e della bocca e quindici oggetti. La porta e il telaio
+si vedono insieme. La spia ON AIR ha una tavola propria.
+
+L'utente genera le immagini in [docs/arte/concept/](../docs/arte/concept/). Da controllare sulle tavole ricevute
+leggibilità delle porte, continuità fra gli ambienti, viste coerenti per Blender e assenza di marchi o personaggi
+di altre opere. Colori e materiali restano provvisori fino a quel controllo.

@@ -117,7 +117,7 @@ Per il rullo la presa e la rotazione si riferiscono al centro del foro.
 
 | Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
 |---|---:|---:|---|
-| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 166644 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 182322 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
 | [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 4564 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
 | [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 4820 | 4 | `MI_Metallo`, `MI_Ocra` |
 | [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 984 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
@@ -181,7 +181,23 @@ le ginocchia e alla caviglia. Le scarpe hanno tomaia in tela avorio, rinforzi in
 bande senape, occhielli e cuciture lungo la suola. La calza sale sotto il risvolto. Il tallone ruota con il
 piede, la punta si piega sul metatarso. La posizione delle ginocchia tiene conto della distanza fra le caviglie.
 
-- L’FBX ha **166.644 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
+**Aggiornamento per il 007.** Rispetto a `77cbcea` basta rigenerare e reimportare `SK_Persona` con tutte
+le forme del viso. È cambiata la disposizione dei vertici. Nomi e gerarchia delle ossa, nomi delle forme
+e ordine dei materiali sono invariati. I 17 modelli statici restano identici.
+
+Collo e testa condividono l’anello sotto la mandibola. Le palpebre hanno una piega superiore e un bordo
+inferiore che seguono lo sguardo. L’iride ha un contorno scuro. Nel ritratto di Blender il colore interno
+è dato dall’attributo `Iride`. I padiglioni hanno il bordo ripiegato e la conca scavata. Il verso delle
+ciocche cambia fra tempie, sommità e nuca. Unghie e nocche fanno parte della superficie delle dita.
+
+Le labbra rientrano nella cavità orale. L'arcata superiore prosegue nel palato e la lingua scende con
+la mandibola. Rispetto a `279f374` gli incisivi sono più arretrati e il labbro inferiore ha un profilo
+più arrotondato. La guancia si raccorda direttamente al sorriso sul lato sinistro del personaggio
+(a destra per chi guarda). Rimossa la fossetta separata. In Blender l'attributo `Vermiglio` sfuma il
+colore delle labbra agli angoli e il materiale locale `Palato` schiarisce il fondo della bocca.
+L'FBX conserva gli slot precedenti.
+
+- L’FBX ha **182.322 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
   Comprende le toppe, le cuciture, i bottoni e i lacci. Per il 007 importarlo separatamente e misurare il costo di
   geometria e slot prima di decidere i livelli di dettaglio. Il riferimento da 20.000 resta per gli altri personaggi.
 - [Tools/ritratto.py](../Tools/ritratto.py) ricostruisce il file Blender locale a partire dalla stessa mesh.
@@ -193,7 +209,7 @@ piede, la punta si piega sul metatarso. La posizione delle ginocchia tiene conto
 - Nella timeline di `Doppiatore-03.blend`, 1 mostra il saluto a V con la mano opposta in tasca,
   2 la figura a riposo. La forma `Saluto` esiste solo nel file Blender. Per alleggerire la vista si possono
   nascondere `Lana`, `Girocollo` e `Coste`. Con tutti i modificatori attivi il personaggio arriva a
-  7.284.060 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
+  7.347.080 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
   La posa seduta del vecchio prototipo va ricontrollata con questo cardigan.
 
 **Movimento e controlli**
@@ -220,15 +236,17 @@ Con Blender 5.3.1, dalla radice del progetto, per il file locale e le viste in `
 ```powershell
 blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/ritratto.py -- --foto Saluto
 blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/movimento.py
-foreach ($vista in "Viste", "Cardigan", "Pantaloni", "Scarpe") {
+# Dopo aver esportato SK_Persona.fbx in Saved/Modelli
+blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/verifica_volto.py
+foreach ($vista in "Viste", "Volto", "Profilo", "Nuca", "Cardigan", "Pantaloni", "Scarpe") {
     blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/ritratto.py -- --apri --foto $vista
 }
 ```
 
 **Forme del viso per il 007**
 
-- `BoccaAperta` muove 195 vertici, comprese mandibola e labbra. È l'unico canale da pilotare con la voce.
-- `OcchiChiusi` muove 464 vertici. Le palpebre scorrono davanti alle iridi, che rimangono ferme.
+- `BoccaAperta` muove 653 vertici, comprese mandibola, gola, labbra e lingua. È l'unico canale da pilotare con la voce.
+- `OcchiChiusi` muove 1.108 vertici. Le palpebre scorrono davanti alle iridi, che rimangono ferme.
   È facoltativa e indipendente. Il valore 0 lascia le palpebre
   nella posizione di riposo della tavola 03, il valore 1 le chiude.
 - Entrambe le forme partono da 0 e si riferiscono a `Basis`. Verificati i due insiemi disgiunti di vertici
@@ -242,10 +260,16 @@ guance, zigomi, sorriso, tristezza, labbra, mandibola e visemi. I canali `_L` e 
 anatomici. Usare `OcchiChiusi` oppure `OcchioChiuso_L` e `OcchioChiuso_R` separatamente.
 Sfumare a zero lo sguardo verticale e l'apertura degli occhi durante la chiusura. Per parlare si può usare
 `BoccaAperta` per A e sfumare verso `VisemaE`, `VisemaI`, `VisemaO`, `VisemaU`, `VisemaFV` e `VisemaMBP`.
-Mantenere la somma dei sette pesi entro 1. La prova in Blender usa chiavi manuali. Il solo volume della voce
-nel 007 continua a pilotare `BoccaAperta`.
+Mantenere la somma dei sette pesi entro 1. Per il parlato l'utente preferisce l'articolazione per suoni.
+La prova in Blender usa chiavi manuali. Nel 007 il volume della voce pilota ancora solo `BoccaAperta`.
 
-Dopo la reimportazione controllati i 32 canali a quattro intensità e 42 combinazioni a coppie.
+[Il controllo del viso](../Tools/verifica_volto.py) cerca incroci tra triangoli della superficie di testa
+e collo e fra quella superficie e la lingua sull'FBX reimportato. Le 234 configurazioni comprendono
+il riposo, 32 canali a quattro intensità, 42 coppie di suono ed espressione e 63 passaggi tra suoni.
+Per `VisemaMBP` a pieno peso verifica anche la chiusura dei margini centrali entro 0,15 mm.
+Per il confronto visivo, `--foto Profilo` mostra la bocca aperta con gli occhi chiusi da quattro angoli,
+`--foto Volto` mostra il viso a riposo.
+
 Sulle mani isolate controllate 49 pose per ognuno dei tre casi, con conservazione del volume, pesi
 lineari e suddivisione della superficie. Il comando con `Tools/movimento.py` riapre il file locale,
 controlla la gerarchia delle dita, le forme, la cache, l'appoggio e l'assestamento della lana.

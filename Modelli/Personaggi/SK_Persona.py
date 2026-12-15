@@ -47,8 +47,8 @@ def sweep(m, slot, points, sides=8, steps=2):
 
 # Quota, semilarghezza, centro in profondità e semiprofondità.
 PROFILE = [
-    (143, 1.7, -6.8, 2.3), (143.4, 3.11, -6.45, 3.68), (144.6, 4.65, -5, 5.55),
-    (146.5, 5.9, -3.1, 7.45), (149, 7.23, -1.9, 8.95), (151, 7.8, -1.5, 9.55),
+    (143, 1.44, -6.65, 2.04), (143.4, 2.89, -6.22, 3.55), (144.6, 4.35, -5, 5.42),
+    (146.5, 5.87, -3.14, 7.46), (149, 7.15, -1.89, 8.99), (151, 7.91, -1.52, 9.61),
     (154, 8.8, -1, 10.1), (156.5, 9.45, -.85, 10.45), (159.5, 9.65, -.6, 10.3),
     (162, 9.75, -.5, 10.55), (164.5, 9.8, -.6, 10.8), (168, 9.65, -.5, 10.5),
     (171, 8.95, -.2, 9.6), (174, 6.7, 0, 7), (175.8, 3.2, 0, 3.6),
@@ -62,7 +62,7 @@ def measures(z):
         if z > b[0]:
             continue
         t = (z-a[0])/(b[0]-a[0])
-        if i not in (2, 3, 4, 5):
+        if i == 0 or i >= len(PROFILE)-2:
             return [u+(v-u)*t for u, v in zip(a[1:], b[1:])]
         prev, after = PROFILE[i-1], PROFILE[i+2]
         left = (b[0]-a[0])/(b[0]-prev[0])
@@ -74,23 +74,27 @@ def measures(z):
 
 def face_y(x, z):
     width, cy, depth = measures(z)
-    cheek = .54*exp(-((abs(x)-5.8)/2.8)**2 - ((z-155)/2.6)**2)
+    cheek = .73*exp(-((abs(x)-5.8)/2.75)**2 - ((z-154.69)/2.33)**2)
+    # La piega sotto il labbro rientra tra il mento e la linea del sorriso.
+    chin = .24*exp(-(x/3.3)**2-((z-145.15)/1.07)**2)
+    chin -= .18*exp(-(x/3.06)**2-((z-147.52)/.63)**2)
     # Il naso nasce dalla griglia della guancia, senza uno scalino tra gli occhi.
     nose = 0
     if 151 <= z < 164.5:
         radius, height = interpolate([
-            (151, 2, 0), (151.4, 2.45, .34), (151.76, 2.72, 2.16),
-            (152.21, 2.85, 4.12), (152.71, 2.74, 4.79), (153.28, 2.49, 4.51),
-            (154, 2.08, 4), (156.5, 1.94, 2.77), (159.5, 1.87, 1.42),
+            (151, 2, 0), (151.4, 2.10, .42), (151.76, 2.46, 1.78),
+            (152.21, 2.52, 3.47), (152.71, 2.53, 3.99), (153.28, 2.48, 4.04),
+            (154, 2.36, 3.74), (156.5, 2.19, 2.68), (159.5, 2.04, 1.42),
             (162, 2.31, .48), (164.5, 2.4, 0)], z)
-        nose = height * max(0, 1-(abs(x)/radius)**2.23)**1.24
-        nose += 1.29*exp(-((abs(x)-1.75)/.75)**2 - ((z-152.36)/.75)**2)
+        nose = height * max(0, 1-(abs(x)/radius)**2.57)**1.29
+        nose += 1.54*exp(-((abs(x)-1.97)/.71)**2 - ((z-152.54)/.79)**2)
+        nose -= .32*exp(-((abs(x)-1.42)/.55)**2 - ((z-152.06)/.33)**2)
     # Cresta del naso e palpebra prendono luce, l'orbita rimane arretrata.
     socket = .68*exp(-((abs(x)-4.21)/2.86)**2-((z-159.87)/2.46)**2)
-    return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek-nose+socket
+    return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek-nose+socket-chin
 
 
-def facial_shapes(m, start, cols, rows, dimple, jaw):
+def facial_shapes(m, start, cols, rows, jaw):
     """Movimenti in centimetri rispetto alla posa neutra, esclusi collo e capelli."""
     def add(name, index, x=0, y=0, z=0):
         if abs(x)+abs(y)+abs(z) > .0001:
@@ -101,14 +105,14 @@ def facial_shapes(m, start, cols, rows, dimple, jaw):
     # i bersagli con pesi di somma <= 1, senza aggiungere una seconda apertura.
     # Nome, apertura, allargamento, sporgenza, caduta degli angoli.
     sounds = (("VisemaE", .42, .16, -.09, .18), ("VisemaI", .21, .22, -.14, .06),
-              ("VisemaO", .84, -.47, .78, 1.16), ("VisemaU", .51, -.61, 1.03, 1.02),
-              ("VisemaFV", .19, -.04, .08, .51), ("VisemaMBP", 0, -.09, .29, .49))
+              ("VisemaO", .84, -.47, .45, 1.16), ("VisemaU", .51, -.61, .61, 1.02),
+              ("VisemaFV", .07, -.04, .08, .51), ("VisemaMBP", 0, -.06, .105, .49))
     for index in range(start, start+cols*len(rows)):
         row, col = divmod(index-start, cols)
         u = (col-cols//2)/6
         if row < 3:
             # La base del mento trasla per intero senza schiacciare il lato opposto.
-            swing = .72*(1-row*.11*(1-cos(u*6*tau/cols)))
+            swing = .72*max(0, cos(u*6*tau/cols))**1.25
             add("Mandibola_L", index, swing)
             add("Mandibola_R", index, -swing)
             continue
@@ -138,11 +142,15 @@ def facial_shapes(m, start, cols, rows, dimple, jaw):
                 .89*corner*height+.22*cheek)
             add("Triste"+side, index, -.23*u*height*path, -.12*height*corner,
                 -(1.82+.48*u)*corner*height)
-        swing = max(0, cos(u*6*tau/cols))*(.95, .72, .46, .43, .39, .36, .34,
-                                             .29, .21, .11, .05, .02, 0)[row-3]
+        # La commissura segue la mandibola tutta insieme, anche nella
+        # smorfia laterale. Solo al centro le due labbra scorrono fra loro.
+        swing = (.95, .72, .46, .43, .39, .36, .34, .29, .21, .11, .05, .02, 0)[row-3]
+        if 5 <= row <= 10:
+            swing += (.37-swing)*ease(abs(u))
+        swing *= max(0, cos(u*6*tau/cols))
         add("Mandibola_L", index, .76*swing)
         add("Mandibola_R", index, -.76*swing)
-        upper = (.12, .48, 1, .91, .54, .23, .05)[row-6] if 6 <= row <= 12 else 0
+        upper = (.12, .48, .98, 1, .54, .23, .05)[row-6] if 6 <= row <= 12 else 0
         lower = (.14, .52, .89, 1, .42, .13)[row-3] if 3 <= row <= 8 else 0
         add("LabbroSuperiore", index, 0, -.12*upper*forward, .31*upper*forward)
         add("LabbroInferiore", index, 0, -.19*lower*forward, -.42*lower*forward)
@@ -158,41 +166,180 @@ def facial_shapes(m, start, cols, rows, dimple, jaw):
                 # Si riduce l'asimmetria del sorriso e l'apertura diventa
                 # ellittica. Il labbro superiore copre quasi tutti i denti.
                 curve = forward**.52
-                lift = (min(1., u*u)*1.31+.59*u)*exp(-(abs(u)/1.23)**6)
+                lift = (min(1., u*u)*1.17+.53*u)*exp(-(abs(u)/1.23)**6)
                 radius = 1.54*opening
                 dz = -(lift+.94*path)*height
                 if row <= 10:
-                    dz += radius*curve*(-.82, -1, -1, -.10, .87, 1, 1)[row-4]
+                    dz += radius*curve*(-.82, -1, -.94, -.10, .87, .92, .86)[row-4]
+                    dy += reach*forward*(.08, .08, .11, 0, .13, .12, -.04)[row-4]
                 if row >= 11:
                     dz += (.74 if row == 11 else .61)*forward*height
                     dz *= max(0, 1-.28*(row-11))
             if label == "VisemaFV":
-                dy += .18*lower*forward
+                dy += .39*lower*forward
                 dz += .23*lower*forward+.39*upper*forward
                 if row == 8:
                     dz -= .16*forward
-            if label == "VisemaMBP" and 5 <= row <= 10:
-                dz += (.05, .035, .018, -.008, -.034, -.04)[row-5]*forward
-                dy -= (.13, .15, -.18, -.18, .16, .11)[row-5]*forward
+            if label == "VisemaMBP" and abs(u) < 1:
+                # La chiusura segue la distanza effettiva dei due margini,
+                # anche sotto l'arco di Cupido. Conserva un filo di spazio.
+                if row in (6, 8):
+                    opposite = m.vertices[index+(14-2*row)*cols]
+                    dy += (opposite.y-y)*.5
+                    dz += (opposite.z-z)*.5+(row-7)*.003
+                elif row in (5, 9):
+                    dz += (.095 if row == 5 else -.065)*forward
+                    dy -= .04*forward
             add(label, index, dx, dy, dz)
 
-    for index in range(dimple, len(m.vertices)):
-        x, _, z = m.vertices[index]
-        # La fossetta resta appoggiata al lato del sorriso e rientra
-        # sotto la guancia quando la bocca si arrotonda.
-        add("Sorriso_L", index, .28, .076, .57)
-        add("Triste_L", index, -.17, .45, -1.32)
-        add("GuanceGonfie", index, .24, -.35)
-        for label, _, width, _, drop in sounds:
-            add(label, index, 2.52*width, .16+abs(width)*.87, -.57*drop)
+
+def ear(m, s):
+    """Padiglione scavato in un pezzo, con l'elice rivolta di lato."""
+    # Dalla faccia posteriore, oltre il bordo, fino al fondo della conca.
+    sections = [(.24, -1.36), (.64, -1.21), (.89, -.78), (1, -.19), (1, .53),
+                (.934, 1.09), (.806, 1.39), (.69, 1.29), (.61, .97),
+                (.548, .41), (.428, .04), (.296, -.083), (.13, -.15)]
+
+    def point(u, v, depth):
+        return (s*(10.53+.82*u+.572*depth), -.71+.572*u-.82*depth, 156.84+v)
+
+    rings = []
+    for r, depth in sections:
+        row = []
+        for i in range(24):
+            a = s*tau*i/24
+            u = 3.03*r*cos(a)*(1+.181*sin(a))+.49*r*sin(a)
+            v = 4.02*r*sin(a)+.21*(1-r)-.08*s
+            # Le bordure si fondent nel lobo invece di formare un anello.
+            lobe = ease((-v-1.08)/2.25)
+            row.append(point(u, v, depth+(.41-.6*depth)*lobe+.16*sin(a)*r))
+        rings.append(row)
+    start = len(m.faces)
+    m.loft(SKIN, rings)
+    for i in range(start+9*24, start+12*24):
+        m.surface[i] = (LIP, True)
+    sweep(m, SKIN, [(*point(u, v, d), r) for u, v, d, r in (
+        (-1.43, -1.82, .58, .24), (-1.15, -.96, .91, .55), (-1.04, -.38, .86, .51),
+        (-1.37, .1, .61, .28), (-1.71, .21, .29, .08))], 10, 3)
+    sweep(m, SKIN, [(*point(u, v, d), r) for u, v, d, r in (
+        (.14, -1.99, .28, .12), (.62, -1.27, .32, .36), (1.01, -.34, .28, .39),
+        (.96, .72, .29, .41), (.49, 1.5, .31, .3), (-.53, 1.77, .39, .14))], 9, 3)
+    sweep(m, SKIN, [(*point(u, v, d), r) for u, v, d, r in (
+        (.97, .58, .26, .21), (.56, .91, .27, .29), (.05, 1.03, .14, .21),
+        (-.45, .89, -.01, .06))], 8, 3)
+
+
+def oral_cavity(m, start, cols):
+    """Prosegue il bordo delle labbra verso l'interno. Misure in cm."""
+    def row(k):
+        left = start+k*cols+cols//2-6
+        return list(range(left, left+13))
+
+    lower, through, upper = row(6), row(7), row(8)
+    # La fila del vecchio taglio diventa la parete di fondo. Ai lati i
+    # vertici delle commissure restano condivisi con la guancia.
+    def loop(bottom, top, left, right):
+        return [*bottom, right, *top[::-1], left]
+
+    outer = loop(lower, upper, through[0], through[-1])
+    bindings = []
+
+    def store(index, j, blend, gain):
+        bindings.append((index, lower[j], upper[j], blend, gain))
+
+    # Cavità a sezione arrotondata. Il rivestimento scuro inizia dietro
+    # il vermiglio, che risvolta verso l'interno su entrambi i lati.
+    # L'arcata nasce dal palato stesso. Le prime file passano dalla
+    # gengiva allo smalto e tornano in alto dietro gli incisivi.
+    enamel = [(.15, .023), (.87, .074), (1.06, -.26), (1.23, -.432),
+              (1.43, -.466), (1.63, -.38), (1.84, .77)]
+    for level, (depth, radius, height, blend) in enumerate([
+            (.15, .994, .023, .00), (.34, .981, .133, .012),
+            (.61, .962, .59, .037), (1.07, .947, 1.13, .055),
+            (1.63, .942, 1.36, .075), (2.31, .908, 1.38, .09),
+            (3.17, .831, 1.09, .16), (3.74, .742, .59, .29)]):
+        bottom, top = [], []
+        for j in range(13):
+            u = j/6-1
+            arc = sqrt(1-.96*u*u)
+            base = (m.vertices[lower[j]]+m.vertices[upper[j]])*.5
+            for sign, source, target in [(-1, lower, bottom), (1, upper, top)]:
+                p = m.vertices[source[j]].copy()
+                p.x *= radius
+                p.y += depth*(1-.18*u*u)
+                p.z += sign*height*arc-(base.z-148.95)*depth*.121
+                if sign < 0:
+                    p.z -= .46*height*ease((depth-.72)/1.61)
+                follow, gain = (blend if sign < 0 else 1-blend), 1-.081*depth
+                if sign > 0 and 2 <= j <= 10 and 0 < level < len(enamel):
+                    d, h = enamel[level]
+                    edge = (j-6)/4
+                    p.x = base.x*(1-.018*d)
+                    p.y = base.y+d+.22*edge*edge
+                    p.z = base.z+h*(1-.49*edge*edge)-.093*edge*edge-.019*cos(4*pi*edge)
+                    follow, gain = 1., .97
+                target.append(len(m.vertices))
+                store(target[-1], j, follow, gain)
+                m.vertices.append(p)
+        ends = []
+        for j in (0, 12):
+            p = (m.vertices[bottom[j]]+m.vertices[top[j]])*.5
+            p.x *= 1.006+.026*height
+            ends.append(len(m.vertices))
+            store(ends[-1], j, .5, 1-.081*depth)
+            m.vertices.append(p)
+        inside = loop(bottom, top, *ends)
+        band(m, LIP if depth < .2 else DARK, outer, inside)
+        if 1 <= level <= 6:
+            for col in range(16, 24):
+                m.surface[len(m.surface)-len(outer)+col] = (WHITE, True)
+        outer = inside
+
+    middle = [ends[0], *through[1:-1], ends[1]]
+    for j in range(1, 12):
+        p = (m.vertices[bottom[j]]+m.vertices[top[j]])*.5
+        p.y += .25*(1-((j-6)/6)**2)
+        m.vertices[middle[j]] = p
+        store(middle[j], j, .5, .61)
+    for j in range(12):
+        for a, b in ((bottom, middle), (middle, top)):
+            m.face((a[j], a[j+1], b[j+1], b[j]), DARK, True)
+
+    # Il dorso della lingua scende con la mandibola e resta dietro l'arcata.
+    rows = []
+    section = [(1.93, -.63), (2.08, -.91), (2.31, -1.02), (2.64, -.91),
+               (2.92, -.52), (2.69, -.27), (2.25, -.13), (2.04, -.27)]
+    for j in range(2, 11):
+        u = (j-6)/4
+        x, y, z = (m.vertices[lower[j]]+m.vertices[upper[j]])*.5
+        z -= .05*exp(-(u/.21)**2)+.99*u*u+.17*u
+        section_row = []
+        for d, h in section:
+            store(len(m.vertices)+len(rows)*len(section)+len(section_row), j, .16, .822)
+            section_row.append((x*.834, y+d-.13*u*u, z+h*(1-.49*u*u)))
+        rows.append(section_row)
+    m.loft(LIP, rows)
+    return bindings
+
+
+def move_mouth(channels, bindings):
+    """Trasferisce a cavità, denti e lingua lo stesso gesto delle labbra."""
+    for offsets in channels:
+        zero = Vector()
+        for i, lower, upper, blend, gain in bindings:
+            if lower not in offsets and upper not in offsets:
+                continue
+            a = Vector(offsets.get(lower, zero))
+            b = Vector(offsets.get(upper, zero))
+            offsets[i] = a.lerp(b, blend)*gain
 
 
 def head(m, delta, blink):
     # Le labbra appartengono alla stessa superficie del mento. Le righe centrali
     # scorrono verso il basso quando si apre la bocca, mentre i denti restano fermi.
     cols = 56
-    rows = [143, 143.4, 144.6, 146.5, 147.6, 148.66, 148.88, 148.92,
-            148.97, 149.02, 149.31, 150.25, 151, 151.4, 151.76, 152.21, 152.71, 153.28, 154, 155.2, 156.5,
+    rows = [143, 143.4, 144.6, 146.5, 147.6, 148.49, 148.898, 148.942,
+            148.997, 149.24, 149.58, 150.25, 151, 151.4, 151.76, 152.01, 152.21, 152.71, 153.28, 154, 155.2, 156.5,
             158, 159.5, 161, 162, 164.5, 168, 171, 174, 175.8]
     start = len(m.vertices)
     for k, z in enumerate(rows):
@@ -201,26 +348,64 @@ def head(m, delta, blink):
             a = (i-cols//2)*tau/cols
             if abs(i-cols//2) < 6 and z >= 151:
                 idx = i-cols//2
-                a = (1 if idx > 0 else -1)*(0, .068, .14, .213, .308, .465)[abs(idx)]
+                a = (1 if idx > 0 else -1)*(0, .085, .17, .245, .337, .476)[abs(idx)]
             x = width*sin(a)
             y = face_y(x, z) if cos(a) > 0 else cy-depth*cos(a)
             u = (i-cols//2)/6
             smile = exp(-(abs(u)/1.23)**6)
             jaw = max(0, cos(a))
             height = z
-            motion = -1.45*jaw if k <= 3 else 0
+            motion = -(1.76+.167*k)*jaw if k <= 3 else 0
+            if k <= 3:
+                # I quattro anelli si allargano dietro il mento per salire
+                # verso l'angolo mandibolare, lasciando passare la gola.
+                radius, mid, back, rise = [(4.42, .16, 5.73, 2.24), (4.72, -.36, 5.76, 2.14),
+                                           (5.24, -1.19, 5.79, 1.77), (5.9, -2.24, 5.87, .87)][k]
+                x = radius*sin(a)
+                if cos(a) > 0:
+                    y = mid+(face_y(0, z)-mid)*jaw**(1.61-.193*k)
+                else:
+                    y = mid-(back-mid)*cos(a)
+                height += rise*(1-cos(a))*.5
+                motion *= jaw**.33
             if 4 <= k <= 11:
                 w = max(0, 1-u*u)
-                lift = min(1.0, u*u)*1.31 + .59*u
-                height += lift*smile*(.5 if k in (4, 11) else 1)
-                if 5 <= k <= 9:
-                    height += (149-z)*min(1.0, abs(u)**4)*smile
-                y -= (.132, .46, .504, .365, .326, .52, .443, .23)[k-4]*smile*(.43+.57*w)
-                motion = (-2.3, -2.85, -3.1, -1.9, -.68, 0, 0, 0)[k-4]*w
-                if k <= 5:
-                    motion -= (1-w)*jaw*(1.15 if k == 4 else .5)
-            if motion:
-                delta[len(m.vertices)] = (0, -.09*motion, motion)
+                lift = min(1.0, u*u)*1.17 + .53*u
+                height += lift*smile*(.42 if k in (4, 11) else 1)
+                if 5 <= k <= 10 and abs(u) <= 1:
+                    # I due margini rientrano insieme nella guancia. La
+                    # distanza si riduce prima di calcolare la profondità.
+                    pinch = u**4*.88
+                    x = 7.15*sin(a)
+                    height += (148.95-z)*pinch
+                    height += (-.055, .024, 0, -.019, 0, 0)[k-5]*w
+                    y = face_y(x, z+(148.95-z)*pinch+lift*smile*ease(abs(u)))
+                ridge = (.62, .515, .54-.26*w, .54, .54-.11*w, .6, .50, .26)[k-4]
+                # La curva si appiattisce oltre l'angolo del sorriso, senza
+                # prolungare il solco sulla pelle della guancia.
+                if 5 <= k <= 10:
+                    ridge += (.54-ridge)*ease((abs(u)-.8)/.2)
+                y -= ridge*smile*(.23+.77*w)
+                y += .022*exp(-((abs(u)-1)/.29)**2-((k-7)/3.45)**2)
+                if 8 <= k <= 10:
+                    height += .048*w*exp(-((abs(x)-.85)/.62)**2)
+                motion = (-2.50, -2.87, -2.92, -1.37, .105, .11, .069, .037)[k-4]*w**1.18
+                motion -= .25*u*u*smile if abs(u) < 1.8 else 0
+                if k <= 6:
+                    motion -= (1-w)*jaw*(1.17 if k == 4 else .12)*ease((1.69-abs(u))/.79)
+                if 5 <= k <= 10 and 1 < abs(u) < 1.8:
+                    # Dopo l'angolo del labbro ridistribuire gli anelli sulla
+                    # guancia. File troppo ravvicinate lasciano una piega obliqua.
+                    spread = ease((1.8-abs(u))/.55)
+                    middle = 148.95+lift*smile
+                    end = rows[4 if k < 7 else 11]+.42*lift*smile
+                    t = abs(k-7)/(3 if k < 7 else 4)
+                    height += (middle+(end-middle)*t-height)*spread
+                    x += (measures(height)[0]*sin(a)-x)*spread
+                    y += (face_y(x, height)-y)*spread
+            if abs(motion) > .0001:
+                retreat = (.228, .211, .173, .214, .169, .172, .183)[k] if k <= 6 else .169
+                delta[len(m.vertices)] = (0, -retreat*motion, motion)
             m.vertices.append(Vector((x, y, height)))
     for k in range(len(rows)-1):
         for i in range(cols):
@@ -228,28 +413,24 @@ def head(m, delta, blink):
             b = start + k*cols + (i+1) % cols
             slot = SKIN
             if cols//2-6 <= i < cols//2+6:
-                slot = {5: LIP, 6: DARK, 7: DARK, 8: WHITE, 9: LIP}.get(k, SKIN)
-                if slot == WHITE and abs(i+.5-cols//2) > 4:
-                    slot = DARK
+                if k in (6, 7):
+                    continue
+                if k in (5, 8):
+                    slot = LIP
             m.face((a, b, b+cols, a+cols), slot, True)
-    m.face(reversed(range(start, start+cols)), SKIN)
     m.face(range(len(m.vertices)-cols, len(m.vertices)), SKIN)
+    m.jaw_rim = list(range(start, start+cols))
+    bindings = oral_cavity(m, start, cols)
     for s in (-1, 1):
         nostril = len(m.vertices)
-        egg(m, LIP, s*1.37, -13.27, 152.02, .365, .47, .157, 10, 5)
+        # La narice affiora appena, in ombra sotto l'ala del naso.
+        egg(m, LIP, s*1.434, -12.64, 152.02, .385, .31, .119, 12, 6)
         for index in range(nostril, len(m.vertices)):
             m.expressions.setdefault("NasoArricciato", {})[index] = (.084*s, -.08, .31)
-        egg(m, SKIN, s*10.15, -.55, 156.85, 3.13, 1.94, 4.06, 12, 8)
-        egg(m, LIP, s*10.95, -1.84, 157.21, 1.63, .69, 2.44, 10, 6)
-        egg(m, SKIN, s*10.46, -2.22, 156.5, .82, .58, 1.35, 8, 5)
+        ear(m, s)
         eye(m, s, blink)
-        if s == 1:
-            dimple = len(m.vertices)
-            # Accenno di fossetta sul lato del sorriso sollevato.
-            sweep(m, LIP, [(x, face_y(x, z)-d, z, r)
-                           for x, z, d, r in [(3.2, 150.99, .28, .018), (4.39, 150.63, .18, .091),
-                                               (5.03, 149.95, .07, .083), (5.24, 149.3, .01, .018)]], 7)
-    facial_shapes(m, start, cols, rows, dimple, delta)
+    facial_shapes(m, start, cols, rows, delta)
+    move_mouth([delta, *m.expressions.values()], bindings)
 
 
 def close_patch(m, start, columns, rows, slot, depth, blink):
@@ -270,6 +451,26 @@ def close_patch(m, start, columns, rows, slot, depth, blink):
         m.face((a, a+count, b+count, b), slot)
 
 
+def brow(m, s):
+    """Arcata appiattita, con leggere solcature modellate lungo il pelo."""
+    rings = []
+    for i in range(25):
+        t = i/24
+        x = 1.74+6.41*t
+        z = 165.05-1.08*t-1.91*t**3+(.19 if s > 0 else -.42)*(1-t)
+        edge = (.19+.81*ease(t/.105))*(1-.91*ease((t-.793)/.207))
+        radius = edge*(.951-.335*t*t+.076*sin(7*t))
+        row = []
+        for j in range(16):
+            a = -s*tau*j/16
+            ridge = .074*sin(3*pi*sin(a)+1.2*t+.45*s)*max(0, cos(a))
+            u = s*(x+(.17+.37*t*t)*radius*sin(a))
+            h = z+radius*sin(a)
+            row.append((u, face_y(u, h)-.202-radius*(.632*cos(a)+ridge), h))
+        rings.append(row)
+    m.loft(HAIR, rings)
+
+
 def eye(m, s, blink):
     """Palpebra, occhio e pupilla condividono la curvatura del viso."""
     center = 4.6*s
@@ -281,36 +482,45 @@ def eye(m, s, blink):
         return x, face_y(x, z+v)-bulge-bias, z+v
 
     def lid(u):
-        return .36-.124*s*u-.043*u*u
+        return .29-.13*s*u-.047*u*u+.058*s
 
-    n = 16
+    # La piega superiore e il bordo umido sono ricavati nella palpebra
+    # stessa. I pesi descrivono anche come si distende quando alza lo sguardo.
+    slots = (SKIN, SKIN, SKIN, SKIN, WHITE, WHITE, HAIR, SKIN, SKIN, SKIN, SKIN)
+    opening = (0, .01, .02, .03, .04, .52, 1, 1, .73, .59, .47, .03)
+    stride = len(opening)
+    n = 24
     lid_start = start = len(m.vertices)
     for i in range(n+1):
         t = 2*i/n-1
         u = 2.72*t
-        arc = sqrt(max(.003, 1-t*t))
+        arc = max(.002, 1-t*t)**.599
         top = lid(u)
-        bottom = top-2.11*arc
+        bottom = top-2.02*arc
         line = top-1.63*arc
         # I tre anelli della sclera rientrano sotto il bordo della palpebra.
-        opened = [(bottom-1.55*arc, -.274), (bottom-.665*arc, .32), (bottom, .06),
-                  ((bottom+top)/2, 0), (top, .04), (top+.28*arc, .235),
-                  (top+1.22*arc, .52), (top+2.25*arc, -.32)]
-        closed = [opened[0], (line-.66*arc, .11), (line-.04*arc, .032),
-                  (line-.02*arc, -.048), (line, .05), (line+.19*arc, .46),
-                  (top+.20*arc, .51), opened[-1]]
+        opened = [(bottom-1.31*arc, -.27), (bottom-1.09*arc, -.024),
+                  (bottom-.74*arc, .237), (bottom-.22*arc, .216), (bottom, .068),
+                  ((bottom+top)/2, 0), (top, .078), (top+.216*arc, .265),
+                  (top+1.06*arc, .497), (top+1.58*arc, .35),
+                  (top+1.76*arc, .067), (top+2.49*arc, -.345)]
+        closed = [opened[0], (line-1.26*arc, -.19), (line-.71*arc, .13),
+                  (line-.26*arc, .21), (line-.04*arc, .061), (line-.02*arc, -.048),
+                  (line, .07), (line+.182*arc, .382), (top+.27*arc, .59),
+                  (top+1.43*arc, .35), (top+1.69*arc, .071), opened[-1]]
         for (v, offset), (h, bias) in zip(opened, closed):
             p = Vector(surf(u, v, offset))
             blink[len(m.vertices)] = Vector(surf(u, h, bias))-p
             m.vertices.append(p)
         if i:
-            for j, slot in enumerate((SKIN, SKIN, WHITE, WHITE, HAIR, SKIN, SKIN)):
-                a = start+(i-1)*8+j
-                m.face((a, a+8, a+9, a+1), slot, True)
-    close_patch(m, start, n+1, 8, SKIN, .55, blink)
+            for j, slot in enumerate(slots):
+                a = start+(i-1)*stride+j
+                m.face((a, a+stride, a+stride+1, a+1), slot, True)
+    close_patch(m, start, n+1, stride, SKIN, .55, blink)
     # L'iride si arresta sotto la palpebra. Un piccolo punto luce rimane leggibile a distanza.
     pupils = []
-    for slot, r, h in ((HAIR, 1.13, .112), (DARK, .65, .15)):
+    # Un sottile anello scuro separa l'iride castana dalla sclera.
+    for slot, r, h in ((DARK, 1.18, .092), (HAIR, 1.04, .135), (DARK, .694, .187)):
         start = len(m.vertices)
         pupils.append((start, r, h))
         for i in range(13):
@@ -327,15 +537,11 @@ def eye(m, s, blink):
                     m.face((a, a+3, a+4, a+1), slot, True)
         close_patch(m, start, 13, 3, slot, .07, blink)
     highlight = len(m.vertices)
-    egg(m, WHITE, *surf(.21, .08, .21), .135, .12, .135, 7, 4)
+    egg(m, WHITE, *surf(.32, .021, .237), .146, .095, .142, 9, 6)
     for index in range(highlight, len(m.vertices)):
         blink[index] = (0, .34, 0)
     eyebrow = len(m.vertices)
-    arch = -.46 if s == -1 else .07
-    sweep(m, HAIR, [(s*x, face_y(s*x, h+arch)-.235, h+arch, r)
-                    for x, h, r in [(1.84, 165.25, .318), (2.27, 165.17, .921),
-                                    (3.52, 164.83, .967), (5.9, 164, .849),
-                                    (7.4, 163.0, .78), (8.05, 162, .14)]], 9, 3)
+    brow(m, s)
     # I canali destro e sinistro usano lo stesso riferimento anatomico
     # delle mani. La chiusura singola sostituisce quella comune sul lato.
     side = "_L" if s > 0 else "_R"
@@ -358,26 +564,26 @@ def eye(m, s, blink):
                                 ("OcchioSpalancato"+side, 0, 0, .94)):
         offsets = m.expressions.setdefault(name, {})
         if lift:
-            for j in range((n+1)*8):
+            for j in range((n+1)*stride):
                 i = lid_start+j
                 u = m.vertices[i].x-center
-                a = sqrt(max(.003, 1-(u/2.72)**2))
-                rise = lift*a*(0, .03, .04, .52, 1, 1, .6, .05)[j % 8]
+                a = max(.002, 1-(u/2.72)**2)**.599
+                rise = lift*a*opening[j % stride]
                 v = m.vertices[i].z-z
                 dy = surf(u, v+rise)[1]-surf(u, v)[1]
-                offsets[i] = offsets[i+(n+1)*8] = (0, dy, rise)
+                offsets[i] = offsets[i+(n+1)*stride] = (0, dy, rise)
         for start, r, h in pupils:
             for j in range(13):
                 t = (j/6-1)*.997
                 u = t*r+.16+dx
                 d = r*sqrt(1-t*t)
                 low = -.03-d+dz
-                cap = lid(u)+lift*sqrt(max(.003, 1-(u/2.72)**2))
+                cap = lid(u)+lift*max(.002, 1-(u/2.72)**2)**.599
                 high = max(low+.026, min(cap, -.03+d+dz))
                 for k, v in enumerate((low, (low+high)/2, high)):
                     i = start+j*3+k
                     offsets[i] = offsets[i+39] = Vector(surf(u, v, h))-m.vertices[i]
-        glint = Vector(surf(.21+dx, .08+dz, .21))-Vector(surf(.21, .08, .21))
+        glint = Vector(surf(.32+dx, .021+dz, .237))-Vector(surf(.32, .021, .237))
         for i in range(highlight, eyebrow):
             offsets[i] = glint
 
@@ -402,6 +608,20 @@ def hair(m):
 
     def lock(*path, thickness=.68):
         points = [Vector(v) for v in path]
+        # La faccia esterna della ciocca ha più punti per i segni della stecca.
+        # Seguono la curva, si spengono in punta e restano nella stessa superficie.
+        broad = max(p.w for p in points) > 1.65
+        # Ammorbidisce le svolte anche nell'FBX, prima della suddivisione del ritratto.
+        if broad:
+            path = points
+            points = [path[0]]
+            for i, p in enumerate(path[1:-1], 1):
+                points.append((path[i-1]+p)/2)
+                points.append((path[i-1]+6*p+path[i+1])/8)
+            points.extend(((path[-2]+path[-1])/2, path[-1]))
+        angles = ((0, 30, 60, 90, 120, 150, 180, 207, 225, 238, 247, 255,
+                   263, 275, 288, 297, 305, 314, 332) if broad else range(0, 360, 30))
+        phase = .23*points[1].x + .42*points[1].y
         sections = []
         for i, p in enumerate(points):
             axis = (points[min(i+1, len(points)-1)].xyz-points[max(0, i-1)].xyz).normalized()
@@ -411,9 +631,15 @@ def hair(m):
             v = axis.cross(u).normalized()
             u = v.cross(axis)
             row = []
-            for j in range(12):
-                a = tau*j/12
-                r = p.w*(1+.07*sin(5*a-.24*i)+.055*cos(3*a+.28*i))
+            t = i/(len(points)-1)
+            for degrees in angles:
+                a = math.radians(degrees)
+                cut = 0
+                if broad:
+                    a += .17*sin(pi*t+phase)*sin(pi*t)
+                    cut = (.166 if degrees == 255 else .081 if degrees == 297 else 0)*sin(pi*t)
+                twist = i*.5 if broad else i
+                r = p.w*(1+.07*sin(5*a-.24*twist)+.055*cos(3*a+.28*twist)-cut)
                 row.append(p.xyz+r*(u*cos(a)+thickness*v*sin(a)))
             sections.append(row)
         m.loft(HAIR, sections)
@@ -422,27 +648,44 @@ def hair(m):
         def side(*path):
             lock(*[(s*x, y, z, r) for x, y, z, r in path])
 
-        side((7, -5, 170, 1.8), (9.1, -5, 166, 2.3), (9.85, -4.5, 162, 1.75),
-             (9.75, -4.15, 157.2, 1), (9.42, -4.04, 156.5, .42))
+        side((7, -5, 170, 1.8), (9.1, -5, 166, 2.3), (9.92, -4.51, 162.8, 1.83),
+             (9.67, -4.23, 159.8, 1.21), (9.46, -3.72, 157.1+.19*s, .87),
+             (9.24, -3.25, 156.62+.19*s, .38))
         # Ciocche dietro l'orecchio e lungo la nuca.
         side((9, 1, 167, 1.8), (10.45, 2, 162.8, 2.65), (9.8, 3.2, 158.3, 2.7),
-             (9.05, 3.65, 153.7, 2.1), (10, 4.1, 151.1, .53))
+             (9.05, 3.65, 153.7, 2.1), (9.42, 4.25, 151.4+s*.57, 1.23),
+             (9.8, 4.91, 151.04+s*.57, .39))
         side((6, 8, 163, 2), (7.5, 7.85, 159.1, 3.04), (6.2, 7.8, 154, 2.94),
-             (5.9, 6.46, 150.4, 2.14), (6.7, 5.84, 148, .48))
-        side((2.3, 9.6, 165, 2), (3.4, 11, 159, 3.54), (2.1, 10.1, 154, 3.11),
-             (2.42, 8.91, 150, 2.36), (1.3, 7.6, 147.8+s, .41))
+             (5.49+s*.51, 6.46, 150.8, 2.14), (6.21+s*.62, 6.62, 149.26+s*.58, 1.22),
+             (6.98+s*.61, 7.55, 148.99+s*.58, .46))
+        side((2.3, 9.6, 165, 2), (3.4, 11, 159, 3.54), (2.1+s*.57, 10.1, 154, 3.08),
+             (2.31+s*.93, 8.49, 150, 2.32), (2.39+s*.64, 8.39, 148.83+s*.58, 1.42),
+             (2.56+s*.19, 9.42, 148.04+s*.58, .53))
         side((5, 6, 170, 2.36), (9.1, 6.2, 166, 3.5), (9.26, 6.88, 161, 3.57),
-             (7.41, 8.38, 156, 2.45), (8.5, 8, 153+s*.6, .48))
-        side((0, 8, 173, 1.5), (3.65, 10.6, 168, 3.4), (5, 11.4, 163, 3.4),
-             (4, 11.65, 158, 2.61), (4.6, 11.5, 155+s*.7, .55))
+             (7.41+s*.48, 8.38, 156.5+s, 2.45), (7.71+s*.55, 8.72, 153.29+s, .48))
+        side((0, 8, 173, 1.5), (3.65, 10.6, 168, 3.4), (5+s*.32, 11.4, 163, 3.4),
+             (4+s*.65, 11.65, 158+s*.84, 2.61), (3.14+s, 11.5, 155.29+s, .55))
         side((3, -1.6, 174, 2), (7.9, -1.2, 172, 3.9), (10.3, -.9, 168, 3.81),
-             (11.4, -.1, 164.5, 2.54), (12.6, .73, 162.55+s, .63))
+             (11.4, .44, 164.58, 2.54), (12.7, 2.2, 162.55+s, .53))
         side((2, 2.4, 175.55, 1.4), (7, 3.4, 174, 3.44), (10.6, 4.21, 170, 3.86),
-             (12.18, 5.5, 165.1, 2.43), (14.2, 6.73, 164+s*.67, .5))
+             (11.73, 5.5, 165.12, 2.29), (12.45, 7.46, 163.85+s*.61, 1.13),
+             (12.97, 8.92, 163.95+s*.61, .38))
         side((1, 1, 175.13, 1.4), (4, 6, 174.35, 3.66), (8.9, 8.35, 171.45, 3.52),
-             (11, 9.1, 169, 2.65), (13.7, 9.8, 169.53+s, .35))
+             (11, 9.1, 169, 2.34), (11.91, 10.3, 168.69+s*.7, 1.34),
+             (12.76, 11.74, 169.18+s*.83, .4))
+    # Il vortice sul retro è sfalsato rispetto alla riga e al ciuffo sulla fronte.
+    lock((-1.7, 1.7, 175.12, 1.79), (2.92, 3.51, 175.79, 2.59),
+         (6.95, 4.42, 174.86, 2.49), (9.67, 4.86, 173.14, 1.65),
+         (11.72, 5.45, 173.14, .35))
+    lock((1.3, 1.6, 174.7, 1.6), (-2.47, 6.87, 174.35, 3),
+         (-5.85, 10.38, 170.25, 3.24), (-6.89, 11.48, 165.64, 2.72),
+         (-6.12, 12.21, 161.89, .41))
+    lock((-.5, 3, 174.2, 1.74), (3.53, 7.09, 174, 2.96), (6.44, 9.72, 171, 3.02),
+         (8.1, 11.41, 167.28, 2.25), (10.26, 11.89, 165.69, .43))
     lock((-1, 0, 174, 2.1), (-2, 5.8, 175, 3.53), (-.68, 10, 171.2, 4.27),
-         (1.35, 12, 166.76, 2.43), (.5, 13.3, 162, .61))
+         (1.35, 12.32, 166.76, 2.76), (.04, 13.4, 162, .53))
+    lock((2.61, 9.93, 166.8, 1.77), (.67, 12.04, 162.53, 2.83),
+         (-1.09, 12.34, 158.72, 2.2), (-2.67, 12.4, 155.91, .48))
     lock((3, -3, 174.44, 2.6), (-3.54, -.32, 176.22, 3.36), (-7.68, 2, 175, 3.32),
          (-10.5, 3.6, 174.32, 1.6), (-12, 4.2, 176, .52))
     lock((2, -4, 174, 1.84), (1, 0, 176, 2.66), (-1, 3.25, 177.28, 1.81),
@@ -453,11 +696,11 @@ def hair(m):
          (7.1, -4.1, 176.72, .97), (9.12, -3, 176.32, .36))
     # La riga cade a destra, due frange sfalsate interrompono l'attaccatura.
     lock((2, -5.5, 173.12, 1.1), (-2.4, -5.6, 175.07, 3.38), (-7.1, -5.23, 173.7, 3.9),
-         (-11.63, -3.2, 171.23, 2.75), (-14.83, -2.1, 171.9, .61))
+         (-11.63, -3.2, 171.23, 2.54), (-14.83, -.64, 171.9, .47))
     lock((.88, -7.5, 172.1, 1.46), (-4, -9.6, 173.02, 3.74), (-8.47, -8.7, 170.06, 3.52),
          (-10.52, -6.35, 164.8, 2.84), (-12.92, -4.6, 162.6, .56))
     lock((4.12, -5.6, 172.73, 1.22), (7.44, -6.4, 173.14, 3.12), (10.34, -5.2, 170.64, 3.35),
-         (12.83, -3.7, 167.74, 2.45), (15.22, -2.15, 168.1, .51))
+         (12.83, -3.7, 167.74, 2.3), (14.92, -1.03, 168.41, .42))
     lock((2.45, -8, 171.84, 1.14), (5.7, -9.95, 172.12, 3.06), (7.81, -9.1, 168.36, 3.08),
          (9.97, -7.82, 166.31, 2), (12.43, -6.8, 166.13, .52))
     lock((3.72, -7.17, 172.55, 1.5), (.31, -10.21, 174.71, 2.62), (-3.85, -10.2, 174.2, 2.7),
@@ -690,7 +933,8 @@ def sweater(m):
                 j = (i+1) % count
                 center = abs((row[i][0]+row[j][0])/2)
                 slot = SHIRT
-                if row[i][1] < 0 and center < opening-(1.14 if z >= 116 else 0):
+                if (z == COAT[-1][0] or
+                        row[i][1] < 0 and center < opening-(1.14 if 116 <= z < 137 else 0)):
                     slot = WHITE if z >= 116 else PANTS
                 m.face((grid[-1][i], grid[-1][j], current[j], p), slot, True)
         else:
@@ -720,12 +964,9 @@ def sweater(m):
     for i in cuts:
         cloth(m, [r[i:i+9] for r in grid[4:13]], 8, 32, False, False)
 
-    lathe(m, SKIN, [(0, 0, 131, 6.78, 8.95), (0, -.49, 135, 6.46, 8.92), (0, 0, 139, 6.1, 5.8),
-                    (0, .45, 143.5, 5, 5.42), (0, .35, 148, 5.04, 5.7),
-                    (0, .2, 153, 5.76, 6.15)], 24)
     # Bordo a coste della maglia avorio, più basso sul davanti.
     collar = []
-    for z, w, d in [(136.33, 7.96, 9.77), (136.71, 7.91, 10.41), (137.7, 7.79, 10.12),
+    for z, w, d in [(135.92, 7.96, 8.53), (136.71, 7.91, 10.24), (137.7, 7.79, 10.12),
                     (138.08, 7.42, 9.53), (138.27, 6.17, 6.19)]:
         collar.append([(x, .59*y if y > 0 else y, z+.268*min(0, y)+.008*x*x)
                        for x, y, _ in oval(0, 0, z, w, d, 40)])
@@ -751,6 +992,12 @@ def patch(m, center, across, up, normal, width, height, shape, bend, slot=PATCH,
     rows = []
     for r, h in [(.22, -.8), (.91, -.6), (1, .07), (.986, .24), (.82, .29), (.48, .31), (.1, .34)]:
         rows.append([sample(tau*i/64, r, h) for i in range(64)])
+    # La parametrizzazione della gamba destra è specchiata. Ricava il
+    # verso dal rilievo della toppa per mantenere il diritto all'esterno.
+    dx = sample(.0, .5, 0)-sample(pi, .5, 0)
+    dz = sample(pi/2, .5, 0)-sample(-pi/2, .5, 0)
+    if dx.cross(dz).dot(sample(0, 0, 1)-sample(0, 0, 0)) < 0:
+        rows = [row[::-1] for row in rows]
     m.loft(slot, rows)
     distance = 0
     for i in range(720):
@@ -893,9 +1140,60 @@ def wrist_frame(s):
     return wrist, axis, normal.cross(axis), normal
 
 
+def nail(m, sections, dorsal, salute):
+    """Ricava un'unghia nella superficie dell'ultima falange, anche nel saluto."""
+    # Il rettangolo di sei quad lasciato aperto ha un contorno di dieci punti.
+    # Tre file concentriche modellano plica, solco e lamina. I due vertici
+    # interni della pelle chiudono il centro, senza sovrapporre altre mesh.
+    rows = [row for row, _ in sections[-5:-1]]
+    outline = [(-1, 0), (0, 0), (1, 0), (1, 1), (1, 2),
+               (1, 3), (0, 3), (-1, 3), (-1, 2), (-1, 1)]
+    previous = [rows[j][(dorsal+i) % len(rows[j])] for i, j in outline]
+
+    def surface(posed):
+        samples = []
+        for row in rows:
+            pts = [m.vertices[k]+m.gesture[k] if posed else m.vertices[k] for k in row]
+            apex = pts[dorsal]
+            lateral = (pts[(dorsal+1) % len(row)]-pts[dorsal-1])*.5
+            crown = apex-sum(pts, Vector())/len(pts)
+            samples.append((apex, lateral, crown))
+        return samples
+
+    def point(samples, x, y, lift):
+        i = min(2, int(y))
+        apex, lateral, crown = (a.lerp(b, y-i) for a, b in zip(samples[i], samples[i+1]))
+        return apex+lateral*x+crown.normalized()*(lift-.21*x*x*crown.length)
+
+    rest = surface(False)
+    target = surface(True) if salute else None
+    extra = []
+    for scale, lift in ((.94, -.009), (.845, -.09), (.748, .033)):
+        current = []
+        for i, j in outline:
+            x = i*scale*(.73 if j in (0, 3) else 1)
+            y = 1.5+(j-1.5)*scale*(.82 if i else 1)
+            index = len(m.vertices)
+            current.append(index)
+            p = point(rest, x, y, lift)
+            m.vertices.append(p)
+            if salute:
+                m.gesture[index] = point(target, x, y, lift)-p
+            extra.append(index)
+        band(m, SKIN, previous, current)
+        previous = current
+    a, b, c, d, e, f, g, h, i, j = previous
+    u, v = rows[1][dorsal], rows[2][dorsal]
+    for lower, upper in [((a, b, c), (j, u, d)), ((j, u, d), (i, v, e)), ((i, v, e), (h, g, f))]:
+        for k in (0, 1):
+            m.face((lower[k], lower[k+1], upper[k+1], upper[k]), SKIN, True)
+    sections.insert(-1, (extra, 3))
+
+
 def hand(m, s):
     """Una superficie continua dall'avambraccio alle quattro dita, con archi fra le nocche."""
     wrist, axis, across, normal = wrist_frame(s)
+    salute = s < 0 and m.panels is not None
 
     def local(t, u, v):
         return wrist + axis*(t if t < 0 else .937*t) + across*u + normal*v
@@ -926,7 +1224,13 @@ def hand(m, s):
             angle = -pi + tau*j/20
             x, y = cos(angle), sin(angle)
             cup = (.22-.54*x*x)*min(1, max(0, t/6))
-            row.append(local(t-.4*x*x*max(0, t/8.65), u+a*x, b*y+s*cup))
+            # Cuscinetti del palmo e quattro rilievi sul dorso, sfumati verso il polso.
+            k = min(j, 20-j)
+            if s*y > 0:
+                relief = (.17 if k in (2, 4, 6, 8) else -.065)*exp(-((t-8.55)/2.45)**2)
+            else:
+                relief = .32*exp(-((t-5.8)/2.35)**2)*(1-2.7*x*x)
+            row.append(local(t-.4*x*x*max(0, t/8.65), u+a*x, b*y+s*(cup+relief*y*y)))
         current = ring(m, row, gap[1:] if 1.7 < t < 7.5 else ())
         if previous is None:
             m.face(reversed(current), SKIN)
@@ -960,6 +1264,7 @@ def hand(m, s):
         # flessioni. La coordinata continua passa da 0 (palmo) a 3 (punta).
         sections = [(previous, .27)]
         root = local(9.78-.92*(u/4.5)**2-.066*u, u, -s*.38*(u/4.5)**2)
+        dorsal = 2 if s < 0 else 6
         for t, size, weight in [
             (.105, .956, .84), (.208, .951, 1), (.31, .94, 1), (.393, .944, 1.09),
             (.46, .974, 1.5), (.524, .891, 1.91), (.596, .85, 2), (.678, .813, 2),
@@ -972,30 +1277,35 @@ def hand(m, s):
             centerline = local(center-1.06*t**3, u*(1+.26*t), -s*curl)
             tangent = axis*(.937*(length-3.18*t*t)) + across*(.26*u) - normal*s*(2.34+i*.316)*2*t
             tilt = axis.rotation_difference(tangent.normalized())
+            # Due pieghe sul lato del palmo e un cuscinetto sotto l'unghia.
+            # Il rilievo si annulla in media, così i centri delle ossa restano in asse.
+            joint = exp(-((t-.46)/.043)**2)+.72*exp(-((t-.78)/.034)**2)
+            pad = exp(-((t-.945)/.066)**2)
             row = []
             for j in range(8):
                 angle = -pi + tau*j/8
-                tip = centerline + tilt @ ((across*cos(angle)+normal*sin(angle))*radius)
-                if s < 0 and m.panels is not None:
+                depth = radius*sin(angle)-s*(.113*joint-.079*pad)*cos(2*angle)
+                tip = centerline + tilt @ (across*(cos(angle)*radius)+normal*depth)
+                if salute:
                     # Indice e medio divaricati. Anulare e mignolo si ripiegano sul palmo.
                     if i < 2:
-                        pos = local(center, u+(i*2-1)*1.59*t+radius*cos(angle), radius*sin(angle)+.35*t)
+                        pos = local(center, u+(i*2-1)*1.59*t+radius*cos(angle), depth+.35*t)
                     else:
                         a = .9+2.97*t
                         rr = 2.45 if i == 2 else 1.92
                         h = 10.51-.43*(i-2)+rr*(sin(a)-sin(.9))+.67*t
                         d = rr*(cos(.9)-cos(a))+.81*t
                         turn = a*min(1.0, t/.32)
-                        pos = local(h-radius*sin(angle)*sin(turn), u+radius*cos(angle),
-                                    d+radius*sin(angle)*cos(turn))
+                        pos = local(h-depth*sin(turn), u+radius*cos(angle), d+depth*cos(turn))
                     m.gesture[len(m.vertices)+j] = pos-tip
                 row.append(tip)
             current = ring(m, row)
-            band(m, SKIN, previous, current)
+            band(m, SKIN, previous, current, (dorsal-1, dorsal) if .88 <= t <= .99 else ())
             sections.append((current, weight))
             previous = current
         m.face(previous, SKIN)
         add_digit(("index", "middle", "ring", "pinky")[i], sections, (5, 10), -s*normal, root)
+        nail(m, sections, dorsal, salute)
 
     # Il pollice cresce dal bordo dell'apertura nel palmo.
     edge = palm[0] + [palm[1][-1], palm[2][-1]] + palm[3][::-1] + [palm[2][0], palm[1][0]]
@@ -1006,10 +1316,12 @@ def hand(m, s):
     base = sum((m.vertices[i] for i in edge), Vector())/len(edge)
     previous = edge
     sections = [(edge, .19)]
+    dorsal = 1 if s < 0 else 2
     for thumb, (t, u, v, size) in enumerate([
         (5.48, -5.47, -1.6, 1.73), (6.71, -5.85, -2.13, 1.55),
         (8.5, -6.1, -2.32, 1.36), (9.5, -6.49, -2.48, 1.34),
-        (11.4, -6.99, -2.51, 1.2), (12.07, -7.08, -2.75, .91), (12.38, -7.1, -2.87, .46)
+        (10.36, -6.76, -2.5, 1.21), (11.08, -6.91, -2.54, 1.17),
+        (11.74, -7.02, -2.63, 1.067), (12.17, -7.09, -2.79, .84), (12.38, -7.1, -2.87, .46)
     ]):
         center = local(t, u, s*v)
         direction = (axis - across*(.82 if t < 7 else .45) - normal*s*.28).normalized()
@@ -1018,30 +1330,32 @@ def hand(m, s):
         row = []
         # Passaggio del pollice sopra le due dita piegate.
         flex = [(5.36, -5.41, 1.88), (6.26, -5.4, 2.81), (7.48, -4, 4.12),
-                (8.22, -2.96, 4.12), (8.61, -.9, 5.94), (8.8, .05, 6.35), (8.91, .53, 6.61)]
+                (8.22, -2.96, 4.12), (8.4, -2.04, 4.91), (8.55, -1.24, 5.65),
+                (8.7, -.42, 6.18), (8.83, .14, 6.43), (8.91, .53, 6.61)]
         target = local(*flex[thumb])
-        tangent = (local(*flex[min(6, thumb+1)])-local(*flex[max(0, thumb-1)])).normalized()
+        tangent = (local(*flex[min(len(flex)-1, thumb+1)])-local(*flex[max(0, thumb-1)])).normalized()
         bend = direction.rotation_difference(tangent)
         for j in range(len(edge)):
             angle = tau*j/len(edge)
             p = center + size*(cos(angle)*u_axis + sin(angle)*v_axis)
             if previous is edge:
                 p = p.lerp(m.vertices[edge[j]], .32)
-            if s < 0 and m.panels is not None:
-                m.gesture[len(m.vertices)+j] = (target+bend@(p-center)-p)*(.1, .6, 1, 1, 1, 1, 1)[thumb]
+            if salute:
+                m.gesture[len(m.vertices)+j] = (target+bend@(p-center)-p)*(.1, .6, 1)[min(thumb, 2)]
             row.append(p)
         current = ring(m, row)
         if previous is edge:
             # Smussa la piega fra pollice e palmo.
             for j, index in enumerate(edge):
                 m.vertices[index] = m.vertices[index].lerp(row[j], .3)
-        band(m, SKIN, previous, current)
-        sections.append((current, (.81, 1.45, 2.05, 2.5, 2.96, 3, 3)[thumb]))
+        band(m, SKIN, previous, current, (dorsal-1, dorsal) if 5 <= thumb <= 7 else ())
+        sections.append((current, (.81, 1.45, 2.05, 2.5, 2.96, 3, 3, 3, 3)[thumb]))
         previous = current
     m.face(previous, SKIN)
     # Il pollice ha il metacarpo mobile, poi due falangi. Il verso di
     # opposizione è obliquo rispetto all'asse di chiusura delle altre dita.
     add_digit("thumb", sections, (2, 4), across*.43-normal*s*.96, local(3.41, -2.54, -.67*s))
+    nail(m, sections, dorsal, salute)
     return digits
 
 
@@ -1384,7 +1698,8 @@ def shoe_parts(m, s):
     m.loft(SAND, bumper[::-1])
     # Quota, semilarghezza e dorso del piede. Il collo è più basso sui fianchi.
     profile = [
-        (-20.32, .56, 3.63), (-20.08, 2.11, 4.16), (-19.6, 3.31, 4.78),
+        # La prima sezione termina dentro la gomma, senza un foro in punta.
+        (-20.32, .56, 2.91), (-20.08, 2.11, 4.16), (-19.6, 3.31, 4.78),
         (-18.64, 4.26, 5.4), (-17.24, 5.01, 5.96), (-15.61, 5.48, 6.42),
         (-13.24, 5.71, 6.98), (-11.6, 5.78, 7.63), (-9.49, 5.74, 8.82),
         (-7.81, 5.56, 10.04), (-6.14, 5.23, 11.19), (-5.32, 5.03, 11.86),
@@ -1435,7 +1750,10 @@ def shoe_parts(m, s):
                (.584, -12.64), (.686, -12.05), (.817, -11.54), (.914, -11.24), (1, -11.12)]
     toe = []
     for u, end in [(-a, y) for a, y in contour[:0:-1]]+contour:
-        toe.append([(u, -20.32+t*(end+20.32)) for t in (0, .08, .22, .42, .62, .8, .951, 1)])
+        # Le prime file hanno la stessa quota della tomaia. Distribuirle
+        # fino al contorno a U schiacciava il camoscio al centro della punta.
+        front = [(u, y) for y in (-20.32, -20.08, -19.6, -19.11, -18.64)]
+        toe.append(front+[(u, -18.64+t*(end+18.64)) for t in (.22, .47, .73, .94, 1)])
     panel(SAND, toe, .174)
 
     def backstitch(points, pitch, radius, slot=WHITE):
@@ -1658,6 +1976,38 @@ def fit(m, sections):
                 v.y -= 3.14
 
 
+def neck(m, delta):
+    """Sezioni nelle coordinate finali del busto, dal girocollo alla nuca."""
+    profile = [(129, 7.28, 8.9, -.23), (132, 6.69, 8.1, -.28),
+               (134.4, 5.82, 6.75, -.85), (136.54, 5.19, 5.81, -1.32),
+               (139.62, 4.65, 5.24, -2.04), (141.41, 4.46, 5.12, -2.52),
+               (142.46, 4.47, 5.12, -2.72), (142.81, 4.53, 5.21, -2.83)]
+    cols = len(m.jaw_rim)
+    last = None
+    for z, w, d, cy in profile:
+        row = []
+        for i in range(cols):
+            a = tau*(i-cols//2)/cols
+            # I due rilievi laterali risalgono dalla clavicola verso l'orecchio.
+            side = exp(-((cos(a)-.58+.104*(z-140))/.215)**2-((z-141)/5.28)**2)
+            throat = exp(-((z-140.92)/1.21)**2-(sin(a)/.38)**2)*max(0, cos(a))
+            under = ease((z-141.41)/1.4)
+            front = max(0, cos(a))
+            y = cy-(d+.19*side+.266*throat)*cos(a)-1.81*under**3*front**2
+            h = z+1.66*ease((z-139)/4)*(1-cos(a))*.5
+            if z > 139.62 and front > .001:
+                motion = -1.69*front**1.33*ease((z-139.62)/3.35)
+                delta[len(m.vertices)+i] = (0, -.09*motion, motion)
+            row.append(((w+.24*side)*sin(a), y, h))
+        current = ring(m, row)
+        if last is None:
+            m.face(reversed(current), SKIN)
+        else:
+            band(m, SKIN, last, current)
+        last = current
+    band(m, SKIN, last, m.jaw_rim)
+
+
 def bind_preview(obj, sections, digits):
     """Scheletro ridotto per la prova di posa in Blender. Manca il confronto col manichino del 007."""
     data = bpy.data.armatures.new("ProvaPosa")
@@ -1738,7 +2088,7 @@ def bind_preview(obj, sections, digits):
             x = abs(x)
             if part == "head":
                 assign(i, "head")
-            elif part == "trunk":
+            elif part in ("trunk", "neck"):
                 if z < 85:
                     # L'orlo appoggia sulle cosce. La parte centrale si divide
                     # fra le due gambe per tenere uniti bordo e bottoni.
@@ -2012,6 +2362,8 @@ def build(name, panels=None):
     head(m, delta, blink)
     hair(m)
     section("head")
+    neck(m, delta)
+    section("neck")
     rims = sweater(m)
     section("trunk")
     trousers(m)

@@ -38,6 +38,7 @@ Tutto il resto è nelle tappe, in fondo.
 | Lingue | **[proposta]** Italiano all'uscita (q53 vuota). Tutte le scritte stanno nelle tabelle di traduzione di UE fin dal primo giorno, così l'inglese è solo una traduzione. |
 | Stile Kawaii | Si toglie (q51). |
 | Pack | Compatibilità con i pack di The Choicer Voicer obbligatoria (q54), Workshop nostro dal lancio (q55). |
+| PC di sviluppo | Windows fisso: i5-14400F, RX 9060 XT 16 GB, 16 GB di RAM DDR5, 175 GB liberi, Unreal Engine 5.8.4. Con 16 GB di RAM la compilazione C++ di UE è al limite: si chiude il resto durante le build, e se diventa lenta si passa a 32 GB. |
 | Squadra | L'utente decide, compila e prova sul suo PC Windows fisso (q9). Claude scrive il codice, GPT-6.3 Astra cura grafica e interfaccia (q8), Nano Banana 3 fa i concept (q7). Gli amici collaudano di sera, a volte il pomeriggio, sempre nel weekend (q10). Come si lavora insieme: `COLLABORAZIONE.md`. |
 | Scadenza | Nessuna rigida; qualcosa di decente entro fine mese (q11). |
 
@@ -145,8 +146,8 @@ il resto è moderno.
   viene installato con il gioco: niente più ffmpeg da installare a mano.
 - **Da dove arrivano i pack.** Dalla cartella del gioco originale, come oggi, e dal Workshop nostro dal lancio.
 - **Editor di pack** (q56). Esiste già: è la «Sala montaggio» di VoxShow 2D, dalla 0.9.0 alla 0.9.6. Ha scene, tagli,
-  separazione delle voci, video da YouTube e dissolvenze, più un server MCP con cui Claude la usa. Oggi è solo sul `main`
-  del PC dell'utente (commit `9be5e2b`), non su GitHub.
+  separazione delle voci, video da YouTube e dissolvenze, più un server MCP con cui Claude la usa: circa 6.600 righe in
+  `src/main/editor/`, `src/renderer/editor/` e `src/main/mcp/` di `voxshow` (0.9.6, commit `9be5e2b`).
   **[proposta]** Resta in VoxShow 2D, e il gioco 3D la apre con un tasto sulla stessa cartella dei pack. Portarla in UE5
   vorrebbe dire riscriverla tutta, senza nessun guadagno per chi gioca. Si porta solo se serve davvero, dopo averne letto
   il codice.
@@ -221,9 +222,8 @@ Due idee per dopo cambiano le fondamenta, quindi si preparano subito (q69):
 3. **Il ciclo di lavoro.**
    - Claude lavora nel cloud e non può compilare né avviare UE5 (l'engine pesa decine di GB e va installato sul PC
      dell'utente): ogni prova passa dal PC dell'utente.
-   - **[proposta]** L'utente collega la cartella del progetto a una sessione di Claude con Remote Control (app desktop
-     di Claude: Impostazioni, Claude Code, Remote Control). Così Claude compila, lancia i test automatici e fa gli
-     screenshot da solo, e l'utente prova solo quando serve.
+   - Risolto il 15 dicembre: si lavora in una sessione di Claude Code sul PC dell'utente (`docs/PASSAGGIO-LOCALE.md`),
+     che compila, lancia i test automatici e fa gli screenshot da sola. L'utente prova solo quando serve.
 4. **Gli asset 3D**, senza un artista 3D nel gruppo.
 5. **Fine mese è vicino.** M1 è grezza per scelta: prima funziona, poi è bella.
 6. **I file binari di UE** (`.uasset`, `.umap`): né Claude né Astra li leggono. Per questo:
@@ -233,11 +233,7 @@ Due idee per dopo cambiano le fondamenta, quindi si preparano subito (q69):
 
 ## Domande ancora aperte
 
-- **PC dell'utente:** processore, scheda video, RAM, spazio libero. UE5 vuole almeno 100 GB liberi e una scheda
-  recente per l'editor.
 - **PC più debole del gruppo:** il modello, per fissare il PC di riferimento.
 - **Musica:** che genere per corridoio e ristoro?
 - **Foyer:** a metà corridoio va bene?
 - **Lingue (q53):** va bene la proposta?
-- **Il `main` del PC dell'utente:** il lavoro dalla 0.8.41 alla 0.9.6, Sala montaggio compresa, non è su GitHub. Va
-  mandato su GitHub, così Claude e Astra lo vedono.

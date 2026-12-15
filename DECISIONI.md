@@ -25,10 +25,12 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 16 | Scena dimostrativa: «Tears of Steel» della Blender Foundation (CC BY 3.0). | da confermare |
 | 17 | «Oscar» per scherzo, votati da tutti; nessuna classifica. | da confermare |
 | 18 | Ripresa dell'host: la lobby passa a un altro giocatore, stato e take già copiati su un secondo PC. | da confermare |
-| 19 | La cartella del progetto collegata a Claude con Remote Control, per compilare e provare. | da confermare |
+| 19 | Claude lavora sul PC dell'utente, per compilare e provare da solo. | confermata: sessione locale |
 
 ## Registro
 
 | Data | Decisione | Chi | Perché |
 |---|---|---|---|
+| 2026-12-15 | Unreal Engine 5.8.4, fissata per tutto lo sviluppo. | utente | È quella installata. |
+| 2026-12-15 | Il `main` di `voxshow` (0.9.6, Sala montaggio) è su GitHub. | utente | Serve a Claude e Astra per leggerlo. |
 | 2026-12-15 | Correzione al brief: l'editor dei pack esiste già, è la Sala montaggio (0.9.0–0.9.6) sul `main` del PC dell'utente. | utente | Il brief diceva che non esisteva perché su GitHub non c'è. |

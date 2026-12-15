@@ -18,7 +18,9 @@ ora costruisce solo il corridoio con le otto porte.
 - Cartelle e prefissi di `CONTRATTI.md`.
 
 ## Domande
-- Per l'utente: quale versione di UE5 hai installato, o installiamo? Si fissa qui e non si cambia durante lo sviluppo.
-- Per l'utente: le caratteristiche del tuo PC (processore, scheda video, RAM, spazio libero).
+- Risposto: Unreal Engine 5.8.4, fissata per tutto lo sviluppo.
+- Risposto: i5-14400F, RX 9060 XT 16 GB, 16 GB di RAM DDR5, 175 GB liberi.
+- Per Claude: con 16 GB di RAM limita le azioni parallele della compilazione se l'editor è aperto, prima che il PC
+  vada in swap.
 
 ## Consegna

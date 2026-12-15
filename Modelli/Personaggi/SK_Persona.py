@@ -46,8 +46,8 @@ def sweep(m, slot, points, sides=8, steps=2):
 
 # Quota, semilarghezza, centro in profondità e semiprofondità.
 PROFILE = [
-    (143, 1.7, -6.8, 2.3), (143.4, 3.2, -6.3, 3.6), (144.6, 4.65, -5, 5.55),
-    (146.5, 5.9, -3.1, 7.45), (149, 7.0, -1.9, 8.95), (151, 7.8, -1.5, 9.55),
+    (143, 1.7, -6.8, 2.3), (143.4, 3.11, -6.45, 3.68), (144.6, 4.65, -5, 5.55),
+    (146.5, 5.9, -3.1, 7.45), (149, 7.23, -1.9, 8.95), (151, 7.8, -1.5, 9.55),
     (154, 8.8, -1, 10.1), (156.5, 9.45, -.85, 10.45), (159.5, 9.65, -.6, 10.3),
     (162, 9.75, -.5, 10.55), (164.5, 9.8, -.6, 10.8), (168, 9.65, -.5, 10.5),
     (171, 8.95, -.2, 9.6), (174, 6.7, 0, 7), (175.8, 3.2, 0, 3.6),
@@ -55,15 +55,25 @@ PROFILE = [
 
 
 def measures(z):
-    for a, b in zip(PROFILE, PROFILE[1:]):
-        if z <= b[0]:
-            return [u + (v-u)*(z-a[0])/(b[0]-a[0]) for u, v in zip(a[1:], b[1:])]
+    # La mandibola deve mantenere la tangente anche dove gli anelli delle
+    # labbra si infittiscono. Il profilo lineare creava uno scalino sulla guancia.
+    for i, (a, b) in enumerate(zip(PROFILE, PROFILE[1:])):
+        if z > b[0]:
+            continue
+        t = (z-a[0])/(b[0]-a[0])
+        if i not in (2, 3, 4, 5):
+            return [u+(v-u)*t for u, v in zip(a[1:], b[1:])]
+        prev, after = PROFILE[i-1], PROFILE[i+2]
+        left = (b[0]-a[0])/(b[0]-prev[0])
+        right = (b[0]-a[0])/(after[0]-a[0])
+        return [u+(v-u)*t*t*(3-2*t)+t*(1-t)*((1-t)*left*(v-w)-t*right*(r-u))
+                for w, u, v, r in zip(prev[1:], a[1:], b[1:], after[1:])]
     return PROFILE[-1][1:]
 
 
 def face_y(x, z):
     width, cy, depth = measures(z)
-    cheek = .42*exp(-((abs(x)-5.8)/2.8)**2 - ((z-155)/2.6)**2)
+    cheek = .54*exp(-((abs(x)-5.8)/2.8)**2 - ((z-155)/2.6)**2)
     # Il naso nasce dalla griglia della guancia, senza uno scalino tra gli occhi.
     nose = 0
     if 151 <= z < 164.5:
@@ -72,17 +82,19 @@ def face_y(x, z):
             (152.21, 2.85, 4.12), (152.71, 2.74, 4.79), (153.28, 2.49, 4.51),
             (154, 2.08, 4), (156.5, 1.94, 2.77), (159.5, 1.87, 1.42),
             (162, 2.31, .48), (164.5, 2.4, 0)], z)
-        nose = height * max(0, 1-(x/radius)**2)**1.55
+        nose = height * max(0, 1-(abs(x)/radius)**2.23)**1.24
         nose += 1.29*exp(-((abs(x)-1.75)/.75)**2 - ((z-152.36)/.75)**2)
-    return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek-nose
+    # Cresta del naso e palpebra prendono luce, l'orbita rimane arretrata.
+    socket = .68*exp(-((abs(x)-4.21)/2.86)**2-((z-159.87)/2.46)**2)
+    return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek-nose+socket
 
 
 def head(m, delta, blink):
     # Le labbra appartengono alla stessa superficie del mento. Le righe centrali
     # scorrono verso il basso quando si apre la bocca, mentre i denti restano fermi.
     cols = 56
-    rows = [143, 143.4, 144.6, 146.5, 147.6, 148.56, 148.88, 148.92,
-            148.97, 149.02, 149.4, 150.25, 151, 151.4, 151.76, 152.21, 152.71, 153.28, 154, 155.2, 156.5,
+    rows = [143, 143.4, 144.6, 146.5, 147.6, 148.66, 148.88, 148.92,
+            148.97, 149.02, 149.31, 150.25, 151, 151.4, 151.76, 152.21, 152.71, 153.28, 154, 155.2, 156.5,
             158, 159.5, 161, 162, 164.5, 168, 171, 174, 175.8]
     start = len(m.vertices)
     for k, z in enumerate(rows):
@@ -101,11 +113,11 @@ def head(m, delta, blink):
             motion = -1.45*jaw if k <= 3 else 0
             if 4 <= k <= 11:
                 w = max(0, 1-u*u)
-                lift = min(1.0, u*u) + .93*u
+                lift = min(1.0, u*u)*1.31 + .59*u
                 height += lift*smile*(.5 if k in (4, 11) else 1)
                 if 5 <= k <= 9:
                     height += (149-z)*min(1.0, abs(u)**4)*smile
-                y -= (.15, .59, .56, .53, .47, .63, .48, .23)[k-4]*smile
+                y -= (.132, .46, .504, .365, .326, .52, .443, .23)[k-4]*smile*(.43+.57*w)
                 motion = (-2.3, -2.85, -3.1, -1.9, -.68, 0, 0, 0)[k-4]*w
                 if k <= 5:
                     motion -= (1-w)*jaw*(1.15 if k == 4 else .5)
@@ -125,7 +137,7 @@ def head(m, delta, blink):
     m.face(reversed(range(start, start+cols)), SKIN)
     m.face(range(len(m.vertices)-cols, len(m.vertices)), SKIN)
     for s in (-1, 1):
-        egg(m, LIP, s*1.48, -12.98, 152.03, .41, .5, .2, 10, 5)
+        egg(m, LIP, s*1.37, -13.27, 152.02, .365, .47, .157, 10, 5)
         egg(m, SKIN, s*10.15, -.55, 156.85, 3.13, 1.94, 4.06, 12, 8)
         egg(m, LIP, s*10.95, -1.84, 157.21, 1.63, .69, 2.44, 10, 6)
         egg(m, SKIN, s*10.46, -2.22, 156.5, .82, .58, 1.35, 8, 5)
@@ -158,15 +170,15 @@ def close_patch(m, start, columns, rows, slot, depth, blink):
 def eye(m, s, blink):
     """Palpebra, occhio e pupilla condividono la curvatura del viso."""
     center = 4.6*s
-    z = 159.25 + (.03 if s < 0 else -.11)
+    z = 159.25 + (.04 if s < 0 else -.046)
 
     def surf(u, v, bias=0):
         x = center+u
-        bulge = 1.23*max(.03, 1-(u/3.05)**2-(v/2.5)**2)
+        bulge = 1.04*max(.03, 1-(u/3.05)**2-(v/2.5)**2)
         return x, face_y(x, z+v)-bulge-bias, z+v
 
     def lid(u):
-        return .41-.085*s*u-.052*u*u
+        return .36-.124*s*u-.043*u*u
 
     n = 16
     start = len(m.vertices)
@@ -178,7 +190,7 @@ def eye(m, s, blink):
         bottom = top-2.11*arc
         line = top-1.63*arc
         # I tre anelli della sclera rientrano sotto il bordo della palpebra.
-        opened = [(bottom-1.42*arc, -.17), (bottom-.58*arc, .53), (bottom, .06),
+        opened = [(bottom-1.55*arc, -.274), (bottom-.665*arc, .32), (bottom, .06),
                   ((bottom+top)/2, 0), (top, .04), (top+.28*arc, .235),
                   (top+1.22*arc, .52), (top+2.25*arc, -.32)]
         closed = [opened[0], (line-.66*arc, .11), (line-.04*arc, .032),
@@ -214,9 +226,9 @@ def eye(m, s, blink):
     for index in range(highlight, len(m.vertices)):
         blink[index] = (0, .34, 0)
     arch = -.46 if s == -1 else .07
-    sweep(m, HAIR, [(s*x, face_y(s*x, h+arch)-.25, h+arch, r)
-                    for x, h, r in [(1.99, 165.3, .71), (2.1, 165.35, 1.03),
-                                    (3.4, 164.8, 1.02), (5.9, 164, .89),
+    sweep(m, HAIR, [(s*x, face_y(s*x, h+arch)-.235, h+arch, r)
+                    for x, h, r in [(1.84, 165.25, .318), (2.27, 165.17, .921),
+                                    (3.52, 164.83, .967), (5.9, 164, .849),
                                     (7.4, 163.0, .78), (8.05, 162, .14)]], 9, 3)
 
 
@@ -354,13 +366,18 @@ def drape(x, z, back):
     tuck = exp(-((z-85)/10.5)**2)
     fullness = (.46*sin(.84*x+.08*z)+.27*sin(1.33*x-.17*z))*tuck
     rib = .32*exp(-((u-11)/6)**2)*sin(.61*x+.17*z)*exp(-((z-104)/17)**2)
-    rise = (.47*sin(x*.245+1.71)+.47*s)*min(1, u/9)*exp(-((z-77)/17)**2)
+    rise = (.69*sin(x*.245+1.71)+.52*s)*min(1, u/9)*exp(-((z-77)/17)**2)
     # La maglia si raccoglie sopra l'orlo a coste e si tende
     # verso la tasca destra. Le pieghe terminano ad altezze diverse.
     side = exp(-((u-13.6)/4.5)**2)
     gather = side*(.79*exp(-((z-81-1.6*s)/3.2)**2)-.66*exp(-((z-88+.41*x)/3.8)**2))
     drag = .67*exp(-((z-98+.54*x)/6)**2)*sin(x*.6-z*.19)
-    return fold+fullness+rib+gather+drag+(.39*tuck if back else 0), rise
+    # Un piccolo sbuffo sopra l'elastico e la tensione in diagonale delle tasche.
+    l = z-80.2-.22*u+.72*s
+    roll = (.98*exp(-(l/2.71)**2)-.48*exp(-((l-3.85)/2.13)**2))*min(1., u/7)
+    diagonal = z-96.7+.51*u+.77*s
+    pleat = .68*exp(-(diagonal/3.2)**2)*min(1., u/10)
+    return fold+fullness+rib+gather+drag+roll-pleat+(.39*tuck if back else 0), rise
 
 
 def coat_point(x, z, back=False, offset=0):
@@ -394,9 +411,9 @@ def pocket(m, s):
             a = tau*i/32
             u = sin(a)
             x = s*12.89+half*u*.817
-            h = z-1.31*s*u+.44*sin(u*3.1+s)+s*.65
+            h = z-.19*s*u+.23*sin(u*3.1+s)+s*.38-1.08*max(0, cos(a))
             weight = max(0, cos(a))**.74
-            bulge = (.86*rise+.53)*weight-.49
+            bulge = (.86*rise+.53+.28*sin(6.7*u+.17*z))*weight-.49
             if s > 0:
                 bulge += 1.68*weight*exp(-((h-93.13)/5.18)**2)
             row.append(coat_point(x, h, offset=bulge)-Vector((0, .45, 0)))
@@ -417,7 +434,7 @@ def shawl(m):
         for z, a, b, opening in COAT:
             x = s*opening
             if z < 94:
-                x = s*(.91*opening+.05+.49*exp(-((z-86)/4.3)**2))
+                x = s*(.96*opening+.05+.49*exp(-((z-86)/4.3)**2))
             if z > 114:
                 x = s*(opening-.22)
             extra = max(0, min(1, (z-111)/17))
@@ -523,8 +540,9 @@ def sweater(m):
     # Regge la maglia anche in corrispondenza del dorso della spalla.
     m.shoulders = {s: grid[19][i:i+9][::-1] for s, i in zip((-1, 1), cuts)}
     cloth(m, grid[:5], 65, 6, "hem")
-    cloth(m, [r[20:45] for r in grid[4:]], 27, 49, "body", False)
-    cloth(m, [r[52:]+r[:13] for r in grid[4:]], 27, 50, "back", False)
+    cloth(m, [r[23:42] for r in grid[11:]], 47, 49, "vest", False)
+    cloth(m, [r[20:45] for r in grid[4:]], 25, 52, "body", False)
+    cloth(m, [r[52:]+r[:13] for r in grid[4:]], 25, 52, "back", False)
     for i in cuts:
         cloth(m, [r[i:i+9] for r in grid[4:13]], 8, 32, False, False)
 
@@ -574,8 +592,12 @@ def patch(m, center, across, up, normal, width, height, shape, bend, slot=PATCH,
 
 
 def sleeve(m, s, rim):
+    def tuck(d, width):
+        v = d/width
+        return .83*exp(-((v+1.39)/1.31)**2)-exp(-v*v)
+
     rows = []
-    for x, y, z, radius, crease in [
+    sections = [
         (17.43, 0, 125.57, 7.26, .07), (19.15, .12, 125.12, 7.17, .16),
         (20.8, .27, 124.38, 6.93, .19), (22.52, .45, 122.59, 6.31, .23),
         (24.16, .64, 120.45, 5.94, .36), (25.61, .8, 118.41, 5.85, .36),
@@ -589,7 +611,19 @@ def sleeve(m, s, rim):
         (46.81, -6.67, 88.97, 4.58, .08), (48.69, -7.58, 86.41, 4.41, .05),
         (49, -7.76, 85.88, 4.29, .02), (49.1, -7.8, 85.79, 3.98, .02),
         (48.64, -7.6, 86.4, 3.29, 0)
-    ]:
+    ]
+    # Più sezioni in corrispondenza delle pieghe. Gli indici del giro manica
+    # e del polsino restano riferiti alle sezioni del cartamodello.
+    cuts = []
+    samples = []
+    for i, current in enumerate(sections):
+        if 7 <= i <= 17:
+            prev = sections[i-1]
+            for t in (1/3, 2/3):
+                samples.append(tuple(x+(y-x)*t for x, y in zip(prev, current)))
+        samples.append(current)
+        cuts.append(len(samples))
+    for x, y, z, radius, crease in samples:
         tilt = min(1, max(0, (111-z)/7))
         slope = min(.78, .16+.109*(x-17.43))
         axis = Vector((s*.61, -.28*tilt, -slope)).normalized()
@@ -599,15 +633,33 @@ def sleeve(m, s, rim):
         for j in range(28):
             a = tau*(j+3)/28 + (pi if s < 0 else 0)
             # Pieghe di compressione all'interno del gomito e sopra il polsino.
-            r = radius*(.846+.08*exp(-((z-87)/3)**2))+crease*.84*cos(3*a+.5*z+s)
-            r += 1.29*max(0, cos(a))**2*exp(-((z-109)/4.9)**2)*sin(1.44*z+sin(a))
-            r += .67*cos(2*a+.91*z)*exp(-((z-94)/3.6)**2)
+            r = radius*(.818+.08*exp(-((z-87)/3)**2))+crease*.52*cos(3*a+.5*z+s)
+            # La stoffa si raccoglie in due pieghe oblique davanti al gomito.
+            # Dietro resta in tensione sotto l'ovale di camoscio.
+            reach = (x-34)*.61+(107-z)*.78
+            inner = max(0, .38+.62*cos(a)+.12*s*sin(a))
+            valley = reach+3.89*s*sin(a)+1.08*s
+            gather = (1.43*exp(-((valley+4.4)/2.03)**2)-2.11*exp(-((valley+1.31)/1.94)**2)
+                      + 1.45*exp(-((valley-1.6)/1.98)**2)-1.12*exp(-((reach-5.3-1.81*sin(a))/1.7)**2))
+            r += inner*.21*gather+.238*cos(2*a+.91*z)*exp(-((z-94)/3.6)**2)
+            r += .07*exp(-((reach-7)/6)**2)+.228*sin(a*3+reach*.22)*exp(-((reach+8)/9)**2)
+            # Dal lato compresso la lana si solleva a labbro e poi rientra.
+            # Il fondo della piega non fa il giro completo della manica.
+            angle = s*sin(a)
+            front_weight = max(0, .48+.53*cos(a))
+            u = reach+1.03*s+(3.6+.47*s)*angle+.87*cos(2*a)
+            v = reach-5.31-.82*s-2.42*angle
+            lift = .61*tuck(u, 1.99)+.74*tuck(v, 1.81)
+            lift += .54*max(0, .66+.47*angle)*tuck(reach+5.88-1.6*angle, 1.44)
+            r += front_weight*lift+.24*max(0, -angle)*tuck(reach+4.4+1.92*cos(a), 1.62)
+            r += .35*tuck(reach-15.31+2.42*angle+.97*s, 1.86)
+            r -= .064*exp(-((reach-8.5)/6.7)**2)+.17*exp(-((reach+5.3)/4.2)**2)
             p = Vector((s*x, y, z)) + r*(cos(a)*front+sin(a)*side)
             if x < 21:
                 weight = (21-x)/3.57
                 p.z -= s*weight*.92*sin(a)
                 p.x += weight*1.07*sin(a)
-            row.append(p+axis*crease*sin(2*a+.25*z))
+            row.append(p+axis*(.63*crease*sin(2*a+.25*z)-.42*inner*sin(.45*valley)*exp(-(reach/9)**2)))
         rows.append(row)
     grid = [rim]
     for row in rows:
@@ -617,13 +669,13 @@ def sleeve(m, s, rim):
     m.face(current, SHIRT)
     # Le colonne della manica proseguono sulla spalla fino alla scollatura.
     cap = rim[:14]+m.shoulders[s]+rim[23:]
-    cloth(m, [cap]+grid[:20], 27, 44, "sleeve")
-    cloth(m, grid[19:25], 21, 6, True)
+    cloth(m, [cap]+grid[:cuts[18]+1], 26, 47, "sleeve")
+    cloth(m, grid[cuts[18]:cuts[23]+1], 21, 6, True)
     m.arms[s] = [i for row in grid[1:] for i in row]
 
     def elbow(x, z, height):
         # La gomitiera usa la superficie della manica come cartamodello.
-        t = 11-z/2.44
+        t = cuts[10]-3*z/2.44
         i = int(t)
         angle = pi+.19*s-x/5.15
         u = ((angle-(pi if s < 0 else 0))*28/tau-3) % 28
@@ -634,7 +686,7 @@ def sleeve(m, s, rim):
         point = p0.lerp(p1, t-i)
         centers = [sum((m.vertices[h] for h in row), Vector())/28 for row in (a, b)]
         outward = (point-centers[0].lerp(centers[1], t-i)).normalized()
-        return point+outward*(.61+height)
+        return point+outward*(.647+height)
 
     patch(m, None, None, None, None, 4.51, 6.36, 1, 0, surface=elbow)
 
@@ -788,7 +840,8 @@ def hand(m, s):
 
 def trousers(m):
     CUFF = "MI_Risvolto"
-    # Quota, asse della gamba, semilarghezza e semiprofondità.
+    first = len(m.vertices)
+    # Quota, centro in X e Y, semilarghezza e semiprofondità.
     profile = [
         (16.88, 10.91, .12, 5.31, 5.84), (19.01, 10.95, .15, 5.29, 5.69),
         (20.73, 11.06, .2, 5.92, 6.14), (22.81, 10.98, .28, 5.69, 6.06),
@@ -802,21 +855,50 @@ def trousers(m):
         (60.86, 8.98, .09, 7.89, 8.81), (62.9, 8.61, .15, 8.11, 9.05),
         (64.49, 8.42, .16, 8.27, 9.31), (65.92, 8.38, .21, 8.29, 9.42)]
 
+    # Più sezioni nelle zone di compressione. Ogni piega ha un solco stretto
+    # e un lembo di stoffa più largo, appena sopra la piega.
+    heights = []
+    for a, b in zip(profile, profile[1:]):
+        n = max(1, round((b[0]-a[0])/(1.42 if 27 < a[0] < 36 else .93)))
+        heights.extend(a[0]+(b[0]-a[0])*i/n for i in range(n))
+    heights.append(profile[-1][0])
+
+    def fold(d, width):
+        q = d/width
+        return .63*exp(-((q-1.42)/1.44)**2)-exp(-q*q)
+
     def leg(s, t, z):
         x, y, a, b = interpolate(profile, z)
         u, v = sin(t), cos(t)
-        roll = exp(-((z-22)/4.3)**2)
-        knee = exp(-((z-44)/4.61)**2)
-        ripples = .74*roll*sin(2*t+.45*z+s)+.38*knee*sin(t-.76*z)
-        crease = 1.48*roll*cos(5*t+.67*z+s)
-        crease += .54*exp(-((z-31)/6)**2)*sin(3*t+.47*z+s)
-        crease += 1.21*knee*max(0, -v)*sin(1.44*z+sin(2*t)+s)
-        crease += .53*exp(-((z-53)/3.3)**2)*sin(2*t+.96*z+s)
-        crease += .42*exp(-((z-62)/4)**2)*sin(.93*z+2*u*s)
-        # La piega si apre dal risvolto verso la cucitura esterna.
-        crease -= 1.28*exp(-((z-22.89+3.1*u*s)/1.84)**2)*max(0, v)
-        crease -= .82*exp(-((z-39.14+3.45*u*s)/2.07)**2)*max(0, -v)
-        crease += .69*sin(.93*z+.91*s*u)*exp(-((z-58.21-2*u)/5.04)**2)
+        front, back = max(0, v), max(0, -v)
+        outside = max(0, u)
+        # Sopra il risvolto il velluto si raccoglie in un arco. Una piega
+        # sale verso la cucitura esterna, l'altra si perde dietro il polpaccio.
+        ankle = exp(-((z-23.4)/4.3)**2)
+        ripples = .39*ankle*sin(2*t+.27*z+s)
+        ripples += .34*exp(-((z-44)/5.7)**2)*sin(2*t+.32*z+s)
+        crease = 1.53*front*fold(z-23.42+.47*s+4.51*(u+.17*s)**2, 1.27)
+        crease += 1.02*outside*fold(z-25.14-3*v-.72*s, 1.21)
+        crease += .84*back*fold(z-22.43-2.26*u+.93*s, 1.49)
+        crease += .89*ankle*cos(5*t+.29*z+1.12*s)
+        crease += .32*sin(3*t-.18*z+.84*s)*exp(-((z-31)/7.6)**2)
+        crease *= min(1, max(0, (z-19)/2.26))
+        # Davanti, la toppa tiene il tessuto teso sulla rotula.
+        # Le pieghe si raccolgono dietro il ginocchio e sui fianchi.
+        crease += 1.53*back*fold(z-43.9+1.74*u-.69*s, 1.12)
+        crease += 1.05*back*fold(z-39.89-2.76*u-.43*s, 1.24)
+        crease += .94*abs(u)**3*fold(z-46.9+.9*s-2.81*v, 1.57)
+        crease += .94*front*fold(z-35.28-3.52*u+.7*s, 1.63)
+        crease += .79*front*fold(z-53.38+2.42*u-1.13*s, 1.39)
+        # La tensione si propaga dal cavallo verso le tasche. Dietro,
+        # la stoffa si ripiega sotto la seduta.
+        crease += .77*front*fold(z-57.37+3.46*u+.71*s, 1.37)
+        crease += 1.23*back*fold(z-61.09-3.67*u+1.02*s, 1.52)
+        crease += .94*back*fold(z-56.74-3.21*u+.93*s, 1.12)
+        crease += .57*front*fold(z-63.45+.92*u+.65*s, 1.28)
+        crease *= min(1, max(0, (65.92-z)/2.7))
+        # Piccolo incavo ai lati della doppia cucitura.
+        crease -= .17*outside*exp(-(v/.186)**2)
         # Ai lati del cavallo si distendono le sezioni tonde delle gambe.
         span = max(0, min(1, (z-60)/8))**1.5
         chord = max(0, min(pi, (t+pi/4)*2/3))
@@ -830,7 +912,7 @@ def trousers(m):
     for s in (-1, 1):
         previous = None
         grid = []
-        for z, *_ in profile:
+        for z in heights:
             current = ring(m, [leg(s, tau*(j-5)/40, z) for j in range(40)])
             if s < 0:
                 current.reverse()
@@ -845,38 +927,54 @@ def trousers(m):
         # Cucitura esterna bordata su entrambi i lati.
         for shift in (-.078, .078):
             path = []
-            for z, *_ in profile[1:]:
+            for z in heights[2:]:
                 p = leg(s, pi/2+shift, z)
-                p.x += s*.11
-                path.append((*p, .097))
+                p.x += s*.198
+                path.append((*p, .136))
             m.tube(CUFF, path, 7)
 
+        for i in range(63):
+            path = []
+            for t in (0, .39, .75):
+                p = leg(s, pi/2-.117, 20.25+.712*(i+t))
+                p.x += s*.232
+                path.append((*p, .066))
+            m.tube(CUFF, path, 5)
+
         def hem(angle, z, radius):
-            h = .32*sin(angle+s*2.7)+.13*cos(angle*2)
+            h = .34*sin(angle+.78*s)+.17*cos(angle*2+.43*s)+.13*s
+            # L'orlo fa spessore sulla cucitura laterale e si schiaccia sul collo del piede.
+            radius += .13*cos(3*angle+.42*s)+.15*exp(-(cos(angle)/.162)**2)
             return Vector((s*10.91+radius*sin(angle), .12-(radius+.26)*cos(angle), z+h))
 
         cuff = [[hem(tau*i/40, z, a) for i in range(40)] for z, a in
-                [(15.23, 5.36), (15.34, 5.87), (15.94, 6.35), (17.89, 6.31),
-                 (18.46, 6.17), (18.49, 6.34), (18.74, 6.54), (19.83, 6.47),
-                 (20.12, 6.26), (20.09, 5.91), (19.71, 5.42)]]
+                [(15.38, 5.49), (15.42, 6.12), (16.15, 6.58), (17.88, 6.46),
+                 (18.56, 6.28), (18.6, 6.45), (18.8, 6.67), (19.72, 6.61),
+                 (20.11, 6.32), (20.06, 5.96), (19.71, 5.42)]]
         start = len(m.vertices)
         m.loft(CUFF, cuff)
         cloth(m, [list(range(start+i*40, start+(i+1)*40)) for i in range(5, 10)], 104, 8, "cord")
         for j in range(52):
-            m.tube("MI_Camoscio", [(*hem(tau*(j+t)/52, 18.29, 6.49), .068)
+            m.tube("MI_Camoscio", [(*hem(tau*(j+t)/52, 18.37, 6.47), .068)
                                    for t in (0, .33, .71)], 5)
         for t in (-pi/2, pi/2):
             m.tube(PANTS, [(*hem(t, z, r), .236) for z, r in
-                           [(15.47, 5.83), (16, 6.13), (18.42, 6.22), (19.58, 6.43)]], 8)
+                           [(15.57, 6.12), (16.3, 6.54), (18.42, 6.47), (19.58, 6.43)]], 8)
+            for i in range(5):
+                m.tube("MI_Camoscio", [(*hem(t+.04, 15.92+(i+d)*.47, 6.64-.03*i), .063)
+                                        for d in (0, .35, .76)], 5)
+
         def knee_patch(x, z, height):
             # La toppa avvolge il ginocchio e segue le sue pieghe anche agli angoli.
-            level = 44.37+z-.038*x*s
-            t = (x*.152+.009*z)*s
+            level = 44.07+.39*s+z+(.047+.022*s)*x+.084*sin(1.03*x+.41*z+s)
+            t = .149*x+.032+.006*s*z+.011*sin(1.69*z+.44*x)
             p = leg(s, t, level)
             outward = Vector((s*sin(t), -cos(t), 0))
-            return p+outward*(height+.356+.035*sin(2.5*x+.23*z))
+            pucker = .051*sin(2.5*x+.23*z)+.054*sin(2.49*z-1.11*s*x)
+            pucker += .159*fold(z-.48*x+2.32*s, 1.64)
+            return p+outward*(height+.341+pucker)
 
-        patch(m, None, None, None, None, 4.52, 5.94, .31, 0, "MI_Toppa", knee_patch)
+        patch(m, None, None, None, None, 4.35+.091*s, 5.82+.137*s, .242, 0, "MI_Toppa", knee_patch)
 
         row = []
         for j in range(1, 30):
@@ -904,9 +1002,9 @@ def trousers(m):
     for s, tube in tubes.items():
         outside = [r[:31] for r in tube]
         outside.extend([[r[j*s] for j in range(31)] for r in waist[1:]])
-        cloth(m, [r[::s] for r in outside], 85, 165, "cord", False)
+        cloth(m, [r[::s] for r in outside], 111, 190, "cord", False)
         inside = [r[30:]+[r[0]] for r in tube]
-        cloth(m, [r[::s] for r in inside], 29, 109, "cord", False)
+        cloth(m, [r[::s] for r in inside], 37, 135, "cord", False)
 
     def hip(x, z, sign, offset):
         w, d = interpolate(top, z)
@@ -948,6 +1046,15 @@ def trousers(m):
                                       (1, .05, 15.43, 81.68, 84.29)]:
             path = [(*hip(s*(x0+(x1-x0)*t/22), z0+(z1-z0)*t/22, sign, .314), .216) for t in range(23)]
             m.tube(PANTS, path, 8)
+            # Impuntura leggermente più chiara, vicina al bordo ripiegato.
+            for j in range(20):
+                points = []
+                for d in (0, .35, .72):
+                    t = (j+d)/20
+                    x = x0+(x1-x0)*t
+                    z = z0+(z1-z0)*t
+                    points.append((*hip(s*x, z-.29, sign, .471), .068))
+                m.tube(CUFF, points, 5)
 
     # Patta, cintura, bottone in metallo brunito e passanti.
     lathe(m, PANTS, [(0, .17, z, a, b) for z, a, b in
@@ -969,14 +1076,42 @@ def trousers(m):
         for j in range(116):
             m.tube(CUFF, [(*belt(tau*(j+t)/116, v, .173), .053) for t in (0, .34, .68)], 5)
     for a in (-2.32, -1.41, -.52, .52, 1.41, 2.32, pi):
-        m.box(PANTS, belt(a, .396, .32), (1.38, .65, 5.58),
-              .21, .128, rotation=(0, 0, a*180/pi))
+        # Passante ad arco, schiacciato sulla cintura dalle due travette.
+        center = belt(a, .4, .241)
+        tangent = Vector((cos(a), sin(a), 0))
+        normal = Vector((sin(a), -cos(a), 0))
+        def loop(u, v, lift):
+            bow = .316*(1-v*v)-.19*v
+            return center+tangent*(u+.079*sin(a)*v)+normal*(lift+bow)+Vector((0, 0, v*2.85))
+
+        rows = []
+        for v in (-1, -.96, -.8, -.6, 0, .6, .8, .96, 1):
+            rows.append([loop(.69*sin(tau*i/12), v, .261*cos(tau*i/12)) for i in range(12)])
+        m.loft(PANTS, rows)
+        for side in (-1, 1):
+            m.tube(CUFF, [(*loop(.44*side, j/8, .225), .076) for j in range(-7, 8)], 5)
+            m.tube(CUFF, [(*loop(j*.224, side*.84, .231), .081) for j in range(-2, 3)], 5)
     m.box(PANTS, (1.08, -10.56, 88.84), (3.77, .77, 4.21), .35, .29)
     egg(m, PATCH, 1.12, -11.12, 88.86, .93, .26, .93, 16, 8)
+    egg(m, "MI_Camoscio", 1.12, -11.34, 88.86, .555, .097, .555, 16, 6)
+    egg(m, PATCH, 1.12, -11.41, 88.86, .29, .084, .29, 12, 6)
     for dx in (0, .29):
         sweep(m, CUFF, [(*hip(x+dx, z, -1, .334), .087) for x, z in
                         [(-.48, 86.74), (-.46, 77.29), (-.28, 72.62),
                          (1.42, 74.46), (2.31, 77.04), (2.33, 86.5)]], 7, 4)
+
+    # L'abbassamento sul centro davanti comprende passanti, patta e impunture.
+    # Il carré dietro rimane più alto e il velluto si tende sotto le tasche.
+    for p in m.vertices[first:]:
+        if p.z <= 70:
+            continue
+        x, y, z = p
+        front = min(1., max(0., -y/8))
+        back = min(1., max(0., y/8))
+        sag = min(1., (z-70)/16)
+        p.z += sag*(.23*back-.99*front+.23*sin(.261*x+.68))
+        p.y += .29*front*fold(z-74-.26*abs(x), 1.62)
+        p.y -= .21*back*fold(z-72-.29*abs(x), 1.41)
 
 
 def shoe_parts(m, s):
@@ -989,7 +1124,7 @@ def shoe_parts(m, s):
         return (1 if v > 0 else -1)*abs(v)**power
 
     def floor(y):
-        return .89*(max(0, -y-11)/9.6)**2 + .26*(max(0, y-3.6)/4)**2
+        return .77*(max(0, -y-11)/9.6)**2 + .26*(max(0, y-3.6)/4)**2
 
     def edge(t, inset, h):
         y = -6.31-(14.84-inset)*signed(cos(t), .78)
@@ -1005,6 +1140,15 @@ def shoe_parts(m, s):
                  (.04, 2.29), (.04, 2.54), (.22, 2.65), (.48, 2.67)])
     for i in range(88):
         m.tube(SOLE, [(*edge(tau*(i+t)/88, -.027, 1.84), .039) for t in (0, .35, .71)], 6)
+    # Il paracolpi in gomma naturale risale sul bordo solo in punta.
+    bumper = []
+    for i in range(-18, 19):
+        t = i*.049
+        peak = 1.76-.96*exp(-((18-abs(i))/2.18)**2)
+        bumper.append([edge(t, d, z) for d, z in
+                       [(.22, .21), (.04, .26), (-.069, .47), (-.067, peak-.14),
+                        (-.021, peak), (.086, peak), (.15, .55)]])
+    m.loft(SAND, bumper[::-1])
     # Quota, semilarghezza e dorso del piede. Il collo è più basso sui fianchi.
     profile = [
         (-20.32, .56, 3.63), (-20.08, 2.11, 4.16), (-19.6, 3.31, 4.78),
@@ -1026,14 +1170,14 @@ def shoe_parts(m, s):
     rows = []
     for y, width, h in profile:
         row = [top(i/20, y) for i in range(-20, 21)]
-        row += [local(width*u, y, 2.28+floor(y)) for u in (.89, .38, 0, -.38, -.89)]
+        row += [local(width*u, y, 2.28+floor(y)-.065*(1-u*u)) for u in (.89, .38, 0, -.38, -.89)]
         rows.append(row)
     start = len(m.faces)
     m.loft(WHITE, rows)
     # Lo strato sotto il puntale conserva il colore del camoscio anche all'estremità.
     for i in range(start, len(m.faces)):
         y = sum((m.vertices[j].y*.976-s*.217*(m.vertices[j].x-s*10.91)) for j in m.faces[i])/len(m.faces[i])
-        if y < -17.81 or y > 5.34:
+        if y < -18.64 or y > 5.34:
             m.surface[i] = (SAND, m.surface[i][1])
 
     def panel(slot, path, rise=.16):
@@ -1049,22 +1193,53 @@ def shoe_parts(m, s):
             grid = [row[::-1] for row in grid]
         m.loft(slot, grid)
 
-    # Puntale a ferro di cavallo e controtallone in camoscio color sabbia.
+    # Un solo pezzo di camoscio raccorda le due ali al traversino centrale.
+    # Il contorno rientra due volte lasciando visibili i due inserti di tela.
+    contour = [(0, -13.49), (.077, -13.55), (.111, -14.04), (.134, -15.36),
+               (.159, -16.88), (.199, -17.67), (.265, -17.99), (.322, -18.03),
+               (.389, -17.91), (.439, -17.57), (.468, -17.12), (.487, -16.36),
+               (.491, -15.41), (.499, -14.51), (.512, -13.67), (.526, -13.15),
+               (.584, -12.64), (.686, -12.05), (.817, -11.54), (.914, -11.24), (1, -11.12)]
     toe = []
-    for i in range(33):
-        u = (i-16)/16
-        end = -17.74+5.61*abs(u)**1.47
-        toe.append([(u, -20.32+t*(end+20.32)) for t in (0, .13, .43, .76, .94, 1)])
-    panel(SAND, toe, .163)
+    for u, end in [(-a, y) for a, y in contour[:0:-1]]+contour:
+        toe.append([(u, -20.32+t*(end+20.32)) for t in (0, .08, .22, .42, .62, .8, .951, 1)])
+    panel(SAND, toe, .174)
+
+    def backstitch(points, pitch, radius, slot=WHITE):
+        # I punti sono distribuiti in centimetri anche nei tratti più curvi.
+        lengths = [0.]
+        for a, b in zip(points, points[1:]):
+            lengths.append(lengths[-1]+(b-a).length)
+        count = max(1, round(lengths[-1]/pitch))
+        segment = 0
+        for i in range(count):
+            path = []
+            for t in (.035, .38, .73):
+                length = lengths[-1]*(i+t)/count
+                while length > lengths[segment+1]:
+                    segment += 1
+                fraction = (length-lengths[segment])/(lengths[segment+1]-lengths[segment])
+                p = points[segment].lerp(points[segment+1], fraction)
+                path.append((*p, radius))
+            m.tube(slot, path, 5)
+
+    # La cucitura resta sul lato interno del rinforzo e segue anche il tallone.
+    for sign in (-1, 1):
+        points = []
+        for j in range(2, len(contour)-1):
+            u, y = contour[j]
+            a, b = contour[j-1], contour[j+1]
+            direction = Vector((7.8*(b[0]-a[0]), b[1]-a[1])).normalized()
+            points.append(top(sign*(u+.031*direction.y), y-.249*direction.x, .191))
+        backstitch(points, .55, .044)
+        backstitch([top(sign*u, 5.47-2.57*u*u, .196)
+                    for u in (j/25 for j in range(8, 25))], .58, .042)
     heel = []
     for i in range(33):
         u = (i-16)/16
         end = 5.25-2.57*u*u
         heel.append([(u, end+t*(7.75-end)) for t in (0, .07, .27, .61, .93, 1)])
     panel(SAND, heel, .19)
-    for i in range(32):
-        m.tube(WHITE, [(*top(u, -17.91+5.15*abs(u)**1.44, .186), .043)
-                       for u in ((i-16+t)/16 for t in (0, .37, .73))], 6)
     for sign in (-1, 1):
         for j in range(2):
             rows = []
@@ -1084,9 +1259,30 @@ def shoe_parts(m, s):
             m.tube(WHITE, [(*top(sign*(.426+.07*(j+t)/17), -14.02+(j+t)*.56, .359), .037)
                            for t in (0, .36, .72)], 6)
 
-    # Linguetta in tela imbottita e bordino alla caviglia.
-    panel(WHITE, [[(i/32, -14.37+j*.501) for i in range(-8, 9)] for j in range(21)], .235)
-    panel(SHIRT, [[(i/53, -6.54+j*.406) for i in range(-6, 7)] for j in range(5)], .34)
+    # Traversino stondato sotto il primo incrocio dei lacci.
+    panel(SAND, [[(i/24, -14.97+.39*(i/10)**4+t) for i in range(-10, 11)]
+                 for t in (0, .06, .48, .98, 1.13)], .354)
+    backstitch([top(i/24, -14.71+.39*(i/10)**4, .371)
+                for i in range(-9, 10)], .55, .04)
+
+    # La linguetta sale dietro il fiocco, con i lati imbottiti e ripiegati.
+    panel(WHITE, [[(i/32, -14.29+j*.49) for i in range(-8, 9)] for j in range(18)], .235)
+
+    def tongue(u, t, offset):
+        y = -7.33+2.56*t+.53*u*u
+        z = 10.36+3.43*t-(.87-.42*t)*u*u-.13*u**6
+        return local(2.48*u, y-offset*.839, z+offset*.545)
+
+    for slot, width, levels, depth in [
+        (WHITE, 1, (0, .09, .42, .72, .951, 1), .245),
+        (SHIRT, .521, (.553, .591, .715, .86, .911), .329)
+    ]:
+        rows = []
+        for t in levels:
+            row = [tongue(i*width/7, t, depth) for i in range(-7, 8)]
+            row += [tongue(i*width/7, t, depth-(.42 if slot == WHITE else .117)) for i in range(7, -8, -1)]
+            rows.append(row)
+        m.loft(slot, rows)
     for sign in (-1, 1):
         m.tube(SAND, [(*top(sign*u, y, .17), .32) for u, y in [
             (.29, -4.43), (.41, -3.32), (.51, -.69), (.51, .69), (.46, 2.42),
@@ -1197,7 +1393,7 @@ def bind_preview(obj, sections):
                 # Anche i punti sul lato dell'ascella seguono le stesse sezioni.
                 row = (i-start)//28
                 if row < 7:
-                    weight = (.098, .259, .47, .674, .837, .946, 1)[row]
+                    weight = (.076, .207, .404, .618, .814, .924, 1)[row]
                     inner = min(1., max(0., (124-z)/6))
                     weight -= inner*(.073, .16, .237, .246, .195, .108, .03)[row]
                     assign(i, "clavicle"+suffix, "upperarm"+suffix, weight)
@@ -1357,20 +1553,32 @@ def settle(m, sections):
         # Il bordo sopra la spalla segue la pendenza della clavicola.
         cap = p[rings[0]]
         slope = np.clip((cap[:, 2]-122)/10, 0, 1)
-        p[rings[0], 0] += .91*side*slope
+        p[rings[0], 0] += 1.69*side*slope
         p[rings[1], 0] += .45*side*slope
-        p[rings[0], 2] -= .61*slope
+        p[rings[0], 2] += 1.25*slope
         p[rings[1], 2] -= .29*slope
         for k in range(1, 6):
-            p[rings[k], 0] -= side*.88*slope*np.sin(k*np.pi/6)
+            p[rings[k], 0] -= side*.62*slope*np.sin(k*np.pi/6)
+            # La calata segue il profilo della spalla. Una piega corta parte
+            # dalla cucitura e si perde verso la parte alta del braccio.
+            p[rings[k], 2] += (1.65-.31*k)*slope
+            p[rings[k], 1] *= 1+.052*np.sin(k*1.1-.6*side)
+        # Schiaccia la maglia sotto la cucitura e spiana la parte alta del
+        # deltoide. Al di sotto, la piega devia in diagonale verso l'ascella.
+        for k in range(1, 6):
+            row = rings[k]
+            d = k-2.17+.67*(1-slope)
+            depth = -.36*np.exp(-(d/.99)**2)+.23*np.exp(-((d-1.42)/1.26)**2)
+            p[row, 2] += depth*slope
+            p[row, 1] *= 1+.12*depth+.055*np.sin(.62*p[row, 2]+k)*inner
     # La piega laterale si perde nel bordo della tasca.
     side = np.exp(-((np.abs(p[:, 0])-13.4)/4.3)**2)
     fold = np.sin((p[:, 2]-.52*p[:, 0])*.65 + p[:, 1]*.19)
     tension = np.exp(-((p[:, 2]-103)/10)**2)
     # Il peso dei pannelli tiene il fianco quasi verticale fra scalfo e tasca.
     ease = np.exp(-((p[:, 2]-111.6)/8.4)**2)*np.clip(1-(p[:, 1]/10.8)**2, 0, 1)
-    p[body, 0] += (side*(2.23*ease*np.sign(p[:, 0])+.88*fold*tension))[body]
-    p[body, 1] += (.96*side*fold*tension)[body]
+    p[body, 0] += (side*(1.67*ease*np.sign(p[:, 0])+1.09*fold*tension))[body]
+    p[body, 1] += (1.36*side*fold*tension)[body]
 
     # I particolari cuciti si spostano con il pannello al quale appartengono.
     for part, suffix, start, end in sections:

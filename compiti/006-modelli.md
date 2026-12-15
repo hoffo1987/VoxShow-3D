@@ -117,7 +117,7 @@ Per il rullo la presa e la rotazione si riferiscono al centro del foro.
 
 | Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
 |---|---:|---:|---|
-| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 120984 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 145556 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
 | [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 844 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
 | [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 2884 | 4 | `MI_Metallo`, `MI_Ocra` |
 | [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 920 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
@@ -156,21 +156,29 @@ il superamento di 20.000 triangoli per questa prova. Il personaggio misura 180,0
 condividono i vertici dello scalfo. Le mani proseguono dal polso fino alle cinque dita. Il cardigan ha collo
 a scialle, quattro bottoni di legno, due tasche applicate, trecce sul davanti, sul dorso e sulle maniche.
 Prima di applicare i pesi delle ossa lo script assesta la maglia su sezioni di busto e bacino.
-È una correzione della forma di riposo. Nel gioco resta da provare come reagisce al movimento.
-I pantaloni hanno passanti, patta, tasche, toppe e risvolti. Per le scarpe prevale il dettaglio della tavola
-in tela avorio con camoscio sabbia, bande senape e lacci incrociati.
+Nella seconda prova lo scalfo segue la pendenza della spalla. Sezioni più fitte sulle maniche
+modellano le pieghe sul lato interno del gomito e sopra il polsino. Le gomitiere seguono la superficie
+della manica. Sono pieghe della forma di riposo che si muovono con lo scheletro, senza simulazione
+del tessuto durante il gioco.
 
-- L’FBX ha **120.984 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
+I pantaloni hanno passanti, patta, tasche, toppe cucite e risvolti. Le pieghe si raccolgono dietro
+le ginocchia e alla caviglia. Le scarpe hanno tomaia in tela avorio, rinforzi in camoscio sabbia,
+bande senape, occhielli e cuciture lungo la suola.
+
+- L’FBX ha **145.556 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
   Comprende le toppe, le cuciture, i bottoni e i lacci. Per il 007 importarlo separatamente e misurare il costo di
   geometria e slot prima di decidere i livelli di dettaglio. Il riferimento da 20.000 resta per gli altri personaggi.
 - [Tools/ritratto.py](../Tools/ritratto.py) ricostruisce il file Blender locale a partire dalla stessa mesh.
-  Aggiunge materiali procedurali, fili a maglia e coste in Geometry Nodes, con i pesi ricavati dal capo.
-  Le trecce del cardigan e le coste di velluto sono costruite sui pannelli del ritratto in Blender.
-  Restano fuori dall’FBX. Per il 007 valutare se trasferirle su mappe di normali e rilievo.
+  I materiali procedurali distinguono la grana fine dalle variazioni di tintura, che seguono i vertici.
+  Geometry Nodes dà spessore ai fili della maglia avorio, alle trecce, alle fibre di lana e alle coste
+  del velluto. I fili ereditano i pesi dei pannelli sottostanti. Le fibre si rigenerano sempre negli stessi
+  punti con il seme 3121. Questi dettagli restano in Blender. Per il 007 valutare il trasferimento
+  su mappe di normali e rilievo.
 - Nella timeline di `Doppiatore-03.blend`, 1 mostra il saluto a V con la mano opposta in tasca,
   2 la figura a riposo. La forma `Saluto` esiste solo nel file Blender. Per alleggerire la vista si possono
-  nascondere `Lana`, `Girocollo` e `Coste`. La posa seduta del vecchio prototipo va ricontrollata
-  con questo cardigan.
+  nascondere `Lana`, `Girocollo` e `Coste`. Con tutti i modificatori attivi il personaggio arriva a
+  6.540.020 triangoli in Blender, verificati dopo la riapertura del file in entrambe le pose.
+  La posa seduta del vecchio prototipo va ricontrollata con questo cardigan.
 
 Con Blender 5.3.1, dalla radice del progetto, per il file locale e le viste in `Saved/ProveAstra/`
 

@@ -100,7 +100,11 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `UVoxPackSubsystem` (GameInstance) tiene l'elenco, letto all'avvio, e prepara i video. Chi ha bisogno dei pack
     appena aperto il gioco passa da `WhenReady`: parte subito o dopo la lettura.
   - `FVoxVideo` converte `dub_video.ogv` in MP4 H.264 fino a 1080p:
-    - preset veryfast, CRF 18, `-g 48`, yuv420p, faststart;
+    - preset veryfast, CRF 18, `-g 48`, yuv420p, faststart, altezza arrotondata al pari;
+    - una conversione alla volta per cartella di cache e ricetta: due pack con lo stesso video aspettano l'uno
+      l'altro e il secondo lo trova in cache;
+    - ffmpeg zitto per `StallSeconds` (90) si ferma, anche mentre legge la durata; `CancelAll` ferma tutto. Per i
+      lavori brevi c'è `FVoxVideo::RunFfmpeg`, con lo stesso limite e la stessa cancellazione;
     - AAC 192k solo se il pack non ha `_backing_track`.
   - Cache dei video in `Saved/Cache/Video/`:
     - `<impronta BLAKE3>.mp4`;

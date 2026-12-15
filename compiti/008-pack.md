@@ -1,6 +1,6 @@
 # 008 Pack di The Choicer Voicer: lettura e video convertito
 
-Di: Claude · Stato: consegnato, aspetta la revisione di Astra · Tappa: M1
+Di: Claude · Stato: rivisto da Astra, corretto · Tappa: M1
 Brief: «Pack e contenuti», «Cosa si porta da VoxShow 2D» (parser dei pack)
 
 ## Cosa
@@ -109,5 +109,16 @@ Ramo `claude/008-pack`, che parte da `main` (`28e5801`): non dipende dal 004. Pr
 - Dopo la consegna: `Vox.Pack` e `Vox.PackConverti` lanciati mentre si leggono le cartelle usavano dati già liberati
   (chi aspettava si toglieva dalla lista degli avvisi mentre girava). Ora aspettano con `WhenReady`, che fa partire
   il comando dopo la lettura; provato lanciandoli tutti e due all'avvio del gioco.
+- Dopo la revisione di Astra:
+  - **Due copie dello stesso video convertite insieme** (due pack, cache vuota) lanciavano due ffmpeg sullo stesso
+    pezzo. Ora la conversione si fa una volta per cartella di cache e ricetta, e chi aspetta rilegge l'indice.
+    Provato con due `ConvertAsync` insieme: lo stesso MP4, uno dei due dalla cache, nessun pezzo lasciato.
+  - **La lettura della durata non aveva limite**: un ffmpeg piantato lì bloccava la conversione e `CancelAll`. Ora
+    passa dallo stesso controllo della conversione (90 s, `StallSeconds`) e si ferma con `CancelAll`. Provato con un
+    ffmpeg finto (`.cmd`) che non risponde: si ferma al limite (2 s nella prova) e, chiudendo il gioco, subito.
+  - **Altezza dispari** (es. 640×359): libx264 la rifiutava. Ora si arrotonda al pari (`ceil(min(1080,ih)/2)*2`):
+    provato, esce 642×360. Il nome nella cache non cambia: i video già convertiti restano buoni.
+  - `test.ps1` 10 su 10. Il riferimento dei pack veri (`Saved/TestData/packs-reali.json`) va rifatto quando si
+    aggiungono pack: `node Tools/vettori_packs.js <cartella di VoxShow 2D> --pack-reali` (oggi 74).
 - Nel rapporto dei test può comparire l'avviso `LogHttp … generate_204`: è un controllo di rete dell'editor che scade
   mentre un test tiene fermo il thread principale. Non viene dal nostro codice.

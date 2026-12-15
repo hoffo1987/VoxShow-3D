@@ -28,7 +28,6 @@ namespace
 	const TCHAR* const Preset = TEXT("veryfast");
 	const TCHAR* const Crf = TEXT("18");
 	const TCHAR* const ConfigSection = TEXT("VoxShow.Video");
-	const double StallSeconds = 90.0;
 	const double SleepGapSeconds = 20.0;
 
 	FCriticalSection FfmpegLock;
@@ -41,6 +40,22 @@ namespace
 
 	FCriticalSection JobsLock;
 	TMap<FString, TWeakPtr<FVoxVideoJob, ESPMode::ThreadSafe>> Jobs;
+
+	// Una conversione alla volta per cartella di cache e ricetta: due copie dello stesso video (in due pack) farebbero
+	// lo stesso pezzo e lo stesso indice. Chi arriva secondo aspetta e poi trova il video in cache.
+	FCriticalSection SameLocksLock;
+	TMap<FString, TSharedPtr<FCriticalSection, ESPMode::ThreadSafe>> SameLocks;
+
+	TSharedPtr<FCriticalSection, ESPMode::ThreadSafe> SameLockFor(const FString& Id)
+	{
+		FScopeLock Lock(&SameLocksLock);
+		TSharedPtr<FCriticalSection, ESPMode::ThreadSafe>& Found = SameLocks.FindOrAdd(Id.ToLower());
+		if (!Found.IsValid())
+		{
+			Found = MakeShared<FCriticalSection, ESPMode::ThreadSafe>();
+		}
+		return Found;
+	}
 	std::atomic<int32> Running { 0 };
 	std::atomic<bool> bCancelAll { false };
 
@@ -245,6 +260,75 @@ namespace
 		return FString::Printf(TEXT("\"%s\""), *FPaths::ConvertRelativePathToFull(Path).Replace(TEXT("/"), TEXT("\\")));
 	}
 
+	/**
+	 * Cosa lanciare davvero: ffmpeg.exe così com'è; un .cmd o .bat (l'ffmpeg finto delle prove) con cmd, che altrimenti
+	 * Windows non avvierebbe da solo.
+	 */
+	void Launch(const FString& Ffmpeg, const FString& Params, FString& OutExe, FString& OutParams)
+	{
+		const FString Extension = FPaths::GetExtension(Ffmpeg).ToLower();
+		if (Extension == TEXT("cmd") || Extension == TEXT("bat"))
+		{
+			const FString Shell = FPlatformMisc::GetEnvironmentVariable(TEXT("COMSPEC"));
+			OutExe = Shell.IsEmpty() ? TEXT("cmd.exe") : Shell;
+			OutParams = FString::Printf(TEXT("/d /s /c \"%s %s\""), *Quote(Ffmpeg), *Params);
+			return;
+		}
+		OutExe = Ffmpeg;
+		OutParams = Params;
+	}
+
+	enum class EShortRun : uint8 { Done, TimedOut, Cancelled, NotStarted };
+
+	/** Un ffmpeg breve: aspetta al massimo TimeoutSeconds e si ferma con CancelAll. */
+	EShortRun RunShort(const FString& Ffmpeg, const FString& Params, double TimeoutSeconds, FString& OutLog, int32& OutCode)
+	{
+		OutLog.Reset();
+		OutCode = -1;
+		void* ErrRead = nullptr;
+		void* ErrWrite = nullptr;
+		if (!FPlatformProcess::CreatePipe(ErrRead, ErrWrite))
+		{
+			OutLog = TEXT("non riesco a preparare ffmpeg (pipe)");
+			return EShortRun::NotStarted;
+		}
+		FString Exe;
+		FString Line;
+		Launch(Ffmpeg, Params, Exe, Line);
+		FProcHandle Proc = FPlatformProcess::CreateProc(*Exe, *Line, false, true, true, nullptr, 0, nullptr, nullptr, nullptr, ErrWrite);
+		if (!Proc.IsValid())
+		{
+			FPlatformProcess::ClosePipe(ErrRead, ErrWrite);
+			OutLog = FString::Printf(TEXT("non riesco ad avviare ffmpeg (%s)"), *Ffmpeg);
+			return EShortRun::NotStarted;
+		}
+		EcoQoSOff(Proc);
+		const double Until = FPlatformTime::Seconds() + TimeoutSeconds;
+		EShortRun Outcome = EShortRun::Done;
+		while (FPlatformProcess::IsProcRunning(Proc))
+		{
+			OutLog = (OutLog + FPlatformProcess::ReadPipe(ErrRead)).Right(4000);
+			if (bCancelAll.load() || FPlatformTime::Seconds() > Until)
+			{
+				Outcome = bCancelAll.load() ? EShortRun::Cancelled : EShortRun::TimedOut;
+				FPlatformProcess::TerminateProc(Proc, true);
+				break;
+			}
+			FPlatformProcess::Sleep(0.02f);
+		}
+		FPlatformProcess::WaitForProc(Proc);
+		OutLog = (OutLog + FPlatformProcess::ReadPipe(ErrRead)).Right(4000);
+		FPlatformProcess::GetProcReturnCode(Proc, &OutCode);
+		FPlatformProcess::CloseProc(Proc);
+		FPlatformProcess::ClosePipe(ErrRead, ErrWrite);
+		return Outcome;
+	}
+
+	FString CancelledMessage()
+	{
+		return TEXT("conversione interrotta: il gioco si chiude");
+	}
+
 	bool ParseClock(const FString& Text, double& Out)
 	{
 		TArray<FString> Parts;
@@ -292,7 +376,7 @@ namespace
 	}
 
 	/** Gira ffmpeg e lo segue fino alla fine. Vuoto se è andata bene, altrimenti l'errore. */
-	FString RunFfmpeg(const FString& Ffmpeg, const FString& Params, double Duration, const FVoxVideoOptions& Options,
+	FString RunConversion(const FString& Ffmpeg, const FString& Params, double Duration, const FVoxVideoOptions& Options,
 		const TFunction<void(float)>& Report, FVoxVideoJob* Job, std::atomic<bool>& bWantNow)
 	{
 		void* OutRead = nullptr;
@@ -305,7 +389,10 @@ namespace
 			return TEXT("non riesco a preparare ffmpeg (pipe)");
 		}
 		bool bBackground = Options.bBackground;
-		FProcHandle Proc = FPlatformProcess::CreateProc(*Ffmpeg, *Params, false, true, true, nullptr, bBackground ? -1 : 0,
+		FString Exe;
+		FString Line;
+		Launch(Ffmpeg, Params, Exe, Line);
+		FProcHandle Proc = FPlatformProcess::CreateProc(*Exe, *Line, false, true, true, nullptr, bBackground ? -1 : 0,
 			nullptr, OutWrite, nullptr, ErrWrite);
 		if (!Proc.IsValid())
 		{
@@ -365,7 +452,7 @@ namespace
 				FPlatformProcess::TerminateProc(Proc, true);
 				break;
 			}
-			if (Now - LastOut > StallSeconds)
+			if (Now - LastOut > Options.StallSeconds)
 			{
 				bStalled = true;
 				FPlatformProcess::TerminateProc(Proc, true);
@@ -390,11 +477,11 @@ namespace
 		FPlatformProcess::ClosePipe(ErrRead, ErrWrite);
 		if (bCancelled)
 		{
-			return TEXT("conversione interrotta: il gioco si chiude");
+			return CancelledMessage();
 		}
 		if (bStalled)
 		{
-			return TEXT("ffmpeg fermo da 90 s: conversione interrotta");
+			return FString::Printf(TEXT("ffmpeg fermo da %.0f s: conversione interrotta"), Options.StallSeconds);
 		}
 		if (Code != 0)
 		{
@@ -490,13 +577,23 @@ FString FVoxVideo::MissingFfmpegMessage()
 		"Vox.Ffmpeg seguito dal percorso di ffmpeg.exe");
 }
 
-double FVoxVideo::ProbeDuration(const FString& Ffmpeg, const FString& File)
+double FVoxVideo::ProbeDuration(const FString& Ffmpeg, const FString& File, FString* OutError, double TimeoutSeconds)
 {
 	int32 Code = 0;
-	FString Out;
 	FString Err;
 	// ffmpeg stesso (stderr «Duration: …»), per non dipendere da ffprobe; finisce con un errore perché manca l'uscita.
-	FPlatformProcess::ExecProcess(*Ffmpeg, *FString::Printf(TEXT("-hide_banner -i %s"), *Quote(File)), &Code, &Out, &Err);
+	// Con lo stesso limite di tempo della conversione: un ffmpeg che si pianta qui non deve bloccare il gioco.
+	const EShortRun Outcome = RunShort(Ffmpeg, FString::Printf(TEXT("-hide_banner -i %s"), *Quote(File)), TimeoutSeconds, Err, Code);
+	if (Outcome != EShortRun::Done)
+	{
+		if (OutError)
+		{
+			*OutError = Outcome == EShortRun::Cancelled ? CancelledMessage()
+				: Outcome == EShortRun::TimedOut ? FString::Printf(TEXT("ffmpeg non dice la durata in %.0f s: conversione interrotta"), TimeoutSeconds)
+				: Err;
+		}
+		return 0.0;
+	}
 	const int32 At = Err.Find(TEXT("Duration:"));
 	if (At == INDEX_NONE)
 	{
@@ -597,13 +694,33 @@ FVoxVideoResult FVoxVideo::Convert(const FString& Source, const FVoxVideoOptions
 	const FString Key = Hex(FBlake3::HashBuffer(RecipeUtf8.Get(), RecipeUtf8.Length())).Left(20);
 	const FString IndexFile = FPaths::Combine(CacheDir, FString::Printf(TEXT("video_%s.json"), *Key));
 	FVoxVideoResult Result;
-	if (ReadIndex(IndexFile, Result, CacheDir))
+	auto FromCache = [&]()
 	{
+		if (!ReadIndex(IndexFile, Result, CacheDir))
+		{
+			return false;
+		}
 		Result.bOk = true;
 		Result.bFromCache = true;
 		Result.Seconds = FPlatformTime::Seconds() - Start;
 		Report(1.f);
+		return true;
+	};
+	if (FromCache())
+	{
 		return Result;
+	}
+	// Lo stesso video, con la stessa ricetta, si converte una volta sola anche se lo chiedono due pack insieme: chi
+	// aspetta qui rilegge l'indice e lo trova pronto.
+	const TSharedPtr<FCriticalSection, ESPMode::ThreadSafe> Same = SameLockFor(IndexFile);
+	FScopeLock SameLock(Same.Get());
+	if (FromCache())
+	{
+		return Result;
+	}
+	if (bCancelAll.load())
+	{
+		return Fail(CancelledMessage());
 	}
 
 	const FString Ffmpeg = Options.Ffmpeg.IsEmpty() ? FindFfmpeg() : Options.Ffmpeg;
@@ -611,17 +728,22 @@ FVoxVideoResult FVoxVideo::Convert(const FString& Source, const FVoxVideoOptions
 	{
 		return Fail(MissingFfmpegMessage());
 	}
-	const double Duration = ProbeDuration(Ffmpeg, Source);
+	FString ProbeError;
+	const double Duration = ProbeDuration(Ffmpeg, Source, &ProbeError, Options.StallSeconds);
+	if (!ProbeError.IsEmpty())
+	{
+		return Fail(ProbeError);
+	}
 	// Il pezzo porta il numero del processo: host e ospite sullo stesso PC (le prove) non si pestano i piedi.
 	const FString Part = FPaths::Combine(CacheDir, FString::Printf(TEXT("video_%s.%u.part.mp4"), *Key, FPlatformProcess::GetCurrentProcessId()));
 	FString Params = FString::Printf(TEXT("-y -hide_banner -loglevel error -nostats -progress pipe:1 -i %s "
-		"-vf \"scale=-2:'min(1080,ih)':flags=lanczos\" -c:v libx264 -preset %s -crf %s -g 48 -pix_fmt yuv420p -movflags +faststart %s %s"),
+		"-vf \"scale=-2:'ceil(min(1080,ih)/2)*2':flags=lanczos\" -c:v libx264 -preset %s -crf %s -g 48 -pix_fmt yuv420p -movflags +faststart %s %s"),
 		*Quote(Source), Preset, Crf, Options.bKeepAudio ? TEXT("-c:a aac -b:a 192k") : TEXT("-an"), *Quote(Part));
 	UE_LOG(LogVoxShow, Log, TEXT("ffmpeg: converto %s (%d s, %s CRF %s%s%s)"), *FPaths::GetCleanFilename(FPaths::GetPath(Source)),
 		static_cast<int32>(FMath::RoundToInt(Duration)), Preset, Crf, Options.bKeepAudio ? TEXT(", con l'audio") : TEXT(""),
 		Options.bBackground ? TEXT(", in sottofondo") : TEXT(""));
 	const double ConvertStart = FPlatformTime::Seconds();
-	const FString Error = RunFfmpeg(Ffmpeg, Params, Duration, Options, Report, Job, bWantNow);
+	const FString Error = RunConversion(Ffmpeg, Params, Duration, Options, Report, Job, bWantNow);
 	if (!Error.IsEmpty())
 	{
 		IFileManager::Get().Delete(*Part, false, true, true);
@@ -704,6 +826,40 @@ int32 FVoxVideo::CleanCache(const FString& InCacheDir)
 		}
 	}
 	return Removed;
+}
+
+FString FVoxVideo::QuotePath(const FString& Path)
+{
+	return Quote(Path);
+}
+
+FString FVoxVideo::RunFfmpeg(const FString& Ffmpeg, const FString& Params, double TimeoutSeconds, FString* OutLog)
+{
+	FString Log;
+	int32 Code = -1;
+	const EShortRun Outcome = RunShort(Ffmpeg, Params, TimeoutSeconds, Log, Code);
+	if (OutLog)
+	{
+		*OutLog = Log;
+	}
+	switch (Outcome)
+	{
+	case EShortRun::NotStarted:
+		return Log;
+	case EShortRun::Cancelled:
+		return CancelledMessage();
+	case EShortRun::TimedOut:
+		return FString::Printf(TEXT("ffmpeg non ha finito in %.0f s"), TimeoutSeconds);
+	default:
+		break;
+	}
+	if (Code != 0)
+	{
+		TArray<FString> Lines;
+		Log.ParseIntoArrayLines(Lines);
+		return FString::Printf(TEXT("ffmpeg ha fallito (codice %d): %s"), Code, Lines.Num() ? *Lines.Last().TrimStartAndEnd() : TEXT(""));
+	}
+	return FString();
 }
 
 void FVoxVideo::CancelAll()

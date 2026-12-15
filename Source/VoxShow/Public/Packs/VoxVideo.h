@@ -31,8 +31,10 @@ struct FVoxVideoOptions
 	bool bBackground = false;
 	/** Vuoto: Saved/Cache/Video. */
 	FString CacheDir;
-	/** Vuoto: quello che trova FVoxVideo::FindFfmpeg. */
+	/** Vuoto: quello che trova FVoxVideo::FindFfmpeg. Un .cmd lo lancia cmd: serve alle prove con un ffmpeg finto. */
 	FString Ffmpeg;
+	/** Quanto ffmpeg può restare zitto (anche mentre legge la durata) prima di essere fermato. Le prove lo accorciano. */
+	double StallSeconds = 90.0;
 };
 
 /** Una conversione in corso o finita; la si guarda da qualunque thread. */
@@ -79,8 +81,12 @@ struct VOXSHOW_API FVoxVideo
 	/** Cosa dire quando ffmpeg non c'è. */
 	static FString MissingFfmpegMessage();
 
-	/** La durata in secondi, letta da ffmpeg; 0 se non la sa. */
-	static double ProbeDuration(const FString& Ffmpeg, const FString& File);
+	/**
+	 * La durata in secondi, letta da ffmpeg; 0 se non la sa. Come la conversione, si ferma dopo TimeoutSeconds e quando
+	 * il gioco si chiude (CancelAll): allora OutError dice perché.
+	 */
+	static double ProbeDuration(const FString& Ffmpeg, const FString& File, FString* OutError = nullptr,
+		double TimeoutSeconds = 90.0);
 
 	/** L'impronta BLAKE3 di un file, in esadecimale; ricordata su disco per percorso, dimensione e data. */
 	static FString HashFile(const FString& File);
@@ -93,6 +99,16 @@ struct VOXSHOW_API FVoxVideo
 
 	/** Converte in un thread suo. La stessa conversione chiesta due volte è lo stesso lavoro. */
 	static TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> ConvertAsync(const FString& Source, const FVoxVideoOptions& Options);
+
+	/**
+	 * Lancia ffmpeg per un lavoro breve (la durata, l'audio di una clip, una prova) e aspetta al massimo TimeoutSeconds;
+	 * si ferma anche con CancelAll. Vuoto se è andata bene; altrimenti l'errore in italiano, con l'ultima riga di
+	 * ffmpeg. OutLog ha quello che ffmpeg ha scritto.
+	 */
+	static FString RunFfmpeg(const FString& Ffmpeg, const FString& Params, double TimeoutSeconds = 120.0, FString* OutLog = nullptr);
+
+	/** Un percorso tra virgolette, con le barre di Windows, per la riga di comando di ffmpeg. */
+	static FString QuotePath(const FString& Path);
 
 	/** Toglie i pezzi lasciati da conversioni interrotte (un gioco chiuso a metà) più vecchi di sei ore. */
 	static int32 CleanCache(const FString& CacheDir = FString());

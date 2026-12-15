@@ -26,6 +26,17 @@ namespace
 		return Err;
 	}
 
+	/** Aspetta che il lavoro finisca, al massimo Seconds. */
+	bool WaitJob(const TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe>& Job, double Seconds)
+	{
+		const double Until = FPlatformTime::Seconds() + Seconds;
+		while (!Job->IsDone() && FPlatformTime::Seconds() < Until)
+		{
+			FPlatformProcess::Sleep(0.02f);
+		}
+		return Job->IsDone();
+	}
+
 	int32 CountParts(const FString& Dir)
 	{
 		TArray<FString> Parts;
@@ -116,6 +127,62 @@ bool FVoxPackVideoTest::RunTest(const FString& Parameters)
 		FPlatformProcess::Sleep(0.02f);
 	}
 	TestTrue(TEXT("in un thread suo, dalla cache"), Job->IsDone() && Job->GetResult().bOk && Job->GetResult().bFromCache);
+
+	// Due pack con lo stesso video, convertiti insieme a cache vuota: una conversione sola, lo stesso MP4 per tutti e
+	// due, nessun pezzo lasciato (revisione di Astra: prima i due ffmpeg scrivevano sullo stesso pezzo).
+	{
+		FVoxVideoOptions Together = Options;
+		Together.CacheDir = FPaths::Combine(Dir, TEXT("cache-insieme"));
+		TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> A = FVoxVideo::ConvertAsync(Source, Together);
+		TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> B = FVoxVideo::ConvertAsync(Copy, Together);
+		const bool bBoth = WaitJob(A, 60.0) && WaitJob(B, 60.0);
+		const FVoxVideoResult& RA = A->GetResult();
+		const FVoxVideoResult& RB = B->GetResult();
+		TestTrue(FString::Printf(TEXT("tutti e due convertiti (%s | %s)"), *RA.Error, *RB.Error), bBoth && RA.bOk && RB.bOk);
+		TestTrue(TEXT("lo stesso MP4"), RA.File == RB.File && RA.Hash == First.Hash);
+		TestTrue(TEXT("una conversione sola: l'altro dalla cache"), RA.bFromCache != RB.bFromCache);
+		TestEqual(TEXT("niente pezzi lasciati dalle due insieme"), CountParts(Together.CacheDir), 0);
+	}
+
+	// Un'altezza dispari (640x359): libx264 vuole misure pari, la conversione la arrotonda.
+	{
+		const FString Odd = FPaths::Combine(Dir, TEXT("dispari.ogv"));
+		FPlatformProcess::ExecProcess(*Ffmpeg, *FString::Printf(TEXT("-y -hide_banner -loglevel error -f lavfi -i testsrc=size=640x359:rate=24 "
+			"-t 1 -c:v libtheora -q:v 5 %s"), *Q(Odd)), &Code, &Out, &Err);
+		if (TestTrue(FString::Printf(TEXT("video dispari di prova (%s)"), *Err), Code == 0 && IFileManager::Get().FileExists(*Odd)))
+		{
+			TestTrue(TEXT("la sorgente è davvero alta 359"), Describe(Ffmpeg, Odd).Contains(TEXT("640x359")));
+			const FVoxVideoResult OddResult = FVoxVideo::Convert(Odd, Options);
+			TestTrue(FString::Printf(TEXT("altezza dispari convertita (%s)"), *OddResult.Error), OddResult.bOk);
+			TestTrue(TEXT("alta 360"), OddResult.bOk && Describe(Ffmpeg, OddResult.File).Contains(TEXT("x360")));
+		}
+	}
+
+	// Un ffmpeg che non risponde già alla prima chiamata (la durata): si ferma al limite di tempo, e subito quando il
+	// gioco si chiude (revisione di Astra: prima la lettura della durata poteva bloccare tutto).
+	{
+		const FString Stuck = FPaths::Combine(Dir, TEXT("ffmpeg-fermo.cmd"));
+		FFileHelper::SaveStringToFile(TEXT("@echo off\r\nrem ffmpeg finto: non risponde mai\r\nping -n 120 127.0.0.1 >nul\r\n"), *Stuck);
+		FVoxVideoOptions Hung = Options;
+		Hung.Ffmpeg = Stuck;
+		Hung.CacheDir = FPaths::Combine(Dir, TEXT("cache-ferma"));
+		Hung.StallSeconds = 2.0;
+		const double Begin = FPlatformTime::Seconds();
+		const FVoxVideoResult Late = FVoxVideo::Convert(Source, Hung);
+		const double Took = FPlatformTime::Seconds() - Begin;
+		TestTrue(FString::Printf(TEXT("fermo al limite: «%s»"), *Late.Error), !Late.bOk && Late.Error.Contains(TEXT("durata")));
+		TestTrue(FString::Printf(TEXT("in poco più di 2 s (%.1f s)"), Took), Took < 8.0);
+
+		Hung.StallSeconds = 60.0;
+		TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> Waiting = FVoxVideo::ConvertAsync(Source, Hung);
+		FPlatformProcess::Sleep(0.5f);
+		const double CancelBegin = FPlatformTime::Seconds();
+		FVoxVideo::CancelAll();
+		const double CancelTook = FPlatformTime::Seconds() - CancelBegin;
+		TestTrue(TEXT("chiudendo il gioco si ferma"), WaitJob(Waiting, 5.0) && !Waiting->GetResult().bOk
+			&& Waiting->GetResult().Error.Contains(TEXT("interrotta")));
+		TestTrue(FString::Printf(TEXT("senza aspettare i 5 s di CancelAll (%.2f s)"), CancelTook), CancelTook < 2.0);
+	}
 
 	// Gli errori, in italiano: ffmpeg che non c'è, un video rotto.
 	FVoxVideoOptions NoFfmpeg = Options;

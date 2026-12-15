@@ -38,7 +38,7 @@ Tutto il resto è nelle tappe, in fondo.
 | Lingue | **[proposta]** Italiano all'uscita (q53 vuota). Tutte le scritte stanno nelle tabelle di traduzione di UE fin dal primo giorno, così l'inglese è solo una traduzione. |
 | Stile Kawaii | Si toglie (q51). |
 | Pack | Compatibilità con i pack di The Choicer Voicer obbligatoria (q54), Workshop nostro dal lancio (q55). |
-| PC di sviluppo | Windows fisso: i5-14400F, RX 9060 XT 16 GB, 16 GB di RAM DDR5, 175 GB liberi, Unreal Engine 5.8.4. Con 16 GB di RAM la compilazione C++ di UE è al limite: si chiude il resto durante le build, e se diventa lenta si passa a 32 GB. |
+| PC di sviluppo | Windows fisso: i5-14400F, RX 9060 XT 16 GB, 16 GB di RAM DDR5, 175 GB liberi, Unreal Engine 5.9. Con 16 GB di RAM la compilazione C++ di UE è al limite: si chiude il resto durante le build, e se diventa lenta si passa a 32 GB. |
 | Squadra | L'utente decide, compila e prova sul suo PC Windows fisso (q9). Claude scrive il codice, GPT-6.3 Astra cura grafica e interfaccia (q8), Nano Banana 3 fa i concept (q7). Gli amici collaudano di sera, a volte il pomeriggio, sempre nel weekend (q10). Come si lavora insieme: `COLLABORAZIONE.md`. |
 | Scadenza | Nessuna rigida; qualcosa di decente entro fine mese (q11). |
 
@@ -226,7 +226,8 @@ Due idee per dopo cambiano le fondamenta, quindi si preparano subito (q69):
      che compila, lancia i test automatici e fa gli screenshot da sola. L'utente prova solo quando serve.
 4. **Gli asset 3D**, senza un artista 3D nel gruppo.
 5. **Fine mese è vicino.** M1 è grezza per scelta: prima funziona, poi è bella.
-6. **I file binari di UE** (`.uasset`, `.umap`): né Claude né Astra li leggono. Per questo:
+6. **I file binari di UE** (`.uasset`, `.umap`): né Claude né Astra li leggono. UE 5.9 aiuta: espone più editor a
+   Python e porta Unreal MCP, con cui un agente lavora dentro l'editor (da provare nel compito 001). Comunque:
    - la logica sta in C++;
    - i dati in file di testo;
    - la mappa grezza si genera con uno script Python dell'editor a partire da una pianta in JSON.

@@ -13,12 +13,14 @@ ora costruisce solo il corridoio con le otto porte.
 - [ ] Nel repository non c'è niente di `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`.
 - [ ] `genera_mappa.py`, lanciato dall'editor, crea il corridoio dalla pianta; cambiando la pianta cambia la mappa.
 - [ ] `CONTRATTI.md` diventa definitivo per cartelle e moduli.
+- [ ] Provato Unreal MCP di UE 5.9: se Claude può creare e modificare asset e livelli dall'editor, una proposta in
+  `DECISIONI.md` su come usarlo (anche per Astra) al posto degli script Python.
 
 ## Contratti usati
 - Cartelle e prefissi di `CONTRATTI.md`.
 
 ## Domande
-- Risposto: Unreal Engine 5.8.4, fissata per tutto lo sviluppo.
+- Risposto: Unreal Engine 5.9, fissata per tutto lo sviluppo.
 - Risposto: i5-14400F, RX 9060 XT 16 GB, 16 GB di RAM DDR5, 175 GB liberi.
 - Per Claude: con 16 GB di RAM limita le azioni parallele della compilazione se l'editor è aperto, prima che il PC
   vada in swap.

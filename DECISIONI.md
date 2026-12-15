@@ -31,6 +31,6 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 
 | Data | Decisione | Chi | Perché |
 |---|---|---|---|
-| 2026-12-15 | Unreal Engine 5.8.4, fissata per tutto lo sviluppo. | utente | È quella installata. |
+| 2026-12-15 | Unreal Engine 5.9, fissata per tutto lo sviluppo (al posto della 5.8.4 installata). | utente | È uscita il 10 dicembre: più editor guidabile da Python e Unreal MCP per gli agenti; ultima grande versione prima di UE6. |
 | 2026-12-15 | Il `main` di `voxshow` (0.9.6, Sala montaggio) è su GitHub. | utente | Serve a Claude e Astra per leggerlo. |
 | 2026-12-15 | Correzione al brief: l'editor dei pack esiste già, è la Sala montaggio (0.9.0–0.9.6) sul `main` del PC dell'utente. | utente | Il brief diceva che non esisteva perché su GitHub non c'è. |

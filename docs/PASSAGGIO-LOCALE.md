@@ -15,7 +15,7 @@ Dalla sessione nel cloud non resta niente da portare: tutto è su GitHub, in `vo
    locale; oppure `claude` in un terminale aperto lì.
 4. **Il messaggio.** Incolla quello di `MESSAGGIO-SESSIONE-LOCALE.md`, sostituendo il percorso di Unreal se è diverso.
 
-Non serve installare altro prima: Visual Studio e gli strumenti per compilare li controlla la sessione al primo passo, e
+Unreal Engine 5.9 va installato dal launcher di Epic, se non l'hai già fatto. Il resto non serve installarlo prima: Visual Studio e gli strumenti per compilare li controlla la sessione al primo passo, e
 ti dice cosa manca.
 
 ## Il messaggio da incollare

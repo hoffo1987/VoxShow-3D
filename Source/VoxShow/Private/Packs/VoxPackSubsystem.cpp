@@ -224,8 +224,10 @@ const FVoxDubPack* UVoxPackSubsystem::FindPack(const FString& Key) const
 
 TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> UVoxPackSubsystem::PrepareVideo(const FVoxDubPack& Pack, bool bBackground) const
 {
+	// Muto: il suono della scena (anche l'audio del video, se il pack non ha la musica) suona a parte, sull'orologio
+	// dello schermo (compito 009).
 	FVoxVideoOptions Options;
-	Options.bKeepAudio = Pack.BackingPath.IsEmpty();
+	Options.bKeepAudio = false;
 	Options.bBackground = bBackground;
 	return FVoxVideo::ConvertAsync(Pack.VideoPath, Options);
 }

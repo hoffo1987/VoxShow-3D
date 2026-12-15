@@ -13,10 +13,14 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `VoxShow` (Runtime): il gioco. Registro `LogVoxShow`. Il codice sta in `Public/<Area>/` e `Private/<Area>/`, con
     un'area per argomento (per esempio `Packs/` per i pack di The Choicer Voicer).
   - `VoxShowTests` (Editor): solo i test automatici. I nomi dei test sono `VoxShow.<Area>.<Cosa>`; si lanciano tutti
-    con il filtro `VoxShow`.
+    con il filtro `VoxShow`. Due test con lo stesso nome non danno errore: uno dei due sparisce.
+  - Unreal compila i `.cpp` di un modulo a blocchi, uniti in un file solo. Per questo i nomi dentro i namespace
+    anonimi e le costanti dei file devono essere unici in tutto il modulo (meglio con il nome del file davanti:
+    `SceneProbeCommand`, non `ProbeCommand`). Chi include `windows.h` toglie le macro che si scontrano con Unreal
+    (`#undef TRANSPARENT`). `Tools/build.ps1` compila sempre i blocchi completi.
 - **Plugin accesi.** Python Script, Editor Scripting Utilities, Unreal MCP (`ModelContextProtocol`), Enhanced Input,
   Online Subsystem (con Utils, Null e Steam), Steam Sockets, Resonance Audio (spazializzatore e riverbero, decisione
-  22). Android File Server è spento.
+  22), Electra Player (il video della scena, compito 009). Android File Server è spento.
 - **Cartelle.**
   - `Source/VoxShow/`: il codice;
   - `Source/VoxShowTests/`: i test automatici; in `Source/VoxShowTests/Data/` i valori di riferimento, generati da
@@ -134,7 +138,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       l'altro e il secondo lo trova in cache;
     - ffmpeg zitto per `StallSeconds` (90) si ferma, anche mentre legge la durata; `CancelAll` ferma tutto. Per i
       lavori brevi c'è `FVoxVideo::RunFfmpeg`, con lo stesso limite e la stessa cancellazione;
-    - AAC 192k solo se il pack non ha `_backing_track`.
+    - AAC 192k solo se chi chiama lo chiede (`bKeepAudio`). `UVoxPackSubsystem::PrepareVideo` lo chiede sempre muto
+      (compito 009): il suono della scena suona a parte.
   - Cache dei video in `Saved/Cache/Video/`:
     - `<impronta BLAKE3>.mp4`;
     - `video_<chiave>.json` (`hash`, `size`, `duration`, `source`);
@@ -145,3 +150,22 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Comandi della console: `Vox.Pack`, `Vox.PackConverti <numero o chiave> [esci]`, `Vox.Ffmpeg [percorso | auto]`.
   - I valori di riferimento si generano con `Tools/vettori_packs.js`. I pack finti sono descritti a mano in
     `Source/VoxShowTests/Data/packs-finti.json`.
+- **Scena** (compito 009).
+  - I tempi della scena sono secondi del video del pack, come i `timestamps` delle clip. Prima dello zero la scena
+    non è cominciata.
+  - `FVoxScene::Prepare(FVoxSceneRequest)` prepara la scena in un thread suo e risponde sul thread del gioco:
+    - la musica (`_backing_track`), o l'audio del video se il pack non ce l'ha;
+    - le battute originali ai loro tempi, tolte quelle in `Muted` (chi doppia non sente le sue);
+    - le take di `Takes` (id della clip → file) al posto dell'originale, lunghe al massimo l'originale più 0,25 s
+      (se l'originale non si legge: fino alla battuta dopo del pack, con un avviso);
+    - volumi di partenza di VoxShow 2D: musica 0,8, originali 0,9, take 1;
+    - il video convertito, muto. Una clip che non si legge è un avviso, non un errore.
+  - `FVoxAudio` porta ogni suono a WAV 48 kHz stereo 16 bit con ffmpeg. Cache in `Saved/Cache/Audio/`:
+    `<impronta BLAKE3, 40 cifre>_48k16s.wav`, e `.muto` per i video senza audio.
+  - `AVoxScreen` è lo schermo: `OpenVideo(mp4, quadro d'attacco)`, `SetMix`, `StartAt(secondo)`, `StopScene`.
+    L'orologio è il suono (`GetScenePosition`, `FVoxSceneClock`: un blocco audio di una partenza vecchia non lo
+    tocca); il video lo insegue saltando (`FVoxVideoFollow`, misure in `FVoxDriftMeter`). Lettore
+    `ElectraProtron`, materiale `/MediaPlate/M_MediaPlate_Opaque` (sempre cucinato, `DefaultGame.ini`).
+  - Il suono della scena per ora non sta nello spazio: si sente uguale ovunque.
+  - Le righe del registro cominciano con `schermo:` e `scena-prova:`. Comando della console:
+    `Vox.ProvaScena [numero o chiave] [secondi=20] [da=<s>] [muta] [esci]`; lo lancia `Tools/scena.ps1`.

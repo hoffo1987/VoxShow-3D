@@ -59,6 +59,10 @@
 		{
 			"Name": "ResonanceAudio",
 			"Enabled": true
+		},
+		{
+			"Name": "ElectraPlayer",
+			"Enabled": true
 		}
 	],
 	"TargetPlatforms": [

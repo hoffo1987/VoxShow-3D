@@ -34,7 +34,7 @@ public:
 	const TArray<FVoxDubPack>& GetPacks() const { return Packs; }
 	const FVoxDubPack* FindPack(const FString& Key) const;
 
-	/** Il video del pack per Unreal, in cache se c'è già; con l'audio solo se il pack non ha la musica di sottofondo. */
+	/** Il video del pack per Unreal, muto, in cache se c'è già: il suono della scena va a parte (FVoxScene). */
 	TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> PrepareVideo(const FVoxDubPack& Pack, bool bBackground = false) const;
 
 	FSimpleMulticastDelegate OnPacksChanged;

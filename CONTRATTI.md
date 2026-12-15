@@ -40,6 +40,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   `Tools/genera_mappa.py` costruisce da lì la mappa grezza `/Game/VoxShow/Mappa/L_Casa`, che è anche la mappa di
   partenza di editor e gioco. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
   nel repository e non si tocca a mano: si cambia la pianta (o lo script) e si rigenera.
+- **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
+  Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.
 - **Rete** (compito 002).
   - Steam con l'App ID di prova 480 (`Config/DefaultEngine.ini`): in sviluppo il gioco non va pubblicato. L'App ID
     vero arriva con la tappa M4.
@@ -55,5 +57,3 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Per le prove: i comandi della console `Vox.Ospita`, `Vox.Invita`, `Vox.Entra [indirizzo]`, `Vox.Lascia` e
     `Vox.Stato`. Sulla riga di comando, `-VoxLan` (la serata in rete locale, senza Steam) e `-VoxMaxGiocatori=N`. Le
     righe del registro sulla rete cominciano con `rete:` e `Tools/rete.ps1` le legge: si cambiano insieme.
-- **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
-  Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.

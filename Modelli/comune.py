@@ -1,4 +1,4 @@
-"""Misure della casa e costruzione dei modelli statici in metri."""
+"""Misure della casa e costruzione dei modelli in metri."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix
+from mathutils import Euler, Matrix, Vector
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,14 +31,32 @@ def door_dimensions():
 
 def material(name):
     """Colori lineari per l'anteprima. In Unreal conta il nome dello slot."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
     color, metallic = {
         "MI_Legno": ((0.50, 0.225, 0.076), 0.0),
         "MI_Metallo": ((0.052, 0.065, 0.075), 0.6),
+        "MI_Ottone": ((0.75, 0.39, 0.10), 0.68),
+        "MI_Alluminio": ((0.49, 0.52, 0.53), 0.75),
+        "MI_Avorio": ((0.89, 0.79, 0.60), 0.0),
+        "MI_Petrolio": ((0.036, 0.17, 0.185), 0.0),
+        "MI_Ocra": ((0.89, 0.43, 0.058), 0.0),
+        "MI_LED": ((0.48, 0.29, 1.0), 0.0),
+        "MI_Opale": ((1.0, 0.68, 0.36), 0.0),
+        "MI_InOnda": ((0.74, 0.026, 0.013), 0.0),
+        "MI_Schermo": ((0.009, 0.023, 0.035), 0.0),
+        "MI_Parete": ((0.061, 0.091, 0.184), 0.0),
+        "MI_Pelle": ((0.60, 0.27, 0.15), 0.0),
+        "MI_Labbra": ((0.44, 0.145, 0.082), 0.0),
+        "MI_Bocca": ((0.052, 0.009, 0.012), 0.0),
+        "MI_Capelli": ((0.048, 0.027, 0.022), 0.0),
+        "MI_Tela": ((0.047, 0.046, 0.053), 0.0),
+        "MI_Suola": ((0.19, 0.108, 0.068), 0.0),
     }[name]
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*color, 1)
     mat.metallic = metallic
-    mat.roughness = 0.48
+    mat.roughness = 0.48 if metallic else 0.72
     shader = mat.node_tree.nodes.get("Principled BSDF")
     shader.inputs["Base Color"].default_value = mat.diffuse_color
     shader.inputs["Metallic"].default_value = mat.metallic
@@ -71,6 +89,10 @@ def mesh(name, parts, materials=(), bevel=0):
 
 
 def export_static(script, build):
+    export_model(script, build)
+
+
+def export_model(script, build, *, character=False):
     """Da riga di comando, con un processo di Blender dedicato al singolo modello."""
     if not bpy.app.background:
         raise RuntimeError("Per esportare il modello avvia Blender con -b")
@@ -88,11 +110,134 @@ def export_static(script, build):
     build(name)
     bpy.context.view_layer.update()
     result = bpy.ops.export_scene.fbx(
-        filepath=str(path), object_types={"MESH"}, bake_anim=False,
+        filepath=str(path), object_types={"MESH", "ARMATURE"} if character else {"MESH"}, bake_anim=False,
         # Assi nativi di Blender. L'FBX dichiara fronte −Y, Z in alto e 100 cm per unità.
         axis_forward="Y", axis_up="Z", apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
-        use_mesh_modifiers=True, use_triangles=True, mesh_smooth_type="FACE",
+        use_mesh_modifiers=not character, use_triangles=not character, mesh_smooth_type="FACE",
+        add_leaf_bones=False,
     )
     if "FINISHED" not in result:
         raise RuntimeError(f"Esportazione fallita per {name}")
     print(f"{name} esportato in {path}")
+
+
+class Model:
+    """Profili quotati in cm come la pianta. Una sola conversione in metri, in finish."""
+
+    def __init__(self):
+        self.vertices = []
+        self.faces = []
+        self.surface = []
+        self.boxes = []
+
+    def face(self, indices, slot, smooth=False):
+        self.faces.append(tuple(indices))
+        self.surface.append((slot, smooth))
+
+    def loft(self, slot, rings, smooth=True, *, closed=False):
+        """Unisci sezioni antiorarie. Se chiuso, congiungi il profilo su se stesso (foro passante)."""
+        start = len(self.vertices)
+        n = len(rings[0])
+        for ring in rings:
+            if len(ring) != n:
+                raise ValueError("Sezioni con numeri diversi di vertici")
+            self.vertices.extend(Vector(v) for v in ring)
+        for k in range(len(rings) if closed else len(rings) - 1):
+            a = start + k * n
+            b = start + ((k + 1) % len(rings)) * n
+            for i in range(n):
+                j = (i + 1) % n
+                self.face((a+i, a+j, b+j, b+i), slot, smooth)
+        if not closed:
+            self.face(reversed(range(start, start + n)), slot)
+            self.face(range(len(self.vertices) - n, len(self.vertices)), slot)
+
+    def box(self, slot, center, size, radius=0, roll=0, steps=2, rotation=(0, 0, 0)):
+        """Rettangolo raccordato nel piano XY. Roll arrotonda anche i bordi in altezza."""
+        x, y, z = (s / 2 for s in size)
+        rot = Euler(tuple(math.radians(a) for a in rotation)).to_matrix()
+        if min(x, y, z) <= 0 or radius >= min(x, y) or roll >= z or (roll and roll >= radius):
+            raise ValueError(f"Raccordo troppo grande su {size}")
+        levels = [(-z, 0), (z, 0)]
+        if roll:
+            levels = [(-z, roll), (-z+.3*roll, .29*roll), (-z+roll, 0),
+                      (z-roll, 0), (z-.3*roll, .29*roll), (z, roll)]
+        rings = []
+        for h, inset in levels:
+            ring = []
+            for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+                for j in range(steps + 1 if radius else 1):
+                    a = (i + j / steps) * math.pi / 2
+                    p = (sx*(x-radius) + (radius-inset)*math.cos(a),
+                         sy*(y-radius) + (radius-inset)*math.sin(a), h)
+                    ring.append(Vector(center) + rot @ Vector(p))
+            rings.append(ring)
+        self.loft(slot, rings, bool(radius))
+
+    def tube(self, slot, path, sides=10, *, smooth=True):
+        """Sezioni ortogonali alla traiettoria, con raggio diverso a ogni punto."""
+        points = [Vector(p[:3]) for p in path]
+        rings = []
+        u = None
+        for i, p in enumerate(points):
+            tangent = (points[min(i+1, len(points)-1)] - points[max(i-1, 0)]).normalized()
+            if u is None:
+                u = tangent.orthogonal().normalized()
+            v = tangent.cross(u).normalized()
+            u = v.cross(tangent)
+            rings.append([p + path[i][3]*(u*math.cos(j*math.tau/sides) + v*math.sin(j*math.tau/sides))
+                          for j in range(sides)])
+        self.loft(slot, rings, smooth)
+
+    def rod(self, slot, a, b, radius, sides=12):
+        self.tube(slot, [(*a, radius), (*b, radius)], sides)
+
+    def collar(self, slot, center, axis, outer, inner, length, sides=24):
+        """Anello con foro assiale, adatto anche a un rullo che si deve infilare sul perno."""
+        w = Vector(axis).normalized()
+        u = w.orthogonal().normalized()
+        v = w.cross(u)
+        profiles = [(outer, -1), (outer, 1), (inner, 1), (inner, -1)]
+        rings = [[Vector(center) + w*(sign*length/2) +
+                  r*(u*math.cos(i*math.tau/sides) + v*math.sin(i*math.tau/sides))
+                  for i in range(sides)] for r, sign in profiles]
+        start = len(self.faces)
+        self.loft(slot, rings, closed=True)
+        for offset in (sides, 3*sides):
+            for i in range(sides):
+                self.surface[start+offset+i] = (slot, False)
+
+    def collision(self, center, size):
+        self.boxes.append((tuple(v/100 for v in center), tuple(v/100 for v in size), 0))
+
+    def finish(self, name, limit):
+        data = bpy.data.meshes.new(name)
+        data.from_pydata([v/100 for v in self.vertices], [], self.faces)
+        slots = list(dict.fromkeys(slot for slot, _ in self.surface))
+        for slot in slots:
+            data.materials.append(material(slot))
+        for polygon, (slot, smooth) in zip(data.polygons, self.surface):
+            polygon.material_index = slots.index(slot)
+            polygon.use_smooth = smooth
+        data.update()
+        if name in {"SM_TV", "SM_Schermo", "SM_Computer"}:
+            # La superficie video copre 0..1, con l'angolo inferiore sinistro in (0,0).
+            video = slots.index("MI_Schermo")
+            corners = [i for p in data.polygons if p.material_index == video for i in p.loop_indices]
+            coords = {i: data.vertices[data.loops[i].vertex_index].co for i in corners}
+            x = min(v.x for v in coords.values())
+            z = min(v.z for v in coords.values())
+            width = max(v.x for v in coords.values()) - x
+            height = max(v.z for v in coords.values()) - z
+            uv = data.uv_layers.new(name="Video")
+            for i, v in coords.items():
+                uv.data[i].uv = ((v.x-x)/width, (v.z-z)/height)
+        data.calc_loop_triangles()
+        count = len(data.loop_triangles)
+        if count > limit or data.validate():
+            raise ValueError(f"{name} da controllare, {count} triangoli su {limit}")
+        obj = bpy.data.objects.new(name, data)
+        bpy.context.scene.collection.objects.link(obj)
+        for i, part in enumerate(self.boxes):
+            mesh(f"UCX_{name}_{i:02}", [part])
+        return obj

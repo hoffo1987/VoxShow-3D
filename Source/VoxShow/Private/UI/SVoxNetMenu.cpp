@@ -121,6 +121,11 @@ void SVoxNetMenu::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, VoxMenuLook::Gap, 0.f, 0.f)
 				[
+					MakeButton(TAttribute<FText>::CreateSP(this, &SVoxNetMenu::GetMicText),
+						FOnClicked::CreateSP(this, &SVoxNetMenu::OnMic), true, EVisibility::Visible)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, VoxMenuLook::Gap, 0.f, 0.f)
+				[
 					MakeButton(FText::FromString(TEXT("Esci da VoxShow")), FOnClicked::CreateSP(this, &SVoxNetMenu::OnQuit),
 						true, EVisibility::Visible)
 				]
@@ -182,12 +187,13 @@ FText SVoxNetMenu::GetNoticeText() const
 FText SVoxNetMenu::GetHintText() const
 {
 	const UVoxSessionSubsystem* S = Session();
+	const TCHAR* Keys = TEXT("Esc apre e chiude questo menu. E apre e chiude le porte e bussa, L chiude a chiave da dentro.");
 	if (S && S->IsSteamReady())
 	{
-		return FText::FromString(TEXT("Esc apre e chiude questo menu. Per entrare nella serata di un amico: apri VoxShow, "
+		return FText::FromString(FString(Keys) + TEXT(" Per entrare nella serata di un amico: apri VoxShow, "
 			"poi accetta il suo invito in Steam."));
 	}
-	return FText::FromString(TEXT("Esc apre e chiude questo menu."));
+	return FText::FromString(Keys);
 }
 
 FText SVoxNetMenu::GetPlayText() const
@@ -200,6 +206,22 @@ FText SVoxNetMenu::GetLeaveText() const
 {
 	const UVoxSessionSubsystem* S = Session();
 	return FText::FromString(S && S->GetMode() == EVoxNetMode::Host ? TEXT("Chiudi la serata") : TEXT("Lascia la serata"));
+}
+
+FText SVoxNetMenu::GetMicText() const
+{
+	const AVoxPlayerController* Controller = Owner.Get();
+	return FText::FromString(Controller && Controller->IsPushToTalk() ? TEXT("Microfono: tieni premuto T per parlare")
+		: TEXT("Microfono: sempre aperto"));
+}
+
+FReply SVoxNetMenu::OnMic()
+{
+	if (AVoxPlayerController* Controller = Owner.Get())
+	{
+		Controller->SetPushToTalk(!Controller->IsPushToTalk());
+	}
+	return FReply::Handled();
 }
 
 FReply SVoxNetMenu::OnHost()

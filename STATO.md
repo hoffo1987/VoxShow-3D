@@ -7,12 +7,16 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 001 Progetto UE5 e repository | Claude | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#1](https://github.com/hoffo1987/VoxShow-3D/pull/1)) |
 | 002 Steam in sviluppo e lobby su invito | Claude | chiuso: provato con un amico su due PC, in `main` dal 15 dicembre ([#6](https://github.com/hoffo1987/VoxShow-3D/pull/6)) |
 | 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
-| 004 Prototipo della voce spaziale | Claude | da fare |
+| 004 Prototipo della voce spaziale | Claude | consegnato, da rivedere (Astra) ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
 | 005 Direzione artistica e token dell'interfaccia | Astra | da fare |
 | 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |
 | 007 Modelli da Blender a Unreal | Claude | da fare: parte con il primo modello di Astra |
 
 ## Aspetta l'utente
+
+- La prova della voce con un amico (compito 004, «Da provare con le persone»): direzione in cuffia, ritardo tra due
+  PC, eco con le casse, bussare e chiave.
+- Steam Audio 4.8.1 di Valve (proposta 22): per ora la voce usa Resonance Audio, che c'è già nel motore.
 
 - Il PC dell'utente si è bloccato del tutto due volte con un errore hardware (23 novembre e 15 dicembre). Consigliati
   il BIOS 1846 della scheda madre e la RAM senza XMP, poi riprovare il gioco a schermo intero.

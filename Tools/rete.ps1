@@ -4,6 +4,10 @@
 #   3. Un secondo ospite bussa: deve restare fuori e leggere che la serata è piena.
 #   4. Il gioco parte senza Steam in «Doppia da solo» e lo dice. Se Steam è chiuso è la prova vera; se è aperto si
 #      finge che non ci sia (-nosteam).
+#   5. La voce in rete (compito 004): un host e un ospite; l'host entra in una sala di doppiaggio e chiude la porta,
+#      poi la riapre, poi mette l'ospite ON AIR (Vox.ProvaVoceRete). L'host deve smettere di mandare la sua voce
+#      all'ospite e ricominciare, tutti e due devono smettere di sentirsi a porta chiusa, chi è ON AIR non sente
+#      nessuno. Senza microfono: si prova chi sente chi; il suono lo prova Tools\voce.ps1.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -13,9 +17,10 @@
 #   ... -SenzaBuild                                                       senza compilare prima
 #   ... -ConSteam                                                         anche la lobby di Steam
 #   ... -Pacchetto                                                        con il gioco di Saved\Pacchetto
+#   ... -SoloVoce                                                         solo la 5 (due istanze invece di tre)
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -44,8 +49,10 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-if ($ram -lt 4) {
-    Write-Output "rete: FERMO, ci sono solo $ram GB di RAM liberi e ne servono circa 4 per tre istanze del gioco. Chiudi qualcosa e rilancia."
+$ramServe = if ($SoloVoce) { 3 } else { 4 }
+if ($ram -lt $ramServe) {
+    $quante = if ($SoloVoce) { 'due' } else { 'tre' }
+    Write-Output "rete: FERMO, ci sono solo $ram GB di RAM liberi e ne servono circa $ramServe per $quante istanze del gioco. Chiudi qualcosa e rilancia."
     exit 2
 }
 
@@ -113,6 +120,7 @@ function Test-Passo([string]$Cosa, $Riga, [string]$Registro) {
 $inizio = Get-Date
 try {
     # 1-3. Host, un ospite che entra, un ospite che resta fuori.
+    if (-not $SoloVoce) {
     $host1 = Start-VoxIstanza 'host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita"'
     $aperta = Wait-VoxRiga $host1 'rete: serata aperta'
     if (Test-Passo "l'host apre la serata (2 posti)" $aperta $host1.Log) {
@@ -134,8 +142,41 @@ try {
         }
     }
     Stop-VoxIstanze
+    }
+
+    # 5. La voce in rete. Prima della 4, che lascia il gioco in «Doppia da solo».
+    $hostV = Start-VoxIstanza 'voce-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaVoceRete"'
+    $apertaV = Wait-VoxRiga $hostV 'rete: serata aperta'
+    if (Test-Passo "voce: l'host apre la serata" $apertaV $hostV.Log) {
+        $ospiteV = Start-VoxIstanza 'voce-ospite' '-nosteam -VoxLan "-ExecCmds=Vox.Entra 127.0.0.1"'
+        $entra = Wait-VoxRiga $hostV 'voce-rete: l''host entra in'
+        $null = Test-Passo "voce: entra un ospite, l'host va in una sala di doppiaggio" $entra $hostV.Log
+        $parla = Wait-VoxRiga $ospiteV 'voce: .+ parla nello spazio' 30
+        $null = Test-Passo "voce: l'ospite mette la voce dell'host nello spazio" $parla $ospiteV.Log
+        $fatto = Wait-VoxRiga $hostV 'voce-rete: (FATTO|FERMO)' 60
+        $null = Test-Passo 'voce: la prova arriva in fondo' ($(if ($fatto -match 'FATTO') { $fatto })) $hostV.Log
+        $passi = @(
+            @($hostV, 'voce: in rete, .+ non arriva più a .+\(porta chiusa\)', "a porta chiusa l'host smette di mandare la sua voce all'ospite"),
+            @($hostV, 'voce: in rete, .+ arriva di nuovo a ', "a porta riaperta la manda di nuovo"),
+            @($hostV, 'voce: .+ -> porta chiusa', "a porta chiusa l'host non sente l'ospite"),
+            @($ospiteV, 'voce: .+ -> porta chiusa', "a porta chiusa l'ospite non sente l'host"),
+            @($ospiteV, 'voce: .+ -> da una porta aperta', "a porta aperta l'ospite sente l'host dalla porta"),
+            @($hostV, 'voce: in rete, .+ non arriva più a .+\(chi ascolta è ON AIR\)', "chi è ON AIR non riceve la voce di nessuno"),
+            @($ospiteV, 'voce: sei ON AIR', "l'ospite sa di essere ON AIR")
+        )
+        foreach ($passo in $passi) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "voce: $($passo[2])" $trovata $passo[0].Log
+        }
+        # Il client riceve il proprio PlayerState prima che il controller lo conosca: non deve farsi una voce da solo.
+        $voci = @(Select-String -Path $ospiteV.Log -Pattern 'voce: .+ parla nello spazio' -Encoding UTF8 -ErrorAction SilentlyContinue)
+        $sola = if ($voci.Count -eq 1) { "una voce sola: $(Format-VoxRiga $voci[0].Line)" }
+        $null = Test-Passo "voce: l'ospite ha una voce sola, quella dell'host (ne ha $($voci.Count))" $sola $ospiteV.Log
+    }
+    Stop-VoxIstanze
 
     # 4. Senza Steam: «Doppia da solo».
+    if (-not $SoloVoce) {
     $comeSenza = if ($steamAperto) { '-nosteam' } else { '' }
     $solo = Start-VoxIstanza 'senza-steam' $comeSenza
     $detto = Wait-VoxRiga $solo "rete: Steam non c'è"
@@ -143,7 +184,7 @@ try {
     $null = Test-Passo "$quale il gioco parte in «Doppia da solo» e lo dice" $detto $solo.Log
     Stop-VoxIstanze
 
-    # 5. Con Steam: la lobby privata e il relay.
+    # 6. Con Steam: la lobby privata e il relay.
     if ($ConSteam) {
         if (-not $steamAperto) {
             $righe.Add('FALLITO  -ConSteam: Steam non è aperto')
@@ -156,6 +197,7 @@ try {
             $null = Test-Passo "l'host apre una lobby privata di Steam e ascolta sul relay di Valve" $lobby $steam.Log
             Stop-VoxIstanze
         }
+    }
     }
 } finally {
     Stop-VoxIstanze

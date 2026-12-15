@@ -10,7 +10,7 @@ Dalla sessione nel cloud non resta niente da portare: tutto è su GitHub, in `vo
    da git-lfs.com).
 2. **Il repository.** Clona `voxshow-3d` accanto alla cartella di `voxshow`, così la sessione trova il 2D in
    `..\voxshow`:
-   `git clone https://github.com/hoffo1987/voxshow-3d.git`
+   `git clone https://github.com/hoffo1987/VoxShow-3D.git`
 3. **La sessione.** Apri Claude Code sulla cartella `voxshow-3d`: nell'app desktop, una nuova sessione sulla cartella
    locale; oppure `claude` in un terminale aperto lì.
 4. **Il messaggio.** Incolla quello qui sotto, sostituendo il percorso di Unreal se è diverso.

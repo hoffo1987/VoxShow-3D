@@ -21,7 +21,7 @@ Le animazioni (Game Animation Sample di Epic, Mixamo) e quello che non conviene 
 ### Dal primo giro di concept del 005
 
 Seguire le [indicazioni di direzione artistica](https://github.com/hoffo1987/VoxShow-3D/blob/2df84b0a610dd64341e85f7835fd32d6b6c2c7d5/docs/arte/direzione.md).
-Le immagini sono riferimenti flessibili. Per il prototipo si parte dalla figura a destra del confronto 07.
+Le immagini sono riferimenti flessibili. Dopo il confronto 07, l’utente ha scelto il doppiatore 03 in stile artigianale.
 
 - Dare ai pannelli acustici uno slot separato dal legno e dalle cornici per poter provare tinte diverse.
 - Per la luce soffusa prevedere diffusori schermati con colore e intensità dei LED regolabili indipendentemente
@@ -117,7 +117,7 @@ Per il rullo la presa e la rotazione si riferiscono al centro del foro.
 
 | Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
 |---|---:|---:|---|
-| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 19000 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Suola` |
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 120984 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Noce`, `MI_Camoscio`, `MI_Suola`, `MI_Risvolto`, `MI_Toppa`, `MI_Legno` |
 | [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 844 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
 | [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 2884 | 4 | `MI_Metallo`, `MI_Ocra` |
 | [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 920 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
@@ -151,21 +151,42 @@ La pianta specifica solo il corridoio e le aperture.
   regolare separatamente `MI_Parete` e `MI_LED`. L'emissione dei LED, della spia `MI_InOnda` e del diffusore
   caldo `MI_Opale` va impostata in Unreal. I colori dello script sono per Blender.
 
-**Prova di posa.** Il personaggio misura 179,9 cm. Il modello ha una felpa ocra con le maniche rimboccate,
-palpebre basse e un sorriso asimmetrico. Ho verificato la sagoma in cinque viste, il saluto con la mano
-alzata e la posa seduta sulla sedia dello studio. In questa posa le suole toccano il pavimento. Le prove
-sono pose statiche costruite sullo scheletro provvisorio.
+**Doppiatore 03 in Blender** (15 dicembre). L’utente ha scelto la variante artigianale e autorizzato
+il superamento di 20.000 triangoli per questa prova. Il personaggio misura 180,04 cm. Le maniche e il busto
+condividono i vertici dello scalfo. Le mani proseguono dal polso fino alle cinque dita. Il cardigan ha collo
+a scialle, quattro bottoni di legno, due tasche applicate, trecce sul davanti, sul dorso e sulle maniche.
+Prima di applicare i pesi delle ossa lo script assesta la maglia su sezioni di busto e bacino.
+È una correzione della forma di riposo. Nel gioco resta da provare come reagisce al movimento.
+I pantaloni hanno passanti, patta, tasche, toppe e risvolti. Per le scarpe prevale il dettaglio della tavola
+in tela avorio con camoscio sabbia, bande senape e lacci incrociati.
 
-La felpa ha le maniche unite alle spalle. Ogni avambraccio prosegue fino alle cinque dita e le due gambe
-dei pantaloni condividono la cucitura del cavallo. Sull'FBX reimportato il personaggio ha 19.000 triangoli,
-nessun vertice isolato e nessun bordo aperto. Restano 1.000 triangoli di margine.
+- L’FBX ha **120.984 triangoli** prima di qualsiasi semplificazione, senza bordi aperti o vertici isolati.
+  Comprende le toppe, le cuciture, i bottoni e i lacci. Per il 007 importarlo separatamente e misurare il costo di
+  geometria e slot prima di decidere i livelli di dettaglio. Il riferimento da 20.000 resta per gli altri personaggi.
+- [Tools/ritratto.py](../Tools/ritratto.py) ricostruisce il file Blender locale a partire dalla stessa mesh.
+  Aggiunge materiali procedurali, fili a maglia e coste in Geometry Nodes, con i pesi ricavati dal capo.
+  Le trecce del cardigan e le coste di velluto sono costruite sui pannelli del ritratto in Blender.
+  Restano fuori dall’FBX. Per il 007 valutare se trasferirle su mappe di normali e rilievo.
+- Nella timeline di `Doppiatore-03.blend`, 1 mostra il saluto a V con la mano opposta in tasca,
+  2 la figura a riposo. La forma `Saluto` esiste solo nel file Blender. Per alleggerire la vista si possono
+  nascondere `Lana`, `Girocollo` e `Coste`. La posa seduta del vecchio prototipo va ricontrollata
+  con questo cardigan.
+
+Con Blender 5.3.1, dalla radice del progetto, per il file locale e le viste in `Saved/ProveAstra/`
+
+```powershell
+blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/ritratto.py -- --foto Saluto
+foreach ($vista in "Viste", "Cardigan", "Pantaloni", "Scarpe") {
+    blender -b --factory-startup -t 2 --python-exit-code 1 --python Tools/ritratto.py -- --apri --foto $vista
+}
+```
 
 **Forme del viso per il 007**
 
 - `BoccaAperta` muove 195 vertici, comprese mandibola e labbra. È l'unico canale da pilotare con la voce.
 - `OcchiChiusi` muove 464 vertici. Le palpebre scorrono davanti alle iridi, che rimangono ferme.
   È facoltativa e indipendente. Il valore 0 lascia le palpebre
-  nella posizione di riposo della tavola 07, il valore 1 le chiude.
+  nella posizione di riposo della tavola 03, il valore 1 le chiude.
 - Entrambe le forme partono da 0 e si riferiscono a `Basis`. Verificati i due insiemi disgiunti di vertici
   e 15 combinazioni dopo l'esportazione e la reimportazione. Tre aperture della bocca (0, 0,5 e 1)
   per cinque posizioni delle palpebre (dallo 0 al 100% a passi del 25%).
@@ -179,6 +200,6 @@ prima di estendere il lavoro agli altri personaggi.
 
 **Controlli.** Due esportazioni e due reimportazioni per ognuno dei 18 modelli. Confrontati vertici,
 facce, slot, assi e unità. Controllati anche UV video, pesi delle ossa e forma della bocca. Nessun triangolo
-di area nulla. Gli oggetti piccoli restano sotto 1.000 triangoli, quelli grandi sotto 5.000 e il personaggio
-sotto 20.000. Le immagini di Blender sono anteprime locali. Restano aperti il collaudo del 007 in Unreal,
-le foto nella casa e la tabella degli asset pronti. Nessun acquisto.
+di area nulla. Gli oggetti piccoli restano sotto 1.000 triangoli, quelli grandi sotto 5.000 e il doppiatore
+03 supera la quota iniziale con l’autorizzazione dell’utente. Le immagini di Blender sono anteprime locali.
+Restano aperti il collaudo del 007 in Unreal, le foto nella casa e la tabella degli asset pronti. Nessun acquisto.

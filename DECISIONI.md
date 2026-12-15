@@ -100,3 +100,11 @@ La 12 diceva «asset pronti» perché nel gruppo nessuno fa modelli 3D; adesso l
 6. **I concept.** Le tavole di Nano Banana 3 del compito 005 sono il riferimento. Per modellare servono anche:
    - il personaggio di fronte, di lato e di dietro, a braccia aperte;
    - gli oggetti principali uno per uno, su sfondo neutro.
+
+#### Precisazione alla 21 per il doppiatore 03
+
+Confermata dall’utente il 15 dicembre 2026. Per la prova del compito 006 l’utente ha scelto la variante
+artigianale 03 e autorizzato il superamento dei 20.000 triangoli per privilegiare la fedeltà alle tavole.
+La deroga riguarda questo personaggio di prova. Per decidere il costo sostenibile nel gioco e il livello
+di dettaglio degli altri personaggi si aspetta il collaudo del 007. I singoli fili del ritratto di Blender
+restano fuori dall’FBX.

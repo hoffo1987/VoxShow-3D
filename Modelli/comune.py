@@ -51,6 +51,10 @@ def material(name):
         "MI_Bocca": ((0.052, 0.009, 0.012), 0.0),
         "MI_Capelli": ((0.048, 0.027, 0.022), 0.0),
         "MI_Tela": ((0.047, 0.046, 0.053), 0.0),
+        "MI_Risvolto": ((.094, .09, .101), 0.0),
+        "MI_Toppa": ((.088, .078, .067), 0.0),
+        "MI_Noce": ((.132, .058, .026), 0.0),
+        "MI_Camoscio": ((.419, .272, .151), 0.0),
         "MI_Suola": ((0.19, 0.108, 0.068), 0.0),
     }[name]
     mat = bpy.data.materials.new(name)
@@ -240,7 +244,7 @@ class Model:
                 uv.data[i].uv = ((v.x-x)/width, (v.z-z)/height)
         data.calc_loop_triangles()
         count = len(data.loop_triangles)
-        if count > limit or any(t.area < 1e-12 for t in data.loop_triangles) or data.validate():
+        if (limit is not None and count > limit) or any(t.area < 1e-12 for t in data.loop_triangles) or data.validate():
             raise ValueError(f"{name} da controllare, {count} triangoli su {limit}")
         obj = bpy.data.objects.new(name, data)
         bpy.context.scene.collection.objects.link(obj)

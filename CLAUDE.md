@@ -1,0 +1,11 @@
+# VoxShow 3D
+
+Party game 3D di doppiaggio in Unreal Engine 5 (C++), solo Windows, online con Steam. Nasce da VoxShow 2D
+(`hoffo1987/voxshow`), di cui porta la logica: filtri voce, take a pezzi, sincronia del Guarda, pack di The Choicer Voicer.
+
+- Leggi `AGENTS.md`: vale anche per Claude. Il ruolo di Claude è il codice (`COLLABORAZIONE.md`).
+- Dal cloud UE5 non si compila né si avvia: si compila sul PC Windows dell'utente, meglio se la cartella del progetto è
+  collegata alla sessione con Remote Control. Senza, scrivi il codice e lascia nel compito i passi esatti per provarlo.
+- Il codice portato da VoxShow 2D si verifica con i valori di riferimento dei test JS di quel repository, non a orecchio.
+- Niente giri di prove infiniti: si prova a fine compito e alle tappe.
+- Interfaccia e messaggi del gioco in italiano. A ogni build consegnata agli amici, alza la versione.

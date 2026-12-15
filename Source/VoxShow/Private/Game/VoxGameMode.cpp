@@ -3,6 +3,7 @@
 #include "Game/VoxCharacter.h"
 #include "Game/VoxGameSession.h"
 #include "Game/VoxPlayerController.h"
+#include "Game/VoxPlayerState.h"
 #include "GameFramework/GameSession.h"
 #include "VoxShow.h"
 
@@ -26,6 +27,7 @@ AVoxGameMode::AVoxGameMode()
 	GameSessionClass = AVoxGameSession::StaticClass();
 	DefaultPawnClass = AVoxCharacter::StaticClass();
 	PlayerControllerClass = AVoxPlayerController::StaticClass();
+	PlayerStateClass = AVoxPlayerState::StaticClass();
 }
 
 void AVoxGameMode::PostLogin(APlayerController* NewPlayer)

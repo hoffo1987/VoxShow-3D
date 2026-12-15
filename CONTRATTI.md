@@ -15,7 +15,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `VoxShowTests` (Editor): solo i test automatici. I nomi dei test sono `VoxShow.<Area>.<Cosa>`; si lanciano tutti
     con il filtro `VoxShow`.
 - **Plugin accesi.** Python Script, Editor Scripting Utilities, Unreal MCP (`ModelContextProtocol`), Enhanced Input,
-  Online Subsystem (con Utils, Null e Steam), Steam Sockets. Android File Server è spento.
+  Online Subsystem (con Utils, Null e Steam), Steam Sockets, Resonance Audio (spazializzatore e riverbero, decisione
+  22). Android File Server è spento.
 - **Cartelle.**
   - `Source/VoxShow/`: il codice;
   - `Source/VoxShowTests/`: i test automatici; in `Source/VoxShowTests/Data/` i valori di riferimento, generati da
@@ -36,10 +37,14 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `wall` (spessore, altezza), `door` (larghezza, altezza);
   - `corridor`: lungo l'asse X da 0 (sala ristoro) a `length` (stanza del proiettore), centrato su y = 0, con le luci;
   - `rooms`: `id`, `name` (la targhetta), `kind`, `side` (`left` y negativa, `right` y positiva, `start`, `end`), `at`
-    (x del centro dell'apertura sui lati, y sulle testate), `entrance` (`door` o `opening`), `width` facoltativa;
+    (x del centro dell'apertura sui lati, y sulle testate), `entrance` (`door` o `opening`), `width` facoltativa
+    (dell'apertura), `room_width` e `depth` facoltative (della stanza, se diverse da quelle del suo tipo);
+  - `kinds`: per ogni tipo di stanza `room_width` (lungo il muro del corridoio), `depth`, `reverb`, `light`;
+  - `reverb` (nel corridoio e nei tipi): il nome del riverbero del luogo, letto da `UVoxVoiceSubsystem`;
   - `spawn`: dove si parte.
   `Tools/genera_mappa.py` costruisce da lì la mappa grezza `/Game/VoxShow/Mappa/L_Casa`, che è anche la mappa di
-  partenza di editor e gioco. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
+  partenza di editor e gioco: corridoio, stanze, un `AVoxDoor` per ogni apertura (con l'anta se `entrance` è `door`)
+  e un `AVoxRoom` per ogni luogo, corridoio compreso. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
   nel repository e non si tocca a mano: si cambia la pianta (o lo script) e si rigenera.
 - **Modelli** (decisione 21, da confermare). Li fa Astra in Blender; nel repository vanno gli script, non i modelli.
   - **Lo script.** Ogni modello ha uno script Python di Blender in `Modelli/<Area>/<Nome>.py` (aree: `Stanze`,
@@ -77,6 +82,25 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     mano va nel repository solo se non c'è altro modo, in LFS e bloccato.
 - **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
   Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.
+  - `AVoxRoom` (compito 004): un luogo. `RoomId`, `DisplayName`, `Kind`, `Reverb` e `Size`; la scatola è centrata
+    sull'attore. Non si vede e non urta.
+  - `AVoxDoor` (compito 004): un passaggio tra `SpaceA` (il corridoio) e `SpaceB` (la stanza). `bHasLeaf` dice se
+    c'è l'anta; lo stato (`EVoxDoorState`: aperta, chiusa, a chiave) è replicato e lo cambia solo l'host. L'X
+    dell'attore guarda dentro la stanza; il cardine è a −Y. L'anta provvisoria è un cubo: `SM_Porta` e `SM_Telaio`
+    di Astra la sostituiranno senza cambiare le regole.
+- **Voce** (compito 004).
+  - `UVoxVoiceSubsystem` (un sottosistema del mondo) tiene la voce di ogni altro giocatore nello spazio, il riverbero
+    della stanza in cui si è e, sull'host, chi manda la voce a chi. Le regole di chi sente chi sono in
+    `FVoxAcoustics` (C++ puro, con i test `VoxShow.Voce.Regole.*`).
+  - `AVoxPlayerState` ha `bOnAir` (replicato): chi è ON AIR non sente nessuno.
+  - Il VOIP del motore a 24 kHz (`VoiPSampleRate`), Resonance Audio per spazializzatore e riverbero
+    (`Config/DefaultEngine.ini`). La scelta «premi per parlare» sta in `GameUserSettings.ini`, sezione
+    `[VoxShow.Voce]`, chiave `PremiPerParlare`.
+  - Tasti: E (porte, bussare, aprire a chi bussa), L (chiave, da dentro), T (parlare, se si è scelto «tieni premuto»).
+  - Console: `Vox.Voce` (com'è la voce adesso), `Vox.InOnda [0|1]`, `Vox.Porta <stanza> aperta|chiusa|chiave` (solo
+    host), `Vox.ProvaVoce` e `Vox.ProvaVoceRete` (le prove).
+  - Le righe del registro cominciano con `voce:`, `voce-prova:`, `voce-rete:` e `porte:`; `Tools/voce.ps1` e
+    `Tools/rete.ps1` le leggono: si cambiano insieme.
 - **Rete** (compito 002).
   - Steam con l'App ID di prova 480 (`Config/DefaultEngine.ini`): in sviluppo il gioco non va pubblicato. L'App ID
     vero arriva con la tappa M4.

@@ -9,12 +9,30 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Styling/AppStyle.h"
+#include "Styling/CoreStyle.h"
+#include "TimerManager.h"
 #include "UI/SVoxNetMenu.h"
+#include "Voice/VoxVoiceSubsystem.h"
+#include "VoxShow.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Text/STextBlock.h"
+#include "World/VoxDoor.h"
 
 namespace
 {
-	// Il menu sta sopra il gioco ma sotto le finestre del motore.
+	// Il menu sta sopra il gioco ma sotto le finestre del motore; i messaggi sotto il menu.
 	constexpr int32 MenuZOrder = 10;
+	constexpr int32 HintZOrder = 9;
+	constexpr float HintTextSize = 16.f;
+	constexpr float HintPadding = 10.f;
+	constexpr float HintBottom = 80.f;
+	// Una porta si usa da vicino: dal centro dell'apertura, in pianta.
+	constexpr float DoorReach = 180.f;
+	// L'host accetta un po' di più, per il ritardo della rete.
+	constexpr float ServerDoorReach = 320.f;
+	const TCHAR* SettingsSection = TEXT("VoxShow.Voce");
 
 	void AddKey(UInputMappingContext* Context, const UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate)
 	{
@@ -55,6 +73,13 @@ void AVoxPlayerController::CreateInputActions()
 
 	Mapping->MapKey(JumpAction, EKeys::SpaceBar);
 	Mapping->MapKey(MenuAction, EKeys::Escape);
+
+	InteractAction = NewObject<UInputAction>(this, TEXT("Usa"));
+	KeyAction = NewObject<UInputAction>(this, TEXT("Chiave"));
+	TalkAction = NewObject<UInputAction>(this, TEXT("Parla"));
+	Mapping->MapKey(InteractAction, EKeys::E);
+	Mapping->MapKey(KeyAction, EKeys::L);
+	Mapping->MapKey(TalkAction, EKeys::T);
 }
 
 void AVoxPlayerController::SetupInputComponent()
@@ -71,6 +96,10 @@ void AVoxPlayerController::SetupInputComponent()
 		Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ThisClass::StartJump);
 		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ThisClass::StopJump);
 		Input->BindAction(MenuAction, ETriggerEvent::Started, this, &ThisClass::ToggleMenu);
+		Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ThisClass::Interact);
+		Input->BindAction(KeyAction, ETriggerEvent::Started, this, &ThisClass::UseKey);
+		Input->BindAction(TalkAction, ETriggerEvent::Started, this, &ThisClass::StartTalk);
+		Input->BindAction(TalkAction, ETriggerEvent::Completed, this, &ThisClass::StopTalk);
 	}
 }
 
@@ -90,10 +119,28 @@ void AVoxPlayerController::BeginPlay()
 		}
 		InputSubsystem->AddMappingContext(Mapping, 0);
 	}
+	GConfig->GetBool(SettingsSection, TEXT("PremiPerParlare"), bPushToTalk, GGameUserSettingsIni);
 	if (GEngine && GEngine->GameViewport)
 	{
 		Menu = SNew(SVoxNetMenu).Owner(this);
 		GEngine->GameViewport->AddViewportWidgetContent(Menu.ToSharedRef(), MenuZOrder);
+		Hint = SNew(SBorder)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(0.f, 0.f, 0.f, HintBottom))
+			.BorderImage(FAppStyle::Get().GetBrush("NoBorder"))
+			.Visibility(EVisibility::HitTestInvisible)
+			[
+				SNew(SBorder)
+				.BorderImage(FAppStyle::Get().GetBrush("Brushes.Panel"))
+				.Padding(HintPadding)
+				[
+					SAssignNew(HintText, STextBlock)
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", HintTextSize))
+				]
+			];
+		Hint->SetVisibility(EVisibility::Collapsed);
+		GEngine->GameViewport->AddViewportWidgetContent(Hint.ToSharedRef(), HintZOrder);
 	}
 	// Ogni volta che si arriva nella casa (all'avvio, dopo aver aperto o lasciato una serata) il menu è aperto.
 	SetMenuOpen(true);
@@ -101,11 +148,20 @@ void AVoxPlayerController::BeginPlay()
 
 void AVoxPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (Menu && GEngine && GEngine->GameViewport)
+	if (GEngine && GEngine->GameViewport)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+		if (Menu)
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+		}
+		if (Hint)
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(Hint.ToSharedRef());
+		}
 	}
 	Menu.Reset();
+	Hint.Reset();
+	HintText.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -168,4 +224,173 @@ void AVoxPlayerController::StopJump()
 	{
 		Body->StopJumping();
 	}
+}
+
+void AVoxPlayerController::ShowHint(const FString& Text, float Seconds)
+{
+	if (!IsLocalController() || Text.IsEmpty())
+	{
+		return;
+	}
+	UE_LOG(LogVoxShow, Display, TEXT("messaggio: %s"), *Text);
+	if (!Hint || !HintText)
+	{
+		return;
+	}
+	HintText->SetText(FText::FromString(Text));
+	Hint->SetVisibility(EVisibility::HitTestInvisible);
+	GetWorldTimerManager().SetTimer(HintTimer, this, &ThisClass::HideHint, Seconds, false);
+}
+
+void AVoxPlayerController::HideHint()
+{
+	if (Hint)
+	{
+		Hint->SetVisibility(EVisibility::Collapsed);
+	}
+}
+
+void AVoxPlayerController::SetPushToTalk(bool bInPushToTalk)
+{
+	bPushToTalk = bInPushToTalk;
+	GConfig->SetBool(SettingsSection, TEXT("PremiPerParlare"), bPushToTalk, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	// Da soli il microfono non si accende mai: non c'è nessuno a cui mandarlo.
+	if (GetNetMode() != NM_Standalone)
+	{
+		ToggleSpeaking(!bPushToTalk);
+	}
+	ShowHint(bPushToTalk ? TEXT("Microfono: tieni premuto T per parlare") : TEXT("Microfono: sempre aperto"));
+}
+
+void AVoxPlayerController::ClientEnableNetworkVoice_Implementation(bool bEnable)
+{
+	Super::ClientEnableNetworkVoice_Implementation(bEnable && !bPushToTalk);
+}
+
+void AVoxPlayerController::StartTalk()
+{
+	if (bPushToTalk && GetNetMode() != NM_Standalone)
+	{
+		StartTalking();
+	}
+}
+
+void AVoxPlayerController::StopTalk()
+{
+	if (bPushToTalk && GetNetMode() != NM_Standalone)
+	{
+		StopTalking();
+	}
+}
+
+AVoxDoor* AVoxPlayerController::FindDoorInReach() const
+{
+	const APawn* Body = GetPawn();
+	const UVoxVoiceSubsystem* Voice = UVoxVoiceSubsystem::Get(this);
+	if (!Body || !Voice)
+	{
+		return nullptr;
+	}
+	AVoxDoor* Best = nullptr;
+	double BestDistance = FMath::Square(DoorReach);
+	for (const FVoxPortal& Portal : Voice->GetAcoustics().GetPortals())
+	{
+		if (!Portal.bHasDoor)
+		{
+			continue;
+		}
+		const double Distance = FVector::DistSquared2D(Portal.Center, Body->GetActorLocation());
+		if (Distance < BestDistance)
+		{
+			if (AVoxDoor* Door = Voice->FindDoor(Portal.Id))
+			{
+				Best = Door;
+				BestDistance = Distance;
+			}
+		}
+	}
+	return Best;
+}
+
+void AVoxPlayerController::Interact()
+{
+	if (bMenuOpen || !GetPawn())
+	{
+		return;
+	}
+	if (AVoxDoor* Door = FindDoorInReach())
+	{
+		ServerUseDoor(Door, false);
+	}
+	else
+	{
+		ServerAnswerKnock();
+	}
+}
+
+void AVoxPlayerController::UseKey()
+{
+	if (!bMenuOpen && GetPawn())
+	{
+		ServerUseDoor(FindDoorInReach(), true);
+	}
+}
+
+void AVoxPlayerController::ServerUseDoor_Implementation(AVoxDoor* Door, bool bKey)
+{
+	APawn* Body = GetPawn();
+	UVoxVoiceSubsystem* Voice = UVoxVoiceSubsystem::Get(this);
+	if (!Body || !Voice)
+	{
+		return;
+	}
+	if (!Door)
+	{
+		// Senza porta vicina, la chiave vale per la porta della stanza in cui si è.
+		const TArray<AVoxDoor*> Doors = Voice->DoorsOf(Voice->SpaceAt(Body->GetActorLocation()));
+		Door = Doors.IsEmpty() ? nullptr : Doors[0];
+		if (!Door)
+		{
+			ClientDoorResult(EVoxDoorResult::Nothing);
+			return;
+		}
+	}
+	else if (FVector::Dist2D(Door->GetOpeningCenter(), Body->GetActorLocation()) > ServerDoorReach)
+	{
+		return;
+	}
+	const bool bSomeoneInside = Voice->CountPawnsIn(Door->SpaceB, Body) > 0;
+	const EVoxDoorResult Result = Door->Use(Body, bKey, bSomeoneInside);
+	UE_LOG(LogVoxShow, Display, TEXT("porte: %s, %s"), *Door->DoorId.ToString(), *AVoxDoor::ResultMessage(Result));
+	ClientDoorResult(Result);
+}
+
+void AVoxPlayerController::ServerAnswerKnock_Implementation()
+{
+	const APawn* Body = GetPawn();
+	UVoxVoiceSubsystem* Voice = UVoxVoiceSubsystem::Get(this);
+	if (!Body || !Voice)
+	{
+		return;
+	}
+	for (AVoxDoor* Door : Voice->DoorsOf(Voice->SpaceAt(Body->GetActorLocation())))
+	{
+		if (Door->AnswerKnock())
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("porte: %s, aperta a chi ha bussato"), *Door->DoorId.ToString());
+			ClientDoorResult(EVoxDoorResult::Opened);
+			return;
+		}
+	}
+}
+
+void AVoxPlayerController::ClientDoorResult_Implementation(EVoxDoorResult Result)
+{
+	if (Result == EVoxDoorResult::Nothing)
+	{
+		ShowHint(TEXT("Qui non c'è una porta: avvicinati"));
+		return;
+	}
+	ShowHint(AVoxDoor::ResultMessage(Result));
 }

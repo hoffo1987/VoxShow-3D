@@ -20,6 +20,9 @@ Stop-VoxSeEditorAperto 'build' 'Live Coding blocca la compilazione'
 $buildBat = Join-Path (Get-VoxEngine) 'Engine\Build\BatchFiles\Build.bat'
 $log = Join-Path $Logs 'build.log'
 $extra = if ($AzioniParallele -gt 0) { " -MaxParallelActions=$AzioniParallele" } else { '' }
+# Sempre con i blocchi della compilazione unita completi, come su una copia appena scaricata: senza, UBT toglie dai
+# blocchi i file cambiati e due nomi uguali in file diversi (namespace anonimi, macro di windows.h) escono solo dopo.
+$extra += ' -DisableAdaptiveUnity'
 $target = @('VoxShowEditor')
 if ($Gioco) { $target += 'VoxShow' }
 

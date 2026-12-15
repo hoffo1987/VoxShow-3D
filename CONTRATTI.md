@@ -13,7 +13,11 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `VoxShow` (Runtime): il gioco. Registro `LogVoxShow`. Il codice sta in `Public/<Area>/` e `Private/<Area>/`, con
     un'area per argomento (per esempio `Packs/` per i pack di The Choicer Voicer).
   - `VoxShowTests` (Editor): solo i test automatici. I nomi dei test sono `VoxShow.<Area>.<Cosa>`; si lanciano tutti
-    con il filtro `VoxShow`.
+    con il filtro `VoxShow`. Due test con lo stesso nome non danno errore: uno dei due sparisce.
+  - Unreal compila i `.cpp` di un modulo a blocchi, uniti in un file solo. Per questo i nomi dentro i namespace
+    anonimi e le costanti dei file devono essere unici in tutto il modulo (meglio con il nome del file davanti:
+    `SceneProbeCommand`, non `ProbeCommand`). Chi include `windows.h` toglie le macro che si scontrano con Unreal
+    (`#undef TRANSPARENT`). `Tools/build.ps1` compila sempre i blocchi completi.
 - **Plugin accesi.** Python Script, Editor Scripting Utilities, Unreal MCP (`ModelContextProtocol`), Enhanced Input,
   Online Subsystem (con Utils, Null e Steam), Steam Sockets, Resonance Audio (spazializzatore e riverbero, decisione
   22), Electra Player (il video della scena, compito 009). Android File Server è spento.

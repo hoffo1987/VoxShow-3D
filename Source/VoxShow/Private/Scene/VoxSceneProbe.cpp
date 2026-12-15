@@ -20,9 +20,9 @@ namespace
 {
 	// Promosso se, a video assestato, lo scarto medio sta sotto i 40 ms e il 95% delle misure sotto i 100 ms; alla
 	// partenza, prima del primo aggiustamento, sotto i 150 ms.
-	const double MeanLimit = 0.04;
-	const double MaxLimit = 0.1;
-	const double StartLimit = 0.15;
+	const double ProbeMeanLimit = 0.04;
+	const double ProbeP95Limit = 0.1;
+	const double ProbeStartLimit = 0.15;
 
 	struct FProbe
 	{
@@ -73,7 +73,7 @@ namespace
 		{
 			return TEXT("FALLITO, la scena non ha suonato: ") + Numbers;
 		}
-		const FString Problem = Stats.Problem(MeanLimit, MaxLimit, StartLimit);
+		const FString Problem = Stats.Problem(ProbeMeanLimit, ProbeP95Limit, ProbeStartLimit);
 		if (!Problem.IsEmpty())
 		{
 			return FString::Printf(TEXT("FALLITO, il video non sta a tempo (%s): "), *Problem) + Numbers;
@@ -281,7 +281,7 @@ namespace
 		Run(*Pack, World, Length, From, bQuit, bMute);
 	}
 
-	FAutoConsoleCommandWithWorldAndArgs ProbeCommand(TEXT("Vox.ProvaScena"),
+	FAutoConsoleCommandWithWorldAndArgs SceneProbeCommand(TEXT("Vox.ProvaScena"),
 		TEXT("Uno schermo davanti a te suona un pack e misura quanto il video resta a tempo con l'audio: ")
 		TEXT("Vox.ProvaScena [numero di Vox.Pack o chiave; senza, il video più piccolo] [secondi=20] [da=<secondo della scena>] [muta] [esci]."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Command));

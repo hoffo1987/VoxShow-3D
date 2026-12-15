@@ -8,8 +8,8 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 002 Steam in sviluppo e lobby su invito | Claude | da fare |
 | 003 Build e test automatici sul PC | Claude, utente | da fare |
 | 004 Prototipo della voce spaziale | Claude | da fare |
-| 005 Direzione artistica e token dell'interfaccia | Astra | in corso su `astra/005-arte-token`, pronti i [prompt](docs/arte/prompt-concept.md) |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |
+| 005 Direzione artistica e token dell'interfaccia | Astra | in corso su `astra/005-arte-token` ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)), pronti i prompt e i primi token |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso su `astra/006-modelli` ([#5](https://github.com/hoffo1987/VoxShow-3D/pull/5)), anta e telaio pronti per il 007 |
 | 007 Modelli da Blender a Unreal | Claude | da fare: parte con il primo modello di Astra |
 
 ## Aspetta l'utente

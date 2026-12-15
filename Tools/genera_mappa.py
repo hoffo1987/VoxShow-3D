@@ -253,6 +253,8 @@ def _spawn_in_editor(pieces):
         elif p["type"] == "light":
             actor = eas.spawn_actor_from_class(unreal.PointLight, unreal.Vector(*p["location"]))
             comp = actor.point_light_component
+            # mobili: la luce la calcola Lumen mentre si gioca, niente luce precalcolata da rifare
+            comp.set_mobility(unreal.ComponentMobility.MOVABLE)
             try:
                 comp.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
             except Exception as err:  # noqa: BLE001 - un nome di proprietà cambiato non deve fermare la mappa

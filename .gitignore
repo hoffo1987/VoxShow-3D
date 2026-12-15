@@ -3,6 +3,8 @@ Binaries/
 Intermediate/
 Saved/
 DerivedDataCache/
+# l'ordine dei file che il pacchetto scrive a ogni giro (Tools/pacchetto.ps1)
+Build/*/FileOpenOrder/
 Plugins/**/Binaries/
 Plugins/**/Intermediate/
 

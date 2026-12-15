@@ -1,6 +1,6 @@
 # 002 Steam in sviluppo e lobby su invito
 
-Di: Claude · Stato: da fare · Tappa: M0
+Di: Claude · Stato: consegnato, manca la prova con due PC · Tappa: M0
 Brief: «Decisioni di fondo», riga Online
 
 ## Cosa
@@ -8,14 +8,85 @@ Steam con l'App ID di prova 480 e il plugin SteamSockets. L'host apre una lobby 
 Steam; chi accetta entra nella partita, dove l'host fa da server. Niente porte da aprire, niente Hamachi.
 
 ## Criteri (verificabili)
-- [ ] Due PC su reti diverse, con due account Steam, entrano nella stessa partita con un invito.
-- [ ] Fino a 8 giocatori; il nono riceve un messaggio chiaro.
-- [ ] Senza Steam aperto il gioco parte lo stesso, in «Doppia da solo», e lo dice.
+- [ ] Due PC su reti diverse, con due account Steam, entrano nella stessa partita con un invito. Da provare con
+  l'utente e un amico: vedi «Cosa resta da provare».
+- [x] Fino a 8 giocatori; il nono riceve un messaggio chiaro. Provato sul PC con il limite abbassato a 2.
+- [x] Senza Steam aperto il gioco parte lo stesso, in «Doppia da solo», e lo dice.
 
 ## Contratti usati
-- Nessuno nuovo.
+- `CONTRATTI.md`, voce «Rete» (nuova) e plugin accesi.
 
 ## Domande
 - Per l'utente: servono due account Steam per provare; hai un amico disponibile o un secondo account?
 
 ## Consegna
+
+Ramo `claude/002-steam-lobby`, che parte da `claude/003-build-test`: va unito dopo il 001 e il 003. Provato sul PC
+dell'utente il 15 dicembre 2026, senza Steam aperto.
+
+**Cosa c'è**
+- **La serata** (`UVoxSessionSubsystem`, in `Source/VoxShow/.../Net/`):
+  - «Ospita una serata» apre una lobby privata di Steam con 8 posti e ricarica la casa con questo PC come server;
+  - «Invita amici» apre la finestra degli inviti di Steam;
+  - chi accetta un invito entra nella lobby e si collega all'host passando dal relay di Valve (Steam Sockets);
+  - chi era già in una serata ne esce prima di entrare nell'altra;
+  - se la linea cade, o l'host chiude, si torna alla casa vuota con un messaggio che dice perché.
+- **Le regole** (`FVoxNetRules`): al massimo 8 giocatori, host compreso, e i messaggi in italiano per ogni errore di
+  rete o di ingresso. Il limite lo fa rispettare `AVoxGameSession`: il nono legge «La serata è piena: ci sono già 8
+  giocatori su 8.».
+- **Senza Steam** il motore ripiega da solo sul sottosistema NULL e sulla linea IP; il menu dice che si gioca solo
+  «Doppia da solo» e come fare per giocare con gli amici. Il bottone «Ospita una serata» resta spento.
+- **Per vedersi in partita**, provvisori:
+  - `AVoxCharacter`, un cilindro alto 170 cm con una visiera e il nome di Steam sopra la testa, in prima persona;
+  - `AVoxPlayerController`: W A S D, mouse, spazio, Esc per il menu. I comandi sono creati nel codice, senza asset;
+  - `AVoxGameMode` mette chi entra accanto agli altri, in tre file da tre nel corridoio.
+- **Il menu di prova** (`UI/SVoxNetMenu`), in Slate: com'è Steam, dove sei, l'ultimo avviso e i bottoni che servono
+  in quel momento. Si rifà con i token di Astra (compito 005).
+- **Configurazione**: Steam con l'App ID 480, Steam Sockets come linea della partita con la linea IP di riserva, la
+  modalità di gioco di base, la mappa e le forme di base nel pacchetto. Plugin in `VoxShow.uproject`.
+- **Test**:
+  - `VoxShow.Rete.Regole.Giocatori` e `VoxShow.Rete.Regole.Messaggi`;
+  - `Tools/rete.ps1`: la prova di rete su un PC solo (sotto), con `-ConSteam` anche la lobby di Steam.
+- **Il pacchetto per gli amici**: `Tools/pacchetto.ps1` e `Tools/LEGGIMI-amici.txt`. La versione passa a 0.0.2.
+- **La mappa**: le luci del corridoio ora sono mobili (`Tools/genera_mappa.py`). Con le luci fisse Unreal scriveva in
+  rosso «LIGHTING NEEDS TO BE REBUILT» sullo schermo, anche nel pacchetto; con Lumen la luce precalcolata non serve.
+
+**Verificato**
+- `build.ps1`: `build: OK, VoxShowEditor Development`, senza avvisi nostri.
+- `test.ps1`: `test: OK, 6 su 6`.
+- `rete.ps1`: `rete: OK, 6 su 6`. Tre istanze del gioco senza finestra, in rete locale su 127.0.0.1:
+  - l'host apre la serata con 2 posti (il limite abbassato con `-VoxMaxGiocatori=2`);
+  - il primo ospite entra e l'host lo conta, 2 su 2;
+  - il secondo ospite resta fuori e nel suo registro c'è «La serata è piena: ci sono già 2 giocatori su 2.»;
+  - con Steam chiuso il gioco parte e dice che si gioca solo «Doppia da solo».
+- Il menu, fotografato con la grafica accesa a 1600×900: si legge, e senza Steam «Ospita una serata» è spento.
+- `pacchetto.ps1`: `pacchetto: OK, VoxShow 3D 0.0.2 Development in 1.3 min: …\Saved\VoxShow-3D-0.0.2.zip (293 MB)`.
+  Il primo giro, con tutti gli shader, ci ha messo meno di 3 minuti. Nello zip non ci sono i `.pdb`.
+- `rete.ps1 -Pacchetto`: la stessa prova di rete con il gioco cucinato invece dell'editor, `rete: OK, 6 su 6`. Nel
+  pacchetto c'è la libreria di Steam (`steam_api64.dll`).
+
+**Cosa resta da provare** (serve Steam, e per l'ultimo punto un amico)
+1. Con Steam aperto su questo PC: `powershell -ExecutionPolicy Bypass -File Tools\rete.ps1 -ConSteam`. Controlla che
+   l'host apra la lobby di Steam e ascolti con Steam Sockets.
+2. La prova vera, il primo criterio: dai lo zip di `Saved\` a un amico con il suo account Steam, su un'altra rete.
+   Tutti e due aprite Steam e poi VoxShow; tu premi «Ospita una serata», poi «Invita amici»; lui accetta dalla chat
+   di Steam. Deve comparire nel corridoio con il suo nome sopra la testa, e tu devi vederlo muoversi.
+   Se non entra, servono i due registri: `Saved\Logs\VoxShow.log` dentro la cartella del gioco, il tuo e il suo.
+
+**Cosa resta fuori**
+- La «Doppia da solo» vera e propria: per ora è solo la casa vuota. Arriva con i compiti del gioco.
+- Un nome e un'icona su Steam: con l'App ID 480 gli amici vedono «Spacewar». Quelli veri arrivano con l'App ID nostro
+  (M4, 100 dollari a Steam Direct).
+- Entrare con «Unisciti» dalla lista amici, senza invito: spento apposta, la serata è solo su invito.
+- La voce: compito 004.
+
+**Note**
+- Con l'App ID 480 VoxShow va aperto prima di accettare l'invito. A gioco chiuso, Steam prova ad aprire Spacewar.
+  Steam lancia da solo il gioco giusto solo con il nostro App ID.
+- Le prove di rete ascoltano solo su questo PC (`-multihome=127.0.0.1`): Windows non chiede il permesso del firewall
+  e non esce niente in rete. Il gioco vero invece usa il relay di Steam, che non ha bisogno di porte aperte. Il
+  firewall potrebbe chiedere il permesso la prima volta: va detto sì (è nel LEGGIMI degli amici).
+- L'eseguibile si chiama `VoxShow.exe` come quello di VoxShow 2D: sono in cartelle diverse e non si disturbano, ma
+  nel Gestione attività sembrano uguali.
+- Le righe del registro sulla rete cominciano con `rete:`: `Tools/rete.ps1` le cerca, quindi se cambiano va cambiato
+  anche lo script.

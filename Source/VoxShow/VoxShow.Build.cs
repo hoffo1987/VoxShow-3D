@@ -6,6 +6,11 @@ public class VoxShow : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "Json" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "Json", "NetCore",
+			"OnlineSubsystem", "EnhancedInput", "InputCore" });
+
+		// Rete (sessioni e lobby di Steam), impostazioni delle mappe e il menu di prova in Slate.
+		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystemUtils", "EngineSettings", "Slate",
+			"SlateCore" });
 	}
 }

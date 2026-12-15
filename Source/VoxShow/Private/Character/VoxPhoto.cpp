@@ -21,6 +21,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Game/VoxCharacter.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -89,6 +91,9 @@ namespace
 		double Start = FPlatformTime::Seconds();
 		double Since = 0.0;
 		bool bRequested = false;
+		bool bGroup = false;
+		TArray<double> Intervals;
+		double LastFrame = 0.0;
 		bool bToldShaders = false;
 		FTSTicker::FDelegateHandle Ticker;
 	};
@@ -135,6 +140,23 @@ namespace
 			if (WaitForShaders(Now, Session->Start, Session->Since, Session->bToldShaders) || Now - Session->Since < PhotoSettle)
 			{
 				return true;
+			}
+			if (Session->bGroup)
+			{
+				// Dopo il caricamento, tre secondi di gioco senza lettura del framebuffer.
+				if (Session->LastFrame > 0.0)
+				{
+					Session->Intervals.Add((Now - Session->LastFrame) * 1000.0);
+				}
+				Session->LastFrame = Now;
+				if (Now - Session->Since < PhotoSettle + 3.0 || Session->Intervals.IsEmpty())
+				{
+					return true;
+				}
+				Session->Intervals.Sort();
+				const int32 N = Session->Intervals.Num();
+				UE_LOG(LogVoxShow, Display, TEXT("foto: gruppo di 7 corpi, %d intervalli, mediana %.2f ms, p95 %.2f ms"),
+					N, Session->Intervals[N / 2], Session->Intervals[(N - 1) * 95 / 100]);
 			}
 			IFileManager::Get().Delete(*File, false, true, true);
 			FScreenshotRequest::RequestScreenshot(File, false, false);
@@ -255,6 +277,64 @@ namespace
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (Args.Contains(TEXT("gruppo")))
+		{
+			if (World->GetNetMode() != NM_Standalone || Name != TEXT("SK_Persona") || Place != FName(TEXT("foyer")) || !bQuit)
+			{
+				Fail(TEXT("il gruppo è una prova locale di SK_Persona nel foyer con uscita automatica"));
+				return;
+			}
+			// Il proprietario è l'ottavo giocatore. La foto usa sette copie animate, senza connessioni simulate.
+			const FVector Eye = Spot + FVector(0, 285, 158);
+			TSharedRef<FPhotoSession> Group = MakeShared<FPhotoSession>();
+			Group->World = World;
+			Group->Name = TEXT("Gruppo");
+			Group->Folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Foto/Gruppo")));
+			IFileManager::Get().MakeDirectory(*Group->Folder, true);
+			Group->bQuit = Group->bGroup = true;
+			for (int32 Index = 0; Index < 7; ++Index)
+			{
+				const float Angle = FMath::DegreesToRadians(float(Index - 3) * 11.f);
+				const FVector Facing(-FMath::Sin(Angle), FMath::Cos(Angle), 0.);
+				const FVector Location = Eye - Facing * 404. - FVector(0, 0, 68);
+				AVoxCharacter* Other = World->SpawnActor<AVoxCharacter>(Location, Facing.Rotation(), Params);
+				if (!Other || !Other->GetMesh()->GetSkeletalMeshAsset() || !Other->GetMesh()->GetAnimInstance())
+				{
+					Fail(TEXT("personaggio incompleto nella foto di gruppo"));
+					return;
+				}
+				// Posa sul posto. L'animazione legge la velocità come in partita.
+				Other->GetCharacterMovement()->SetComponentTickEnabled(false);
+				Other->GetCharacterMovement()->Velocity = Facing * (Index % 3 == 0 ? 0. : Index % 3 == 1 ? 155. : 350.);
+				Other->SetNameLabel(FText::FromString(FString::Printf(TEXT("Voce %d"), Index + 1)));
+			}
+			if (APawn* Pawn = Player->GetPawn())
+			{
+				Pawn->SetActorHiddenInGame(true);
+			}
+			ACameraActor* Camera = World->SpawnActor<ACameraActor>(Eye, FRotator(-7, -90, 0), Params);
+			Camera->GetCameraComponent()->SetFieldOfView(82.f);
+			Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+			FPostProcessSettings& Settings = Camera->GetCameraComponent()->PostProcessSettings;
+			Settings.bOverride_MotionBlurAmount = true;
+			Settings.MotionBlurAmount = 0.f;
+			Settings.bOverride_AutoExposureBias = true;
+			Settings.AutoExposureBias = -.35f;
+			if (!bHouseLight)
+			{
+				APointLight* Fill = World->SpawnActor<APointLight>(Eye, FRotator::ZeroRotator, Params);
+				UPointLightComponent* Bulb = Fill->PointLightComponent;
+				Bulb->SetMobility(EComponentMobility::Movable);
+				Bulb->SetIntensityUnits(ELightUnits::Lumens);
+				Bulb->SetIntensity(PhotoFillLumens);
+				Bulb->SetAttenuationRadius(1200.f);
+				Bulb->SetCastShadows(false);
+				Group->Fill = Fill;
+			}
+			Group->Cameras.Add(Camera);
+			Group->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Group](float) { return PhotoStep(Group); }));
+			return;
+		}
 		AActor* Model = nullptr;
 		if (UStaticMesh* Static = Cast<UStaticMesh>(Asset))
 		{

@@ -91,3 +91,18 @@ Dalla radice del progetto, dopo la prima compilazione, PowerShell può aggiornar
   Si può scegliere `Fermo`, `Cammina` o `Corsa`. Con `-Livello` salva uno scatto dal punto di ingresso e misura
   l'apertura massima della bocca. Il livello di prova usa la voce sintetica originale anche senza uscita audio.
   `-SenzaBuild` riusa l'ultima compilazione e gli asset presenti.
+
+### Controllare i giocatori
+
+```powershell
+.\Tools\foto.ps1 -Gruppo -Risoluzione 1920x1080
+.\Tools\rete.ps1 -SoloVoce -SenzaBuild
+```
+
+La foto in `Saved/Foto/Gruppo/1-davanti.png` mostra sette personaggi animati nel foyer dal punto di vista
+dell'ottavo. Le targhette «Voce 1» … «Voce 7» sono nomi di prova. Il comando misura gli intervalli fra i
+fotogrammi per tre secondi a scena caricata. È una prova locale di rendering.
+
+La seconda prova avvia un host e un ospite su questo PC, senza microfono. In entrambi i registri
+`Saved/Logs/rete-voce-*.log` cercare `personaggio: remoto SK_Persona` per controllare modello, nome e animazioni.
+Per valutare il sincronismo fra la bocca e la voce reale servono due persone con microfono.

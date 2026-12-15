@@ -124,7 +124,14 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Host e ospiti devono avere la stessa versione (`ProjectVersion` in `Config/DefaultGame.ini`): si alza a ogni
     pacchetto dato agli amici.
   - Le classi: `UVoxSessionSubsystem` (la serata: apre, invita, entra, esce), `AVoxGameMode`, `AVoxGameSession`,
-    `AVoxPlayerController` (comandi e menu), `AVoxCharacter` (il giocatore, provvisorio fino ai personaggi di Astra).
+    `AVoxPlayerController` (comandi e menu), `AVoxCharacter` (il giocatore in prima persona).
+    - La capsula mantiene collisioni e movimento. `SK_Persona` guarda lungo +X dopo una rotazione di −90°
+      e rimane nascosto insieme alla targhetta per il proprietario. Il nome proviene dal `PlayerState`.
+    - `UVoxLocomotion` fonde Fermo, Cammina e Corsa in base alla velocità orizzontale replicata, con la stessa
+      fase del passo fra camminata e corsa. I riferimenti sono 0, 155 e 350 cm/s.
+    - Per la bocca di ogni giocatore remoto, `AVoxCharacter` legge `GetAmplitudeOfRemoteTalker` con l'identità
+      del `PlayerState`. Le variazioni del livello aspettano il ritardo VOIP prima di arrivare a `SetLevel`.
+      L'uscita audio e il volume di `UVOIPTalker` rimangono a carico del sistema voce.
   - Per le prove: i comandi della console `Vox.Ospita`, `Vox.Invita`, `Vox.Entra [indirizzo]`, `Vox.Lascia` e
     `Vox.Stato`. Sulla riga di comando, `-VoxLan` (la serata in rete locale, senza Steam) e `-VoxMaxGiocatori=N`. Le
     righe del registro sulla rete cominciano con `rete:` e `Tools/rete.ps1` le legge: si cambiano insieme.

@@ -13,13 +13,14 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 007 Modelli da Blender a Unreal | Astra (da Claude) | in revisione su `astra/007-materiali-bocca`. Materiali e tessuti rigenerabili, scala verificata, bocca sul PCM prima del mixer. Consegna iniziale di Claude in [#11](https://github.com/hoffo1987/VoxShow-3D/pull/11) |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
-| 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
+| 011 Il personaggio dei giocatori in gioco | Astra | in revisione su `astra/011-personaggio-in-gioco` dopo il 007. In LAN sono presenti corpo, nome e animazioni. Da provare il sincronismo con due voci vere e il costo sul PC più debole |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
 ## Aspetta l'utente
 
+- Nella stessa sessione con un amico controllare la bocca del personaggio remoto a volume normale e a zero (011).
 - La prova della voce con un amico (compito 004, «Da provare con le persone»): direzione in cuffia, ritardo tra due
   PC, eco con le casse, bussare e chiave.
 - Steam Audio 4.8.1 di Valve (proposta 22): per ora la voce usa Resonance Audio, che c'è già nel motore.

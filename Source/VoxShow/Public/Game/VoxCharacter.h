@@ -2,16 +2,30 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/OnlineReplStructs.h"
 #include "VoxCharacter.generated.h"
 
 class UCameraComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
+class UVoxMouthComponent;
 
-/**
- * Il giocatore, provvisorio finché non arrivano i personaggi di Astra (compito 006): un cilindro con una visiera che
- * dice dove guarda e il nome di Steam sopra la testa. Si gioca in prima persona; il proprio corpo non si vede.
- */
+/** Il VOIP conserva l'ultimo valore anche dopo la fine del parlato. Ritardiamo soltanto gli aggiornamenti. */
+struct VOXSHOW_API FVoxRemoteLipSync
+{
+	TOptional<float> Poll(double Now, float BufferSeconds, float Level);
+
+private:
+	struct FSample
+	{
+		double Due;
+		float Level;
+	};
+	TArray<FSample> Queue;
+	float Previous = 0.f;
+};
+
+/** In prima persona si vede solo la casa. Gli altri giocatori vedono corpo, volto e nome di Steam. */
 UCLASS()
 class VOXSHOW_API AVoxCharacter : public ACharacter
 {
@@ -20,24 +34,32 @@ class VOXSHOW_API AVoxCharacter : public ACharacter
 public:
 	AVoxCharacter();
 
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void OnRep_PlayerState() override;
+
+	/** Aggiorna il testo e dimensiona il fondo. Permette anche le targhette della foto di gruppo. */
+	void SetNameLabel(const FText& Label);
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
 	TObjectPtr<UCameraComponent> Camera;
 
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
-	TObjectPtr<UStaticMeshComponent> Body;
-
-	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
-	TObjectPtr<UStaticMeshComponent> Visor;
+	TObjectPtr<UVoxMouthComponent> Mouth;
 
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
 	TObjectPtr<UTextRenderComponent> NameTag;
 
+	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
+	TObjectPtr<UStaticMeshComponent> NamePlate;
+
 private:
 	void RefreshName();
+	void UpdateRemoteVoice();
 	FString ShownName;
+	FUniqueNetIdRepl Speaker;
+	FVoxRemoteLipSync Lips;
+	bool bReportedRemote = false;
 };

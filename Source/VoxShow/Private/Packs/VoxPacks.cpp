@@ -22,7 +22,7 @@ namespace
 	}
 
 	/** Gli spazi che toglie String.prototype.trim in JavaScript. */
-	bool IsJsSpace(TCHAR C)
+	bool IsTrimSpace(TCHAR C)
 	{
 		return C == 0x09 || C == 0x0A || C == 0x0B || C == 0x0C || C == 0x0D || C == 0x20 || C == 0xA0 || C == 0x1680
 			|| (C >= 0x2000 && C <= 0x200A) || C == 0x2028 || C == 0x2029 || C == 0x202F || C == 0x205F || C == 0x3000
@@ -33,8 +33,8 @@ namespace
 	{
 		int32 Start = 0;
 		int32 End = Text.Len();
-		while (Start < End && IsJsSpace(Text[Start])) ++Start;
-		while (End > Start && IsJsSpace(Text[End - 1])) --End;
+		while (Start < End && IsTrimSpace(Text[Start])) ++Start;
+		while (End > Start && IsTrimSpace(Text[End - 1])) --End;
 		return Text.Mid(Start, End - Start);
 	}
 
@@ -165,7 +165,7 @@ namespace
 	{
 		const int32 N = Text.Len();
 		int32 I = 0;
-		while (I < N && IsJsSpace(Text[I])) ++I;
+		while (I < N && IsTrimSpace(Text[I])) ++I;
 		if (I < N && Text[I] == TEXT('['))
 		{
 			int32 J = I + 1;
@@ -182,14 +182,14 @@ namespace
 				continue;
 			}
 			int32 J = Start;
-			while (J < N && IsJsSpace(Text[J])) ++J;
+			while (J < N && IsTrimSpace(Text[J])) ++J;
 			const int32 WordStart = J;
 			while (J < N && IsWordChar(Text[J])) ++J;
 			if (J == WordStart)
 			{
 				continue;
 			}
-			while (J < N && IsJsSpace(Text[J])) ++J;
+			while (J < N && IsTrimSpace(Text[J])) ++J;
 			if (J < N && Text[J] == TEXT('='))
 			{
 				return true;

@@ -42,7 +42,7 @@ namespace
 		return nullptr;
 	}
 
-	void Report(const FString& Text)
+	void NetReport(const FString& Text)
 	{
 		UE_LOG(LogVoxShow, Display, TEXT("voce-rete: %s"), *Text);
 	}
@@ -64,7 +64,7 @@ namespace
 			}
 			if (!Door.IsValid() || !Guest.IsValid())
 			{
-				Report(TEXT("FERMO, l'ospite o la porta non ci sono più"));
+				NetReport(TEXT("FERMO, l'ospite o la porta non ci sono più"));
 				return false;
 			}
 			StepStart = Now;
@@ -72,22 +72,22 @@ namespace
 			{
 			case 1:
 				Door->SetState(EVoxDoorState::Closed);
-				Report(TEXT("porta chiusa"));
+				NetReport(TEXT("porta chiusa"));
 				return true;
 			case 2:
 				Door->SetState(EVoxDoorState::Open);
-				Report(TEXT("porta riaperta"));
+				NetReport(TEXT("porta riaperta"));
 				return true;
 			case 3:
 				Guest->SetOnAir(true);
-				Report(TEXT("l'ospite va ON AIR"));
+				NetReport(TEXT("l'ospite va ON AIR"));
 				return true;
 			case 4:
 				Guest->SetOnAir(false);
-				Report(TEXT("l'ospite non è più ON AIR"));
+				NetReport(TEXT("l'ospite non è più ON AIR"));
 				return true;
 			default:
-				Report(TEXT("FATTO"));
+				NetReport(TEXT("FATTO"));
 				return false;
 			}
 		}
@@ -97,7 +97,7 @@ namespace
 		{
 			if (Now - Start > WaitGuestSeconds)
 			{
-				Report(FString::Printf(TEXT("FERMO, nessun ospite in %.0f s"), WaitGuestSeconds));
+				NetReport(FString::Printf(TEXT("FERMO, nessun ospite in %.0f s"), WaitGuestSeconds));
 				return false;
 			}
 			UWorld* World = FindHostWorld();
@@ -140,7 +140,7 @@ namespace
 			}
 			if (!RoomDoor)
 			{
-				Report(TEXT("FERMO, nella mappa non c'è una sala di doppiaggio con la porta (Tools/genera_mappa.ps1)"));
+				NetReport(TEXT("FERMO, nella mappa non c'è una sala di doppiaggio con la porta (Tools/genera_mappa.ps1)"));
 				return false;
 			}
 			const FBox Bounds = Room->GetSpaceBounds();
@@ -150,7 +150,7 @@ namespace
 			HostPawn->TeleportTo(Spot, (RoomDoor->GetOpeningCenter() - Spot).GetSafeNormal2D().Rotation());
 			Door = RoomDoor;
 			Guest = Other;
-			Report(FString::Printf(TEXT("l'host entra in %s, la porta è aperta, l'ospite è in corridoio"), *Room->RoomId.ToString()));
+			NetReport(FString::Printf(TEXT("l'host entra in %s, la porta è aperta, l'ospite è in corridoio"), *Room->RoomId.ToString()));
 			Step = 1;
 			StepStart = Now;
 			return true;
@@ -167,7 +167,7 @@ namespace
 		TEXT("La prova della voce in rete (Tools/rete.ps1), sull'host: porta chiusa e riaperta, ospite ON AIR."),
 		FConsoleCommandDelegate::CreateLambda([]()
 		{
-			Report(TEXT("aspetto un ospite"));
+			NetReport(TEXT("aspetto un ospite"));
 			TSharedRef<FNetVoiceProbe> Probe = MakeShared<FNetVoiceProbe>();
 			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Probe](float)
 			{

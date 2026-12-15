@@ -117,7 +117,7 @@ Per il rullo la presa e la rotazione si riferiscono al centro del foro.
 
 | Script | Triangoli | UCX | Slot nell'ordine dell'FBX |
 |---|---:|---:|---|
-| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 16552 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Suola` |
+| [SK_Persona](../Modelli/Personaggi/SK_Persona.py) | 19000 | 0 | `MI_Pelle`, `MI_Labbra`, `MI_Bocca`, `MI_Avorio`, `MI_Capelli`, `MI_Ocra`, `MI_Tela`, `MI_Suola` |
 | [SM_Computer](../Modelli/Stanze/SM_Computer.py) | 844 | 0 | `MI_Metallo`, `MI_Schermo`, `MI_Ottone`, `MI_Alluminio` |
 | [SM_Divano](../Modelli/Stanze/SM_Divano.py) | 2884 | 4 | `MI_Metallo`, `MI_Ocra` |
 | [SM_Lampada](../Modelli/Stanze/SM_Lampada.py) | 920 | 0 | `MI_Metallo`, `MI_Opale`, `MI_LED` |
@@ -152,8 +152,25 @@ La pianta specifica solo il corridoio e le aperture.
   caldo `MI_Opale` va impostata in Unreal. I colori dello script sono per Blender.
 
 **Prova di posa.** Il personaggio misura 179,9 cm. Il modello ha una felpa ocra con le maniche rimboccate,
-palpebre basse e un sorriso asimmetrico. In Blender ho provato la posa con una mano alzata. La forma
-`BoccaAperta` muove 195 vertici, comprese mandibola e labbra. Controllata sull'FBX a 0, 0,5 e 1.
+palpebre basse e un sorriso asimmetrico. Ho verificato la sagoma in cinque viste, il saluto con la mano
+alzata e la posa seduta sulla sedia dello studio. In questa posa le suole toccano il pavimento. Le prove
+sono pose statiche costruite sullo scheletro provvisorio.
+
+La felpa ha le maniche unite alle spalle. Ogni avambraccio prosegue fino alle cinque dita e le due gambe
+dei pantaloni condividono la cucitura del cavallo. Sull'FBX reimportato il personaggio ha 19.000 triangoli,
+nessun vertice isolato e nessun bordo aperto. Restano 1.000 triangoli di margine.
+
+**Forme del viso per il 007**
+
+- `BoccaAperta` muove 195 vertici, comprese mandibola e labbra. È l'unico canale da pilotare con la voce.
+- `OcchiChiusi` muove 776 vertici. È facoltativa e indipendente. Il valore 0 lascia le palpebre
+  nella posizione di riposo della tavola 07, il valore 1 le chiude.
+- Entrambe le forme partono da 0 e si riferiscono a `Basis`. Verificati i due insiemi disgiunti di vertici
+  e 15 combinazioni dopo l'esportazione e la reimportazione. Tre aperture della bocca (0, 0,5 e 1)
+  per cinque posizioni delle palpebre (dallo 0 al 100% a passi del 25%).
+
+**Resta da provare in Unreal**
+
 Lo scheletro ridotto di 26 ossa è provvisorio. Per ora provare l'importazione del personaggio separatamente
 dal manichino del gioco. Restano da verificare gerarchia, posa di riposo, deformazione di spalle, polsi e bacino
 durante camminata e corsa e apertura della bocca guidata dalla voce. La decisione 21 richiede questa prova

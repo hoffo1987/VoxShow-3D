@@ -67,7 +67,7 @@ def face_y(x, z):
     return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek
 
 
-def head(m, delta):
+def head(m, delta, blink):
     # Le labbra appartengono alla stessa superficie del mento. Le righe centrali
     # scorrono verso il basso quando si apre la bocca, mentre i denti restano fermi.
     cols = 56
@@ -121,10 +121,28 @@ def head(m, delta):
         egg(m, SKIN, s*9.9, -.55, 157.25, 2.65, 1.94, 3.8, 12, 8)
         egg(m, LIP, s*10.55, -1.84, 157.45, 1.42, .69, 2.44, 10, 6)
         egg(m, SKIN, s*10.12, -2.22, 156.5, .82, .58, 1.35, 8, 5)
-        eye(m, s)
+        eye(m, s, blink)
 
 
-def eye(m, s):
+def close_patch(m, start, columns, rows, slot, depth, blink):
+    """Dai spessore alla griglia di un occhio, anche quando si abbassa la palpebra."""
+    count = columns*rows
+    for i in range(start, start+count):
+        m.vertices.append(m.vertices[i]+Vector((0, depth, 0)))
+        if i in blink:
+            blink[i+count] = blink[i]
+    for i in range(columns-1):
+        for j in range(rows-1):
+            p = start+count+i*rows+j
+            m.face((p, p+1, p+1+rows, p+rows), slot)
+    rim = (list(range(0, count, rows)) + list(range(count-rows+1, count))
+           + list(range(count-rows-1, 0, -rows)) + list(range(rows-2, 0, -1)))
+    for i, j in zip(rim, rim[1:]+rim[:1]):
+        a, b = start+i, start+j
+        m.face((a, a+count, b+count, b), slot)
+
+
+def eye(m, s, blink):
     """Palpebra, occhio e pupilla condividono la curvatura del viso."""
     center = 4.35*s
     z = 159.6 + (.21 if s < 0 else -.1)
@@ -145,14 +163,23 @@ def eye(m, s):
         arc = sqrt(max(.003, 1-t*t))
         top = lid(u)
         bottom = top-1.92*arc
-        for v, offset in ((bottom-.7*arc, -.12), (bottom-.32*arc, .13),
-                          (bottom, .06), ((bottom+top)/2, 0), (top, .04),
-                          (top+.28*arc, .18), (top+1.6*arc, .08), (top+2.25*arc, -.32)):
-            m.vertices.append(Vector(surf(u, v, offset)))
+        line = top-1.42*arc
+        # I tre anelli della sclera rientrano sotto il bordo della palpebra.
+        opened = [(bottom-.7*arc, -.12), (bottom-.32*arc, .13), (bottom, .06),
+                  ((bottom+top)/2, 0), (top, .04), (top+.28*arc, .18),
+                  (top+1.6*arc, .08), (top+2.25*arc, -.32)]
+        closed = [opened[0], (line-.66*arc, .11), (line-.04*arc, .18),
+                  (line-.02*arc, .16), (line, .26), (line+.19*arc, .41),
+                  (top+.32*arc, .50), opened[-1]]
+        for (v, offset), (h, bias) in zip(opened, closed):
+            p = Vector(surf(u, v, offset))
+            blink[len(m.vertices)] = Vector(surf(u, h, bias))-p
+            m.vertices.append(p)
         if i:
             for j, slot in enumerate((SKIN, SKIN, WHITE, WHITE, HAIR, SKIN, SKIN)):
                 a = start+(i-1)*8+j
                 m.face((a, a+8, a+9, a+1), slot, True)
+    close_patch(m, start, n+1, 8, SKIN, .55, blink)
     # L'iride si arresta sotto la palpebra. Un piccolo punto luce rimane leggibile a distanza.
     for slot, r, h in ((HAIR, 1.02, .112), (DARK, .65, .15)):
         start = len(m.vertices)
@@ -163,12 +190,17 @@ def eye(m, s):
             low = -.03-d
             high = min(lid(u), -.03+d)
             for v in (low, (low+high)/2, high):
+                blink[len(m.vertices)] = (0, .055, 0)
                 m.vertices.append(Vector(surf(u, v, h)))
             if i:
                 for j in (0, 1):
                     a = start+(i-1)*3+j
                     m.face((a, a+3, a+4, a+1), slot, True)
+        close_patch(m, start, 13, 3, slot, .07, blink)
+    highlight = len(m.vertices)
     egg(m, WHITE, *surf(.21, .08, .21), .135, .12, .135, 7, 4)
+    for index in range(highlight, len(m.vertices)):
+        blink[index] = (0, .34, 0)
     arch = .55 if s == -1 else -.25
     sweep(m, HAIR, [(s*x, face_y(s*x, h+arch)-.25, h+arch, r)
                     for x, h, r in [(1.48, 165.3, .32), (2.1, 165.35, .97),
@@ -188,6 +220,8 @@ def hair(m):
             z = bottom + t*(177.6-bottom)
             width, cy, depth = measures(min(z, 175.8))
             extra = .48 + .9*sin(pi*t) - 3.35*t**20
+            # Solchi poco profondi seguono l'onda dei capelli anche sulla nuca.
+            extra += (.28*sin(9*a+4*t) + .16*sin(17*a+6*t))*sin(pi*t)
             ring.append(((width+extra)*sin(a), cy+.36-(depth+extra)*cos(a)+1.2*max(0, -cos(a))*(1-t), z))
         rings.append(ring)
     m.loft(HAIR, rings)
@@ -213,73 +247,215 @@ def hair(m):
 def sweater(m):
     # Polsino in vita, piccole pieghe spostate su un fianco, spalle spioventi e girocollo.
     lathe(m, SHIRT, [(0, 0, 87.6, 15.78, 11.84), (0, 0, 88, 16.32, 12.34),
-                     (0, 0, 91.4, 16.4, 12.3), (0, 0, 92, 15.92, 12.05)], 28)
-    rings = []
+                     (0, 0, 88.44, 16.43, 12.47), (0, 0, 88.69, 16.24, 12.28),
+                     (0, 0, 89.04, 16.4, 12.4), (0, 0, 91.4, 16.4, 12.3), (0, 0, 92, 15.92, 12.05)], 28)
+    openings = []
+    cuts = [5, 19]
+    holes = [i+j for i in cuts for j in range(1, 4)]
+    sides = [i+j for i in cuts for j in range(4)]
+    previous = None
     for z, width, depth, shift in [
         (91.45, 15.9, 11.85, 0), (92, 16.25, 12.33, .3), (93.75, 16.93, 13.11, 1.0),
         (95.6, 16.75, 12.89, 1.6), (97.2, 15.05, 11.75, 1.1), (99, 15.42, 12, 1.5),
-        (102, 14.92, 11.5, 1.2), (109, 14.75, 11.32, .5), (118, 16.3, 12.05, .25),
-        (126, 18.5, 12.25, .3), (131.4, 19.75, 11, 0), (134.5, 18.85, 9.95, 0),
+        (101, 14.86, 11.73, 1.25), (104, 15.18, 11.49, 1), (109, 15, 11.41, .83),
+        (114, 15.64, 11.68, .47), (116, 15.74, 11.82, .28),
+        (120, 15.9, 12.05, 0), (123.5, 16.69, 12.25, 0), (128, 17.02, 12.27, 0),
+        (132.6, 16.98, 11.39, 0), (135.6, 16.06, 9.53, 0),
         (137.45, 13, 8.15, 0), (139, 7.8, 7.1, 0)]:
         row = []
         for i in range(28):
             a = tau*i/28
             fold = shift*(sin(3*a+.16*z)+.27*sin(5*a))
-            row.append(((width+.3*fold)*sin(a), -(depth+.32*fold)*cos(a), z+fold))
-        rings.append(row)
-    m.loft(SHIRT, rings)
-    lathe(m, SHIRT, [(0, 0, 137.75, 8.7, 7.7), (0, 0, 138.3, 8.9, 7.8),
+            # Le pieghe diagonali partono dagli orli e si attenuano sul petto.
+            tension = exp(-((z-105)/10)**2)
+            roll = .64*sin(6*a-.26*z) + .36*cos(4*a+.17*z)
+            crease = tension*roll + .19*fold
+            row.append(((width+crease)*sin(a), -(depth+crease)*cos(a), z+fold))
+        current = ring(m, row, holes if 120 < z < 135.6 else ())
+        if previous is None:
+            m.face(reversed(current), SHIRT)
+        else:
+            band(m, SHIRT, previous, current, sides if 120 < z <= 135.6 else ())
+        if 120 <= z <= 135.6:
+            openings.append(current)
+        previous = current
+    m.face(previous, SHIRT)
+    # Cucitura raglan. Quattro lati di quattro segmenti per ogni giro manica.
+    rims = {}
+    for s, i in zip((1, -1), cuts):
+        rims[s] = (openings[0][i:i+5] + [r[i+4] for r in openings[1:4]]
+                   + openings[4][i:i+5][::-1] + [r[i] for r in openings[3:0:-1]])
+        for j, index in enumerate(rims[s]):
+            a = pi*(.25+j/8)
+            m.vertices[index] = Vector((s*(15.88-1.42*cos(a)**2), -s*7.57*cos(a), 128-7.61*sin(a)))
+    lathe(m, SHIRT, [(0, 0, 137.22, 9.91, 8.25), (0, 0, 137.65, 9.92, 8.1),
+                     (0, 0, 137.92, 9.48, 7.94), (0, 0, 138.3, 8.9, 7.8),
                      (0, 0, 139.7, 8.1, 7.2), (0, 0, 140.1, 7.55, 6.7),
                      (0, 0, 139.7, 6.52, 5.85)], 28)
     lathe(m, SKIN, [(0, 0, 138, 7.01, 6.25), (0, 0, 140, 6.48, 5.8),
                     (0, .45, 143.5, 5, 5.42), (0, .35, 148, 5.04, 5.7),
                     (0, .2, 153, 5.76, 6.15)], 20)
+    return rims
 
 
-def sleeve(m, s):
-    m.tube(SHIRT, [(s*x, y, z, r) for x, y, z, r in [
-        (12.6, 0, 130.3, 5.2), (15.8, 0, 129.5, 6.8), (19.1, .1, 127.35, 7.3),
-        (23, .6, 123, 6.83), (28, .9, 115.3, 6.05), (30.4, 1.28, 112.6, 6.2),
-        (32, .68, 110.6, 5.72), (33.4, .45, 109.2, 6.47), (34, 0, 107, 6.07),
-        (34.55, -.5, 105, 5.58), (35.8, -1.1, 104.2, 6.01), (36.8, -1.6, 102.6, 5.3),
-        (38, -2.35, 101, 5.6), (39.5, -3, 99.3, 4.8)]], 16)
+def sleeve(m, s, previous):
+    # Profilo del braccio. Le pieghe variano di raggio e inclinazione vicino al gomito.
+    for x, y, z, radius, crease in [
+        (18.1, 0, 127.64, 7.43, .04), (20.43, .16, 126.58, 7.19, .12),
+        (21.71, .31, 125.06, 7.02, .16),
+        (23, .6, 123, 6.83, .21), (26.9, .8, 117, 6.15, .41), (28, .9, 115.3, 6.07, .79),
+        (29, 1, 114, 6.52, .9), (30.4, 1, 112.6, 6.25, .53), (31, .87, 111.65, 5.72, .62),
+        (31.7, .69, 110.94, 6.05, .78), (33.4, .45, 109.2, 6.52, .51),
+        (34, 0, 107, 6.07, .28), (34.55, -.5, 105, 5.58, .38), (35.8, -1.1, 104.2, 6.29, .45),
+        (36.8, -1.6, 102.6, 5.46, .22), (38, -2.35, 101, 5.6, .18), (39.5, -3, 99.3, 4.8, .05)
+    ]:
+        tilt = min(1, max(0, (110-z)/6))
+        drop = min(.8, (x-16.58)*.135)
+        axis = Vector((s*.62, -.31*tilt, -drop)).normalized()
+        side = axis.cross(Vector((0, -1, 0))).normalized()
+        front = side.cross(axis)
+        row = []
+        for j in range(16):
+            a = pi*(.25+j/8) + (pi if s < 0 else 0)
+            r = radius+crease*.59*cos(3*a+.48*z)
+            p = Vector((s*x, y, z)) + r*(cos(a)*front+sin(a)*side)
+            row.append(p+axis*crease*sin(2*a+.25*z))
+        current = ring(m, row)
+        band(m, SHIRT, previous, current)
+        previous = current
+    m.face(previous, SHIRT)
     m.tube(SHIRT, [(s*x, y, z, r) for x, y, z, r in [
         (36.8, -1.6, 102.7, 5.01), (37, -1.8, 102.3, 5.82), (37.5, -2, 101.8, 6.02),
         (39.3, -2.9, 99.3, 5.82), (39.7, -3.1, 98.8, 5.2), (39.7, -3.1, 98.8, 4.1)]], 16)
-    m.tube(SKIN, [(s*x, y, z, r) for x, y, z, r in [
-        (38, -2, 101, 4.28), (40, -3.2, 98.3, 4.2), (43, -4.7, 94.5, 3.74),
-        (47, -6.7, 89.2, 2.91), (50.5, -8.5, 84.9, 2.46), (52.1, -9.2, 83, 2.51)]], 14)
+
+
+def ring(m, points, skip=()):
+    indices = []
+    for i, point in enumerate(points):
+        if i in skip:
+            indices.append(None)
+        else:
+            indices.append(len(m.vertices))
+            m.vertices.append(Vector(point))
+    return indices
+
+
+def band(m, slot, first, second, skip=()):
+    if len(first) != len(second):
+        raise ValueError("Anelli incompatibili")
+    for j, a in enumerate(first):
+        if j in skip:
+            continue
+        k = (j+1) % len(first)
+        m.face((a, first[k], second[k], second[j]), slot, True)
+
+
+def wrist_frame(s):
+    axis = Vector((s*.56, -.27, -.78)).normalized()
+    normal = axis.cross(Vector((s*.25, .96, -.13))).normalized()
+    wrist = Vector((s*50.5, -8.5, 84.9))
+    return wrist, axis, normal.cross(axis), normal
 
 
 def hand(m, s):
-    # Palmo e falangi nel riferimento del polso, pollice in avanti.
-    axis = Vector((s*.56, -.27, -.78)).normalized()
-    across = Vector((s*.25, .96, -.13)).normalized()
-    normal = axis.cross(across).normalized()
-    across = normal.cross(axis)
-    wrist = Vector((s*50.5, -8.5, 84.9))
+    """Una superficie continua dall'avambraccio alle quattro dita, con archi fra le nocche."""
+    wrist, axis, across, normal = wrist_frame(s)
 
     def local(t, u, v):
-        return wrist + axis*(1.09*t) + (across*u + normal*(s*v))*(1+.14*min(1, max(t/5, 0)))
+        return wrist + axis*t + across*u + normal*v
 
-    rings = []
-    for t, u, a, b in [(-1, 0, 2.45, 2.31), (1.7, 0, 2.67, 2.5), (4.3, -.25, 3.92, 2.37),
-                       (7, 0, 4.4, 1.96), (9.13, .15, 4.15, 1.51), (9.6, 0, 3.86, 1.08)]:
-        rings.append([local(t, u+a*cos(i*tau/14), b*sin(i*tau/14)*s) for i in range(14)])
-    m.loft(SKIN, rings)
-    for i, length in enumerate((7.65, 8.55, 7.8, 6.23)):
-        u = (i-1.5)*2.02
-        width = 1.24 if i != 3 else 1.08
-        path = [(*local(9+t*length, u*(1+.51*t), -.1-.85*t*t), width*r)
-                for t, r in [(0, 1), (.31, .97), (.67, .84), (.9, .8), (.98, .62), (1.048, .32)]]
-        m.tube(SKIN, path, 8)
-    m.tube(SKIN, [(*local(t, u, v), r) for t, u, v, r in [
-        (3, -1.3, -.23, 1.9), (4.7, -3.1, -.9, 1.92), (6.4, -4.31, -1.69, 1.53),
-        (8.4, -5.89, -2.16, 1.23), (10.8, -6.73, -2.75, 1.13),
-        (11.4, -6.89, -2.86, .84), (11.71, -6.95, -2.9, .48)]], 10)
+    # Il polso si assottiglia sopra il palmo, con un leggero rilievo verso il mignolo.
+    previous = None
+    palm = []
+    start = -1 if s == 1 else -2
+    gap = [(start+j) % 20 for j in range(3)]
+    for t, u, a, b in [
+        (-21, -.27, 4.12, 4.16), (-17, -.29, 4.2, 4.01), (-12, -.23, 3.64, 3.43),
+        (-7, -.1, 3.07, 2.71), (-3.4, .11, 2.7, 2.31), (-1.6, .16, 2.78, 2.19),
+        (0, 0, 2.7, 2.03), (1.7, -.1, 3.03, 2.06), (3.8, -.37, 4.01, 2.22),
+        (5.7, -.28, 4.58, 2.15), (7.5, -.11, 4.64, 1.84), (8.65, 0, 4.56, 1.61),
+    ]:
+        row = []
+        for j in range(20):
+            angle = -pi + tau*j/20
+            x, y = cos(angle), sin(angle)
+            cup = (.22-.54*x*x)*min(1, max(0, t/6))
+            row.append(local(t-.4*x*x*max(0, t/8.65), u+a*x, b*y+s*cup))
+        current = ring(m, row, gap[1:] if 1.7 < t < 7.5 else ())
+        if previous is None:
+            m.face(reversed(current), SKIN)
+        else:
+            band(m, SKIN, previous, current, gap if 1.7 < t <= 7.5 else ())
+        if 1.7 <= t <= 7.5:
+            palm.append([current[(start+j) % 20] for j in range(4)])
+        previous = current
+
+    # I due lati del palmo condividono tre ponti ai punti di separazione.
+    row = []
+    for j in range(20):
+        k = min(j, 20-j)
+        u = (-4.5, -4.25, -3.2, -2.12, -1.06, 0, 1.06, 2.12, 3.2, 4.25, 4.5)[k]
+        depth = (0, .8, 1.42, 1.17, 1.48, 1.24, 1.45, 1.14, 1.29, .72, 0)[k]
+        slope = (u/4.5)**2
+        row.append(local(10.21-.92*slope-.066*u, u, (depth if j > 10 else -depth)-s*.38*slope))
+    rim = ring(m, row)
+    band(m, SKIN, previous, rim)
+    bridges = [rim[0]]
+    for j in (3, 5, 7):
+        bridges.append(len(m.vertices))
+        m.vertices.append((row[j]+row[20-j])/2 + axis*.1)
+    bridges.append(rim[10])
+    for i, length in enumerate((7.65, 8.4, 7.79, 6.27)):
+        k = 2*i+2
+        previous = [bridges[i], rim[k-1], rim[k], rim[k+1], bridges[i+1],
+                    rim[19-k], rim[20-k], rim[21-k]]
+        u = (i-1.5)*2.12
+        for t, size in [(.14, 1), (.31, .94), (.46, .963), (.57, .87), (.78, .82),
+                        (.88, .8), (.967, .62), (1.015, .27)]:
+            center = 10.1-.92*(u/4.5)**2-.066*u+t*length
+            radius = size*(.93 if i == 3 else 1.065)
+            row = []
+            for j in range(8):
+                angle = -pi + tau*j/8
+                side = u*(1+.54*t) + radius*cos(angle)
+                curl = .38*(u/4.5)**2 + (.74+i*.22)*t*t
+                row.append(local(center, side, radius*sin(angle)-s*curl))
+            current = ring(m, row)
+            band(m, SKIN, previous, current)
+            previous = current
+        m.face(previous, SKIN)
+
+    # Il pollice cresce dal bordo dell'apertura nel palmo.
+    edge = palm[0] + [palm[1][-1], palm[2][-1]] + palm[3][::-1] + [palm[2][0], palm[1][0]]
+    base = sum((m.vertices[i] for i in edge), Vector())/len(edge)
+    previous = edge
+    for t, u, v, size in [
+        (5.47, -4.01, -1.02, 1.87), (6.51, -4.68, -1.46, 1.63),
+        (8.5, -5.69, -1.85, 1.36), (9.5, -6.25, -2.02, 1.34),
+        (11.4, -6.99, -2.51, 1.2), (12.07, -7.08, -2.75, .91), (12.38, -7.1, -2.87, .46)
+    ]:
+        center = local(t, u, s*v)
+        direction = (axis - across*(.82 if t < 7 else .45) - normal*s*.28).normalized()
+        v_axis = direction.cross(m.vertices[edge[0]]-base).normalized()
+        u_axis = v_axis.cross(direction)
+        row = []
+        for j in range(len(edge)):
+            angle = tau*j/len(edge)
+            p = center + size*(cos(angle)*u_axis + sin(angle)*v_axis)
+            if previous is edge:
+                p = p.lerp(m.vertices[edge[j]], .32)
+            row.append(p)
+        current = ring(m, row)
+        if previous is edge:
+            # Smussa la piega fra pollice e palmo.
+            for j, index in enumerate(edge):
+                m.vertices[index] = m.vertices[index].lerp(row[j], .3)
+        band(m, SKIN, previous, current)
+        previous = current
+    m.face(previous, SKIN)
 
 
-def leg(m, s):
+def trousers(m):
     profile = [
         (13, -.64, 8.43, 6.22, 7.6), (13, -.64, 9.1, 6.45, 7.75), (13, .15, 11.1, 6.73, 7.5),
         (12.95, .25, 12.4, 6.19, 6.44), (12.95, .49, 13.4, 6.74, 6.83),
@@ -288,14 +464,47 @@ def leg(m, s):
         (11.79, -.4, 43.1, 6.29, 6.88), (11.69, -1, 45, 6.79, 7.24),
         (11.66, -1.23, 46.7, 6.47, 7.11), (11.51, -1, 49.2, 6.83, 7.27),
         (11.03, -.55, 52.3, 6.61, 7.53), (10.72, .11, 61, 7.03, 8.6),
-        (9.5, .22, 73, 7.72, 9.47), (8.3, .35, 79, 8.1, 10.05),
-        (7.2, .4, 84, 8.5, 10.02), (6, .3, 90, 8.22, 9.84)]
-    rings = []
-    for x, y, z, a, b in profile:
-        fold = .84 if 11 <= z <= 17 or 42 < z < 52 else 0
-        rings.append([(u, v, h+fold*sin(tau*i/18*2+z*.39))
-                      for i, (u, v, h) in enumerate(oval(s*x, y, z, a, b, 18, .89))])
-    m.loft(PANTS, rings)
+        (9.5, .22, 71, 7.72, 9.47), (8.61, .28, 75.6, 8.04, 9.7)]
+    # Ogni gamba usa 20 vertici. 15 segmenti salgono alla cintura e 5 si
+    # ricongiungono sotto il cavallo con la gamba opposta.
+    bridge = ring(m, [(0, y, z) for y, z in
+                      [(-9.45, 80.4), (-6.35, 78.9), (-2.46, 77.9),
+                       (2.65, 77.8), (6.88, 78.65), (9.93, 80.2)]])
+    halves = {}
+    for s in (-1, 1):
+        previous = None
+        for x, y, z, a, b in profile:
+            row = []
+            for j in range(20):
+                angle = tau*(j-2.5)/20
+                fold = .84 if 11 <= z <= 17 or 42 < z < 52 else 0
+                height = z+fold*sin(2*angle+z*.39+s*.55)
+                u, v = sin(angle), cos(angle)
+                row.append((s*(x+a*u), y-b*v, height))
+            current = ring(m, row)
+            if s < 0:
+                current.reverse()
+            if previous is None:
+                m.face(reversed(current), PANTS)
+            else:
+                band(m, PANTS, previous, current)
+            previous = current
+
+        row = []
+        for j in range(1, 15):
+            angle = pi*j/15
+            row.append((s*16.14*sin(angle)**.89, .25-10.38*cos(angle), 80.3+.38*sin(angle)))
+        halves[s] = [bridge[0]] + ring(m, row) + [bridge[-1]]
+        current = halves[s] + bridge[-2:0:-1]
+        if s < 0:
+            current.reverse()
+        band(m, PANTS, previous, current)
+    previous = halves[1] + halves[-1][-2:0:-1]
+    for z, width, depth in [(83.6, 16.1, 10.77), (87.4, 15.58, 11.02), (91, 14.5, 10.28)]:
+        current = ring(m, oval(0, .23, z, width, depth, 30, .9))
+        band(m, PANTS, previous, current)
+        previous = current
+    m.face(previous, PANTS)
 
 
 def shoe_parts(m, s):
@@ -312,9 +521,9 @@ def shoe_parts(m, s):
                  (6.13, -5.36, 6.19, 12.05), (7.07, -2.52, 5.93, 9.25),
                  (8.95, -.87, 5.74, 7.59), (10.35, 0, 5.26, 6.11)])
     for j in range(3):
-        y = -12.85+j*2.09
-        z = 6.91+j*.66
-        m.tube(WHITE, [(s*(13-.122*y)+x, y+.1*abs(x), z-.084*x*x, .37)
+        y = -13.1+j*1.94
+        z = 7.18+j*.72
+        m.tube(WHITE, [(s*(13-.122*y)+x, y+.1*abs(x), z-.067*x*x, .35)
                        for x in (-3.82, -2.4, 0, 2.4, 3.82)], 6)
 
 
@@ -365,8 +574,12 @@ def bind_preview(obj, sections):
             groups[second].add([index], weight, "REPLACE")
 
     for part, suffix, start, end in sections:
+        if part == "hand":
+            wrist, axis, _, _ = wrist_frame(1 if suffix == "_l" else -1)
         for i in range(start, end):
             x, y, z = obj.data.vertices[i].co*100
+            if part == "trousers":
+                suffix = "_l" if x > 0 else "_r"
             x = abs(x)
             if part == "head":
                 assign(i, "head")
@@ -374,15 +587,19 @@ def bind_preview(obj, sections):
                 k = max(0, min(len(trunk)-2, sum(z > h for h in levels)-1))
                 assign(i, trunk[k], trunk[k+1], (z-levels[k])/(levels[k+1]-levels[k]))
             elif part == "arm":
-                if z > 119:
-                    assign(i, "clavicle"+suffix, "upperarm"+suffix, (x-10)/10)
+                if z > 118:
+                    assign(i, "clavicle"+suffix, "upperarm"+suffix, (x-14)/9)
                 elif z > 95:
                     assign(i, "upperarm"+suffix, "lowerarm"+suffix, (x-34+107-z+6)/12)
                 else:
                     assign(i, "lowerarm"+suffix, "hand"+suffix, (x-50.5+84.9-z+4)/8)
-            elif part == "leg":
+            elif part == "hand":
+                t = (obj.data.vertices[i].co*100-wrist).dot(axis)
+                assign(i, "lowerarm"+suffix, "hand"+suffix, (t+4.4)/7.6)
+            elif part == "trousers":
                 if z > 67:
-                    assign(i, "pelvis", "thigh"+suffix, (90-z)/14)
+                    lateral = min(1, x/5.8 + max(0, 77-z)/9)
+                    assign(i, "pelvis", "thigh"+suffix, min(1, (90-z)/14)*lateral)
                 elif z > 23:
                     assign(i, "thigh"+suffix, "calf"+suffix, (53-z)/14)
                 else:
@@ -394,37 +611,37 @@ def bind_preview(obj, sections):
     obj.parent = rig
     obj.modifiers.new("ProvaPosa", "ARMATURE").object = rig
 
+
 def build(name):
     m = Model()
-    delta = {}
+    delta, blink = {}, {}
     sections = []
 
     def section(part, suffix=""):
         start = sections[-1][3] if sections else 0
         sections.append((part, suffix, start, len(m.vertices)))
 
-    head(m, delta)
+    head(m, delta, blink)
     hair(m)
     section("head")
-    sweater(m)
+    rims = sweater(m)
     section("trunk")
-    lathe(m, PANTS, [(0, .35, 78.7, 3.6, 5.35), (0, .3, 81, 11.6, 9.57), (0, .25, 84, 15.11, 10.76),
-                     (0, .2, 88, 14.96, 10.65), (0, .2, 92, 13.2, 9.5)], 24, .81)
-    section("pelvis")
+    trousers(m)
+    section("trousers")
     for s, suffix in [(-1, "_r"), (1, "_l")]:
-        sleeve(m, s)
+        sleeve(m, s, rims[s])
         section("arm", suffix)
         hand(m, s)
         section("hand", suffix)
-        leg(m, s)
-        section("leg", suffix)
         shoe_parts(m, s)
         section("shoe", suffix)
     obj = m.finish(name, 20000)
     obj.shape_key_add(name="Basis")
-    key = obj.shape_key_add(name="BoccaAperta")
-    for i, change in delta.items():
-        key.data[i].co += Vector(change)/100
+    for label, offsets in (("BoccaAperta", delta), ("OcchiChiusi", blink)):
+        key = obj.shape_key_add(name=label, from_mix=False)
+        key.value = 0.0
+        for i, change in offsets.items():
+            key.data[i].co += Vector(change)/100
     bind_preview(obj, sections)
     return obj
 

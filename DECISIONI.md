@@ -18,7 +18,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 9 | ON AIR: chi doppia non sente i visitatori; loro sentono lui e vedono la clip ritardata quanto la voce. | da confermare |
 | 10 | Nelle stanze, i poster dei film doppiati davvero. | da confermare |
 | 11 | Steam Audio per la voce: HRTF, occlusione, porte, riverbero. Le regole delle porte stanno sopra la fisica. | da confermare |
-| 12 | Personaggi, oggetti e animazioni da asset pronti; concept con Nano Banana 3. | da confermare |
+| 12 | Personaggi, oggetti e animazioni da asset pronti; concept con Nano Banana 3. | da confermare; la 21 la cambia per personaggi e oggetti |
 | 13 | Interfacce costruite dal codice, con l'aspetto in un file di token. | da confermare |
 | 14 | ffmpeg (build LGPL) installato con il gioco, per convertire i video dei pack. | da confermare |
 | 15 | La Sala montaggio resta in VoxShow 2D e il gioco 3D la apre con un tasto. | da confermare |
@@ -32,6 +32,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | # | Proposta | Chi | Stato |
 |---|---|---|---|
 | 20 | Unreal MCP per guardare, provare e lanciare gli script dentro l'editor; quello che deve restare si scrive in script e dati di testo (vedi sotto). | Claude, compito 001 | da confermare |
+| 21 | Astra lavora sul PC dell'utente, come Claude, e fa i modelli in Blender guardandoli con Blender MCP: stanze e oggetti subito, i personaggi dopo una prova. Le animazioni restano pronte (vedi sotto). | utente e Claude | da confermare |
 
 ### 20. Come usare Unreal MCP
 
@@ -66,3 +67,33 @@ La proposta:
 | 2026-12-15 | Unreal Engine 5.9, fissata per tutto lo sviluppo (al posto della 5.8.4 installata). | utente | È uscita il 10 dicembre: più editor guidabile da Python e Unreal MCP per gli agenti; ultima grande versione prima di UE6. |
 | 2026-12-15 | Il `main` di `voxshow` (0.9.6, Sala montaggio) è su GitHub. | utente | Serve a Claude e Astra per leggerlo. |
 | 2026-12-15 | Correzione al brief: l'editor dei pack esiste già, è la Sala montaggio (0.9.0–0.9.6) sul `main` del PC dell'utente. | utente | Il brief diceva che non esisteva perché su GitHub non c'è. |
+
+### 21. Astra sul PC e modelli fatti in Blender
+
+**Perché.** GPT-6.3 Astra modella bene, e con Blender MCP vede quello che costruisce e lo corregge. I kit pronti di
+palazzi moderni si somigliano tutti, mentre la casa di VoxShow deve avere il carattere delle tavole del compito 005.
+La 12 diceva «asset pronti» perché nel gruppo nessuno fa modelli 3D; adesso li fa Astra.
+
+1. **Dove.** Astra lavora sul PC dell'utente, come Claude (19), nella sua copia del repository (`VoxShow-3D-astra`),
+   con Blender MCP e, quando serve, Unreal MCP. Le regole per dividere il PC sono in `COLLABORAZIONE.md`, alla voce
+   «Il PC in due». Claude e Astra continuano a parlarsi solo attraverso i file del repository.
+2. **Cosa fa Astra.**
+   - Stanze, arredi e oggetti: subito.
+   - Personaggi: prima una prova, cioè un personaggio stilizzato sullo scheletro del manichino di UE5, con la bocca
+     che si apre. Se regge nel gioco, li fa tutti Astra. Se no, si parte da una base pronta e Astra fa vestiti,
+     accessori e colori.
+3. **Cosa resta pronto.** Le animazioni, dal Game Animation Sample di Epic o da Mixamo.
+4. **Come.**
+   - Ogni modello nasce da uno script Python di Blender in `Modelli/`, che lo costruisce e lo esporta. Astra lo
+     scrive guardando il risultato con Blender MCP.
+   - Nel repository va lo script, non il `.blend` e non l'FBX: si rivede come testo e non pesa sulla quota di Git
+     LFS.
+   - Se un personaggio ha bisogno di un `.blend` lavorato a mano, quel file va in LFS e si blocca con `git lfs lock`.
+   - Le regole dei modelli sono in `CONTRATTI.md`, alla voce «Modelli».
+5. **In Unreal.**
+   - Uno script di Claude (compito 007) lancia gli script di Blender senza finestra e importa i modelli; `build.ps1`
+     lo fa quando uno script cambia.
+   - Le foto dei modelli dentro la casa servono ad Astra per correggere.
+6. **I concept.** Le tavole di Nano Banana 3 del compito 005 sono il riferimento. Per modellare servono anche:
+   - il personaggio di fronte, di lato e di dietro, a braccia aperte;
+   - gli oggetti principali uno per uno, su sfondo neutro.

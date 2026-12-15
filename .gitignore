@@ -24,3 +24,6 @@ Content/VoxShow/Mappa/L_Casa_BuiltData.uasset
 
 # Python
 __pycache__/
+
+# I modelli in Unreal si generano dagli script di Modelli/ (Tools/modelli.ps1)
+Content/VoxShow/Modelli/

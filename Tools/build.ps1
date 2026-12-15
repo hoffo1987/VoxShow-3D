@@ -15,14 +15,7 @@ param(
 
 . "$PSScriptRoot\comune.ps1"
 
-$aperti = @(Get-VoxEditorAperti)
-if ($aperti.Count -gt 0) {
-    $elenco = ($aperti | ForEach-Object { "$($_.ProcessName) ($($_.Id))" }) -join ', '
-    $filePid = Join-Path $Saved 'editor-mcp.pid'
-    $come = if ((Test-Path $filePid) -and ($aperti.Id -contains [int](Get-Content $filePid))) { 'Chiudilo con Tools\editor_mcp.ps1 -Ferma' } else { 'Chiudilo' }
-    Write-Output "build: FERMO, c'è un editor di Unreal aperto: $elenco. $come (Live Coding blocca la compilazione), poi rilancia."
-    exit 2
-}
+Stop-VoxSeEditorAperto 'build' 'Live Coding blocca la compilazione'
 
 $buildBat = Join-Path (Get-VoxEngine) 'Engine\Build\BatchFiles\Build.bat'
 $log = Join-Path $Logs 'build.log'

@@ -32,9 +32,12 @@ del progetto, con PowerShell.
   - `-SenzaBuild`: non compila prima.
   Il codice di uscita è 0 se passano tutti.
 - La mappa grezza: `powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1` la rifà da `Data/pianta.json`
-  (serve il progetto compilato). Non è nel repository: la prima volta la genera `build.ps1`.
+  (serve il progetto compilato). Non è nel repository: la prima volta la genera `build.ps1`. Con un editor aperto si
+  ferma (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza
+  Unreal (la lancia anche `test.ps1`).
 - L'editor per gli agenti: `Tools\editor_mcp.ps1` apre l'editor senza finestra con Unreal MCP acceso,
   `node Tools\mcp_unreal.js python <script.py>` esegue uno script dentro l'editor, `Tools\editor_mcp.ps1 -Ferma` lo
-  chiude.
-- Con un editor di UE 5.9 aperto non si compila (Live Coding): `build.ps1` si ferma e lo dice, `test.ps1` prova lo
-  stesso con quello che è già compilato.
+  chiude. Non apre un secondo editor se ce n'è già uno (codice 2), e `-Ferma` chiude solo quello aperto da lui:
+  lo riconosce da numero, ora di avvio e progetto, salvati in `Saved\editor-mcp.json`. Nel dubbio non chiude niente.
+- Con un editor di UE 5.9 aperto `build.ps1`, `test.ps1` (anche con `-SenzaBuild`) e `genera_mappa.ps1` non partono:
+  dicono quale editor è aperto ed escono con codice 2. Un secondo editor darebbe un esito su moduli vecchi.

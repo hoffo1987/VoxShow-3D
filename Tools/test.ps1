@@ -3,22 +3,36 @@
 #   powershell -ExecutionPolicy Bypass -File Tools\test.ps1                    compila se serve, poi tutti i test VoxShow
 #   powershell -ExecutionPolicy Bypass -File Tools\test.ps1 -Filtro VoxShow.Pack   solo una parte
 #   powershell -ExecutionPolicy Bypass -File Tools\test.ps1 -SenzaBuild        senza compilare prima
-# Dice in una riga com'è andata; codice di uscita 0 se passano tutti.
+# Prima prova la pianta senza Unreal (Tools\prova_pianta.py, se c'è Python).
+# Dice in una riga com'è andata; codice di uscita 0 se passano tutti, 2 se un editor è aperto (non parte niente).
 
 param([string]$Filtro = 'VoxShow', [switch]$SenzaBuild)
 
 . "$PSScriptRoot\comune.ps1"
 
-$nota = ''
+# Con un editor aperto i test girerebbero su moduli vecchi, in un secondo editor: non si parte, anche con -SenzaBuild.
+Stop-VoxSeEditorAperto 'test' 'i test girerebbero su moduli vecchi'
 if (-not $SenzaBuild) {
     $esitoBuild = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -SenzaMappa
-    if ($LASTEXITCODE -eq 2) {
-        $nota = ' (senza ricompilare: un editor è aperto)'
-    } elseif ($LASTEXITCODE -ne 0) {
+    $codiceBuild = $LASTEXITCODE
+    if ($codiceBuild -ne 0) {
         Write-Output $esitoBuild
         Write-Output 'test: non lanciati, la build non è andata'
+        exit $(if ($codiceBuild -eq 2) { 2 } else { 1 })
+    }
+}
+
+$nota = ''
+$python = Get-Command python -ErrorAction SilentlyContinue
+if ($python) {
+    $env:PYTHONIOENCODING = 'utf-8'
+    $pianta = (& $python.Source (Join-Path $PSScriptRoot 'prova_pianta.py') | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) {
+        Write-Output "test: FALLITA la prova della pianta: $pianta"
         exit 1
     }
+} else {
+    $nota = ' (senza la prova della pianta: manca Python)'
 }
 
 $cartella = Join-Path $Saved 'Automation\Rapporto'
@@ -43,6 +57,9 @@ if (-not (Test-Path $indice)) {
     exit 1
 }
 
+# Un rapporto tutto verde non basta: conta anche come è uscito l'editor.
+$uscita = if ($codice -ne 0) { "l'editor è uscito con codice $codice" } else { '' }
+
 $r = Get-Content $indice -Raw -Encoding UTF8 | ConvertFrom-Json
 $tests = @($r.tests)
 $stati = @{ 'Success' = 'OK'; 'Fail' = 'FALLITO'; 'NotRun' = 'NON ESEGUITO'; 'InProcess' = 'NON FINITO'; 'Skipped' = 'SALTATO' }
@@ -60,6 +77,7 @@ foreach ($t in ($tests | Sort-Object fullTestPath)) {
         $testo.Add("             ${tipo}: $($e.event.message)$dove")
     }
 }
+if ($uscita) { $testo.Add(''); $testo.Add("ATTENZIONE: $uscita.") }
 $testo.Add('')
 $testo.Add("Registro dell'editor: $log")
 Set-Content -Path $rapporto -Encoding UTF8 -Value $testo
@@ -75,6 +93,10 @@ if ($falliti.Count -gt 0) {
     $perche = if ($errore.Count -gt 0) { ": $($errore[0].event.message)" } else { '' }
     if ($perche.Length -gt 200) { $perche = $perche.Substring(0, 200) + '…' }
     Write-Output "test: FALLITI $($falliti.Count) su $($tests.Count), il primo è $($primo.fullTestPath)$perche (rapporto in $rapporto)$nota"
+    exit 1
+}
+if ($uscita) {
+    Write-Output "test: ERRORE, i test sono passati ($($tests.Count) su $($tests.Count)) ma $uscita (rapporto in $rapporto, registro in $log)"
     exit 1
 }
 Write-Output "test: OK, $($tests.Count) su $($tests.Count) in $secondi s (rapporto in $rapporto)$nota"

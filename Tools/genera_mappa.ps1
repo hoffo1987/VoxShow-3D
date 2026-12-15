@@ -4,6 +4,10 @@
 
 . "$PSScriptRoot\comune.ps1"
 
+# Con un editor aperto la mappa si salverebbe da due parti: si ferma (codice 2). Nell'editor aperto si usa
+# File > Execute Python Script > Tools/genera_mappa.py.
+Stop-VoxSeEditorAperto 'mappa'
+
 $script = (Join-Path $PSScriptRoot 'genera_mappa.py') -replace '\\', '/'
 $log = Join-Path $Logs 'genera_mappa.log'
 # il registro vero dell'editor va in $log (-abslog); l'uscita della console ne ha solo l'inizio

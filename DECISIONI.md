@@ -54,9 +54,10 @@ La proposta:
 3. **Il server non si accende da solo.** Gli agenti aprono un editor senza finestra con il server acceso
    (`Tools/editor_mcp.ps1`) e lo chiudono a fine lavoro. Nell'editor dell'utente il server si accende solo quando
    l'utente lo chiede (Preferenze dell'editor, Agentic Workflows, Model Context Protocol). Con l'editor aperto non si compila.
-4. **Astra.** Lavora dal cloud, dove UE non c'è, e quindi non usa MCP. Se un giorno gira sul PC dell'utente con
-   un'app che parla MCP, può collegarsi allo stesso server per guardare la casa e fare le foto per la direzione
-   artistica. Gli asset li consegna comunque dentro un compito, bloccati con `git lfs lock`.
+4. **Astra.** Lavora anche lui sul PC dell'utente (proposta 21), quindi può collegarsi allo stesso server. Lo usa per
+   guardare la casa con i suoi modelli dentro e per fare le foto per la direzione artistica. Si apre un editor di
+   Unreal alla volta: chi lo apre lo chiude quando ha finito, e mentre è aperto Claude non compila. Anche per Astra
+   quello che deve restare va in script e file di testo, consegnati dentro un compito.
 
 ## Registro
 

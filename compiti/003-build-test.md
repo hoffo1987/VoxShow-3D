@@ -64,3 +64,16 @@ dell'utente il 15 dicembre 2026.
   quello scritto con `-abslog`.
 - All'avvio ogni editor scrive 14 righe «Condition failed» dei test interni dell'engine: non sono nostre e il rapporto
   non le conta.
+
+## Revisione di Astra (PR #2) e risposta
+
+Corretti tutti e due i punti, il 15 dicembre 2026.
+- **Alta, editor aperto.** `Tools/test.ps1` controlla gli editor aperti prima di tutto, anche con `-SenzaBuild`:
+  se ce n'è uno dice quale ed esce con codice 2, senza lanciare un secondo editor e senza toccare il rapporto
+  precedente. Se è `build.ps1` a fermarsi con 2, anche `test.ps1` esce con 2. Il controllo è uno solo per tutti gli
+  script, `Stop-VoxSeEditorAperto` in `Tools/comune.ps1`. L'ultima riga di «Sul PC» nel README lo dice.
+- **Media, codice di uscita.** Se l'editor esce con un codice diverso da 0, il comando fallisce anche con un rapporto
+  tutto verde. Il rapporto tiene il dettaglio dei test e in fondo dice con che codice è uscito l'editor.
+- In più, `test.ps1` lancia prima `Tools/prova_pianta.py` (le prove della pianta senza Unreal, dalla revisione del
+  001), se c'è Python.
+

@@ -22,7 +22,7 @@ Steam; chi accetta entra nella partita, dove l'host fa da server. Niente porte d
 ## Consegna
 
 Ramo `claude/002-steam-lobby`, che parte da `claude/003-build-test`: va unito dopo il 001 e il 003. Provato sul PC
-dell'utente il 15 dicembre 2026, senza Steam aperto.
+dell'utente il 15 dicembre 2026, prima con Steam chiuso e poi con Steam aperto.
 
 **Cosa c'è**
 - **La serata** (`UVoxSessionSubsystem`, in `Source/VoxShow/.../Net/`):
@@ -64,14 +64,18 @@ dell'utente il 15 dicembre 2026, senza Steam aperto.
   Il primo giro, con tutti gli shader, ci ha messo meno di 3 minuti. Nello zip non ci sono i `.pdb`.
 - `rete.ps1 -Pacchetto`: la stessa prova di rete con il gioco cucinato invece dell'editor, `rete: OK, 6 su 6`. Nel
   pacchetto c'è la libreria di Steam (`steam_api64.dll`).
+- `rete.ps1 -ConSteam`, con Steam aperto e l'account dell'utente: `rete: OK, 8 su 8`. Nel registro dell'host:
+  - Steam risponde con l'App ID 480;
+  - la serata è una lobby di Steam con 8 posti, inviti sì e «Unisciti» dalla lista amici no;
+  - l'host ascolta con `SteamSocketsNetDriver` e il relay di Valve risponde.
+  Al primo tentativo il relay ha dato «HTTP 504» e al secondo ha risposto: Steam Sockets riprova da solo.
 
-**Cosa resta da provare** (serve Steam, e per l'ultimo punto un amico)
-1. Con Steam aperto su questo PC: `powershell -ExecutionPolicy Bypass -File Tools\rete.ps1 -ConSteam`. Controlla che
-   l'host apra la lobby di Steam e ascolti con Steam Sockets.
-2. La prova vera, il primo criterio: dai lo zip di `Saved\` a un amico con il suo account Steam, su un'altra rete.
-   Tutti e due aprite Steam e poi VoxShow; tu premi «Ospita una serata», poi «Invita amici»; lui accetta dalla chat
-   di Steam. Deve comparire nel corridoio con il suo nome sopra la testa, e tu devi vederlo muoversi.
-   Se non entra, servono i due registri: `Saved\Logs\VoxShow.log` dentro la cartella del gioco, il tuo e il suo.
+**Cosa resta da provare** (serve un amico)
+- La prova vera, il primo criterio: dai lo zip di `Saved\` a un amico con il suo account Steam, su un'altra rete.
+  Tutti e due aprite Steam e poi VoxShow; tu premi «Ospita una serata», poi «Invita amici»; lui accetta dalla chat
+  di Steam. Deve comparire nel corridoio con il suo nome sopra la testa, e tu devi vederlo muoversi.
+  Se non entra, servono i due registri, il tuo e il suo: `VoxShow\Saved\Logs\VoxShow.log` dentro la cartella del
+  gioco.
 
 **Cosa resta fuori**
 - La «Doppia da solo» vera e propria: per ora è solo la casa vuota. Arriva con i compiti del gioco.

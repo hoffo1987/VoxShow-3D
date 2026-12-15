@@ -14,7 +14,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 ## Aspetta l'utente
 
 - La prova di Steam con due PC (compito 002): un amico con il suo account Steam, lo zip di `Tools\pacchetto.ps1` e
-  un invito. Prima, con Steam aperto su questo PC, `Tools\rete.ps1 -ConSteam`.
+  un invito. La lobby di Steam su un PC solo è già provata.
 - Il modello del PC più debole del gruppo.
 - Il genere della musica per corridoio e ristoro.
 - Le proposte 1–18 del brief e la 20 su Unreal MCP, in `DECISIONI.md`.

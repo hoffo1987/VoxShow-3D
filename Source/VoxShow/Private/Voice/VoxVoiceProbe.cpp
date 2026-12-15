@@ -109,7 +109,7 @@ namespace
 		}
 	}
 
-	void Report(const FString& Line)
+	void VoiceReport(const FString& Line)
 	{
 		UE_LOG(LogVoxShow, Display, TEXT("voce-prova: %s"), *Line);
 	}
@@ -119,7 +119,7 @@ void FVoxVoiceProbe::Start(UVoxVoiceSubsystem& Voice, bool bPanning)
 {
 	if (Voice.Probe)
 	{
-		Report(TEXT("è già in corso"));
+		VoiceReport(TEXT("è già in corso"));
 		return;
 	}
 	FVoxVoiceProbe* Probe = new FVoxVoiceProbe(Voice);
@@ -153,7 +153,7 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 		OutProblem = TEXT("non c'è l'audio: lancia senza -nosound (con -DeterministicAudio va bene anche senza casse)");
 		return false;
 	}
-	Report(FString::Printf(TEXT("spazializzatore %s, riverbero %s, voce a %d Hz"),
+	VoiceReport(FString::Printf(TEXT("spazializzatore %s, riverbero %s, voce a %d Hz"),
 		*AudioPluginUtilities::GetDesiredPluginName(EAudioPlugin::SPATIALIZATION),
 		*AudioPluginUtilities::GetDesiredPluginName(EAudioPlugin::REVERB), UVOIPStatics::GetVoiceSampleRate()));
 	if (!Device->IsSpatializationPluginEnabled() || !Device->IsReverbPluginEnabled())
@@ -230,7 +230,7 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 		Plain->Attenuation.SpatializationAlgorithm = ESoundSpatializationAlgorithm::SPATIALIZATION_Default;
 		Plain->Attenuation.PluginSettings.SpatializationPluginSettingsArray.Reset();
 		Settings.AttenuationSettings = Plain;
-		Report(TEXT("senza Resonance: panning semplice del motore"));
+		VoiceReport(TEXT("senza Resonance: panning semplice del motore"));
 	}
 	TWeakPtr<float, ESPMode::ThreadSafe> Level = SynthLevel;
 	Synth->OnAudioEnvelopeValueNative.AddLambda([Level](const UAudioComponent*, const float Value)
@@ -247,7 +247,7 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 
 	Capture = MakeShared<FVoxCapture, ESPMode::ThreadSafe>();
 	Device->RegisterSubmixBufferListener(Capture.ToSharedRef(), Device->GetMainSubmixObject());
-	Report(FString::Printf(TEXT("stanza %s, porta %s, %d casi"), *Room->RoomId.ToString(), *Door->DoorId.ToString(), Cases.Num()));
+	VoiceReport(FString::Printf(TEXT("stanza %s, porta %s, %d casi"), *Room->RoomId.ToString(), *Door->DoorId.ToString(), Cases.Num()));
 	Current = 0;
 	BeginCase();
 	return true;
@@ -355,7 +355,7 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 		bDiagnosed = true;
 		UAudioComponent* Audio = Synth->GetAudioComponent();
 		USceneComponent* Anchor = Voice.GetProbeAnchor();
-		Report(FString::Printf(TEXT("diagnosi: voce %s, %s, campioni letti %llu, inviati %lld; suono %s, volume %.2f, attaccato al punto %s, inviluppo massimo %.4f"),
+		VoiceReport(FString::Printf(TEXT("diagnosi: voce %s, %s, campioni letti %llu, inviati %lld; suono %s, volume %.2f, attaccato al punto %s, inviluppo massimo %.4f"),
 			Synth->IsPlaying() ? TEXT("in corso") : TEXT("ferma"), Synth->IsIdling() ? TEXT("a vuoto") : TEXT("piena"),
 			Synth->GetSampleCounter(), Submitted, Audio && Audio->IsPlaying() ? TEXT("in corso") : TEXT("fermo"),
 			Audio ? Audio->VolumeMultiplier : -1.f, Audio && Anchor && Audio->GetAttachParent() == Anchor ? TEXT("sì") : TEXT("no"),
@@ -427,7 +427,7 @@ void FVoxVoiceProbe::Measure(FCase& Case) const
 	Case.HighSideDb = ToDb(DiffL / N) - ToDb(DiffR / N);
 	// Quanto sono forti le alte rispetto al totale: la differenza tra un campione e il precedente pesa le alte.
 	Case.Brightness = (Left + Right) > 1e-20 ? FMath::Sqrt(Diff / (Left + Right)) : 0.0;
-	Report(FString::Printf(TEXT("misura %s: sinistra %.1f dB, destra %.1f dB, sinistra meno destra sulle alte %+.1f dB, alte %.3f"),
+	VoiceReport(FString::Printf(TEXT("misura %s: sinistra %.1f dB, destra %.1f dB, sinistra meno destra sulle alte %+.1f dB, alte %.3f"),
 		*Case.Name, Case.LeftDb, Case.RightDb, Case.HighSideDb, Case.Brightness));
 }
 
@@ -461,7 +461,7 @@ void FVoxVoiceProbe::MeasureTransition(FCase& Case) const
 	Case.QuietAfter = QuietFrame < 0 ? -1.0 : static_cast<double>(QuietFrame) / Rate;
 	const int32 From = QuietFrame < 0 ? Frames : static_cast<int32>(FMath::Min<int64>(QuietFrame, Frames));
 	Case.LevelDb = ToDb(PowerOf(From, Frames));
-	Report(FString::Printf(TEXT("misura %s: prima del cambio %.1f dB, silenzio dopo %.0f ms, via libera alla take dopo %s, poi %.1f dB"),
+	VoiceReport(FString::Printf(TEXT("misura %s: prima del cambio %.1f dB, silenzio dopo %.0f ms, via libera alla take dopo %s, poi %.1f dB"),
 		*Case.Name, Case.BeforeDb, Case.SilentAfter * 1000.0,
 		Case.QuietAfter < 0.0 ? TEXT("mai") : *FString::Printf(TEXT("%.0f ms"), Case.QuietAfter * 1000.0), Case.LevelDb));
 }
@@ -473,7 +473,7 @@ bool FVoxVoiceProbe::Judge()
 	auto Check = [&Passed](bool bOk, const FString& Name, const FString& What)
 	{
 		Passed += bOk ? 1 : 0;
-		Report(FString::Printf(TEXT("%s %s: %s"), bOk ? TEXT("OK     ") : TEXT("FALLITO"), *Name, *What));
+		VoiceReport(FString::Printf(TEXT("%s %s: %s"), bOk ? TEXT("OK     ") : TEXT("FALLITO"), *Name, *What));
 	};
 	const bool bHeard = Left.LevelDb > -60.0;
 	for (const FCase& Case : Cases)
@@ -517,10 +517,10 @@ bool FVoxVoiceProbe::Judge()
 	}
 	if (!bHeard)
 	{
-		Report(FString::Printf(TEXT("FALLITO: nella stessa stanza non si sente niente (%.1f dB): la voce non arriva all'uscita"), Left.LevelDb));
+		VoiceReport(FString::Printf(TEXT("FALLITO: nella stessa stanza non si sente niente (%.1f dB): la voce non arriva all'uscita"), Left.LevelDb));
 	}
 	const bool bAll = Passed == Cases.Num();
-	Report(FString::Printf(TEXT("%s, %d prove su %d; il suono è in Saved/voce-prova.wav"), bAll ? TEXT("FATTO") : TEXT("FALLITO"), Passed, Cases.Num()));
+	VoiceReport(FString::Printf(TEXT("%s, %d prove su %d; il suono è in Saved/voce-prova.wav"), bAll ? TEXT("FATTO") : TEXT("FALLITO"), Passed, Cases.Num()));
 	return bAll;
 }
 
@@ -590,7 +590,7 @@ void FVoxVoiceProbe::Restore()
 
 void FVoxVoiceProbe::Fail(const FString& Problem)
 {
-	Report(FString::Printf(TEXT("FERMO, %s"), *Problem));
+	VoiceReport(FString::Printf(TEXT("FERMO, %s"), *Problem));
 	Restore();
 	bDone = true;
 	if (FParse::Param(FCommandLine::Get(), TEXT("VoxEsci")))

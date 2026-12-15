@@ -121,3 +121,27 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Per le prove: i comandi della console `Vox.Ospita`, `Vox.Invita`, `Vox.Entra [indirizzo]`, `Vox.Lascia` e
     `Vox.Stato`. Sulla riga di comando, `-VoxLan` (la serata in rete locale, senza Steam) e `-VoxMaxGiocatori=N`. Le
     righe del registro sulla rete cominciano con `rete:` e `Tools/rete.ps1` le legge: si cambiano insieme.
+- **Pack** (compito 008).
+  - `FVoxPacks` legge i dub pack di The Choicer Voicer con le regole di `packs.js` di VoxShow 2D. Le cartelle sono
+    `%APPDATA%\VoxShow\game\packs_voice` (origine `voxshow`) e
+    `%APPDATA%\YeahMaybe\ChoicerVoicer\game\packs_voice` (origine `originale`).
+  - Un pack si riconosce dalla chiave `<origine>:<cartella relativa>`, con le barre in avanti, come in VoxShow 2D.
+  - `UVoxPackSubsystem` (GameInstance) tiene l'elenco, letto all'avvio, e prepara i video. Chi ha bisogno dei pack
+    appena aperto il gioco passa da `WhenReady`: parte subito o dopo la lettura.
+  - `FVoxVideo` converte `dub_video.ogv` in MP4 H.264 fino a 1080p:
+    - preset veryfast, CRF 18, `-g 48`, yuv420p, faststart, altezza arrotondata al pari;
+    - una conversione alla volta per cartella di cache e ricetta: due pack con lo stesso video aspettano l'uno
+      l'altro e il secondo lo trova in cache;
+    - ffmpeg zitto per `StallSeconds` (90) si ferma, anche mentre legge la durata; `CancelAll` ferma tutto. Per i
+      lavori brevi c'è `FVoxVideo::RunFfmpeg`, con lo stesso limite e la stessa cancellazione;
+    - AAC 192k solo se il pack non ha `_backing_track`.
+  - Cache dei video in `Saved/Cache/Video/`:
+    - `<impronta BLAKE3>.mp4`;
+    - `video_<chiave>.json` (`hash`, `size`, `duration`, `source`);
+    - `impronte.json`.
+  - ffmpeg si sceglie con `Vox.Ffmpeg` (in `GameUserSettings.ini`, sezione `VoxShow.Video`, chiave `Ffmpeg`) o con
+    `-VoxFfmpeg=`; altrimenti si cerca da solo.
+  - Le righe del registro cominciano con `pack:`, `video:` e `ffmpeg:`.
+  - Comandi della console: `Vox.Pack`, `Vox.PackConverti <numero o chiave> [esci]`, `Vox.Ffmpeg [percorso | auto]`.
+  - I valori di riferimento si generano con `Tools/vettori_packs.js`. I pack finti sono descritti a mano in
+    `Source/VoxShowTests/Data/packs-finti.json`.

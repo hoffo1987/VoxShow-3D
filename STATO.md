@@ -4,7 +4,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 
 | Compito | Di | Stato |
 |---|---|---|
-| 001 Progetto UE5 e repository | Claude | da fare: si parte in locale (`docs/PASSAGGIO-LOCALE.md`) |
+| 001 Progetto UE5 e repository | Claude | consegnato: ramo `claude/001-progetto-ue5`, da rivedere |
 | 002 Steam in sviluppo e lobby su invito | Claude | da fare |
 | 003 Build e test automatici sul PC | Claude, utente | da fare |
 | 004 Prototipo della voce spaziale | Claude | da fare |
@@ -15,7 +15,9 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 
 - Il modello del PC più debole del gruppo.
 - Il genere della musica per corridoio e ristoro.
-- Le proposte in `DECISIONI.md`.
-- Visual Studio con il carico per i giochi in C++, se non c'è già (lo verifica la sessione locale).
+- Le proposte 1–18 del brief e la 20 su Unreal MCP, in `DECISIONI.md`.
+- Facoltativo, Visual Studio 2026: in Visual Studio Installer, «Modifica», «Singoli componenti», aggiungere
+  «MSVC v14.50» per x64/x86 e la sua ATL. Toglie l'avviso «compilatore non preferito» di UE 5.9 (la 14.52 che c'è
+  compila lo stesso). L'installer segna Visual Studio come incompleto: un «Ripristina» lo sistema.
 - Dove stanno i file binari: la quota gratuita di Git LFS su GitHub è piccola per un progetto UE5. Va controllata
   prima di caricare gli asset.

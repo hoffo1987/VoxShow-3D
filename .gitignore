@@ -14,3 +14,13 @@ Plugins/**/Intermediate/
 *.suo
 *.VC.db
 *.VC.opendb
+
+# Cartelle personali dell'editor
+Content/Developers/
+
+# La mappa grezza non si salva: si genera da Data/pianta.json con Tools/genera_mappa.ps1 (o Tools/build.ps1)
+Content/VoxShow/Mappa/L_Casa.umap
+Content/VoxShow/Mappa/L_Casa_BuiltData.uasset
+
+# Python
+__pycache__/

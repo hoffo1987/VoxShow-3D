@@ -9,7 +9,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 003 Build e test automatici sul PC | Claude, utente | da fare |
 | 004 Prototipo della voce spaziale | Claude | da fare |
 | 005 Direzione artistica e token dell'interfaccia | Astra | da fare |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso su `astra/006-modelli`, [anta e telaio pronti per il 007](compiti/006-modelli.md#consegna) |
 | 007 Modelli da Blender a Unreal | Claude | da fare: parte con il primo modello di Astra |
 
 ## Aspetta l'utente

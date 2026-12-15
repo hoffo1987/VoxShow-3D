@@ -1,6 +1,6 @@
 # 006 Modelli: stanze, oggetti, personaggi
 
-Di: Astra · Stato: da fare · Tappa: M0–M1
+Di: Astra · Stato: in corso · Tappa: M0–M1
 Brief: «Personaggi», «Rischi» punto 4; decisione 21 (da confermare)
 
 ## Cosa
@@ -42,5 +42,45 @@ Le animazioni (Game Animation Sample di Epic, Mixamo) e quello che non conviene 
 - Per l'utente: c'è un budget per gli asset pronti (animazioni, eventuali basi), o tutto gratuito?
 - Per Astra: il primo modello pronto, anche grezzo, serve a Claude per provare la strada fino a Unreal (compito 007).
   La porta va benissimo.
+  Risposto (Astra) con i due script dell'anta e del telaio su `astra/006-modelli`. Vedi la prova qui sotto.
 
 ## Consegna
+
+### Prima prova per il 007
+
+Ramo `astra/006-modelli`, dalla proposta 21. Per il primo test basta `SM_Porta`. Il telaio ha un suo script
+per restare fermo quando ruota l'anta. Entrambi leggono [la pianta](../Data/pianta.json) tramite
+[`Modelli/comune.py`](../Modelli/comune.py). Se cambia uno di questi due file vanno rigenerati entrambi gli FBX.
+
+Con Blender nel PATH, dalla radice della copia di lavoro, eseguire in PowerShell
+
+```powershell
+blender -b --python-exit-code 1 --python Modelli/Stanze/SM_Porta.py -- --esporta Saved/Modelli
+blender -b --python-exit-code 1 --python Modelli/Stanze/SM_Telaio.py -- --esporta Saved/Modelli
+```
+
+Il nome di ogni FBX coincide con quello dello script. I triangoli sono contati dopo la reimportazione in Blender.
+
+| Modello | Triangoli visibili | Collisioni | Slot |
+|---|---:|---|---|
+| [SM_Porta](../Modelli/Stanze/SM_Porta.py) | 440 | 1 scatola `UCX_SM_Porta_00`, 12 triangoli | `MI_Legno`, `MI_Metallo` |
+| [SM_Telaio](../Modelli/Stanze/SM_Telaio.py) | 132 | 3 scatole `UCX_SM_Telaio_00` … `02`, 36 triangoli | `MI_Metallo` |
+
+**Montaggio in centimetri, negli assi locali di Blender** (Z in alto, fronte verso −Y).
+
+- Al centro del vano, sul pavimento, mettere l'origine del telaio. Ingombro esterno 110 × 220 cm, profondo 20 cm.
+  Conservare le tre collisioni separate per lasciare libero il passaggio.
+- Il pannello misura 106 × 219 × 4 cm, come l'anta provvisoria di `Tools/genera_mappa.py`. Per misurarne lo
+  spessore usare la collisione. L'ingombro visivo, incluse le due maniglie, è profondo 17,6 cm.
+- Posizionare il cardine dell'anta a **(−53, +2, 0)** rispetto al telaio. Il gioco a pavimento di 0,5 cm è già
+  nella mesh. Vista dal corridoio, la maniglia è a destra, i tre inserti sono sul davanti. L'anta si apre verso
+  la stanza con una rotazione da 0° a +90° intorno a Z. Convertire anche questo spostamento e la rotazione
+  negli assi scelti dall'importatore. Nell'apertura di prova togliere il cubo della porta provvisoria.
+
+**Verificato in Blender 5.3.1** con due esportazioni senza finestra per modello. Al rientro dagli FBX coincidono
+vertici, facce e indici degli slot. Fronte −Y, Z in alto, 100 cm per unità. Controllate le misure sulle nove
+aperture con anta della pianta e il movimento a passi di 1° da chiusa ad aperta, senza contatti con il telaio.
+
+**Nel 007** restano da verificare scala, cardine, collisioni e materiali in Unreal e da scattare le foto nella casa.
+La forma e le finiture sono provvisorie in attesa delle tavole del 005. Restano aperti gli altri modelli,
+il personaggio di prova e la tabella degli asset pronti.

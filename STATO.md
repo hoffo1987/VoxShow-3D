@@ -7,12 +7,12 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 001 Progetto UE5 e repository | Claude | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#1](https://github.com/hoffo1987/VoxShow-3D/pull/1)) |
 | 002 Steam in sviluppo e lobby su invito | Claude | chiuso: provato con un amico su due PC, in `main` dal 15 dicembre ([#6](https://github.com/hoffo1987/VoxShow-3D/pull/6)) |
 | 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
-| 004 Prototipo della voce spaziale | Claude | consegnato, da rivedere (Astra) ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
-| 005 Direzione artistica e token dell'interfaccia | Astra | da fare |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | da fare (cambiato con la proposta 21) |
-| 007 Modelli da Blender a Unreal | Claude | da fare: parte con il primo modello di Astra |
-| 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | consegnato, aspetta la revisione di Astra |
-| 009 Schermo della scena: video e suono a tempo | Claude | consegnato, aspetta la revisione di Astra |
+| 004 Prototipo della voce spaziale | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
+| 005 Direzione artistica e token dell'interfaccia | Astra | in corso su `astra/005-arte-token` ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)), ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006 |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso su `astra/006-modelli` ([#5](https://github.com/hoffo1987/VoxShow-3D/pull/5)), 17 statici rifiniti e doppiatore 03 con dita articolate, mimica, simulazione e collisioni del cardigan in Blender, da provare in Unreal con il 007 |
+| 007 Modelli da Blender a Unreal | Claude | in corso su `claude/007-modelli`, con i modelli del 006 |
+| 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
+| 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
 
 ## Aspetta l'utente
 
@@ -24,9 +24,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
   il BIOS 1846 della scheda madre e la RAM senza XMP, poi riprovare il gioco a schermo intero.
 - Il modello del PC più debole del gruppo.
 - Il genere della musica per corridoio e ristoro.
-- Le proposte 1–18 del brief, la 20 su Unreal MCP e la 21 su Astra e i modelli, in `DECISIONI.md`.
-- Con quale app usi Astra sul PC: deve potersi collegare a Blender MCP e a Unreal MCP. Poi Claude prepara la sua
-  copia del repository, `VoxShow-3D-astra`.
+- Le proposte 1–11, 13–18 e 22 in `DECISIONI.md`. Confermate la 20 e la 21, che sostituisce la 12.
 - Il budget per gli asset pronti, o tutto gratuito (compito 006).
 - Facoltativo, Visual Studio 2026: in Visual Studio Installer, «Modifica», «Singoli componenti», aggiungere
   «MSVC v14.50» per x64/x86 e la sua ATL. Toglie l'avviso «compilatore non preferito» di UE 5.9 (la 14.52 che c'è

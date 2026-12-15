@@ -110,6 +110,28 @@ public:
 	UPROPERTY(EditAnywhere, Category = "VoxShow")
 	FString Label;
 
+	/**
+	 * L'anta e il telaio di Astra (SM_Porta e SM_Telaio, compito 007), fatti per il vano della pianta: li assegna
+	 * Tools/genera_mappa.py quando ci sono. Senza, l'anta è una scatola provvisoria e il telaio non c'è.
+	 */
+	UPROPERTY(EditAnywhere, Category = "VoxShow")
+	TObjectPtr<UStaticMesh> LeafModel;
+
+	UPROPERTY(EditAnywhere, Category = "VoxShow")
+	TObjectPtr<UStaticMesh> FrameModel;
+
+	/**
+	 * I modelli di Blender guardano −Y con la larghezza lungo X (CONTRATTI.md, «Modelli»); in Unreal arrivano con la
+	 * stanza verso −Y. Nella porta la stanza è +X: si girano di 90 gradi.
+	 */
+	static constexpr float ModelYaw = 90.f;
+
+	UStaticMeshComponent* GetLeaf() const { return Leaf; }
+	UStaticMeshComponent* GetFrameMesh() const { return FrameMesh; }
+	USceneComponent* GetHinge() const { return Hinge; }
+	/** Rifà anta, telaio e targhetta dalle proprietà (le prove la chiamano dopo averle cambiate). */
+	void Layout();
+
 protected:
 	UFUNCTION()
 	void OnRep_State();
@@ -127,10 +149,19 @@ protected:
 	TObjectPtr<UStaticMeshComponent> Leaf;
 
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
+	TObjectPtr<UStaticMeshComponent> FrameMesh;
+
+	/** L'anta provvisoria, quando il modello non c'è. */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> PlaceholderMesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> PlaceholderMaterial;
+
+	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
 	TObjectPtr<UTextRenderComponent> Plate;
 
 private:
-	void Layout();
 	void StartSwing();
 
 	/** Le porte cominciano aperte: la casa vuota si gira liberamente. Chiudere è una scelta di chi è dentro. */

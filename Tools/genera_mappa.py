@@ -19,6 +19,9 @@ import os
 import sys
 
 MAP_PATH = "/Game/VoxShow/Mappa/L_Casa"
+# Anta e telaio di Astra (compito 007), se Tools/modelli.ps1 li ha importati.
+DOOR_MODELS = {"leaf_model": "/Game/VoxShow/Modelli/Stanze/SM_Porta",
+               "frame_model": "/Game/VoxShow/Modelli/Stanze/SM_Telaio"}
 TAG = "VoxGenerato"
 SIDES = ("left", "right", "start", "end")
 ENTRANCES = ("door", "opening")
@@ -221,6 +224,9 @@ def build_layout(plan):
                            else f"Passaggio {room['name']}", "folder": "Generato/Porte", "room": room["id"],
                            "location": tuple(round(v, 3) for v in loc), "yaw": (yaw_inward[side] + 180) % 360,
                            "has_leaf": o["entrance"] == "door", "width": o["hi"] - o["lo"], "height": o["height"],
+                           # Anta e telaio di Astra sono fatti per il vano della pianta: solo lì (compito 007).
+                           "model": o["entrance"] == "door" and o["hi"] - o["lo"] == plan["door"]["width"]
+                           and o["height"] == plan["door"]["height"],
                            "label": room["name"], "space_a": c.get("id", "corridoio"), "space_b": room["id"]})
         if cursor < wall["to"]:
             n += 1
@@ -338,6 +344,12 @@ def _spawn_in_editor(pieces):
     cube = unreal.load_asset("/Engine/BasicShapes/Cube.Cube")
     materials = {key: unreal.load_asset(path) for key, path in MATERIALS.items()}
     warnings = []
+    door_models = {}
+    for prop, path in DOOR_MODELS.items():
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            door_models[prop] = unreal.load_asset(path)
+        else:
+            warnings.append(f"{path} non c'è (Tools/modelli.ps1): le porte restano provvisorie")
 
     def mark(actor, piece):
         actor.set_actor_label(piece["name"])
@@ -365,6 +377,10 @@ def _spawn_in_editor(pieces):
             actor.set_editor_property("opening_width", float(p["width"]))
             actor.set_editor_property("opening_height", float(p["height"]))
             actor.set_editor_property("label", p["label"])
+            if p.get("model"):
+                # set_editor_property rifà la porta (OnConstruction), con il modello.
+                for prop, mesh in door_models.items():
+                    actor.set_editor_property(prop, mesh)
         elif p["type"] == "room":
             actor = eas.spawn_actor_from_class(unreal.VoxRoom, unreal.Vector(*p["center"]))
             actor.set_editor_property("room_id", unreal.Name(p["id"]))

@@ -1,0 +1,108 @@
+"""Poltroncina a cinque razze. Seduta sagomata a 48 cm e schienale avvolgente."""
+
+import sys
+from math import copysign, cos, sin, tau
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from comune import Model, export_static
+
+
+def rounded(value):
+    """Profilo a metà tra ellisse e rettangolo con angoli smussati."""
+    return copysign(abs(value)**.58, value)
+
+
+def seat(m, slot, piping):
+    # La cucitura è una fascia della stessa superficie, senza sovrapporre due scocche.
+    profiles = ((39.3, 21, 20.8), (40.1, 23.6, 22.8), (41.8, 24.7, 24.1),
+                (43.15, 24.92, 24.49), (43.32, 25.07, 24.63), (43.64, 25.07, 24.63),
+                (43.83, 24.94, 24.5), (45.15, 24.8, 24.15), (47.3, 23.8, 23.1),
+                (48.72, 21.1, 20.4), (48.58, 16, 15.1), (48, 9.7, 9.2))
+    steps = 32
+    rings = []
+    for z, w, d in profiles:
+        ring = []
+        for i in range(steps):
+            a = tau*i/steps
+            x, y = w*rounded(cos(a)), d*rounded(sin(a))
+            ring.append((x*(1-.09*max(y/24, 0)), y, z-.82*max(-y/24, 0)**4))
+        rings.append(ring)
+    start = len(m.faces)
+    m.loft(slot, rings)
+    for i in range(start+4*steps, start+5*steps):
+        m.surface[i] = (piping, True)
+
+
+def back(m, slot, frame):
+    # Spalle arrotondate, sostegno lombare spostato in avanti rispetto alla testa.
+    profiles = ((52, 13, 1.7, 21.5), (53.5, 18, 3.2, 20.8), (57.5, 20.3, 4.1, 19.9),
+                (62.5, 20.7, 4.5, 19.9), (69, 21.8, 4.45, 22),
+                (76, 24.2, 4.6, 24.8), (82, 24.5, 4.55, 26.35),
+                (86, 23.1, 4, 27.1), (89.1, 19.4, 3.05, 27.5),
+                (90.2, 14.8, 1.6, 27.8), (90.6, 10.1, .6, 27.9))
+    steps = 32
+    rings = []
+    for z, w, d, center in profiles:
+        ring = []
+        for i in range(steps):
+            a = tau*i/steps
+            x = w*rounded(cos(a))
+            ring.append((x, center + d*rounded(sin(a)) - .009*x*x, z))
+        rings.append(ring)
+    start = len(m.faces)
+    m.loft(slot, rings)
+    for j in range(len(rings)-1):
+        for i in range(steps//2):
+            m.surface[start+j*steps+i] = (frame, True)
+
+
+def build(name):
+    m = Model()
+    dark, steel, teal = "MI_Metallo", "MI_Alluminio", "MI_Petrolio"
+    for i in range(5):
+        a = i*tau/5
+        x, y = 30*cos(a), 30*sin(a)
+        # Cinque razze rastremate a sezione schiacciata. Ogni rotella ha due battistrada.
+        start = len(m.vertices)
+        m.tube(dark, [(0, 0, 12, 3.81), (.44*x, .44*y, 11.6, 3.1),
+                      (.86*x, .86*y, 9.3, 2.45), (x, y, 8.3, 2.25)], 8)
+        for v in m.vertices[start:]:
+            offset = -v.x*sin(a)+v.y*cos(a)
+            v.x -= .25*offset*sin(a)
+            v.y += .25*offset*cos(a)
+        m.rod(dark, (x, y, 3), (x, y, 9), 1.2, 8)
+        for side in (-1, 1):
+            def axle(d):
+                return (x-d*side*sin(a), y+d*side*cos(a), 3.35)
+            m.tube(dark, [(*axle(d), r) for d, r in ((.5, 3.35), (2.59, 3.35), (3, 2.88))], 12)
+            m.rod(steel, axle(2.94), axle(3.26), 1.48, 10)
+    m.tube(dark, [(0, 0, h, r) for h, r in ((7, 5.1), (14.7, 5.1),
+                                            (16.4, 4), (25.5, 4), (26.1, 3.5))], 16)
+    m.rod(steel, (0, 0, 26), (0, 0, 38), 2.8, 16)
+    m.box(dark, (0, 2, 38), (39, 38, 6), 8, 1.8, 3)
+    m.rod(steel, (17, -4, 36.3), (25, -5, 34.2), .64, 8)
+    m.box(dark, (24.5, -7, 34.3), (3.4, 8, 1.8), 1.52, .66)
+    seat(m, teal, dark)
+    m.box(dark, (0, 22, 53), (12, 5, 38), 2, 1.5, 3, (-11, 0, 0))
+    back(m, teal, dark)
+    for side in (-1, 1):
+        m.tube(dark, [(side*x, y, z, r) for x, y, z, r in (
+            (16, 4, 38, 1.95), (24, 4, 39, 1.91), (27, 4, 41, 1.84),
+            (28, 4.3, 46, 1.7), (28, 6, 54, 1.56), (28, 7, 60, 1.5),
+            (28, 5, 63.1, 1.5))], 10)
+        # L'arco segue l'avambraccio e rientra sotto lo schienale.
+        m.tube(dark, [(side*x, y, z, r) for x, y, z, r in (
+            (28, 9, 63.53, 1.62), (27, 16, 61.95, 1.52), (25, 19.2, 59, 1.47),
+            (22.5, 20, 54, 1.45), (19, 20, 50.8, 1.42), (5, 20, 50, 1.4))], 10)
+        start = len(m.vertices)
+        m.box(dark, (side*28, 1, 64), (6.5, 29, 4), 3, 1.5, 4)
+        for v in m.vertices[start:]:
+            v.z -= .006*(v.y-4)**2
+    m.collision((0, 0, 24), (50, 49, 48))
+    m.collision((0, 21, 69), (48, 9, 42))
+    return m.finish(name, 5000)
+
+
+if __name__ == "__main__":
+    export_static(__file__, build)

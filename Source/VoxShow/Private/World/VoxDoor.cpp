@@ -38,6 +38,9 @@ AVoxDoor::AVoxDoor()
 	Leaf = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Anta"));
 	Leaf->SetupAttachment(Hinge);
 	Leaf->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	FrameMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TelaioModello"));
+	FrameMesh->SetupAttachment(Frame);
+	FrameMesh->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	Plate = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Targhetta"));
 	Plate->SetupAttachment(Frame);
 	Plate->SetHorizontalAlignment(EHTA_Center);
@@ -49,14 +52,8 @@ AVoxDoor::AVoxDoor()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Wood(TEXT("/Engine/MapTemplates/Materials/BasicAsset03.BasicAsset03"));
-	if (Cube.Succeeded())
-	{
-		Leaf->SetStaticMesh(Cube.Object);
-	}
-	if (Wood.Succeeded())
-	{
-		Leaf->SetMaterial(0, Wood.Object);
-	}
+	PlaceholderMesh = Cube.Object;
+	PlaceholderMaterial = Wood.Object;
 	Layout();
 }
 
@@ -71,9 +68,30 @@ void AVoxDoor::Layout()
 	// Cardine a sinistra guardando la stanza dal corridoio (Y negativa), maniglia a destra: come SM_Porta di Astra.
 	const float LeafWidth = OpeningWidth - 2.f * LeafGap;
 	const float LeafHeight = OpeningHeight - 1.f;
-	Hinge->SetRelativeLocation(FVector(0.f, -OpeningWidth / 2.f + LeafGap, 0.f));
-	Leaf->SetRelativeLocation(FVector(0.f, LeafWidth / 2.f, LeafHeight / 2.f + 0.5f));
-	Leaf->SetRelativeScale3D(FVector(LeafThickness, LeafWidth, LeafHeight) / 100.f);
+	if (LeafModel)
+	{
+		// Il modello di Astra ha l'origine a terra sotto il cardine, sullo spigolo dell'anta verso la stanza.
+		Hinge->SetRelativeLocation(FVector(LeafThickness / 2.f, -OpeningWidth / 2.f + LeafGap, 0.f));
+		Leaf->SetStaticMesh(LeafModel);
+		Leaf->EmptyOverrideMaterials();
+		Leaf->SetRelativeLocation(FVector::ZeroVector);
+		Leaf->SetRelativeRotation(FRotator(0.f, ModelYaw, 0.f));
+		Leaf->SetRelativeScale3D(FVector::OneVector);
+	}
+	else
+	{
+		Hinge->SetRelativeLocation(FVector(0.f, -OpeningWidth / 2.f + LeafGap, 0.f));
+		Leaf->SetStaticMesh(PlaceholderMesh);
+		Leaf->SetMaterial(0, PlaceholderMaterial);
+		Leaf->SetRelativeLocation(FVector(0.f, LeafWidth / 2.f, LeafHeight / 2.f + 0.5f));
+		Leaf->SetRelativeRotation(FRotator::ZeroRotator);
+		Leaf->SetRelativeScale3D(FVector(LeafThickness, LeafWidth, LeafHeight) / 100.f);
+	}
+	const bool bFrame = bHasLeaf && FrameModel;
+	FrameMesh->SetStaticMesh(bFrame ? FrameModel.Get() : nullptr);
+	FrameMesh->SetRelativeRotation(FRotator(0.f, ModelYaw, 0.f));
+	FrameMesh->SetVisibility(bFrame);
+	FrameMesh->SetCollisionEnabled(bFrame ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	Leaf->SetVisibility(bHasLeaf);
 	Leaf->SetCollisionEnabled(bHasLeaf ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	// La targhetta sta sopra l'apertura, sulla faccia del muro verso il corridoio, e guarda il corridoio.

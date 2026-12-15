@@ -19,12 +19,13 @@ del progetto, con PowerShell.
 
 - **Compilare**: `powershell -ExecutionPolicy Bypass -File Tools\build.ps1`. Dice in una riga se è andata bene;
   se no, dà il primo errore con file e riga. Il registro completo è in `Saved\Logs\build.log`. Poi rigenera la
-  mappa grezza se manca o se la pianta è cambiata. Opzioni:
+  mappa grezza se manca o se la pianta è cambiata, e prima i modelli di Astra cambiati (`Tools\modelli.ps1`, qui
+  sotto). Opzioni:
   - `-Gioco`: compila anche il gioco da solo, non solo l'editor;
   - `-Configurazione DebugGame`;
   - `-AzioniParallele 2`: meno RAM usata; di base UnrealBuildTool chiede 1,5 GB liberi per ogni compilazione in
     parallelo;
-  - `-SenzaMappa`.
+  - `-SenzaMappa`, `-SenzaModelli`.
 - **Provare**: `powershell -ExecutionPolicy Bypass -File Tools\test.ps1`. Compila se serve, lancia senza finestra i
   test di `Source/VoxShowTests` e scrive il rapporto in `Saved\test-report.txt`. In una riga dice quanti test sono
   passati, oppure il primo fallito e perché. Opzioni:

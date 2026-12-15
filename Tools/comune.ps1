@@ -88,3 +88,33 @@ function Get-VoxEditorCmd {
     if (-not (Test-Path $exe)) { throw "Non trovo $exe" }
     return $exe
 }
+
+# Blender, per i modelli (compito 007): la variabile BLENDER, se no quello di Steam (anche in un'altra libreria di
+# Steam), se no l'ultimo installato da blender.org. $null se non c'è; un BLENDER sbagliato è un errore.
+function Get-VoxBlender {
+    if ($env:BLENDER) {
+        if (Test-Path -LiteralPath $env:BLENDER -PathType Leaf) { return $env:BLENDER }
+        throw "La variabile BLENDER dice $($env:BLENDER), ma lì non c'è Blender."
+    }
+    $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+    $librerie = @()
+    if ($steam) {
+        $librerie += $steam
+        $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+        if (Test-Path $vdf) {
+            $librerie += @(Select-String -Path $vdf -Pattern '"path"\s+"([^"]+)"' |
+                ForEach-Object { $_.Matches[0].Groups[1].Value -replace '\\\\', '\' })
+        }
+    }
+    foreach ($libreria in $librerie) {
+        $exe = Join-Path $libreria 'steamapps\common\Blender\blender.exe'
+        if (Test-Path -LiteralPath $exe) { return (Resolve-Path -LiteralPath $exe).Path }
+    }
+    $fondazione = Join-Path $env:ProgramFiles 'Blender Foundation'
+    if (Test-Path $fondazione) {
+        $exe = Get-ChildItem $fondazione -Directory | Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'blender.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($exe) { return $exe }
+    }
+    return $null
+}

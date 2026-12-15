@@ -7,6 +7,7 @@ public class VoxShowTests : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "Json", "NetCore", "OnlineSubsystem", "VoxShow" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "Json", "NetCore", "OnlineSubsystem", "VoxShow",
+			"MeshDescription", "StaticMeshDescription" });
 	}
 }

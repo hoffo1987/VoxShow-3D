@@ -19,6 +19,9 @@ param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [int]$Attesa =
 
 . "$PSScriptRoot\comune.ps1"
 
+# Prima di tutto, così il rapporto precedente resta com'è.
+Stop-VoxSeEditorAperto 'rete' 'servono la RAM e i moduli liberi'
+
 $rapporto = Join-Path $Saved 'rete-report.txt'
 Remove-Item $rapporto -ErrorAction SilentlyContinue
 
@@ -33,15 +36,12 @@ if ($Pacchetto) {
 }
 if (-not $SenzaBuild) {
     $esitoBuild = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1')
-    if ($LASTEXITCODE -ne 0) {
+    $codiceBuild = $LASTEXITCODE
+    if ($codiceBuild -ne 0) {
         Write-Output $esitoBuild
         Write-Output 'rete: non provata, la build non è andata'
-        exit 1
+        exit $(if ($codiceBuild -eq 2) { 2 } else { 1 })
     }
-}
-if (@(Get-VoxEditorAperti).Count -gt 0) {
-    Write-Output "rete: FERMO, c'è un editor di Unreal aperto. Chiudilo e rilancia (servono la RAM e i moduli liberi)."
-    exit 2
 }
 $ram = Get-VoxRamLibera
 if ($ram -lt 4) {

@@ -10,17 +10,15 @@ param([string]$Configurazione = 'Development')
 
 . "$PSScriptRoot\comune.ps1"
 
-if (@(Get-VoxEditorAperti).Count -gt 0) {
-    Write-Output "pacchetto: FERMO, c'è un editor di Unreal aperto. Chiudilo e rilancia."
-    exit 2
-}
+Stop-VoxSeEditorAperto 'pacchetto'
 
 # La mappa si genera e non sta nel repository: build.ps1 la rifà se serve.
 $esitoBuild = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1')
-if ($LASTEXITCODE -ne 0) {
+$codiceBuild = $LASTEXITCODE
+if ($codiceBuild -ne 0) {
     Write-Output $esitoBuild
     Write-Output 'pacchetto: non fatto, la build non è andata'
-    exit 1
+    exit $(if ($codiceBuild -eq 2) { 2 } else { 1 })
 }
 
 $versione = (Select-String -Path (Join-Path $Progetto 'Config\DefaultGame.ini') -Pattern '^ProjectVersion=(.+)$').Matches[0].Groups[1].Value.Trim()

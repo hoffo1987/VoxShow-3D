@@ -2,8 +2,9 @@
 
 La mappa (/Game/VoxShow/Mappa/L_Casa) non si tocca a mano: si cambia la pianta e si rilancia questo script.
 Ogni pezzo generato ha il tag "VoxGenerato"; a ogni giro si tolgono i pezzi vecchi e si rifanno tutti.
-Per ora costruisce solo il corridoio, con le aperture verso le stanze, le ante delle porte, le targhette,
-le luci e il punto di partenza.
+Costruisce il corridoio con le sue aperture, le stanze dietro (pavimento, muri, soffitto, una luce), le porte
+(AVoxDoor: anta, targhetta, tre stati), i luoghi (AVoxRoom: dove si sente la voce e con che riverbero), le luci del
+corridoio e il punto di partenza.
 
 Come si lancia:
 - nell'editor: menu File > Execute Python Script, oppure nella console Python  py "<progetto>/Tools/genera_mappa.py";
@@ -22,7 +23,6 @@ TAG = "VoxGenerato"
 SIDES = ("left", "right", "start", "end")
 ENTRANCES = ("door", "opening")
 OPENING_EXTRA_HEIGHT = 40  # un passaggio aperto è un po' più alto di una porta
-PLATE_SIZE = 18  # altezza delle lettere della targhetta, in cm
 
 MATERIALS = {
     "floor": "/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial",
@@ -61,6 +61,34 @@ def _walls(plan):
         "start": {"axis": "y", "fixed": -t / 2, "from": -half, "to": half, "inward": 1},
         "end": {"axis": "y", "fixed": length + t / 2, "from": -half, "to": half, "inward": -1},
     }
+
+
+def _kind(plan, room):
+    """Le misure e il riverbero di una stanza: quelle del suo tipo, con le sue sopra."""
+    base = dict(plan.get("kinds", {}).get(room.get("kind"), {}))
+    for key in ("room_width", "depth", "reverb", "light"):
+        if key in room:
+            base[key] = room[key]
+    return base
+
+
+def _room_box(plan, room):
+    """L'interno della stanza dietro l'apertura: (x0, x1, y0, y1), in cm. None se mancano le misure."""
+    k = _kind(plan, room)
+    w, d = k.get("room_width"), k.get("depth")
+    if not isinstance(w, (int, float)) or not isinstance(d, (int, float)) or w <= 0 or d <= 0:
+        return None
+    t = plan["wall"]["thickness"]
+    c = plan["corridor"]
+    half, length = c["width"] / 2, c["length"]
+    at, side = room["at"], room["side"]
+    if side == "left":
+        return (at - w / 2, at + w / 2, -(half + t) - d, -(half + t))
+    if side == "right":
+        return (at - w / 2, at + w / 2, half + t, half + t + d)
+    if side == "start":
+        return (-t - d, -t, at - w / 2, at + w / 2)
+    return (length + t, length + t + d, at - w / 2, at + w / 2)
 
 
 def _openings(plan):
@@ -109,6 +137,24 @@ def check_plan(plan):
             errors.append(f"{rid}: entrance deve essere door o opening")
         if not isinstance(room.get("at"), (int, float)):
             errors.append(f"{rid}: manca «at»")
+    if errors:
+        return errors
+    door = plan["door"]
+    boxes = []
+    for room in plan["rooms"]:
+        box = _room_box(plan, room)
+        if box is None:
+            errors.append(f"{room['id']}: mancano le misure della stanza (kinds.{room.get('kind')}: room_width e depth)")
+            continue
+        opening = room.get("width", door["width"])
+        if box[1] - box[0] < opening and room["side"] in ("left", "right") or \
+                box[3] - box[2] < opening and room["side"] in ("start", "end"):
+            errors.append(f"{room['id']}: la stanza è più stretta della sua apertura")
+        boxes.append((room["id"], box))
+    for i, (ida, a) in enumerate(boxes):
+        for idb, b in boxes[i + 1:]:
+            if a[0] < b[1] and b[0] < a[1] and a[2] < b[3] and b[2] < a[3]:
+                errors.append(f"{ida} e {idb}: le stanze si sovrappongono")
     if errors:
         return errors
     walls = _walls(plan)
@@ -168,25 +214,18 @@ def build_layout(plan):
             cursor = o["hi"]
             room = o["room"]
             at = room["at"]
-            if o["entrance"] == "door":
-                leaf_w, leaf_h, leaf_t = (o["hi"] - o["lo"]) - 4, o["height"] - 1, 4
-                if wall["axis"] == "x":
-                    center, size = (at, wall["fixed"], leaf_h / 2 + 0.5), (leaf_w, leaf_t, leaf_h)
-                else:
-                    center, size = (wall["fixed"], at, leaf_h / 2 + 0.5), (leaf_t, leaf_w, leaf_h)
-                leaf = _box(f"Porta {room['name']}", "Generato/Porte", "door", center, size)
-                leaf["room"] = room["id"]
-                pieces.append(leaf)
-            # la targhetta sta sulla faccia del muro verso il corridoio, sopra l'apertura
-            face = wall["fixed"] + wall["inward"] * (t / 2 + 1)
-            z = o["height"] + PLATE_SIZE + 8
-            loc = (at, face, z) if wall["axis"] == "x" else (face, at, z)
-            pieces.append({"type": "text", "name": f"Targhetta {room['name']}", "folder": "Generato/Targhette",
-                           "text": room["name"], "location": tuple(round(v, 3) for v in loc),
-                           "yaw": yaw_inward[side], "size": PLATE_SIZE, "room": room["id"]})
+            # La porta (o il passaggio) è un AVoxDoor: anta, targhetta e stato li fa il gioco. L'origine è sul
+            # pavimento al centro dell'apertura, a metà del muro; l'asse X guarda dentro la stanza.
+            loc = (at, wall["fixed"], 0) if wall["axis"] == "x" else (wall["fixed"], at, 0)
+            pieces.append({"type": "door", "name": f"Porta {room['name']}" if o["entrance"] == "door"
+                           else f"Passaggio {room['name']}", "folder": "Generato/Porte", "room": room["id"],
+                           "location": tuple(round(v, 3) for v in loc), "yaw": (yaw_inward[side] + 180) % 360,
+                           "has_leaf": o["entrance"] == "door", "width": o["hi"] - o["lo"], "height": o["height"],
+                           "label": room["name"], "space_a": c.get("id", "corridoio"), "space_b": room["id"]})
         if cursor < wall["to"]:
             n += 1
             pieces.append(_wall_box(wall, cursor, wall["to"], 0, height, t, f"Muro {side} {n}"))
+    pieces += _rooms(plan)
     light = c.get("light", {})
     spacing = light.get("spacing", 600)
     x, n = spacing / 2, 0
@@ -202,11 +241,79 @@ def build_layout(plan):
     return pieces
 
 
+def _rooms(plan):
+    """Le stanze dietro le aperture e i luoghi della voce (corridoio compreso)."""
+    t = plan["wall"]["thickness"]
+    height = plan["wall"]["height"]
+    c = plan["corridor"]
+    length, half = c["length"], c["width"] / 2
+    pieces = [{"type": "room", "name": f"Luogo {c.get('name', 'Corridoio')}", "folder": "Generato/Luoghi",
+               "id": c.get("id", "corridoio"), "label": c.get("name", "Corridoio"), "kind": "corridor",
+               "reverb": c.get("reverb", "corridoio"), "center": (length / 2, 0, height / 2),
+               "size": (length, c["width"], height)}]
+    # Due stanze vicine hanno un muro in comune: i muri sulla stessa linea che si toccano diventano uno solo, così
+    # non ci sono due facce una sopra l'altra.
+    lines = {}
+
+    def wall_piece(name, x0, x1, y0, y1):
+        along_x = (x1 - x0) > (y1 - y0)
+        line = ("x", round(y0, 1), round(y1, 1)) if along_x else ("y", round(x0, 1), round(x1, 1))
+        lo, hi = (x0, x1) if along_x else (y0, y1)
+        for seg in lines.setdefault(line, []):
+            if lo <= seg[1] and seg[0] <= hi:
+                seg[0], seg[1] = min(seg[0], lo), max(seg[1], hi)
+                return
+        lines[line].append([lo, hi, name])
+
+    for room in plan["rooms"]:
+        x0, x1, y0, y1 = _room_box(plan, room)
+        k = _kind(plan, room)
+        name = room["name"]
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        pieces.append(_box(f"Pavimento {name}", "Generato/Stanze", "floor", (cx, cy, -5), (x1 - x0, y1 - y0, 10)))
+        pieces.append(_box(f"Soffitto {name}", "Generato/Stanze", "ceiling", (cx, cy, height + 5),
+                           (x1 - x0, y1 - y0, 10)))
+        side = room["side"]
+        # tre muri: quello verso il corridoio è già il muro del corridoio, con l'apertura
+        if side in ("left", "right"):
+            back = y0 - t if side == "left" else y1
+            wall_piece(f"Muro in fondo {name}", x0 - t, x1 + t, back, back + t)
+            ya, yb = (y0 - t, y1) if side == "left" else (y0, y1 + t)
+            wall_piece(f"Muro {name} 1", x0 - t, x0, ya, yb)
+            wall_piece(f"Muro {name} 2", x1, x1 + t, ya, yb)
+        else:
+            back = x0 - t if side == "start" else x1
+            wall_piece(f"Muro in fondo {name}", back, back + t, y0 - t, y1 + t)
+            xa, xb = (x0 - t, x1) if side == "start" else (x0, x1 + t)
+            wall_piece(f"Muro {name} 1", xa, xb, y0 - t, y0)
+            wall_piece(f"Muro {name} 2", xa, xb, y1, y1 + t)
+        if side == "start" or side == "end":
+            # la testata del corridoio è larga quanto il corridoio: dove la stanza è più larga serve il muro
+            face = -t if side == "start" else length
+            for lo, hi in ((y0, -half - t), (half + t, y1)):
+                if hi > lo:
+                    wall_piece(f"Muro {name} verso il corridoio", face, face + t, lo, hi)
+        pieces.append({"type": "room", "name": f"Luogo {name}", "folder": "Generato/Luoghi", "id": room["id"],
+                       "label": name, "kind": room.get("kind", ""), "reverb": k.get("reverb", ""),
+                       "center": (cx, cy, height / 2), "size": (x1 - x0, y1 - y0, height), "room": room["id"]})
+        light = c.get("light", {})
+        pieces.append({"type": "light", "name": f"Luce {name}", "folder": "Generato/Luci",
+                       "location": (round(cx, 3), round(cy, 3), height - 30), "intensity": k.get("light", 800),
+                       "radius": max(x1 - x0, y1 - y0), "color": tuple(light.get("color", (255, 205, 160))),
+                       "room": room["id"]})
+    for (axis, a, b), segments in lines.items():
+        for lo, hi, name in segments:
+            x0, x1, y0, y1 = (lo, hi, a, b) if axis == "x" else (a, b, lo, hi)
+            pieces.append(_box(name, "Generato/Stanze", "wall", ((x0 + x1) / 2, (y0 + y1) / 2, height / 2),
+                               (x1 - x0, y1 - y0, height)))
+    return pieces
+
+
 def summary(pieces):
     count = {}
     for p in pieces:
-        key = "porte" if p.get("folder") == "Generato/Porte" else {
-            "box": "scatole", "text": "targhette", "light": "luci", "spawn": "partenze"}[p["type"]]
+        key = {"box": "scatole", "door": "porte e passaggi", "room": "luoghi", "light": "luci",
+               "spawn": "partenze"}[p["type"]]
         count[key] = count.get(key, 0) + 1
     return ", ".join(f"{v} {k}" for k, v in sorted(count.items()))
 
@@ -248,15 +355,23 @@ def _spawn_in_editor(pieces):
             if materials.get(p["material"]):
                 comp.set_material(0, materials[p["material"]])
             actor.set_actor_scale3d(unreal.Vector(*(s / 100 for s in p["size"])))
-        elif p["type"] == "text":
-            actor = eas.spawn_actor_from_class(unreal.TextRenderActor, unreal.Vector(*p["location"]),
+        elif p["type"] == "door":
+            actor = eas.spawn_actor_from_class(unreal.VoxDoor, unreal.Vector(*p["location"]),
                                                unreal.Rotator(0, 0, p["yaw"]))
-            comp = actor.text_render
-            comp.set_text(unreal.Text(p["text"]))
-            comp.set_world_size(p["size"])
-            comp.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
-            # scura: i muri provvisori sono chiari, una scritta chiara non si leggerebbe
-            comp.set_text_render_color(unreal.Color(r=40, g=30, b=24, a=255))
+            actor.set_editor_property("door_id", unreal.Name(p["room"]))
+            actor.set_editor_property("space_a", unreal.Name(p["space_a"]))
+            actor.set_editor_property("space_b", unreal.Name(p["space_b"]))
+            actor.set_editor_property("has_leaf", p["has_leaf"])
+            actor.set_editor_property("opening_width", float(p["width"]))
+            actor.set_editor_property("opening_height", float(p["height"]))
+            actor.set_editor_property("label", p["label"])
+        elif p["type"] == "room":
+            actor = eas.spawn_actor_from_class(unreal.VoxRoom, unreal.Vector(*p["center"]))
+            actor.set_editor_property("room_id", unreal.Name(p["id"]))
+            actor.set_editor_property("display_name", p["label"])
+            actor.set_editor_property("kind", unreal.Name(p["kind"]))
+            actor.set_editor_property("reverb", unreal.Name(p["reverb"]))
+            actor.set_editor_property("size", unreal.Vector(*p["size"]))
         elif p["type"] == "light":
             actor = eas.spawn_actor_from_class(unreal.PointLight, unreal.Vector(*p["location"]))
             comp = actor.point_light_component

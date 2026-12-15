@@ -20,6 +20,8 @@
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include "Windows/WindowsHWrapper.h"
 #include "Windows/HideWindowsPlatformTypes.h"
+// windows.h definisce TRANSPARENT, che nella compilazione unita arriva fino a ERaMaterialName di Resonance Audio.
+#undef TRANSPARENT
 #endif
 
 namespace

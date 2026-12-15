@@ -31,11 +31,13 @@ private:
 	FText GetHintText() const;
 	FText GetPlayText() const;
 	FText GetLeaveText() const;
+	FText GetMicText() const;
 
 	FReply OnHost();
 	FReply OnInvite();
 	FReply OnLeave();
 	FReply OnPlay();
+	FReply OnMic();
 	FReply OnQuit();
 
 	TWeakObjectPtr<AVoxPlayerController> Owner;

@@ -39,6 +39,10 @@ del progetto, con PowerShell.
     dare lo zip agli amici;
   - `-SenzaBuild`.
   Servono circa 4 GB di RAM liberi. Le istanze ascoltano solo su questo PC, quindi il firewall non chiede niente.
+- **Provare la voce spaziale**: `powershell -ExecutionPolicy Bypass -File Tools\voce.ps1`. Senza microfono e senza
+  casse: una voce finta passa dalla stessa strada di quella che arriva dalla rete, e si misura cosa esce a sinistra,
+  a destra, dal corridoio, con la porta chiusa e da ON AIR. Rapporto in `Saved\voce-report.txt`; quello che si è
+  sentito in `Saved\voce-prova.wav`, da ascoltare in cuffia. Opzione `-SenzaBuild`.
 - **Provare lo schermo della scena**: `powershell -ExecutionPolicy Bypass -File Tools\scena.ps1`. Apre il gioco in
   finestra con uno schermo che suona un pack vero (di base il video più piccolo) e misura quanto il video resta a
   tempo con l'audio. Dice in una riga lo scarto medio, il 95% e la partenza; la fotografia finisce in

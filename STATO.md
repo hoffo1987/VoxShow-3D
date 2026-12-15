@@ -13,7 +13,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 007 Modelli da Blender a Unreal | Astra (da Claude) | passato ad Astra il 15 dicembre (decisione 23); il lavoro di Claude è in `main` ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)), cosa resta è nella «Consegna» del compito |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
-| 010 La take: registrare una battuta a 48 kHz | Claude | in corso sul ramo `claude/010-take` |
+| 010 La take: registrare una battuta a 48 kHz | Claude | consegnato, da rivedere per Astra ([#14](https://github.com/hoffo1987/VoxShow-3D/pull/14)); il microfono vero lo prova l'utente (`Tools\take.ps1 -Vero`) |
 | 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e

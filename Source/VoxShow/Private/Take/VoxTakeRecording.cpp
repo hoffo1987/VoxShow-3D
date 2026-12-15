@@ -168,6 +168,13 @@ void FVoxTakeRecording::Finish(bool bEarly)
 	{
 		UE_LOG(LogVoxShow, Warning, TEXT("take: lo schermo o il microfono non ci sono più, niente take"));
 		Cancel();
+		if (Setup.OnDone)
+		{
+			FVoxTakeResult Result;
+			Result.Error = TEXT("La scena si è chiusa durante la registrazione: niente take.");
+			const TSharedRef<FVoxTakeRecording> Keep = AsShared();
+			Setup.OnDone(Result, Stats);
+		}
 		return;
 	}
 	double FirstSample = 0.0;

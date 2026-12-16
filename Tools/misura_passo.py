@@ -140,6 +140,16 @@ def compare(paths, threshold):
     groups = {"totale": list(range(len(frames)))}
     for i, frame in enumerate(frames):
         groups.setdefault(frame[0], []).append(i)
+    # La vista play ha due rilasci distinti. Un solo valore può nascondere la
+    # frenata più debole. I tratti laterali comprendono anche le inversioni.
+    stops = groups.get("brake", [])
+    if stops:
+        starts = [i for i in stops if not i or frames[i-1][0] != "brake"]
+        if len(starts) > 1:
+            for number, (a, b) in enumerate(zip(starts, starts[1:] + [len(frames)]), 1):
+                groups[f"brake_{number}"] = [i for i in stops if a <= i < b]
+    if "diagonal" in groups and "reverse" in groups:
+        groups["zigzag"] = sorted(groups["diagonal"] + groups["reverse"])
     reports = []
     measurements = []
     for path, (current, dt) in zip(paths, runs):

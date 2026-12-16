@@ -300,6 +300,95 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 				Speed, Low, High, Elapsed * 1000 / Frames));
 			TestTrue(TEXT("piedi stabili a riposo e alternati in moto"), Speed == 0 ? High - Low < 10 : Low < -10 && High > 10);
 		}
+
+		// Dopo la misura di costo tutti corrono a 350 cm/s. Distingui la frenata
+		// dal semplice ritorno a riposo osservando l'intero gesto e il contraccolpo.
+		const auto& Rig = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+		auto Reference = [&](FName Bone)
+		{
+			FTransform T = FTransform::Identity;
+			for (int32 I = Rig.FindBoneIndex(Bone); I != INDEX_NONE; I = Rig.GetParentIndex(I))
+			{
+				T = T * Rig.GetRefBonePose()[I];
+			}
+			return T;
+		};
+		const FVector FaceAxis = Reference(TEXT("head")).InverseTransformVectorNoScale(FVector::RightVector);
+		auto LookSide = [&]() { return Body->GetBoneQuaternion(TEXT("head")).RotateVector(FaceAxis).Y; };
+		double Forward = -1e6, Backward = 1e6, Crouch = 1e6, LeftLook = 1., RightLook = -1.;
+		for (int32 Frame = 0; Frame < 45; ++Frame)
+		{
+			Move(Jumper, FVector::ZeroVector);
+			Evaluate(Body);
+			const double Wrists = .5 * (Body->GetBoneLocation(TEXT("hand_l")).X + Body->GetBoneLocation(TEXT("hand_r")).X)
+				- Body->GetBoneLocation(TEXT("spine_05")).X;
+			if (Frame < 12) { Forward = FMath::Max(Forward, Wrists); }
+			else { Backward = FMath::Min(Backward, Wrists); }
+			Crouch = FMath::Min(Crouch, HeightOf(TEXT("pelvis")));
+			LeftLook = FMath::Min(LeftLook, LookSide());
+			RightLook = FMath::Max(RightLook, LookSide());
+		}
+		TestTrue(TEXT("frenata, le mani passano da davanti al petto a dietro"), Forward > 12. && Backward < -12.);
+		TestTrue(TEXT("frenata, il corpo si raccoglie e lo sguardo cambia direzione"),
+			HeightOf(TEXT("pelvis")) - Crouch > 6. && RightLook - LeftLook > .25);
+
+		// Il centro della suola sotto la caviglia è solidale con il piede. Misura
+		// lo stesso punto nel mondo soltanto se resta basso per entrambi i campioni.
+		const FName AnklesToTrack[] = { TEXT("foot_l"), TEXT("foot_r") };
+		FVector Pads[2], Previous[2];
+		for (int32 I : {0, 1})
+		{
+			const FTransform Rest = Reference(AnklesToTrack[I]);
+			Pads[I] = Rest.InverseTransformPosition(FVector(Rest.GetLocation().X, Rest.GetLocation().Y, 0.));
+			Previous[I] = Body->GetBoneTransform(AnklesToTrack[I]).TransformPosition(Pads[I]);
+		}
+		for (int32 Sign : {1, -1})
+		{
+			double Gaze = 0., Drift = 0.;
+			int32 Contacts = 0;
+			const FVector Diagonal = FVector(1., Sign, 0.).GetSafeNormal() * 155.;
+			// Una sola lettura a zero fra i due tratti, senza riavviare l'animazione.
+			for (int32 Frame = Sign > 0 ? 0 : -1; Frame < 48; ++Frame)
+			{
+				Move(Jumper, Frame < 0 ? FVector::ZeroVector : Diagonal);
+				Evaluate(Body);
+				if (Frame >= 8) { Gaze += Sign * LookSide(); }
+				for (int32 I : {0, 1})
+				{
+					const FVector Now = Body->GetBoneTransform(AnklesToTrack[I]).TransformPosition(Pads[I]);
+					if (FMath::Max(Now.Z, Previous[I].Z) < 1.5)
+					{
+						Drift += (Now - Previous[I]).Size2D();
+						++Contacts;
+					}
+					Previous[I] = Now;
+				}
+			}
+			TestTrue(FString::Printf(TEXT("diagonale %d, il viso segue il lato di marcia"), Sign), Gaze / 40. > .2);
+			TestTrue(FString::Printf(TEXT("diagonale %d, %.1f cm su %d intervalli di appoggio"), Sign, Drift, Contacts),
+				Contacts >= 15 && Drift < Contacts * 1.25);
+		}
+
+		// In un secondo a 120 Hz il braccio espone 24 pose. La gamba sotto
+		// carico continua invece ad accompagnare la capsula a ogni valutazione.
+		constexpr float FastStep = 1.f/120.f;
+		const FVector Travel(155.,0.,0.);
+		Jumper->GetCharacterMovement()->Velocity = Travel;
+		int32 ArmChanges = 0, LegChanges = 0;
+		for (int32 Frame = -60; Frame < 120; ++Frame)
+		{
+			const FQuat Arm = Joint(TEXT("upperarm_l")), Shin = Joint(TEXT("calf_l"));
+			Jumper->SetActorLocation(Jumper->GetActorLocation() + Travel*FastStep);
+			Body->TickAnimation(FastStep,false);
+			Body->RefreshBoneTransforms();
+			if (Frame >= 0)
+			{
+				if (Arm.AngularDistance(Joint(TEXT("upperarm_l"))) > .0001) { ++ArmChanges; }
+				if (Shin.AngularDistance(Joint(TEXT("calf_l"))) > .0001) { ++LegChanges; }
+			}
+		}
+		TestTrue(FString::Printf(TEXT("a 120 Hz, %d cambi al braccio e %d al polpaccio"), ArmChanges, LegChanges),
+			ArmChanges == 24 && LegChanges > 100);
 	}
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

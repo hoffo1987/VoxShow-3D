@@ -37,8 +37,12 @@ namespace VoxGaitProbe
 		FVoxMouthTrack Speech;
 		FString View, Folder, Csv;
 		FVector Base = FVector::ZeroVector;
+		int32 Hz = 30;
 		int32 Frame = -60;
+		double MinMargin = 360.;
+		int32 ClosestFrame = 0;
 		bool bPortrait = false;
+		bool bPlay = false;
 		bool bFinished = false;
 		bool bWarm = false;
 		const TCHAR* Phase = TEXT("idle");
@@ -59,10 +63,13 @@ namespace VoxGaitProbe
 			FParse::Value(Args, TEXT("VoxGait="), Name);
 			FParse::Value(Args, TEXT("VoxView="), View);
 			bPortrait = View == TEXT("face") || View == TEXT("cloth") || View == TEXT("stage");
-			if (Name.IsEmpty() || (!bPortrait && View != TEXT("side") && View != TEXT("feet")
+			bPlay = View == TEXT("play") || View == TEXT("play24");
+			Hz = View == TEXT("play24") ? 24 : 30;
+			Frame = -2 * Hz;
+			if (Name.IsEmpty() || (!bPortrait && !bPlay && View != TEXT("side") && View != TEXT("feet")
 				&& View != TEXT("front") && View != TEXT("back") && View != TEXT("track")))
 			{
-				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track"));
+				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track|play|play24"));
 			}
 			for (TCHAR C : Name)
 			{
@@ -75,7 +82,7 @@ namespace VoxGaitProbe
 			}
 
 			// Il corridoio misura 360 cm. Il percorso evita le piante sul lato opposto agli studi.
-			Base = FVector(355, -114, 0);
+			Base = bPlay ? FVector(480, -91, 0) : FVector(355, -114, 0);
 			if (bPortrait)
 			{
 				FBox Bounds(ForceInit);
@@ -101,15 +108,30 @@ namespace VoxGaitProbe
 			{
 				if (Mesh->GetBoneIndex(Bone) == INDEX_NONE) { return Finish(World, TEXT("scheletro incompleto")); }
 			}
-			Subject->SetActorEnableCollision(false);
+			auto* Movement = Subject->GetCharacterMovement();
+			if (bPlay)
+			{
+				// Una seconda capsula senza possesso locale. La camera segue anche lo spostamento
+				// che avviene fra l'invio dell'input e il disegno di questo stesso fotogramma.
+				Movement->bRunPhysicsWithNoController = true;
+				Movement->SetMovementMode(MOVE_Walking);
+				if (!Camera->AttachToActor(Subject.Get(), FAttachmentTransformRules::KeepWorldTransform))
+				{
+					return Finish(World, TEXT("camera non agganciata alla capsula"));
+				}
+			}
+			else
+			{
+				Subject->SetActorEnableCollision(false);
+				Movement->SetComponentTickEnabled(false);
+			}
 			Subject->SetNameLabel(FText::GetEmpty());
 			if (auto* HUD = PC->GetHUD()) { HUD->bShowHUD = false; }
-			Subject->GetCharacterMovement()->SetComponentTickEnabled(false);
 			Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			PC->GetPawn()->SetActorHiddenInGame(true);
 			auto* Lens = Camera->GetCameraComponent();
 			Lens->SetConstraintAspectRatio(false);
-			if (bPortrait || View == TEXT("track"))
+			if (bPortrait || View == TEXT("track") || bPlay)
 			{
 				if (const auto* Studio = PC->GetPawn()->FindComponentByClass<UCameraComponent>())
 				{
@@ -118,7 +140,7 @@ namespace VoxGaitProbe
 			}
 			// Solo per la ripresa in movimento, compensiamo il controluce iniziale
 			// con la stessa esposizione della foto di gruppo.
-			if (View == TEXT("track"))
+			if (View == TEXT("track") || bPlay)
 			{
 				Lens->PostProcessSettings.bOverride_AutoExposureBias = true;
 				Lens->PostProcessSettings.AutoExposureBias = -.35f;
@@ -141,9 +163,49 @@ namespace VoxGaitProbe
 			Csv += TEXT(",mouth,blink,gaze,smile_l,brow_l\n");
 		}
 
+		// In questa vista inviamo solo input. Velocità, attrito, frenata e contatto
+		// col pavimento sono quelli di CharacterMovement nel gioco.
+		void Play(int32 N)
+		{
+			// A 24 Hz lasciamo oltre due secondi al cammino. Si simulano tutti i passi,
+			// senza saltare fotogrammi della ripresa a 30 Hz usata per i confronti.
+			struct FCues { int32 Walk, Run, Brake, Hold, Zigzag, LegFrames, Stop, Rest; };
+			const FCues Cue = Hz == 24 ? FCues{6,56,84,101,114,16,230,247} : FCues{18,42,87,108,132,21,288,309};
+			const int32 Sprint = Cue.Zigzag + 4 * Cue.LegFrames;
+			Phase = N < Cue.Walk ? TEXT("idle") : N < Cue.Run ? TEXT("walk") : N < Cue.Brake ? TEXT("run") :
+				N < Cue.Hold ? TEXT("brake") : N < Cue.Zigzag ? TEXT("hold") : N < Cue.Zigzag + 2 * Cue.LegFrames ? TEXT("diagonal") :
+				N < Sprint ? TEXT("reverse") : N < Cue.Stop ? TEXT("run") : N < Cue.Rest ? TEXT("brake") : TEXT("hold");
+			const bool bDiagonal = N >= Cue.Zigzag && N < Sprint;
+			Subject->GetCharacterMovement()->MaxWalkSpeed = bDiagonal || N < Cue.Run ? 155.f : 350.f;
+			if (bDiagonal)
+			{
+				const int32 Leg = (N - Cue.Zigzag) / Cue.LegFrames;
+				const FVector Input(Leg < 2 ? 1. : -1., Leg % 2 == 0 ? 1. : -1., 0.);
+				Subject->AddMovementInput(Input.GetSafeNormal(), 1.f, true);
+			}
+			else if ((N >= Cue.Walk && N < Cue.Brake) || (N >= Sprint && N < Cue.Stop))
+			{
+				Subject->AddMovementInput(FVector::ForwardVector, 1.f, true);
+			}
+
+			// Si allarga il campo per le falcate e i gesti, poi si stringe sulle due pose.
+			// Fino alla prima frenata la camera passa fra le piante e il doppiatore.
+			auto Ramp = [N](int32 A, int32 B) { return FMath::SmoothStep(double(A), double(B), double(N)); };
+			const double Run = Hz == 24 ? Ramp(6,54) - Ramp(90,112) + Ramp(167,197) - Ramp(236,279)
+				: Ramp(18,55) - Ramp(93,124) + Ramp(202,235) - Ramp(294,347);
+			const double Cross = Hz == 24 ? Ramp(85,112) : Ramp(90,129);
+			const FVector Offset(215.-76.*Run, 140.+17.*Cross, -13.);
+			const double HalfWidth = Hz == 24 ? 226.+19.*Run : 204.+31.*Run;
+			const FVector Aim = Subject->GetActorLocation() + FVector(0.,0.,1.);
+			Camera->GetCameraComponent()->SetFieldOfView(float(FMath::RadiansToDegrees(
+				2.*FMath::Atan(HalfWidth/Offset.Size2D()))));
+			Camera->SetActorLocationAndRotation(Aim + Offset, (-Offset).Rotation());
+		}
+
 		void Pose()
 		{
 			const int32 N = FMath::Max(0, Frame);
+			if (bPlay) { Play(N); return; }
 			auto Ramp = [N](int32 A, int32 B) { return FMath::SmoothStep(double(A), double(B), double(N)); };
 			double Yaw = 0.;
 			double Height = 0.;
@@ -227,7 +289,7 @@ namespace VoxGaitProbe
 		{
 			auto* Mesh = Subject->GetMesh();
 			const FVector Root = Mesh->GetComponentLocation();
-			Csv += FString::Printf(TEXT("%d,%.7f,%s,%.5f,%.5f,%.5f,%.5f,%.5f"), Frame, Frame/30., Phase,
+			Csv += FString::Printf(TEXT("%d,%.7f,%s,%.5f,%.5f,%.5f,%.5f,%.5f"), Frame, double(Frame)/Hz, Phase,
 				Subject->GetVelocity().Size2D(), Subject->GetActorRotation().Yaw, Root.X, Root.Y, Root.Z);
 			auto Point = [this](const FVector& P) { Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f"), P.X, P.Y, P.Z); };
 			for (int32 Index : { 0, 5, 6, 7, 8 }) { Point(Mesh->GetBoneLocation(Bones[Index])); }
@@ -258,6 +320,24 @@ namespace VoxGaitProbe
 				Samples[3][Side] = Points.Rear;
 			}
 			for (const auto& Pair : Samples) { Point(Pair[0]); Point(Pair[1]); }
+			if (Hz == 24)
+			{
+				// Margine dal bordo a 1280 × 720, sulle suole e sulle falangi distali.
+				const FTransform Eye = Camera->GetActorTransform();
+				const double Focal = 640. / FMath::Tan(FMath::DegreesToRadians(Camera->GetCameraComponent()->FieldOfView * .5));
+				auto Measure = [&](const FVector& Position)
+				{
+					const FVector P = Eye.InverseTransformPosition(Position);
+					const double Margin = P.X <= 0. ? -1. : FMath::Min(640.-Focal*FMath::Abs(P.Y)/P.X, 360.-Focal*FMath::Abs(P.Z)/P.X);
+					if (Margin < MinMargin) { MinMargin = Margin; ClosestFrame = Frame; }
+				};
+				for (const auto& Pair : Samples) { Measure(Pair[0]); Measure(Pair[1]); }
+				for (const TCHAR* Tip : {TEXT("index_03_l"), TEXT("middle_03_l"), TEXT("ring_03_l"), TEXT("pinky_03_l"), TEXT("thumb_03_l"),
+					TEXT("index_03_r"), TEXT("middle_03_r"), TEXT("ring_03_r"), TEXT("pinky_03_r"), TEXT("thumb_03_r")})
+				{
+					Measure(Mesh->GetBoneLocation(FName(Tip)));
+				}
+			}
 			const auto Local = Mesh->GetBoneSpaceTransformsView();
 			for (FName Bone : Bones)
 			{
@@ -284,12 +364,17 @@ namespace VoxGaitProbe
 				if (bFinished) { return; }
 			}
 			if (!Subject.IsValid() || !Camera.IsValid()) { return Finish(World, TEXT("soggetto o camera assente")); }
-			if (!FMath::IsNearlyEqual(DeltaSeconds, 1.f/30.f, .0001f))
+			if (!FMath::IsNearlyEqual(DeltaSeconds, 1.f/Hz, .0001f))
 			{
-				return Finish(World, TEXT("usare -UseFixedTimeStep -FPS=30"));
+				return Finish(World, Hz == 24 ? TEXT("usare -UseFixedTimeStep -FPS=24") : TEXT("usare -UseFixedTimeStep -FPS=30"));
 			}
-			if (Frame == (bPortrait ? 90 : 255))
+			if (Frame == (bPortrait ? 90 : bPlay ? 12 * Hz : 255))
 			{
+				if (Hz == 24)
+				{
+					UE_LOG(LogVoxShow, Display, TEXT("passo: margine minimo suole e dita %.1f px al fotogramma %d"), MinMargin, ClosestFrame);
+					if (MinMargin < 8.) { return Finish(World, TEXT("suole o dita troppo vicine al bordo")); }
+				}
 				for (int32 Index = 0; Index < Frame; ++Index)
 				{
 					if (IFileManager::Get().FileSize(*Image(Index)) <= 0) { return Finish(World, TEXT("fotogramma mancante")); }
@@ -298,7 +383,7 @@ namespace VoxGaitProbe
 				return Finish(World, bSaved ? nullptr : TEXT("scrittura CSV fallita"));
 			}
 			Pose();
-			if (!bWarm && Frame == -60 && (!GShaderCompilingManager || !GShaderCompilingManager->GetNumRemainingJobs())
+			if (!bWarm && Frame == -2 * Hz && (!GShaderCompilingManager || !GShaderCompilingManager->GetNumRemainingJobs())
 				&& !FAssetCompilingManager::Get().GetNumRemainingAssets())
 			{
 				Subject->GetMesh()->InitAnim(true);
@@ -313,7 +398,7 @@ namespace VoxGaitProbe
 				|| FAssetCompilingManager::Get().GetNumRemainingAssets()))
 			{
 				bWarm = false;
-				Frame = -60;
+				Frame = -2 * Hz;
 				return;
 			}
 			if (Frame >= 0)

@@ -108,7 +108,10 @@ private:
 	float FixationTime = 0.f;
 	float Emphasis = 0.f;
 	float Effort = 0.f;
-	float Surprise = 0.f;
+	float PreviousSpeed = 0.f;
+	float BrakeTime = 1.f;
+	float BrakeStrength = 0.f;
+	float StepSide = 0.f;
 	float QuietTime = 1.f;
 	float AccentTime = 1.f;
 	float Smile = 0.f;

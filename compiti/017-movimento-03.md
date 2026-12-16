@@ -33,6 +33,139 @@ Nessuna.
 
 ## Consegna
 
+### Recitazione a 24 pose al secondo
+
+Per la camminata e la corsa l'utente ha chiesto la libertà di posa dell'animazione classica
+e una prova a passo uno a 24 fps. Le sei chiavi di ogni appoggio disegnano in sequenza il
+cedimento delle anche, la flessione della schiena e la risposta del mento. I due cicli si
+raccordano sulla stessa fase. Il gomito guida il gesto, seguito dal polso e dalle dita.
+Il piede libero si alza nel passo e passa più lontano dal bacino in corsa.
+
+Il tempo del gioco resta indipendente. Le sedici articolazioni dalla colonna alle mani
+campionano le rotazioni locali a 24 Hz, con una risposta più lenta dei polsi. Fra 24 e 48 Hz
+di rendering la tenuta della posa si riduce gradualmente per evitare un doppione periodico.
+Le gambe seguono la capsula a ogni valutazione. A tempo fermo si conserva l'ultima posa.
+Il test di `VoxShow.Giocatori.Corpo` controlla la cadenza del braccio e la continuità del
+polpaccio su 120 valutazioni in un secondo.
+
+La vista `play24` simula 288 passi temporali distinti di 1/24 s. Il 03 cammina da 0,25 s,
+corre da 2,33 s, frena a 3,50 s, passa alle diagonali a 4,75 s e riparte a 7,42 s.
+Il secondo rilascio è a 9,58 s. Cambiano anche la durata del cammino e il campo della camera,
+quindi teniamo separate queste misure dal confronto a 30 Hz.
+
+```powershell
+.\Tools\passo.ps1 -Nome Nuova017 -Viste play24
+python Tools/confronto_passo.py --solo-gioco24 Saved/ProveAstra/Nuova017 Saved/ProveAstra/Consegna24
+python Tools/misura_passo.py Saved/ProveAstra/Nuova017/play24/gait.csv
+```
+
+### Frenata, inversione e commedia fisica
+
+L'utente ha chiesto di spingere ancora la frenata, le diagonali e i cambi di posa. In frenata il
+03 manda il bacino avanti e le spalle indietro. Le due mani cercano l'equilibrio in tempi diversi.
+Al contraccolpo le ginocchia cedono, gli occhi si stringono e i polsi finiscono dietro la schiena.
+Risalendo lancia un'occhiata di lato con una mano ancora per aria. Una nuova accelerazione
+interrompe il gesto. Il viso dà la precedenza a una battuta in corso.
+
+Nel passo laterale il piede libero si alza per primo dal lato di marcia. La base si allarga
+in funzione dello spostamento previsto fra due appoggi. Un braccio fa da contrappeso e la testa
+si gira verso il passo. L'inversione può attraversare per un istante lo zero senza ripetere
+l'anticipo di partenza. Tra passo e corsa si raccordano le due pose complete del piede.
+
+La vista `play` riprende la capsula di un secondo `AVoxCharacter` locale senza controller. Nel
+corridoio di `L_Casa` la sonda usa `AddMovementInput` e lascia a `CharacterMovement` collisioni,
+accelerazione e arresto. La camera esterna della prova segue la capsula. In 360 fotogrammi a 30 Hz
+si vedono due arresti e quattro diagonali consecutive. A ogni rilascio la velocità passa da
+350 a 129, poi a 10 e infine a 0 cm/s in tre intervalli. La capsula percorre 4,64 cm.
+Le finestre di misura della frenata includono il recupero, 21 fotogrammi a partire dal rilascio.
+
+Per ripetere il confronto servono il percorso precedente di `b5fe10a` (`Svolta03`) e una nuova
+serie. Per la sola prova con input, il riferimento locale `CorsaProva` utilizza il corpo di
+`b5fe10a` con la nuova sonda e la nuova mimica. Le misure riguardano il corpo e le scarpe.
+
+```powershell
+.\Tools\passo.ps1 -Nome Nuova017 -Viste play,side,track,back,feet
+python Tools/misura_passo.py Saved/ProveAstra/Svolta03/side/gait.csv Saved/ProveAstra/Nuova017/side/gait.csv
+python Tools/misura_passo.py Saved/ProveAstra/Nuova017/play/gait.csv
+python Tools/confronto_passo.py Saved/ProveAstra/Svolta03 Saved/ProveAstra/Nuova017 Saved/ProveAstra/ConsegnaNuova017 --frenate --play
+```
+
+`03-in-gioco.mp4` mostra la prova con input in un solo piano a velocità reale. In
+`03-frenate.mp4` il profilo a velocità reale precede il cambio di passo, la frenata, l'inversione e il dettaglio
+delle scarpe a metà velocità. Il montaggio affiancato usa il percorso imposto di 255 fotogrammi
+per mantenere identiche traiettoria, velocità e inquadrature. I video sono muti e restano locali.
+
+### Risultati della serie Slancio03
+
+A 24 Hz, la prima ripresa `Onda24` mostrava un richiamo brusco della coscia in corsa.
+Ho abbassato il tallone nel passaggio sotto il bacino, anticipato lo stacco quando la gamba
+di spinta arriva al limite dopo una sterzata e lasciato alla scarpa in aria il tempo di
+cambiare lato. A parità di input e traiettoria la variazione angolare massima in corsa scende
+da 56,82° a 37,71°. Il picco dell'intera ripresa è di 42,17° al rilascio del secondo sprint.
+Il dato comprende le accelerazioni intenzionali e dipende dall'intervallo tra fotogrammi.
+
+Lo scivolamento medio passa da 2,01 a 0,33 cm/s. Sui 273 intervalli con lo stesso tassello
+della stessa scarpa a terra in entrambe le versioni passa da 0,57 a 0,26 cm/s. Nella ripresa
+finale la media è di 0,23 cm/s nel cammino, 0,50 nella corsa e 0,32 nelle quattro diagonali.
+I due arresti con recupero danno 1,01 e 1,90 cm/s. Il secondo resta più alto della prima prova
+a 24 Hz, che misurava 0,70 cm/s. Almeno una scarpa è sempre a terra nei 50 fotogrammi di
+cammino, nei 64 di diagonale e nei 34 di frenata. In corsa entrambe le scarpe sono sopra
+1,5 cm per 32 fotogrammi su 80. Suole e falangi distali rimangono a 41,8 px o più dal bordo.
+
+Sul percorso imposto a 30 Hz, con la stessa traiettoria nelle due serie, le velocità
+orizzontali medie dei tasselli in appoggio sono in cm/s.
+
+| Fase | Svolta03 | Slancio03 |
+|---|---:|---:|
+| Cammino | 0,55 | 0,01 |
+| Corsa | 0,29 | 1,01 |
+| Frenata | 12,73 | 2,76 |
+| Rotazione | 11,77 | 4,34 |
+| Diagonale | 36,61 | 5,50 |
+| Inversione | 33,06 | 3,27 |
+| Intera ripresa, 265 e 262 intervalli | 9,39 | 1,87 |
+| Soli 192 intervalli comuni | 4,28 | 0,59 |
+
+Con la soglia ridotta a 5 mm la media complessiva passa da 8,86 a 1,70 cm/s. La corsa a regime
+lascia 0,64 cm cumulati di scivolamento contro 0,20 cm. Il picco di variazione angolare
+scende da 35,24° a 23,01° durante l'accelerazione e da 31,70° a 23,65° nella corsa.
+Nell'inversione sale da 24,18° a 29,00°, il massimo sull'intero percorso.
+Nessuna penetrazione rilevata nei quattro punti di ogni scarpa a 24 e 30 Hz.
+
+Sulla prova con input a 30 Hz, `CorsaProva` e `Slancio03` seguono la stessa traiettoria
+della capsula. La media degli appoggi passa da 17,78 a 0,54 cm/s. Sui 243 intervalli comuni
+scende da 5,81 a 0,06 cm/s. Nelle quattro diagonali passa da 44,14 a 1,33 cm/s e nei
+due arresti con recupero da 42,77 a 1,19 cm/s. Rimane un richiamo secco del polpaccio
+destro nel cambio di diagonale al fotogramma 153. La variazione massima in diagonale
+sale da 29,68° a 48,08°, mentre quella sull'intera sequenza scende da 55,04° a 48,08°.
+
+### Verifiche della serie Slancio03
+
+I CSV delle cinque viste sul percorso imposto coincidono. Le due riprese con input sono
+indipendenti. La registrazione a 24 Hz, la registrazione a 30 Hz e il montaggio a capitoli
+sono stati decodificati per intero. I file locali sono `Recita24/03-in-gioco-24.mp4`,
+`ConfrontoSlancio03/03-in-gioco.mp4` e `ConfrontoSlancio03/03-frenate.mp4` sotto
+`Saved/ProveAstra`. Le rispettive misure sono in `play24.json`, `play.json` e `side.json`.
+
+Compilati gioco ed editor Win64 Development. Superati 64 controlli della pianta e 27 test
+Unreal, inclusi i controlli aggiunti su posa, diagonali e cadenza. La prima prova lasciava
+i piedi troppo distanti dopo il recupero. Ho anticipato il ritorno alla distanza di riposo
+mentre la scarpa è sollevata. Il controllo esistente passa senza cambiare la soglia.
+Per otto pose il costo medio della sola valutazione è 0,128 ms da fermo, 0,137 in cammino
+e 0,140 in corsa.
+
+Con sette corpi visibili a 1920 × 1080 il tempo dell'intero fotogramma ha mediana 22,08 ms
+e 95° percentile 23,65 ms su 135 intervalli. Il campione precedente dava 21,91 e 24,38 ms.
+Questa breve prova locale sulla RX 9060 XT non dimostra i 60 fps. I vettori facoltativi dei
+pack reali restano assenti. Nessuna prova in rete con altre persone.
+
+Superate le prove della sala standard e leggera con `Tools/demo.ps1 -Verifica` e la variante
+`-Leggera`, 53 immagini per profilo. Le risorse già preparate di Astra sono state usate
+tramite collegamenti temporanei. Per ripetere le prove in una copia separata servono mappa,
+materiali e modelli generati. Nessun pacchetto binario del gioco è stato rigenerato.
+
+## Prima consegna a b5fe10a
+
 ### Come si muove il 03
 
 `VoxLocomotion.cpp` costruisce la posa dallo scheletro del 03 ad ogni valutazione di `AVoxCharacter`.

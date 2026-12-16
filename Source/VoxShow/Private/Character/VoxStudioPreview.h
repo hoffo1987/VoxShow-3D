@@ -1,0 +1,111 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/VoxMouth.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "VoxDemoRoom.h"
+#include "VoxStudioProp.h"
+#include "VoxStudioPreview.generated.h"
+
+class AVoxCharacter;
+class AVoxPlayerController;
+class UCameraComponent;
+class USpringArmComponent;
+class UAudioComponent;
+class STextBlock;
+class SWidget;
+class IPerformanceDataConsumer;
+
+/** Solo per -VoxDemo in una partita locale. Non scrive sulla mappa né apre il microfono. */
+UCLASS()
+class UVoxStudioPreview : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual bool IsTickable() const override;
+	virtual TStatId GetStatId() const override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void Deinitialize() override;
+
+private:
+	enum class EStation { None, Mic, Desk, Screen };
+	bool Start(AVoxPlayerController* Controller, AVoxCharacter* Character);
+	void ReturnToStart();
+	void SetFirstPerson(bool bFirst);
+	void SetPlayback(bool bPlay);
+	EStation Nearby() const;
+	AVoxStudioWindow* AimedWindow() const;
+	void Interact();
+	FHitResult Aim() const;
+	bool AimLeaf(const FHitResult& Hit, bool bPush);
+	void Seat(EVoxControl SeatType);
+	void StandUp();
+	void AdjustMaster(int32 Step);
+	void ReleaseGrip();
+	void ToggleCable();
+	void LaunchHeld();
+	void UpdateHands(float Delta);
+	FVoxStudioHands Hands;
+	bool bSeated = false;
+	bool bOnCouch = false;
+	float SeatYaw = 0.f;
+	FRotator BeforeSeat;
+	int32 Paint = 0;
+	TSharedPtr<STextBlock> AimPoint;
+	void CreateOverlay();
+	void UpdateOverlay();
+	void CheckDemo();
+	void CheckProps();
+	void CheckMicrophone();
+	TSharedPtr<IPerformanceDataConsumer> MicSamples;
+	FString MicFolder;
+	int32 MicFrame = 0;
+	bool bFilmMic = false;
+	void FinishCheck(bool bSuccess, const TCHAR* Reason);
+	FVoxDemoRoom Room;
+	FVector Origin = FVector::ZeroVector;
+	TWeakObjectPtr<AVoxCharacter> Player;
+	TWeakObjectPtr<AVoxPlayerController> PC;
+	TWeakObjectPtr<UCameraComponent> Lens;
+	TWeakObjectPtr<USpringArmComponent> Boom;
+	TWeakObjectPtr<UAudioComponent> Voice;
+	TWeakObjectPtr<UVoxMouthComponent> Mouth;
+	FVoxMouthTrack Speech;
+	TSharedPtr<SWidget> Overlay;
+	TSharedPtr<STextBlock> Status;
+	TSharedPtr<STextBlock> Prompt;
+	FVector Eye;
+	float Fov = 90.f;
+	float VoiceTime = 0.f;
+	int32 Lighting = 0;
+	bool bStarted = false;
+	bool bFirstPerson = false;
+	bool bScreen = true;
+	bool bSpeaking = false;
+	bool bChecking = false;
+	bool bFinished = false;
+	bool bShowControls = true;
+	int32 Phase = 0;
+	int32 LastShadePhase = -1;
+	FString LastShadeHint;
+	void TraceShade();
+	double LastShadeTrace = -1.;
+	double StartedAt = 0.;
+	double Since = 0.;
+	FString PendingPhoto;
+	TWeakObjectPtr<AVoxStudioWindow> TestWindow;
+	bool bFilmShade = false;
+	int32 FilmFrame = 0;
+	TWeakObjectPtr<AVoxStudioProp> TestItem;
+	int32 PriorHits = 0;
+	double MinThickness = 0.;
+	bool bFilmProps = false;
+	int32 PropFrame = 0;
+	bool bFilmLeaves = false;
+	int32 LeafFrame = 0;
+	double PeakLeafBend = 0.;
+	bool bPassedPlant = false;
+	float CheckSeconds = 0.f;
+};

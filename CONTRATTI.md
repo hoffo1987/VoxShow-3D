@@ -6,12 +6,16 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
 
 - **Engine.** Unreal Engine 5.9 (`EngineAssociation` `"5.9"` nel `.uproject`), C++, solo Windows (DirectX 12, Lumen).
   Gli script trovano l'engine dal registro di Windows o dalla variabile `UE_ROOT`.
+  `Config/DefaultEngine.ini` include `PCD3D_SM6` per DirectX 12 e `r.Nanite.ProjectEnabled=True`.
+  Il profilo leggero della sala usa le mesh di riserva senza Nanite.
 - **Prefissi di UE.** `A` per gli attori, `U` per gli oggetti, `F` per le strutture; nel codice del gioco dopo il
   prefisso viene `Vox` (`AVoxDoor`, `FVoxGodotConfig`). Per gli asset: `BP_`, `WBP_`, `M_`, `MI_`, `T_`, `SM_`, `SK_`,
   `ABP_`, `DT_`; i livelli `L_`.
 - **Moduli.**
   - `VoxShow` (Runtime): il gioco. Registro `LogVoxShow`. Il codice sta in `Public/<Area>/` e `Private/<Area>/`, con
     un'area per argomento (per esempio `Packs/` per i pack di The Choicer Voicer).
+    Nel modulo di gioco `PhysicsCore` gestisce i contatti, `ProceduralMeshComponent` le superfici
+    deformabili e i cavi, `AnimationCore` la cinematica inversa del 03 e `AudioCaptureCore` la take.
   - `VoxShowTests` (Editor): solo i test automatici. I nomi dei test sono `VoxShow.<Area>.<Cosa>`; si lanciano tutti
     con il filtro `VoxShow`. Due test con lo stesso nome non danno errore: uno dei due sparisce.
   - Unreal compila i `.cpp` di un modulo a blocchi, uniti in un file solo. Per questo i nomi dentro i namespace
@@ -20,7 +24,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     (`#undef TRANSPARENT`). `Tools/build.ps1` compila sempre i blocchi completi.
 - **Plugin accesi.** Python Script, Editor Scripting Utilities, Unreal MCP (`ModelContextProtocol`), Enhanced Input,
   Online Subsystem (con Utils, Null e Steam), Steam Sockets, Resonance Audio (spazializzatore e riverbero, decisione
-  22), Electra Player (il video della scena, compito 009). Android File Server è spento.
+  22), Electra Player (il video della scena, compito 009), Audio Capture e Procedural Mesh Component.
+  Android File Server è spento.
 - **Cartelle.**
   - `Source/VoxShow/`: il codice;
   - `Source/VoxShowTests/`: i test automatici; in `Source/VoxShowTests/Data/` i valori di riferimento, generati da
@@ -50,7 +55,14 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   partenza di editor e gioco: corridoio, stanze, un `AVoxDoor` per ogni apertura (con l'anta se `entrance` è `door`)
   e un `AVoxRoom` per ogni luogo, corridoio compreso. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
   nel repository e non si tocca a mano: si cambia la pianta (o lo script) e si rigenera.
-- **Modelli** (decisione 21, da confermare). Li fa Astra in Blender; nel repository vanno gli script, non i modelli.
+  - **Visita locale del 031.** In `-VoxDemo`, `DressVoxHouse` usa le origini di
+    `AVoxRoom` e lascia in sede i passaggi. Solo per la prova sostituisce in memoria
+    il pavimento della cabina da 600 × 700 cm con tre parti e la scala.
+    Il piano della platea è 360 cm più in basso. L'attore transitorio con tag
+    `VoxCinemaSchermo` guarda verso le poltrone con l'asse X e indica in scala X
+    la larghezza utile del telo in metri (4,32). I volumi vocali e i passaggi del
+    piano inferiore nella mappa condivisa restano al compito della prima serata.
+- **Modelli** (decisioni 21 e 23). Astra genera i modelli e i materiali a partire dagli script.
   - **Lo script.** Ogni modello ha uno script Python di Blender in `Modelli/<Area>/<Nome>.py` (aree: `Stanze`,
     `Personaggi`); i pezzi in comune stanno in `Modelli/comune.py`.
     - Parte da una scena vuota e costruisce solo il suo modello.
@@ -63,27 +75,108 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     vengono da `Data/pianta.json`: per esempio 110 × 220 cm, cioè 1,10 × 2,20 m, è il vano della porta, non l'anta.
   - **Orientamento e origine.**
     - Z verso l'alto; il davanti guarda verso −Y, cioè si vede nella vista «Front» di Blender.
-    - L'origine sta a terra, al centro; per le ante delle porte sta sul cardine.
+    - L'origine sta a terra al centro, sul cardine per le ante e alla base del vano per le finestre.
   - **La porta** è fatta di due modelli, ognuno con il suo script.
     - `SM_Porta` è l'anta: 106 × 219 × 4 cm, cioè il vano meno 2 cm per lato e 1 cm in altezza, come l'anta
       provvisoria di `Tools/genera_mappa.py`. Sta 0,5 cm sopra il pavimento. L'origine è a terra sotto il cardine
       sinistro visto dal corridoio, sullo spigolo verso la stanza: l'anta gira intorno a Z senza spostarsi.
     - `SM_Telaio` è il telaio fisso, con l'origine a terra al centro del vano. Non si muove con l'anta.
-  - **Materiali.**
-    - Al primo giro niente texture.
-    - Ogni slot di materiale si chiama come il materiale di Unreal che lo veste (`MI_Legno`, `MI_Metallo`), in
-      `Content/VoxShow/Materiali/`.
-    - Le collisioni, se la scatola automatica non basta, sono mesh `UCX_<Nome>` nello stesso modello.
-  - **Triangoli**, per il PC di riferimento: un oggetto piccolo fino a 1.000, uno grande fino a 5.000, un
-    personaggio fino a 20.000. Si rivedono con le misure.
-  - **Personaggi.**
-    - Lo scheletro è quello del manichino di UE5: stessi nomi delle ossa, stessa gerarchia, stessa posa di riposo.
-    - Sulla testa c'è una forma `BoccaAperta`, che il codice muove con la voce.
-    - Questa regola si conferma o si cambia con la prova del compito 006.
-  - **In Unreal.** `Tools/modelli.ps1` (compito 007) lancia senza finestra gli script dei modelli (non `comune.py`)
-    e rifà un modello quando cambia il suo script, `Modelli/comune.py` o `Data/pianta.json`. Importa i modelli in
-    `Content/VoxShow/Modelli/`. Quella cartella si genera, come la mappa, e non va nel repository. Un `.blend` fatto a
-    mano va nel repository solo se non c'è altro modo, in LFS e bloccato.
+  - **La finestra sul corridoio** (`AVoxStudioWindow`) monta il telaio con davanzale, cassonetto
+    e tirante (`SM_Finestra`) e quattro istanze della stessa falda di lino (`SM_Piega`).
+    `Tools/genera_mappa.py` ricava un vano di 262 × 122 cm sopra quota 117 cm negli studi di doppiaggio.
+    L'origine è al centro della soglia del vano, a metà spessore del muro. Il tessuto guarda verso
+    l'interno dello studio. Solo la lastra con `M_VoxVetro` blocca il passaggio, su entrambi i lati.
+    La falda ha l'origine sul bordo inferiore. Il passo delle pieghe va da 7 a 29,5 cm.
+    Solo la sala prove locale comanda il telo. Lo stato è indipendente per finestra e resta locale.
+  - **Materiali.** `Tools/materiali.py` genera `M_VoxSuperficie`, `M_VoxTessuto` e le istanze `MI_*` in
+    `Content/VoxShow/Materiali/`. Di norma lo slot ha il nome dell'istanza. Su `SK_Persona`, `MI_Ocra`, `MI_Avorio`,
+    `MI_Tela` e `MI_Risvolto` prendono l'istanza col suffisso `_03` e usano UV0, tinta sRGB e normale tangente
+    DirectX. Le cuffie usano il suffisso `_Cuffie`. I materiali del personaggio abilitano
+    `Used with Skeletal Mesh` e `Used with Morph Targets`.
+    Gli arredi usano `M_VoxLegno` per `MI_Legno`, `MI_Noce` e `M_VoxPanno` per
+    `MI_Petrolio`, `MI_Parete`, `MI_Ocra`, `MI_Tela`. `Modelli/finiture.py` e `Modelli/superfici.py`
+    generano dieci serie `T_<nome>_Tinta` (sRGB), `_Rilievo` (normale DirectX) e `_Ruvido`
+    (maschera lineare, 128 neutro). `RepeatUV` regola le ripetizioni, `OffsetUV` sceglie la porzione
+    del legno. I materiali opachi degli arredi si salvano con `Used with Nanite`.
+  - **Casa e piante.** `Tools/genera_mappa.py` usa le posizioni in cm per raccordare le finiture
+    sulle pareti assiali (`MI_Fono`, modulo da 160 cm), sui soffitti (`MI_Cielo`, 120 cm),
+    sui pavimenti (`MI_Parquet`, 320 cm) e nel corridoio (`MI_Passatoia`, 400 cm, centro su Y=0).
+    In assenza dei modelli resta disponibile la mappa provvisoria. In `SM_Pianta`, UV0 segue le
+    due pagine di ogni foglia e il profilo tornito del vaso. `Modelli/vaso.py` riceve i centri e
+    i raggi dei piccioli a 32,5 cm dalla base per modellare il suolo intorno a ciascuno.
+    Con il verso V di Unreal, UV1 è la coppia (getto, peso). Getto 0 fisso, 1–15 foglie,
+    16 germoglio, 17–18 infiorescenze. UV2 conserva progressione verso la punta e distanza
+    con segno dalla costa, da −1 a 1. Disattivare la generazione delle UV di illuminazione su
+    `SM_Pianta` e mantenere l’accesso CPU. `FVoxFoliage` campiona una volta le superfici del LOD
+    di riserva. `M_VoxLamina` legge `Leaf01`…`Leaf18` e `PrevLeaf01`…`PrevLeaf18` in cm mondo.
+    Il peso e la torsione sono gli stessi nel materiale e nel controllo degli urti.
+    Il vaso conserva la collisione rigida UCX. La risposta flessibile è locale a `-VoxDemo`.
+  - **Antipop.** Il telaio opaco appartiene a `SM_Microfono`. Nella sala prove la stoffa è un
+    disco di raggio 6,24 cm al centro locale (−29,1, 7,5, 86) negli assi di Unreal.
+    `M_VoxAntipop` usa UV0 sul diametro. Il tessuto è visibile dai due lati e segue il telaio.
+    La collisione del telaio vale anche per il tessuto.
+  - **Braccio del microfono.** `SM_Morsetto`, `SM_Bilanciere`, `SM_Avambraccio` e
+    `SM_Microfono` hanno in comune l'origine al piede del morsetto. Prima dello
+    spostamento di (0,9, 2,5, 0) cm in Blender i tre perni sono in (30, 0, 46),
+    (14, 0, 85) e (−25, 0, 72). In Unreal Y cambia segno. `FVoxBoom` conserva la posa
+    iniziale e applica lo stesso moto alle mesh e alle collisioni. La capsula e il filtro
+    seguono il polso. Il cavo è un tubo dinamico senza collisioni.
+  - **Leggio.** I quattro modelli del leggio hanno origine nel piede, con imbardata
+    di 90° nella sala. `SM_BaseLeggio` resta fermo. `SM_SteloLeggio` porta
+    `SM_Leggio` e quest'ultimo porta `SM_Fogli`. A riposo il piano ruota di
+    42° sull'asse locale X intorno a (0, 0, 113). Le quote locali rispetto al
+    piano sono 5,63 cm per la facciata, 5,54 cm per la carta di scorta. Le scritte
+    seguono ciascuna superficie a 1 mm lungo la normale. `FVoxLectern` usa le stesse
+    coordinate di `Modelli/leggio.py` con Y invertita in Unreal.
+    `SetLines(TConstArrayView<FText>)` stampa subito. `BeginTurn(TConstArrayView<FText>)` cambia il
+    testo a metà giro. Ogni pagina può usare fino a una riga per posizione montata con `AddLine`.
+    La selezione delle battute e la sequenza delle pagine competono al chiamante.
+  - **Divano.** `SM_Divano` comprende il telaio, i braccioli e gli schienali,
+    con dieci volumi UCX. I due `SM_Seduta` figli hanno origine alla base
+    in (±36, 10,5, 26) cm locali del telaio in Unreal. Un volume UCX per posto.
+    La scala verticale del cuscino e la traslazione del suo volume UCX
+    cinematico seguono la stessa quota superiore. L'altezza di
+    riposo è 18 cm. Cuscino e guanciale mobili sono due corpi distinti.
+  - **Cuffie.** `SM_Cuffie` conserva la massa di 320 g e tre collisioni rigide.
+    La presa del padiglione è in (7,36 / 10,29367 / 8,86374) cm locali Unreal più
+    lo scarto X della semiapertura. Le sette istanze `MI_<finitura>_Cuffie` leggono
+    `Spread` e `LastSpread` in cm per la deformazione corrente e precedente.
+    A riposo il componente disattiva il World Position Offset dopo l'ultima coppia di zeri.
+    `FVoxHeadphoneCable` usa il corpo Chaos come riferimento. Il filo e i due
+    connettori sono accessori visivi della demo. Nessuna modifica al percorso audio.
+  - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
+    convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
+    Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi
+    volumi in memoria e salva la mesh solo dopo aver verificato il nuovo conteggio.
+  - **Oggetti della sala prove.** La mesh di un oggetto mobile è separata dal mobile di appoggio.
+    L'origine è sul piano di posa. `FVoxDemoRoom` passa la posa iniziale, la massa in kg e il materiale
+    ad `AVoxStudioProp`. Il corpo blocca il canale `ECC_PhysicsBody` usato anche dalla mira, ignora la
+    capsula del giocatore e rimane simulato durante la presa. Stato e comandi restano locali a `-VoxDemo`.
+    Per `SM_Cuscino` e `SM_Guanciale` conservare l’accesso CPU e il 100% del LOD di riserva.
+    `UVoxCushionComponent` ne legge le sezioni e conserva UV0 per la trama. Tutti gli slot della
+    fodera mobile usano `M_VoxFodera` con i propri colori. Per ogni vertice il buffer contiene il
+    punto medio fra le ultime due pose locali. UV1 e UV3 contengono gli scarti XY attuale e precedente
+    in centimetri mondo, UV2 i due scarti Z nello stesso ordine. `PreviousFrameSwitch` seleziona
+    lo scarto nel materiale. La trasformazione del componente fornisce il moto rigido.
+    A riposo e al riordino gli scarti si azzerano.
+    L'asse dello spessore del quadrato è Y. Il cilindro si sviluppa lungo X. La rete si adatta agli
+    ingombri locali. La mesh statica resta il nucleo con collisione UCX.
+  - **Triangoli.** Primo obiettivo di 1.000 per oggetto piccolo, 5.000 per oggetto grande e 20.000 per personaggio.
+    Il doppiatore 03 supera il limite con l'accordo dell'utente, da misurare con sette giocatori visibili.
+    Gli statici della prova ravvicinata del 014 hanno limiti per modello. `Tools/modelli.py`
+    usa il conteggio Blender senza UCX per calcolare la percentuale di riserva. Dopo l'importazione
+    `Saved/Modelli/esito.json` riporta `triangoli_fonte`, `obiettivo_riserva` e `triangoli`.
+  - **Personaggi.** `_bones_in_centimetres` applica la scala a ossa e mesh prima di scrivere l'FBX.
+    La posa di riferimento di `SK_Persona` ha radice a scala 1 e bacino a 85 cm. Le 56 ossa differiscono da Manny.
+    L'IK Retargeter riporta le clip in `Modelli/Personaggi/Animazioni/SK_Persona/`. Il fronte importato guarda +Y.
+    `UVoxMouthComponent` pilota `BoccaAperta` dalle finestre di 10 ms del PCM originale sincronizzate con la
+    riproduzione, oppure da `SetLevel` per dati esterni. In pausa l'orologio si ferma.
+    A riproduzione terminata la posizione torna a zero e la bocca si richiude. `Hold` serve per le foto.
+  - **In Unreal.** `Tools/modelli.ps1` esporta con Blender e importa con Interchange in `Content/VoxShow/Modelli/`.
+    Controlla la versione di Blender, lo script, `Modelli/comune.py`, `Data/pianta.json`, `Tools/modelli.py` e
+    `Tools/materiali.py`. Per `SK_Persona` controlla anche `punti.py` e `tessuto.py`. Le mappe di
+    `finiture.py` e `superfici.py` vengono generate separatamente prima della coda degli FBX. Modelli, materiali e mappe
+    generati restano locali. Un `.blend` fatto a mano entra in LFS solo se indispensabile e bloccato.
 - **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
   Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.
   - `AVoxRoom` (compito 004): un luogo. `RoomId`, `DisplayName`, `Kind`, `Reverb` e `Size`; la scatola è centrata
@@ -105,9 +198,10 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     10 ms come `FVoxMouthTrack`, in ampiezza lineare, senza il volume con cui la sente questo PC: si passa così com'è a
     `UVoxMouthComponent::SetLevel` a ogni fotogramma, senza ritardo del buffer. Falso se da un decimo di secondo non
     arriva voce (anche porta chiusa, ON AIR, volume a zero). Lo misura `FVoxSpeechLevel`, un effetto nella catena
-    della voce (`FVoiceSettings::SourceEffectChain`): chi cambia la catena della voce lo lascia per primo. Per la bocca
-    non si usa `GetAmplitudeOfRemoteTalker`, che si chiude in 1,1 s. La prima volta che passa i -50 dB il registro
-    scrive `voce: <nome>, la bocca segue la voce (… dB)`; `Vox.Voce` aggiunge «per la bocca … dB» a chi ne ha uno.
+    della voce (`FVoiceSettings::SourceEffectChain`): chi cambia la catena della voce lo lascia per primo. Prende il posto
+    di `GetAmplitudeOfRemoteTalker`, che si chiude in 1,1 s: `AVoxCharacter` lo usa finché Astra non lo collega nel 011
+    (vedi «Personaggi»). La prima volta che passa i -50 dB il registro scrive `voce: <nome>, la bocca segue la voce
+    (… dB)`; `Vox.Voce` aggiunge «per la bocca … dB» a chi ne ha uno.
   - A chi bussa apre solo chi è nella stanza (`AVoxDoor::AnswerKnock` controlla luogo e lato); il colpo vale finché la
     porta non cambia stato.
   - Il VOIP del motore a 24 kHz (`VoiPSampleRate`), Resonance Audio per spazializzatore e riverbero
@@ -129,10 +223,20 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Host e ospiti devono avere la stessa versione (`ProjectVersion` in `Config/DefaultGame.ini`): si alza a ogni
     pacchetto dato agli amici.
   - Le classi: `UVoxSessionSubsystem` (la serata: apre, invita, entra, esce), `AVoxGameMode`, `AVoxGameSession`,
-    `AVoxPlayerController` (comandi e menu), `AVoxCharacter` (il giocatore, provvisorio fino ai personaggi di Astra).
+    `AVoxPlayerController` (comandi e menu), `AVoxCharacter` (il giocatore in prima persona).
+    - La capsula mantiene collisioni e movimento. `SK_Persona` guarda lungo +X dopo una rotazione di −90°
+      e rimane nascosto insieme alla targhetta per il proprietario. Il nome proviene dal `PlayerState`.
+      In assenza di `SK_Persona` il segnaposto usa cilindro e visiera senza collisioni, nascosti al proprietario.
+    - `UVoxLocomotion` ricava localmente la posa del 03 dal movimento replicato della capsula.
+      La recitazione segue 24 pose al secondo e gli appoggi si aggiornano a ogni valutazione.
+      Le dodici clip di riferimento servono alle foto e ai controlli degli asset (decisione 24).
+    - Per la bocca di ogni giocatore remoto, `AVoxCharacter` legge `GetAmplitudeOfRemoteTalker` con l'identità
+      del `PlayerState`. Le variazioni del livello aspettano il ritardo VOIP prima di arrivare a `SetLevel`.
+      L'uscita audio e il volume di `UVOIPTalker` rimangono a carico del sistema voce.
   - Per le prove: i comandi della console `Vox.Ospita`, `Vox.Invita`, `Vox.Entra [indirizzo]`, `Vox.Lascia` e
     `Vox.Stato`. Sulla riga di comando, `-VoxLan` (la serata in rete locale, senza Steam) e `-VoxMaxGiocatori=N`. Le
-    righe del registro sulla rete cominciano con `rete:` e `Tools/rete.ps1` le legge: si cambiano insieme.
+    righe di rete cominciano con `rete:` e quelle del corpo remoto con `personaggio:`.
+    Aggiornare `Tools/rete.ps1` insieme alle righe che legge.
 - **Pack** (compito 008).
   - `FVoxPacks` legge i dub pack di The Choicer Voicer con le regole di `packs.js` di VoxShow 2D. Le cartelle sono
     `%APPDATA%\VoxShow\game\packs_voice` (origine `voxshow`) e

@@ -1,0 +1,1339 @@
+#include "VoxStudioPreview.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EngineUtils.h"
+#include "World/VoxDoor.h"
+#include "ChartCreation.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Game/VoxCharacter.h"
+#include "Game/VoxPlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/FileManager.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "VoxShow.h"
+#include "VoxCushionComponent.h"
+#include "World/VoxStudioWindow.h"
+
+namespace
+{
+	// Il motore campiona separatamente i due thread CPU e il tempo GPU del dispositivo.
+	// Le durate possono sovrapporsi. Un contatore assente non viene stimato dagli altri.
+	struct FVoxViewTimings final : IPerformanceDataConsumer
+	{
+		explicit FVoxViewTimings(const TCHAR* Where) : View(Where) {}
+		FString View;
+		TArray<double> Game, Render, GPU, Frames;
+		void StartCharting() override {}
+		void ProcessFrame(const FFrameData& Sample) override
+		{
+			Frames.Add(Sample.TrueDeltaSeconds * 1000.);
+			Game.Add(Sample.GameThreadTimeSeconds * 1000.);
+			Render.Add(Sample.RenderThreadTimeSeconds * 1000.);
+			if (Sample.GPUTimeSeconds > 0.) { GPU.Add(Sample.GPUTimeSeconds * 1000.); }
+		}
+		void StopCharting() override
+		{
+			auto Summary = [](TArray<double>& Times) -> FString
+			{
+				if (Times.IsEmpty()) { return TEXT("n.d."); }
+				Times.Sort();
+				const int32 N = Times.Num();
+				return FString::Printf(TEXT("%.2f/%.2f"), (Times[(N-1)/2] + Times[N/2]) * .5, Times[(95*N-1)/100]);
+			};
+			UE_LOG(LogVoxShow, Display, TEXT("%s: %d campioni, mediana/p95 ms, gioco %s, rendering %s, GPU %s (%d validi), intervallo %s"),
+				*View, Frames.Num(), *Summary(Game), *Summary(Render), *Summary(GPU), GPU.Num(), *Summary(Frames));
+		}
+	};
+}
+
+// Dopo l'avvicinamento e la prova con V, ripete F in prima persona e ritrova la vista 6.
+void UVoxStudioPreview::CheckMicrophone()
+{
+	auto Next = [&]() { ++Phase; CheckSeconds = 0.f; };
+	auto Toggle = [&]()
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Pressed, 1.f));
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Released, 0.f));
+		Next();
+	};
+	auto Photo = [&](const FString& File)
+	{
+		PendingPhoto = MicFolder / File;
+		FScreenshotRequest::RequestScreenshot(PendingPhoto, false, false);
+	};
+	auto Look = [&](FVector View, FVector Target, float Angle)
+	{
+		Lens->SetFieldOfView(Angle);
+		Lens->SetWorldLocationAndRotation(Origin + View, (Target - View).Rotation());
+	};
+	switch (Phase)
+	{
+	case 6:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		FVector2D Size;
+		GetWorld()->GetGameViewport()->GetViewportSize(Size);
+		const FHitResult Hit = Aim();
+		UE_LOG(LogVoxShow, Display, TEXT("microfono: %.0fx%.0f, camera %s, mira %s a %.2f cm"),
+			Size.X, Size.Y, *(Lens->GetComponentLocation() - Origin).ToString(), *GetNameSafe(Hit.GetComponent()), Hit.Distance);
+		if (!bFirstPerson || Room.ControlAt(Hit.GetComponent()) != EVoxControl::Mic ||
+			FVector::Dist2D(Lens->GetComponentLocation(), Origin + FVector(49, 5, 0)) > 1.)
+		{ FinishCheck(false,TEXT("mira sul microfono in prima persona")); return; }
+		if (Size != FVector2D(1920,1080)) { FinishCheck(false,TEXT("risoluzione della prova microfono")); return; }
+		Toggle();
+		break;
+	}
+	case 7:
+		if (CheckSeconds < .35f) { return; }
+		if (!bSpeaking || Mouth->GetOpening() <= .35f)
+		{
+			if (CheckSeconds > 2.f) { FinishCheck(false,TEXT("voce simulata in prima persona")); }
+			return;
+		}
+		Toggle();
+		break;
+	case 8:
+		if (CheckSeconds < 1.5f) { return; }
+		if (bSpeaking) { FinishCheck(false,TEXT("arresto voce al microfono")); return; }
+		// Inquadratura ferma prima dei PNG, a luci stabili e senza interfaccia.
+		MicSamples = MakeShared<FVoxViewTimings>(TEXT("microfono"));
+		GEngine->AddPerformanceDataConsumer(MicSamples);
+		Next();
+		break;
+	case 9:
+		if (++MicFrame < 180) { return; }
+		GEngine->RemovePerformanceDataConsumer(MicSamples);
+		MicSamples.Reset();
+		MicFrame = 0;
+		Photo(TEXT("6-microfono.png"));
+		Next();
+		break;
+	case 10:
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Next();
+		break;
+	case 11:
+	case 12:
+	case 13:
+	case 14:
+	case 15:
+	{
+		struct FView { FVector From, Target; float Angle; const TCHAR* File; };
+		static const FView Views[] = {
+			{{73,-24,162},{135,-28,143},90,TEXT("lettura.png")},
+			{{72,.9,155},{110.5,.9,154.5},55,TEXT("antipop.png")},
+			{{94,-24,159},{110.5,.9,156},47,TEXT("capsula.png")},
+			{{91,-28,140},{110.5,.9,143.5},47,TEXT("sospensione.png")},
+			{{100,35,160},{110.5,.9,152},67,TEXT("lato.png")}
+		};
+		const auto& Shot = Views[Phase-11];
+		Look(Shot.From, Shot.Target, Shot.Angle);
+		if (CheckSeconds < 1.f) { return; }
+		Photo(Shot.File);
+		Next();
+		break;
+	}
+	case 16:
+		if (bFilmMic && MicFrame <= 90)
+		{
+			const double Shift = FMath::SmoothStep(0.,90.,double(MicFrame));
+			Look({73,-30 + Shift*62,158},{107,.9,152.5},64.f);
+			if (CheckSeconds < 1.f) { return; }
+			Photo(FString::Printf(TEXT("microfono-%03d.png"),MicFrame++));
+			return;
+		}
+		if (!FParse::Param(FCommandLine::Get(),TEXT("VoxFilmBraccio")))
+		{
+			FinishCheck(true,TEXT("microfono, mire, voce simulata e arresto in prima persona"));
+			return;
+		}
+		// Riaggancia la camera del giocatore dopo i dettagli della capsula.
+		SetFirstPerson(true);
+		bShowControls = true;
+		PC->SetControlRotation((Origin + FVector(110.5,25.4,147) - Lens->GetComponentLocation()).Rotation());
+		MicFrame = 0;
+		Next();
+		break;
+	case 17:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		const auto& Arm = Room.Arm;
+		const FVector2D Pose = Arm.Setting();
+		const FVector Base = Origin + FVector(110.5,60.9,114.5);
+		const FVector Elbow = Arm.Elbow();
+		const FVector Head = Arm.VoiceTarget();
+		const FVector Wrist = Head + FVector(0,5,-14);
+		const int32 Frame = MicFrame++;
+		auto Key = [&](const FKey& Button, bool Down)
+		{
+			PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+		};
+		auto Tap = [&](const FKey& Button) { Key(Button,true); Key(Button,false); };
+		auto Fail = [&](const TCHAR* Why)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("braccio: fotogramma %d, mira %s, presa %d, voce %d, posa %s, gomito %s, testa %s, cavo %.4f"),
+				Frame, *GetNameSafe(Aim().GetComponent()), Arm.IsAdjusting(), bSpeaking, *Pose.ToString(),
+				*(Elbow-Origin).ToString(), *(Head-Origin).ToString(), Arm.CableLength());
+			FinishCheck(false,Why);
+		};
+		// Le sonde usano le vere collisioni, senza rimediare a una mira mancata con la vicinanza.
+		auto Hits = [&](FVector To, EVoxControl Control)
+		{
+			FHitResult Hit;
+			const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxArmCheck), false, Player.Get());
+			GetWorld()->LineTraceSingleByChannel(Hit, To - FVector(25,0,0), To, ECC_PhysicsBody, Query);
+			if (Room.ControlAt(Hit.GetComponent()) == Control) { return true; }
+			UE_LOG(LogVoxShow, Display, TEXT("braccio: sonda %s, colpito %s"),
+				*(To-Origin).ToString(), *GetNameSafe(Hit.GetComponent()));
+			return false;
+		};
+		// Distanze fra i tre perni del modello e sviluppo della linea fra le due prese.
+		if (Pose.ContainsNaN() || Pose.X < 45.999 || Pose.X > 62.001 || Pose.Y < 15.999 || Pose.Y > 36.001 ||
+			!Head.Equals(Origin + FVector(110.5,55.9-Pose.X,128.5+Pose.Y),.02) ||
+			!FMath::IsNearlyEqual(FVector::Dist(Base,Elbow),FMath::Sqrt(1777.),.02) ||
+			!FMath::IsNearlyEqual(FVector::Dist(Elbow,Wrist),FMath::Sqrt(1690.),.02) ||
+			!FMath::IsNearlyEqual(Arm.CableLength(),133.33,.01))
+		{ Fail(TEXT("limiti, fulcri o lunghezza del cavo")); return; }
+		const FVector Grip = (Elbow+Wrist)*.5;
+		if (!Hits((Base+Elbow)*.5,EVoxControl::Arm) || !Hits(Grip,EVoxControl::Arm) || !Hits(Head,EVoxControl::Mic))
+		{ Fail(TEXT("collisioni delle bielle o della testata")); return; }
+
+		// A 30 fotogrammi al secondo, seguire l'avambraccio fino al blocco col destro.
+		// Si insiste oltre i fermi per provare il limite, poi si lascia smorzare il moto.
+		const bool bVoiceTest = Frame >= 126 && Frame < 156;
+		PC->SetControlRotation(((bVoiceTest ? Head : Grip) - Lens->GetComponentLocation()).Rotation());
+		if (bSpeaking && !bVoiceTest) { Fail(TEXT("voce durante la regolazione")); return; }
+		if (Frame == 0 && !Pose.Equals(FVector2D(55,26),.01)) { Fail(TEXT("posa di partenza")); return; }
+		if (Frame == 0 || Frame == 57 || Frame == 162)
+		{
+			if (Arm.IsAdjusting() || Room.ControlAt(Aim().GetComponent()) != EVoxControl::Arm)
+			{ Fail(TEXT("presa del braccio")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 6 || Frame == 63)
+		{
+			if (!Arm.IsAdjusting()) { Fail(TEXT("F sulle bielle")); return; }
+			Key(Frame == 6 ? EKeys::X : EKeys::Z,true);
+		}
+		if (Frame >= 6 && Frame <= 21 && Frame%3 == 0) { Tap(EKeys::MouseScrollUp); }
+		if (Frame >= 63 && Frame <= 96 && Frame%3 == 0) { Tap(EKeys::MouseScrollDown); }
+		if (Frame == 27) { Key(EKeys::X,false); }
+		if (Frame == 99) { Key(EKeys::Z,false); }
+		if (Frame == 43 || Frame == 116)
+		{
+			const bool bHigh = Frame == 43;
+			UE_LOG(LogVoxShow, Display, TEXT("braccio: estremo %s, posa %s, gomito %s, testa %s, cavo %.4f cm"),
+				bHigh ? TEXT("alto") : TEXT("basso"), *Pose.ToString(), *(Elbow-Origin).ToString(), *(Head-Origin).ToString(), Arm.CableLength());
+			if (!Arm.IsAdjusting() || !Pose.Equals(bHigh ? FVector2D(62,36) : FVector2D(46,16),.1))
+			{ Fail(TEXT("estremo della corsa")); return; }
+			Tap(bHigh ? EKeys::F : EKeys::RightMouseButton);
+		}
+		// Fuori dalla regolazione gli stessi tasti devono lasciare immobile il braccio.
+		if (Frame == 47) { Key(EKeys::Z,true); Tap(EKeys::MouseScrollDown); }
+		if (Frame == 52) { Key(EKeys::Z,false); }
+		if (Frame == 56 && (Arm.IsAdjusting() || !Pose.Equals(FVector2D(62,36),.1)))
+		{ Fail(TEXT("blocco con F")); return; }
+		if (Frame >= 123 && Frame <= 162 && (Arm.IsAdjusting() || !Pose.Equals(FVector2D(46,16),.1)))
+		{ Fail(TEXT("blocco col destro o stabilità durante la voce")); return; }
+		if (Frame == 132)
+		{
+			if (Room.ControlAt(Aim().GetComponent()) != EVoxControl::Mic) { Fail(TEXT("mira sulla testata spostata")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 148)
+		{
+			if (!bSpeaking) { Fail(TEXT("voce sulla testata spostata")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 168)
+		{
+			if (!Arm.IsAdjusting()) { Fail(TEXT("presa prima del riordino")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 186)
+		{
+			if (Arm.IsAdjusting() || !Pose.Equals(FVector2D(55,26),.01) ||
+				!Elbow.Equals(Origin+FVector(110.5,44.9,153.5),.01) || Room.ControlAt(Aim().GetComponent()) != EVoxControl::Arm)
+			{ Fail(TEXT("ripristino di fulcri, collisioni e presa")); return; }
+		}
+		if (Frame <= 125 || Frame == 147 || Frame == 186)
+		{
+			const FString File = Frame <= 125 ? FString::Printf(TEXT("braccio-%03d.png"),Frame)
+				: FString(Frame == 147 ? TEXT("braccio-voce.png") : TEXT("braccio-ripristino.png"));
+			PendingPhoto = MicFolder / File;
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,true,false);
+		}
+		if (Frame > 186) { FinishCheck(true,TEXT("braccio, estremi, cavo, collisioni, blocchi, voce e ripristino")); }
+		break;
+	}
+	}
+}
+
+// Prova nella stessa sala e con gli stessi tasti del giocatore. Tempi di simulazione
+// per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.
+void UVoxStudioPreview::CheckProps()
+{
+	auto Key = [&](const FKey& Button, bool Down)
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+	};
+	auto Tap = [&](const FKey& Button) { Key(Button, true); Key(Button, false); };
+	auto Next = [&]() { ++Phase; CheckSeconds = 0.f; };
+	auto Place = [&](double X, double Y, FVector Target)
+	{
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		Player->SetActorLocation(Origin + FVector(X,Y,90), false, nullptr, ETeleportType::TeleportPhysics);
+		PC->SetControlRotation((Target-FVector(X,Y,162)).Rotation());
+	};
+	auto Foto = [&](const TCHAR* Name)
+	{
+		const bool Light = FParse::Param(FCommandLine::Get(), TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(Light ? TEXT("Foto/SalaLeggera") : TEXT("Foto/Sala")));
+		PendingPhoto = Folder / Name;
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,true,false);
+	};
+	auto Fail = [&](const TCHAR* Why)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("oggetti: fase %d, mira %s, centro %s, mano %d"), Phase,
+			*GetNameSafe(Aim().GetActor()), TestItem.IsValid() ? *(TestItem->Center()-Origin).ToString() : TEXT("-"), Hands.IsHolding());
+		FinishCheck(false,Why);
+	};
+	if (bFilmProps && ((Phase >= 68 && Phase <= 72) || (Phase >= 74 && Phase <= 78) || (Phase >= 109 && Phase <= 113)
+		|| Phase == 117 || Phase == 118))
+	{
+		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			TEXT("Foto/Oggetti") / FString::Printf(TEXT("presa-%03d.png"), PropFrame++));
+		if (PropFrame == 1) { IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true); }
+		FScreenshotRequest::RequestScreenshot(Path,true,false);
+	}
+	const bool Paper = Phase >= 73 && Phase <= 78;
+	const bool Round = Phase >= 108;
+	const FVector StartEye = Paper ? FVector(190,72,162) : (Round ? FVector(138,205,162) : FVector(294,207,162));
+	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
+	switch (Phase)
+	{
+	case 147:
+	{
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxDoorClearance),false,Player.Get());
+		const FCollisionShape Body = Player->GetCapsuleComponent()->GetCollisionShape();
+		int32 Thresholds = 0;
+		for (TActorIterator<AVoxDoor> It(GetWorld()); It; ++It)
+		{
+			if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
+			const FVector Crossing = It->GetActorForwardVector()*95.;
+			const FVector At = It->GetActorLocation()+FVector(0,0,92);
+			FHitResult Hit;
+			if (GetWorld()->SweepSingleByChannel(Hit,At-Crossing,At+Crossing,FQuat::Identity,ECC_Pawn,Body,Query))
+			{
+				UE_LOG(LogVoxShow,Display,TEXT("casa: %s passaggio ostruito da %s a %s"),
+					*GetNameSafe(*It),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString());
+				Fail(TEXT("varco della casa")); return;
+			}
+			++Thresholds;
+		}
+		UE_LOG(LogVoxShow,Display,TEXT("casa: %d varchi attraversabili"),Thresholds);
+		if (Thresholds != 11) { Fail(TEXT("numero di passaggi nella casa")); return; }
+		bShowControls = false;
+		PropFrame = 0;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Next();
+		break;
+	}
+	case 148:
+	{
+		// Inquadrature in coordinate di pianta. La cabina è il limite del 030.
+		struct FHouseView { const TCHAR* File; FVector From; FVector To; };
+		static const FHouseView Views[] = {
+			{TEXT("corridoio"), {493,0,162}, {1935,0,169}},
+			{TEXT("targa"), {474,-37,160}, {509,-180,163}},
+			{TEXT("ingresso"), {2400,88,162}, {2400,668,142}},
+			{TEXT("foyer"), {2150,340,162}, {2450,724,146}},
+			{TEXT("accoglienza"), {2412,492,162}, {2390,765,123}},
+			{TEXT("ristoro"), {-105,-40,162}, {-570,155,105}},
+			{TEXT("ristoro-tavolo"), {-496,-94,162}, {-565,-264,90}},
+			{TEXT("stanza-2"), {1256,-312,162}, {1549,-540,131}},
+			{TEXT("stanza-3"), {3544,-312,162}, {3251,-540,131}},
+			{TEXT("stanza-4"), {3956,-312,162}, {4249,-540,131}},
+			{TEXT("stanza-5"), {844,312,162}, {551,540,131}},
+			{TEXT("stanza-6"), {1256,312,162}, {1549,540,131}},
+			{TEXT("stanza-7"), {3544,312,162}, {3251,540,131}},
+			{TEXT("stanza-8"), {3956,312,162}, {4249,540,131}},
+			{TEXT("cabina"), {4894,130,162}, {5203,-60,127}},
+			{TEXT("rampa"), {5341,295,159}, {5344,-89,-117}},
+			{TEXT("platea"), {5212,-214,-198}, {4856,37,-215}},
+			{TEXT("proiezione"), {5172,49,-219}, {4858,0,-184}},
+			{TEXT("poltrone"), {4885,-198,-196}, {5115,71,-291}},
+		};
+		const bool bBefore = FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"));
+		const int32 Shot = PropFrame/48;
+		if (Shot >= int32(UE_ARRAY_COUNT(Views)) - (bBefore ? 4 : 0))
+		{
+			if (bBefore) { FinishCheck(true,TEXT("casa prima degli arredi")); return; }
+			SetFirstPerson(true);
+			// Il collaudo usa il normale movimento della capsula, compresa la risalita.
+			Player->GetCharacterMovement()->StopMovementImmediately();
+			Player->SetActorLocation(FVector(5340,294,90),false,nullptr,ETeleportType::TeleportPhysics);
+			PC->SetControlRotation(FRotator(-26,-90,0));
+			Next();
+			break;
+		}
+		const auto& View = Views[Shot];
+		Lens->SetWorldLocationAndRotation(View.From,(View.To-View.From).Rotation());
+		if (PropFrame%48 != 47) { ++PropFrame; return; }
+		// 47 fotogrammi di assestamento e 180 campioni in tempo reale. Salva
+		// il PNG solo quando il motore ha smesso di misurare questa vista.
+		if (Shot==0 || Shot==3 || Shot==5 || Shot==7 || Shot==17)
+		{
+			if (!MicSamples)
+			{
+				FVector2D Size;
+				GetWorld()->GetGameViewport()->GetViewportSize(Size);
+				if (Size != FVector2D(1920,1080)) { Fail(TEXT("risoluzione della casa")); return; }
+				MicFrame = 0;
+				MicSamples = MakeShared<FVoxViewTimings>(View.File);
+				GEngine->AddPerformanceDataConsumer(MicSamples);
+				return;
+			}
+			if (++MicFrame < 180) { return; }
+			GEngine->RemovePerformanceDataConsumer(MicSamples);
+			MicSamples.Reset();
+		}
+		++PropFrame;
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			FString::Printf(TEXT("Foto/Casa%s%s"),bLight ? TEXT("Leggera") : TEXT(""),bBefore ? TEXT("Prima") : TEXT("")));
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		PendingPhoto = Folder / (FString(View.File)+TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
+	case 149:
+		if (CheckSeconds>.45f) { Key(EKeys::W,true); Next(); }
+		break;
+	case 150:
+	case 151:
+	{
+		const FVector Pos = Player->GetActorLocation();
+		const bool bDown = Phase == 150;
+		if (CheckSeconds>7.f || Pos.Z < -328.)
+		{
+			Key(EKeys::W,false);
+			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, posizione %s"),Phase,*Pos.ToString());
+			Fail(TEXT("percorrenza della scala"));
+			return;
+		}
+		if ((bDown && Pos.Y < -272. && Pos.Z < -249.) || (!bDown && Pos.Y > 266. && Pos.Z > 80.))
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, tempo %.2f s, posizione %s"),Phase,CheckSeconds,*Pos.ToString());
+			if (bDown)
+			{
+				PC->SetControlRotation(FRotator(0,180,0));
+				Phase = 152;
+				CheckSeconds = 0.f;
+			}
+			else
+			{
+				Key(EKeys::W,false);
+				FinishCheck(true,TEXT("casa, cinema e scala nei due sensi"));
+			}
+		}
+		break;
+	}
+	case 152:
+	case 153:
+	{
+		const FVector Pos = Player->GetActorLocation();
+		if (CheckSeconds>4.f || Pos.Z < -328.)
+		{
+			Key(EKeys::W,false);
+			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, posizione %s"),Phase,*Pos.ToString());
+			Fail(TEXT("accesso alla platea")); return;
+		}
+		if (Phase==152 && Pos.X < 5120.)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("scala: in platea %s"),*Pos.ToString());
+			PC->SetControlRotation(FRotator(0,0,0));
+			Next();
+		}
+		if (Phase==153 && Pos.X > 5333.)
+		{
+			PC->SetControlRotation(FRotator(24,90,0));
+			Phase = 151;
+			CheckSeconds = 0.f;
+		}
+		break;
+	}
+	case 145:
+		bShowControls = false;
+		PropFrame = 0;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Lens->SetWorldLocationAndRotation(Origin + FVector(199,213,70),FVector(8,67,-25).Rotation());
+		Room.ResetItems();
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Libro")) { TestItem = Ref; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("libro per la prova della seduta")); return; }
+		Next();
+		break;
+	case 146:
+	{
+		const int32 Frame = PropFrame++;
+		const double Sink = Room.SeatDrop();
+		if (Frame == 12) { Room.LoadSeat(true); }
+		if (Frame == 44) { Room.LoadSeat(false); }
+		if (!FMath::IsNearlyEqual(Sink,18.-Room.SeatHeight(),.005) || Sink < 0. || Sink > 5.
+			|| (Frame == 42 && Sink < 3.32) || (Frame == 49 && (Sink < 1. || Sink > 3.25))
+			|| (Frame == 83 && Sink > .03))
+		{ Fail(TEXT("abbassamento e ritorno della seduta")); return; }
+		if (Frame == 84)
+		{
+			Room.SeatImpact = 0.;
+			TestItem->SetActorLocationAndRotation(Origin+FVector(222,286,108),FRotator(0,8,0),false,nullptr,ETeleportType::ResetPhysics);
+			TestItem->Body->SetPhysicsLinearVelocity(FVector(0,0,-262));
+		}
+		if (Frame >= 85 && TestItem->Center().Z-1.5 < Room.SeatTop(0)-.5)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("seduta: %d, fondo libro %.2f cm, superficie %.2f cm"),
+				Frame,TestItem->Center().Z-1.5,Room.SeatTop(0));
+			Fail(TEXT("libro dentro la seduta")); return;
+		}
+		if (Frame%5 == 0 || Frame == 42 || Frame == 49 || Frame == 83)
+		{
+			UE_LOG(LogVoxShow, Display,TEXT("seduta: fotogramma %d, cedimento %.3f cm, impulso %.3f cm/s, libro %.2f cm"),
+				Frame,Sink,Room.SeatImpact,TestItem->Center().Z-Origin.Z);
+		}
+		if (Frame >= 135)
+		{
+			if (Room.SeatImpact < 1. || Sink > .05 || TestItem->Center().Z < Origin.Z+41.)
+			{ Fail(TEXT("impatto del libro sulla seduta")); return; }
+			Room.ResetItems();
+			FinishCheck(true,TEXT("carico, urto e recupero dei due posti"));
+			return;
+		}
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/SedutaLeggera") : TEXT("Foto/Seduta")));
+		if (Frame == 0) { IFileManager::Get().MakeDirectory(*Folder,true); }
+		PendingPhoto = Folder / FString::Printf(TEXT("seduta-%03d.png"),Frame);
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
+	case 143:
+		bShowControls = false;
+		PropFrame = 0;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Next();
+		break;
+	case 144:
+	{
+		// La stessa lente della demo, avvicinata alle finiture senza spostare gli oggetti.
+		struct FCloseUp { const TCHAR* File; FVector From; FVector To; };
+		static const FCloseUp Details[] = {
+			{TEXT("seduta"), {182,210,82}, {204,285,44}},
+			{TEXT("bottone"), {210,241,89}, {189,299,69}},
+			{TEXT("plaid"), {74,215,97}, {124,291,54}},
+			{TEXT("lampada"), {302,239,130}, {347,298,124}},
+			{TEXT("mixer"), {-158,-384,123}, {-168,-425,80}},
+			{TEXT("jack"), {120,-370,138}, {144,-425,110}},
+			{TEXT("banco"), {-1,-350,110}, {2,-417,76}},
+			{TEXT("pannello"), {194,-405,187}, {202,-501,193}},
+			{TEXT("vetro"), {155,-291,149}, {204,-231,119}},
+			{TEXT("noce"), {342,188,109}, {429,206,96}},
+		};
+		const int32 Shot = PropFrame/42;
+		if (Shot >= int32(UE_ARRAY_COUNT(Details))) { FinishCheck(true,TEXT("dettagli degli arredi")); return; }
+		const auto& Detail = Details[Shot];
+		Lens->SetWorldLocation(Origin + Detail.From);
+		PC->SetControlRotation((Detail.To-Detail.From).Rotation());
+		if (PropFrame++%42 != 41) { return; }
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/ArrediLeggera") : TEXT("Foto/Arredi")));
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		PendingPhoto = Folder / (FString(Detail.File) + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
+	case 140:
+		Place(132,186,{213,389,177});
+		bShowControls = false;
+		PropFrame = 0;
+		Next();
+		break;
+	case 141:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		TestWindow = AimedWindow();
+		if (!TestWindow.IsValid()) { Fail(TEXT("mira per le prove di luce")); return; }
+		Next();
+		break;
+	}
+	case 142:
+	{
+		const int32 PhaseFrame = PropFrame++;
+		const int32 Shot = PhaseFrame/60;
+		const int32 Frame = PhaseFrame%60;
+		if (Shot >= 18) { FinishCheck(true,TEXT("tre atmosfere, tenda aperta e chiusa")); return; }
+		const bool bClosed = Shot >= 9;
+		const int32 Scene = Shot%9/3;
+		const int32 View = Shot%3;
+		if (Frame == 0)
+		{
+			if (Shot == 9) { TestWindow->ToggleShade(); }
+			Lighting = Paint = Scene;
+			Room.SetLighting(Scene);
+			if (View == 0) { Place(132,186,{213,389,177}); }
+			if (View == 1) { Place(39,-369,{144,-161,137}); }
+			if (View == 2) { Place(73,-24,{135,-28,143}); }
+		}
+		// Coppie appena arrivati e a camera ferma per misurare l'adattamento.
+		const bool bArrival = Scene == 0 && !bClosed && View != 0 && Frame == 3;
+		if (Frame < 59 && !bArrival) { return; }
+		if (!FMath::IsNearlyEqual(TestWindow->GetDrop(),bClosed ? 1.f : 0.f,.001f))
+		{ Fail(TEXT("tenda ferma durante il confronto delle luci")); return; }
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/LuciLeggera") : TEXT("Foto/Luci")));
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		const TCHAR* Moods[] = { TEXT("lavanda"), TEXT("laguna"), TEXT("tramonto") };
+		const TCHAR* Views[] = { TEXT("divano"), TEXT("regia"), TEXT("lettura") };
+		PendingPhoto = Folder / FString::Printf(TEXT("%s-%s-%s.png"),Moods[Scene],bClosed ? TEXT("chiusa") : TEXT("aperta"),Views[View]);
+		if (bArrival) { PendingPhoto = Folder / FString::Printf(TEXT("arrivo-%s.png"),Views[View]); }
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
+	case 138:
+		for (const auto& Ref : Room.Items)
+		{
+			if (Room.Cable.IsHeadset(Ref.Get())) { TestItem = Ref; break; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("cuffie assenti")); return; }
+		Place(134,-354,TestItem->Home.TransformPosition(FVector(7.45,5.82,5.32))-Origin);
+		PropFrame = 0;
+		Next();
+		break;
+	case 139:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		const int32 Frame = PropFrame++;
+		auto& Cable = Room.Cable;
+		auto* Phones = TestItem.Get();
+		const double Flex = Phones->Spread;
+		const FVector Expected = Phones->GetActorTransform().TransformPosition({7.36+Flex,10.29367,8.86374});
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/CuffieLeggera") : TEXT("Foto/Cuffie")));
+		auto Shot = [&](const FString& File)
+		{
+			PendingPhoto = Folder / File;
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		};
+		if (Frame == 0 || Frame == 25 || Frame == 50 || Frame == 77 || Frame == 94 || Frame == 153 || Frame == 241)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("cuffie: fotogramma %d, centro %s, flessione %.3f cm, cavo %.2f cm, presa %d, urti %d"),
+				Frame, *(Phones->Center()-Origin).ToString(), Flex, Cable.Length(), Cable.IsConnected(), Phones->Hits);
+		}
+		if (!(Cable.ContactError() < .02) || !(Flex >= -.351 && Flex <= .551) || (Cable.IsConnected() &&
+			(!Expected.Equals(Cable.CupSocket(),.02) || !FMath::IsFinite(Cable.Length()) || Cable.Length() < 135. || Cable.Length() > 166.)))
+		{ Fail(TEXT("flessione o punto di attacco del cavo")); return; }
+		if (Frame == 0)
+		{
+			IFileManager::Get().MakeDirectory(*Folder,true);
+			if (Aim().GetActor() != Phones || Cable.IsConnected() || Cable.TargetJack() != EVoxJack::Rack ||
+				!FMath::IsNearlyEqual(Phones->Body->GetMass(),.32f,.005f))
+			{ Fail(TEXT("mira, massa o presa sul rack")); return; }
+			Tap(EKeys::C);
+		}
+		if (Frame == 16)
+		{
+			if (!Cable.IsConnected() || !Cable.Socket().Equals(Origin+FVector(144.49383,-428.65305,113.3),.02))
+			{ Fail(TEXT("attacco al rack")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 40)
+		{
+			if (Hands.Held != TestItem || !Cable.IsConnected() || Flex < .32)
+			{ Fail(TEXT("allargamento alla presa")); return; }
+			Tap(EKeys::C);
+		}
+		if (Frame == 42 && Cable.IsConnected()) { Fail(TEXT("sgancio con C")); return; }
+		if (Frame >= 43 && Frame <= 47 && Frame%2) { Tap(EKeys::MouseScrollDown); }
+		if (Frame == 52) { Key(EKeys::X,true); }
+		if (Frame == 65) { Key(EKeys::X,false); }
+		if (Frame == 68) { Key(EKeys::LeftMouseButton,true); }
+		if (Frame == 90)
+		{
+			if (Hands.Held != TestItem || Hands.Charge < .65 || Flex >= 0. || Cable.IsConnected())
+			{ Fail(TEXT("compressione alla carica")); return; }
+			Key(EKeys::LeftMouseButton,false);
+		}
+		if (Frame == 94 && (Hands.IsHolding() || Cable.IsConnected() || (Phones->Hits == 0 &&
+			Phones->Body->GetPhysicsLinearVelocity().Size() < 90.)))
+		{ Fail(TEXT("lancio a cavo staccato")); return; }
+		if (Frame <= 104) { Shot(FString::Printf(TEXT("cuffie-%03d.png"),Frame)); }
+		if (Frame == 133)
+		{
+			if (Phones->Hits == 0) { Fail(TEXT("urto dopo il lancio delle cuffie")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 139)
+		{
+			if (Cable.IsConnected() || Hands.IsHolding() || Flex != 0. || !Phones->GetActorTransform().Equals(Phones->Home,.05))
+			{ Fail(TEXT("riordino delle cuffie")); return; }
+			// Posa di taglio sopra la corsia. Lasciare a Chaos la scelta dell'appoggio finale.
+			Place(15,100,{92,100,10});
+			Phones->SetActorLocationAndRotation(Origin+FVector(92,100,12),FRotator(90.,0.,0.),false,nullptr,ETeleportType::ResetPhysics);
+			Phones->Body->WakeAllRigidBodies();
+		}
+		if (Frame == 145) { Shot(TEXT("taglio.png")); }
+		if (Frame == 241)
+		{
+			const double Height = Phones->Center().Z-Origin.Z;
+			if (Height < 2. || Height > 18. || Phones->Body->GetPhysicsLinearVelocity().Size() > 5. || FMath::Abs(Flex) > .01)
+			{ Fail(TEXT("appoggio di taglio o ritorno elastico")); return; }
+			Shot(TEXT("appoggio.png"));
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 247)
+		{
+			if (!Phones->GetActorTransform().Equals(Phones->Home,.05)) { Fail(TEXT("ritorno sul rack")); return; }
+			// Presa sull'asta e sgancio per trazione, senza trascinare il corpo Chaos.
+			Phones->SetActorLocation(Origin+FVector(80,96,81),false,nullptr,ETeleportType::ResetPhysics);
+			Phones->Body->PutRigidBodyToSleep();
+			if (Cable.TargetJack() != EVoxJack::Stand) { Fail(TEXT("jack dell'asta")); return; }
+			Cable.Toggle();
+		}
+		if (Frame == 252)
+		{
+			if (!Cable.IsConnected() || Cable.TargetJack() != EVoxJack::Stand)
+			{ Fail(TEXT("collegamento all'asta")); return; }
+			Phones->SetActorLocation(Origin+FVector(-90,96,81),false,nullptr,ETeleportType::ResetPhysics);
+		}
+		if (Frame == 255)
+		{
+			if (Cable.IsConnected()) { Fail(TEXT("sgancio delle cuffie in trazione")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 260)
+		{
+			if (!Phones->GetActorTransform().Equals(Phones->Home,.05)) { Fail(TEXT("riordino dopo trazione")); return; }
+			FinishCheck(true,TEXT("cuffie, cavo, archetto, presa, lancio, appoggio e riordino"));
+		}
+		break;
+	}
+	case 136:
+		bShowControls = false;
+		Lighting = 2;
+		Room.SetLighting(Lighting);
+		Place(75,-46,{135,-46,113.412});
+		PropFrame = 0;
+		Next();
+		break;
+	case 137:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		const int32 Frame = PropFrame++ - 31;
+		const auto& Stand = Room.Lectern;
+		const FVector2D Pose = Stand.Setting();
+		const double Turn = Stand.PageAngle();
+		const double Error = Stand.TextError();
+		auto Shot = [&](const FString& File)
+		{
+			const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+			const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+				(bLight ? TEXT("Foto/LeggioLeggera") : TEXT("Foto/Leggio")));
+			if (Frame == -31) { IFileManager::Get().MakeDirectory(*Folder,true); }
+			PendingPhoto = Folder / File;
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		};
+		// Riscontro indipendente dalle trasformazioni della mesh. Il centro della
+		// pagina destra si trova 15,6 cm sotto il perno e 5,5 mm dietro il suo asse.
+		const double A = FMath::DegreesToRadians(Pose.Y);
+		const double B = FMath::DegreesToRadians(Pose.Y-Turn);
+		const FVector Expected = Origin + FVector(
+			135. + 12.4*FMath::Cos(A) - 6.18*FMath::Sin(A) - 15.6*FMath::Cos(B) + .55*FMath::Sin(B), -34.,
+			113.9 + Pose.X + 12.4*FMath::Sin(A) + 6.18*FMath::Cos(A) - 15.6*FMath::Sin(B) - .55*FMath::Cos(B));
+		const double Shift = FVector::Dist(Expected,Stand.PaperPoint(11,-3.2,5.63));
+		if (Frame == 0 || Frame == 42 || Frame == 57 || Frame == 78 || Frame == 164 || Frame == 211 || Frame == 236)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("leggio: fotogramma %d, posa %s, giro %.2f gradi, scarto carta %.5f cm, testo %.5f cm"),
+				Frame, *Pose.ToString(), Turn, Shift, Error);
+		}
+		if (!(Shift < .02 && Error >= 0. && Error < .01 && Turn >= 0. && Turn <= 108.01) ||
+			Pose.ContainsNaN() || Pose.X < -9.01 || Pose.X > 12.01 || Pose.Y < 31.99 || Pose.Y > 56.01 || bSpeaking)
+		{ Fail(TEXT("asse della pagina, testo, limiti o voce")); return; }
+
+		// Una sola ripresa della salita e del voltapagina. La camera resta ferma
+		// durante il giro, senza seguire la carta né alterare la posizione del lettore.
+		if (Frame == -31) { Shot(TEXT("5-leggio.png")); }
+		if (Frame == -30 || Frame == 87) { Place(50,-45,{135,-45,53}); }
+		if (Frame == 0 || Frame == 94)
+		{
+			if (Room.ControlAt(Aim().GetComponent()) != EVoxControl::Lectern)
+			{ Fail(TEXT("mira sulla colonna del leggio")); return; }
+			Key(Frame == 0 ? EKeys::X : EKeys::Z,true);
+		}
+		if (Frame >= 0 && Frame <= 16 && Frame%2 == 0) { Tap(EKeys::MouseScrollUp); }
+		if (Frame >= 94 && Frame <= 122 && Frame%2 == 0) { Tap(EKeys::MouseScrollDown); }
+		if (Frame == 22) { Key(EKeys::X,false); }
+		if (Frame == 128) { Key(EKeys::Z,false); }
+		if (Frame >= 23 && Frame <= 39)
+		{
+			const double T = FMath::SmoothStep(23.,39.,double(Frame));
+			const FVector Target = FMath::Lerp(Origin+FVector(135,-45,53),Stand.PaperPoint(11,2,5.63),T);
+			PC->SetControlRotation((Target-Lens->GetComponentLocation()).Rotation());
+		}
+		if (Frame == 42)
+		{
+			if (!Pose.Equals(FVector2D(12,56),.03) || Room.ControlAt(Aim().GetComponent()) != EVoxControl::Script ||
+				Room.bSecondPage || Stand.IsTurning() || Stand.IsSecondPrinted())
+			{ Fail(TEXT("fine corsa alto o mira sul copione")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 57 && (!Stand.IsTurning() || Turn < 100.)) { Fail(TEXT("apertura del foglio")); return; }
+		if (Frame == 78 && (Stand.IsTurning() || Turn > .01 || !Room.bSecondPage || !Stand.IsSecondPrinted()))
+		{ Fail(TEXT("seconda scena dopo la rotazione")); return; }
+		if (Frame >= 0 && Frame <= 86) { Shot(FString::Printf(TEXT("leggio-%03d.png"),Frame)); }
+		if (Frame == 147) { Place(85,-45,Stand.PaperPoint(0,-3.2,5.63)-Origin); }
+		if (Frame == 164)
+		{
+			if (!Pose.Equals(FVector2D(-9,32),.03) || !Stand.IsSecondPrinted() ||
+				Room.ControlAt(Aim().GetComponent()) != EVoxControl::Script)
+			{ Fail(TEXT("fine corsa basso o seconda stampa")); return; }
+			Shot(TEXT("leggio-basso.png"));
+			Tap(EKeys::F);
+		}
+		if (Frame == 176)
+		{
+			if (!Stand.IsTurning() || Room.bSecondPage) { Fail(TEXT("ritorno alla prima scena")); return; }
+			Tap(EKeys::MouseScrollUp);
+			Tap(EKeys::F);
+		}
+		if (Frame == 199)
+		{
+			if (Stand.IsTurning() || Stand.IsSecondPrinted() || Room.bSecondPage || !Pose.Equals(FVector2D(-9,32),.03))
+			{ Fail(TEXT("blocco della regolazione e del doppio comando durante il giro")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 211)
+		{
+			if (!Stand.IsTurning() || Turn < 50. || !Room.bSecondPage) { Fail(TEXT("ripristino a metà corsa")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 212) { Place(75,-46,{135,-46,113.412}); }
+		if (Frame == 236)
+		{
+			if (!Pose.Equals(FVector2D(0,42),.01) || Stand.IsTurning() || Turn > .01 || Room.bSecondPage || Stand.IsSecondPrinted())
+			{ Fail(TEXT("ripristino del leggio e della stampa")); return; }
+			Shot(TEXT("leggio-ripristino.png"));
+		}
+		if (Frame > 236) { FinishCheck(true,TEXT("leggio, altezza, inclinazione, voltapagina, testi e ripristino")); }
+		break;
+	}
+	case 67:
+	case 73:
+	case 108:
+	{
+		if (Room.Items.Num() != 19) { Fail(TEXT("numero di oggetti")); return; }
+		TestItem.Reset();
+		for (const auto& Ref : Room.Items)
+		{
+			if (!Ref.IsValid() || !Ref->Body->IsSimulatingPhysics() || Ref->Center().Z < Origin.Z)
+			{ Fail(TEXT("oggetto non simulato o sotto il pavimento")); return; }
+			if (Ref->Body->GetStaticMesh()->GetFName() == (Paper ? TEXT("SM_Rivista") : (Round ? TEXT("SM_Guanciale") : TEXT("SM_Cuscino")))
+				&& Ref->Home.GetLocation().Y > Origin.Y) { TestItem = Ref; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("manca oggetto nella zona divano")); return; }
+		bShowControls = true;
+		Place(StartEye.X, StartEye.Y, TestItem->Home.TransformPosition(LocalAim)-Origin);
+		Next();
+		break;
+	}
+	case 68:
+	case 74:
+	case 109:
+		if (CheckSeconds < .72f) { return; }
+		if (Aim().GetActor() != TestItem.Get()) { Fail(TEXT("mira sull'oggetto")); return; }
+		if (!bFilmProps) { Foto(Paper ? TEXT("32-rivista.png") : (Round ? TEXT("41-guanciale.png") : TEXT("30-cuscino.png"))); }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 69:
+	case 75:
+	case 110:
+	{
+		const float T = FMath::SmoothStep(.33f,1.51f,CheckSeconds);
+		const FRotator Initial = (TestItem->Home.TransformPosition(LocalAim)-Origin-StartEye).Rotation();
+		PC->SetControlRotation(FRotator(FMath::Lerp(Initial.Pitch,-9.,T),
+			FMath::Lerp(Initial.Yaw, Paper ? 78. : (Round ? 157. : 184.),T),0));
+		if (CheckSeconds < 1.94f) { return; }
+		if (Hands.Held != TestItem || FVector::Dist(TestItem->Center(), Lens->GetComponentLocation()) > 112.
+			|| TestItem->Center().Z < Origin.Z + 105.) { Fail(TEXT("presa e sollevamento")); return; }
+		if (!Paper)
+		{
+			const auto* Fabric = TestItem->Cover.Get();
+			if (!Fabric || Fabric->Dent < .85 || !Fabric->GetRelativeScale3D().Equals(FVector::OneVector))
+			{ Fail(TEXT("impronta locale sulla fodera")); return; }
+			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s presa %.2f cm"),*TestItem->Label,Fabric->Dent);
+		}
+		if (!bFilmProps) { Foto(Paper ? TEXT("33-lettura.png") : (Round ? TEXT("42-stretta.png") : TEXT("31-presa.png"))); }
+		Key(EKeys::LeftMouseButton,true);
+		Next();
+		break;
+	}
+	case 70:
+	case 76:
+	case 111:
+		if (CheckSeconds < (Paper ? .36f : .76f)) { return; }
+		// In tempo reale il salvataggio del PNG può ritardare la pressione simulata.
+		// Aspetta l'accumulo effettivo, lasciando invariata la soglia e il limite.
+		if (Hands.Charge <= .15f)
+		{
+			if (CheckSeconds > 1.15f) { Fail(TEXT("carica del lancio")); }
+			return;
+		}
+		if (!Paper)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s carica %.2f cm"),*TestItem->Label,TestItem->Cover->Dent);
+			if (!bFilmProps) { Foto(Round ? TEXT("44-carica-rullo.png") : TEXT("43-carica.png")); }
+		}
+		PriorHits = TestItem->Hits;
+		Key(EKeys::LeftMouseButton,false);
+		Next();
+		break;
+	case 71:
+	case 77:
+	case 112:
+		// Il salvataggio del PNG può consumare un frame intero prima del primo passo di Chaos.
+		if (CheckSeconds < .17f) { return; }
+		if (Hands.IsHolding() || FVector::Distance(TestItem->Center(), Lens->GetComponentLocation()) < 112.)
+		{
+			if (CheckSeconds > .65f) { Fail(TEXT("rilascio e volo")); }
+			return;
+		}
+		Next();
+		break;
+	case 72:
+	case 78:
+	case 113:
+	{
+		const FVector Point = TestItem->Center()-Origin;
+		auto Look = (TestItem->Center()-Lens->GetComponentLocation()).Rotation();
+		PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Look,GetWorld()->GetDeltaSeconds(),6.));
+		if (CheckSeconds < 2.15f) { return; }
+		UE_LOG(LogVoxShow, Display, TEXT("oggetti: %s %.3f kg, %d urti, fine %s, velocità %.1f cm/s"),
+			*TestItem->Label,TestItem->Body->GetMass(),TestItem->Hits-PriorHits,*Point.ToString(),
+			TestItem->Body->GetPhysicsLinearVelocity().Size());
+		if (TestItem->Hits <= PriorHits || Point.Z < -.5 || Point.Z > 92. || Point.ContainsNaN()
+			|| TestItem->Body->GetPhysicsLinearVelocity().Size() > 70.)
+		{ Fail(TEXT("urto o assestamento")); return; }
+		if (!Paper)
+		{
+			const auto* Fabric = TestItem->Cover.Get();
+			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s urto %.2f cm, appoggio %.2f cm"),
+				*TestItem->Label,Fabric->ImpactPeak,Fabric->Deflection);
+			if (Fabric->ImpactPeak < .8 || Fabric->Deflection > 3. || Fabric->Deflection >= Fabric->ImpactPeak) { Fail(TEXT("rientro della fodera")); return; }
+		}
+		Next();
+		break;
+	}
+	case 79:
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	case 80:
+		if (CheckSeconds < .4f) { return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (!Ref.IsValid() || !Ref->GetActorLocation().Equals(Ref->Home.GetLocation(),2.))
+			{ Fail(TEXT("riordino della stanza")); return; }
+		}
+		// In questa direzione la piantana si sovrappone alla tenda.
+		Place(385,180,{347,298,140});
+		Next();
+		break;
+	case 81:
+		if (CheckSeconds < .4f) { return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 82:
+		if (CheckSeconds < .5f) { return; }
+		if (Room.bLampOn) { Fail(TEXT("piantana")); return; }
+		Foto(TEXT("34-piantana.png"));
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 83:
+		if (CheckSeconds < .25f) { return; }
+		if (!Room.bLampOn) { Fail(TEXT("riaccensione piantana")); return; }
+		Place(85,-45,{135,-45,118});
+		Next();
+		break;
+	case 84:
+		if (CheckSeconds < .35f) { return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 85:
+		if (CheckSeconds < .4f || (Room.Lectern.IsTurning() && CheckSeconds < 2.f)) { return; }
+		if (!Room.bSecondPage || Room.Lectern.IsTurning() || !Room.Lectern.IsSecondPrinted() || Room.Lectern.TextError() > .01)
+		{ Fail(TEXT("seconda scena sul leggio")); return; }
+		Foto(TEXT("35-copione.png"));
+		Next();
+		break;
+	case 86:
+		Place(-130,-342,{-132,-445,83});
+		Next();
+		break;
+	case 87:
+		if (CheckSeconds < .42f) { return; }
+		Tap(EKeys::MouseScrollDown);
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 88:
+		if (CheckSeconds < .56f) { return; }
+		if (Room.Master != 2 || !bSpeaking) { Fail(TEXT("volume o ascolto al banco")); return; }
+		Foto(TEXT("36-ascolto.png"));
+		Next();
+		break;
+	case 89:
+		Place(130,-350,{137,-454,91});
+		Next();
+		break;
+	case 90:
+		if (CheckSeconds < .45f) { return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 91:
+		if (CheckSeconds < .35f) { return; }
+		if (!Room.bRadioFilter) { Fail(TEXT("filtro radio")); return; }
+		SetPlayback(false);
+		Place(175,237,{208,312,51});
+		Next();
+		break;
+	case 92:
+		if (CheckSeconds < .4f) { return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 93:
+		if (CheckSeconds < .65f) { return; }
+		if (!bSeated || !bOnCouch || Room.SeatDrop() < 3.2 ||
+			!FMath::IsNearlyEqual(Lens->GetComponentLocation().Z-Origin.Z,121.-Room.SeatDrop(),.05))
+		{ Fail(TEXT("seduta sul divano")); return; }
+		Foto(TEXT("37-divano.png"));
+		Next();
+		break;
+	case 94:
+		PC->SetControlRotation((TestItem->Center()-Lens->GetComponentLocation()).Rotation());
+		Next();
+		break;
+	case 95:
+		if (CheckSeconds < .4f) { return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 96:
+		if (CheckSeconds < .35f) { return; }
+		if (Hands.Held != TestItem || !bSeated) { Fail(TEXT("presa della rivista da seduti")); return; }
+		Tap(EKeys::MouseScrollDown);
+		Key(EKeys::Z,true);
+		Next();
+		break;
+	case 97:
+		if (CheckSeconds < .35f) { return; }
+		if (!Hands.IsHolding() || Hands.Reach != 55.f || Hands.Twist > -16.f)
+		{ Fail(TEXT("distanza e rotazione da seduti")); return; }
+		Key(EKeys::Z,false);
+		Tap(EKeys::RightMouseButton);
+		Next();
+		break;
+	case 98:
+		if (CheckSeconds < .18f) { return; }
+		if (Hands.IsHolding() || !bSeated) { Fail(TEXT("rilascio da seduti")); return; }
+		Tap(EKeys::SpaceBar);
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	case 99:
+		if (CheckSeconds < .45f) { return; }
+		if (bSeated || Hands.IsHolding() || !bFirstPerson || Room.SeatDrop() > .36) { Fail(TEXT("ritorno in piedi")); return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Piattino")) { TestItem = Ref; }
+		}
+		Place(180,93,TestItem->Home.TransformPosition(FVector(0,-5,1.7))-Origin);
+		Next();
+		break;
+	case 100:
+		if (CheckSeconds < .55f) { return; }
+		if (Aim().GetActor() != TestItem.Get()) { Fail(TEXT("mira sul bordo del piattino")); return; }
+		Foto(TEXT("38-piattino.png"));
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 101:
+		if (CheckSeconds < .56f) { return; }
+		if (Hands.Held != TestItem || TestItem->Center().Z < Origin.Z+78.) { Fail(TEXT("sollevamento piattino")); return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Matter == EVoxMatter::Biscuit && (Ref->Center().Z < Origin.Z-1.
+				|| Ref->GetActorLocation().Equals(Ref->Home.GetLocation(),.05)))
+			{ Fail(TEXT("biscotto sospeso o sotto il pavimento")); return; }
+		}
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	case 102:
+		if (CheckSeconds < .24f) { return; }
+		if (Hands.IsHolding()) { Fail(TEXT("riordino con un oggetto in mano")); return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Cuffie")) { TestItem = Ref; }
+		}
+		Place(134,-354,TestItem->Home.TransformPosition(FVector(7.45,5.82,5.32))-Origin);
+		Next();
+		break;
+	case 103:
+		if (CheckSeconds < .55f) { return; }
+		if (Aim().GetActor() != TestItem.Get()) { Fail(TEXT("padiglione delle cuffie")); return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 104:
+		if (CheckSeconds < .6f) { return; }
+		if (Hands.Held != TestItem || TestItem->Center().Z < Origin.Z+122.) { Fail(TEXT("presa delle cuffie")); return; }
+		Foto(TEXT("39-cuffie.png"));
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 105:
+		if (CheckSeconds < .36f) { return; }
+		if (Hands.IsHolding()) { Fail(TEXT("rilascio delle cuffie")); return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Matter == EVoxMatter::Metal && Ref->Center().X > Origin.X && Ref->Center().Z < Origin.Z+110.)
+			{ TestItem = Ref; break; }
+		}
+		Place(260,-371,TestItem->Center()-Origin);
+		Next();
+		break;
+	case 106:
+		if (CheckSeconds < .4f) { return; }
+		if (Aim().GetActor() != TestItem.Get()) { Fail(TEXT("mira sulla bobina")); return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 107:
+		if (CheckSeconds < .94f) { return; }
+		if (Hands.Held != TestItem || TestItem->Center().X > Origin.X+345.)
+		{ Fail(TEXT("estrazione della bobina dal ripiano")); return; }
+		Foto(TEXT("40-bobina.png"));
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	case 114:
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	case 115:
+	{
+		if (CheckSeconds < .25f) { return; }
+		// Inquadratura di controllo a livello del pavimento. Nessun movimento
+		// imposto alla fodera, né al corpo dopo il rilascio da 95 cm.
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Cuscino")) { TestItem = Ref; break; }
+		}
+		const FVector Landing = Origin+FVector(285,-55,0);
+		const FQuat Turn = FRotator(0,-14,-90).Quaternion();
+		const FVector Pivot = Turn.RotateVector(FVector(0,0,19));
+		TestItem->SetActorLocationAndRotation(Landing+FVector(0,0,95)-Pivot,Turn,false,nullptr,ETeleportType::ResetPhysics);
+		TestItem->Body->PutRigidBodyToSleep();
+		TestItem->Cover->Restore();
+		bShowControls = false;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Lens->SetFieldOfView(53.f);
+		const FVector Camera = Landing+FVector(0,-80,24);
+		Lens->SetWorldLocationAndRotation(Camera,(Landing+FVector(0,0,16)-Camera).Rotation());
+		PriorHits = TestItem->Hits;
+		MinThickness = TestItem->Cover->Thickness();
+		Next();
+		break;
+	}
+	case 116:
+		if (CheckSeconds < .55f) { return; }
+		Next();
+		break;
+	case 117:
+		if (CheckSeconds < .16f) { return; }
+		TestItem->Body->WakeAllRigidBodies();
+		TestItem->SetActorTickEnabled(true);
+		UE_LOG(LogVoxShow, Display, TEXT("caduta: partenza al fotogramma %d, quota %.2f cm"),
+			PropFrame,TestItem->Center().Z-Origin.Z);
+		Next();
+		break;
+	case 118:
+	{
+		const auto* Fabric = TestItem->Cover.Get();
+		const double Width = Fabric->Thickness();
+		if (TestItem->Hits > PriorHits && Width < MinThickness)
+		{
+			MinThickness = Width;
+			UE_LOG(LogVoxShow, Display, TEXT("caduta: fotogramma %d, spessore %.2f cm, quota %.2f cm"),
+				PropFrame,Width,TestItem->Center().Z-Origin.Z);
+		}
+		if (CheckSeconds < 1.65f) { return; }
+		UE_LOG(LogVoxShow, Display, TEXT("caduta: minimo %.2f cm, assestato %.2f cm"),MinThickness,Width);
+		if (TestItem->Hits <= PriorHits || MinThickness > 16.9 || Width < MinThickness+.5 || Width > 18.5)
+		{ Fail(TEXT("compressione e recupero dopo la caduta di piatto")); return; }
+		if (!bFilmProps) { Foto(TEXT("45-appoggio.png")); }
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	}
+	case 119:
+		if (CheckSeconds < .25f) { return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Cover && Ref->Cover->Deflection > .01) { Fail(TEXT("ripristino dell'imbottitura")); return; }
+		}
+		Next();
+		break;
+	case 120:
+	case 121:
+	case 122:
+	case 123:
+	case 124:
+	case 125:
+	case 126:
+	case 127:
+	{
+		// Punti fissi per confrontare densità delle trame e riflessi tra i due profili.
+		struct FView { FVector Eye, Target; float Fov; const TCHAR* File; };
+		static const FView Views[] = {
+			{{236,126,104},{375,212,77},86,TEXT("46-pianta.png")},
+			{{294,187,115},{366,212,104},54,TEXT("47-foglia.png")},
+			{{303,190,43},{375,212,18},54,TEXT("48-vaso.png")},
+			{{332,199,62},{366,211,28},47,TEXT("49-terra.png")},
+			{{-182,24,106},{-89,68,0},76,TEXT("50-rovere.png")},
+			{{-24,564,151},{881,591,101},85,TEXT("51-corsia.png")},
+			{{1800,844,154},{1912,1364,101},87,TEXT("52-foyer.png")},
+			{{343,201,41},{366,209,29.3},39,TEXT("53-innesti.png")}
+		};
+		const FView& Shot = Views[Phase-120];
+		Lens->SetFieldOfView(Shot.Fov);
+		Lens->SetWorldLocationAndRotation(Origin+Shot.Eye,(Shot.Target-Shot.Eye).Rotation());
+		if (CheckSeconds < .84f) { return; }
+		Foto(Shot.File);
+		Next();
+		break;
+	}
+	case 128:
+	case 131:
+	{
+		// Due voli paralleli della stessa rivista, uno a un metro dalla pianta e uno nella chioma.
+		// La camera è ancora staccata dal giocatore dopo le viste di dettaglio.
+		Room.ResetItems();
+		TestItem.Reset();
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref.IsValid() && Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Rivista")
+				&& Ref->Home.GetLocation().Y > Origin.Y) { TestItem = Ref; break; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("rivista per il lancio nella chioma")); return; }
+		const FVector Camera(207,220,112);
+		Lens->SetFieldOfView(80.f);
+		Lens->SetWorldLocationAndRotation(Origin+Camera,(FVector(375,212,90)-Camera).Rotation());
+		const FVector Launch(Phase == 128 ? 274. : 369.,112,110);
+		// Copertina orientata verso l'obiettivo in entrambi i lanci.
+		TestItem->SetActorLocationAndRotation(Origin+Launch,FRotator(57,0,-12),false,nullptr,ETeleportType::ResetPhysics);
+		TestItem->Body->PutRigidBodyToSleep();
+		PeakLeafBend = 0.;
+		bPassedPlant = false;
+		Next();
+		break;
+	}
+	case 129:
+	case 132:
+		// Lasciare campionare la posizione ferma per più passi prima di impartire la velocità.
+		if (CheckSeconds < .32f) { return; }
+		if (Room.LeafHits() != 0 || !FMath::IsNearlyZero(Room.LeafBend(),.01))
+		{ Fail(TEXT("movimento della chioma prima del lancio")); return; }
+		TestItem->Body->WakeAllRigidBodies();
+		TestItem->Throw(FVector::RightVector,FVector::ZeroVector,.14f);
+		Next();
+		break;
+	case 130:
+	case 133:
+	{
+		const bool bThroughLeaves = Phase == 133;
+		const double Bend = Room.LeafBend();
+		if (!FMath::IsFinite(Bend)) { Fail(TEXT("spostamento delle foglie non valido")); return; }
+		PeakLeafBend = FMath::Max(PeakLeafBend,Bend);
+		if (TestItem->Center().Y >= Origin.Y+212.) { bPassedPlant = true; }
+		if (bThroughLeaves && bFilmLeaves && LeafFrame < 97)
+		{
+			const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+				TEXT("Foto/Foglie") / FString::Printf(TEXT("foglie-%03d.png"),LeafFrame++));
+			if (LeafFrame == 1) { IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true); }
+			FScreenshotRequest::RequestScreenshot(Path,false,false);
+		}
+		if (CheckSeconds < (bThroughLeaves ? 3.25f : .45f)) { return; }
+		UE_LOG(LogVoxShow,Display,TEXT("chioma: %d scambi fra lamine"),Room.LeafTransfers());
+		UE_LOG(LogVoxShow, Display, TEXT("foglie: %s, %d contatti, picco %.3f cm, residuo %.3f cm a %.2f s, %d fotogrammi"),
+			bThroughLeaves ? TEXT("chioma") : TEXT("a vuoto"),Room.LeafHits(),PeakLeafBend,Bend,CheckSeconds,LeafFrame);
+		if (!bPassedPlant) { Fail(TEXT("volo interrotto prima della pianta")); return; }
+		if (!bThroughLeaves && (Room.LeafHits() != 0 || PeakLeafBend > .01))
+		{ Fail(TEXT("le foglie reagiscono al lancio a vuoto")); return; }
+		if (bThroughLeaves)
+		{
+			if (Room.LeafHits() < 1 || PeakLeafBend < .5 || Bend > .2*PeakLeafBend)
+			{ Fail(TEXT("urto e smorzamento delle foglie")); return; }
+			Room.ResetItems();
+			if (Room.LeafHits() != 0 || Room.LeafBend() != 0.)
+			{ Fail(TEXT("riordino delle foglie")); return; }
+		}
+		Next();
+		break;
+	}
+	case 134:
+	{
+		if (CheckSeconds < .15f) { return; }
+		if (Room.LeafHits() != 0 || Room.LeafBend() != 0.) { Fail(TEXT("ripresa del moto dopo il riordino")); return; }
+		// La portata si arresta al primo ostacolo, come nella mira in prima persona.
+		const FVector Hand = Origin+FVector(280,212,87);
+		Lens->SetWorldLocationAndRotation(Hand,FRotator::ZeroRotator);
+		PC->SetControlRotation(FRotator::ZeroRotator);
+		if (Room.TouchLeaf(Hand,FVector::ForwardVector,25.,false) || !AimLeaf(Aim(),false))
+		{ Fail(TEXT("portata della mano sulle foglie")); return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	}
+	case 135:
+		if (CheckSeconds < .16f || (Room.LeafBend() < .25 && CheckSeconds < .45f)) { return; }
+		UE_LOG(LogVoxShow, Display, TEXT("foglie: sfioramento %.2f cm"),Room.LeafBend());
+		if (Room.LeafBend() < .25) { Fail(TEXT("flessione al tocco")); return; }
+		Room.ResetItems();
+		UE_LOG(LogVoxShow, Display, TEXT("oggetti: %d corpi, %d fotogrammi"), Room.Items.Num(),PropFrame);
+		FinishCheck(true,TEXT("sala, oggetti, lanci, imbottiture, riordino, luce, copione, banco, rack, seduta, piattino, cuffie, bobina e foglie"));
+		break;
+	}
+}

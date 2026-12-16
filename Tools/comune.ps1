@@ -118,3 +118,18 @@ function Get-VoxBlender {
     }
     return $null
 }
+
+function Get-VoxStudioFinishes {
+    # Materiali condivisi da importazione e avvio della sala, compresi i riferimenti indiretti.
+    'M_VoxLegno','M_VoxPanno','M_VoxFodera','M_VoxSatinato','M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa'
+    'MI_Foglia','MI_Lamina','MI_Germoglio','MI_Stelo','MI_Costa','MI_Sepalo','MI_Indaco',
+    'MI_Ceramica','MI_Smalto','MI_Miele','MI_Argilla','MI_Terra','MI_Corteccia','MI_Torba','MI_FibraSecca',
+    'MI_Fono','MI_Cielo','MI_Parquet','MI_Passatoia'
+    $sets = 'Lamina','Smalto','Humus','Fono','Cielo','Parquet','Passatoia'
+    foreach ($name in $sets) { "M_Vox$name" }
+    foreach ($name in ($sets + @('Fibra','Vena','Studio_Satinato'))) {
+        "T_${name}_Tinta"
+        "T_${name}_Rilievo"
+        "T_${name}_Ruvido"
+    }
+}

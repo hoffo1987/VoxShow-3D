@@ -6,7 +6,7 @@ from math import cos, exp, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_model
@@ -82,13 +82,13 @@ def face_y(x, z):
     nose = 0
     if 151 <= z < 164.5:
         radius, height = interpolate([
-            (151, 2, 0), (151.4, 2.10, .42), (151.76, 2.46, 1.78),
-            (152.21, 2.52, 3.47), (152.71, 2.53, 3.99), (153.28, 2.48, 4.04),
-            (154, 2.36, 3.74), (156.5, 2.19, 2.68), (159.5, 2.04, 1.42),
+            (151, 2, .14), (151.4, 2.20, .84), (151.76, 2.38, 1.74),
+            (152.21, 2.50, 2.84), (152.71, 2.53, 3.55), (153.28, 2.48, 3.76),
+            (154, 2.36, 3.62), (156.5, 2.19, 2.68), (159.5, 2.04, 1.42),
             (162, 2.31, .48), (164.5, 2.4, 0)], z)
         nose = height * max(0, 1-(abs(x)/radius)**2.57)**1.29
-        nose += 1.54*exp(-((abs(x)-1.97)/.71)**2 - ((z-152.54)/.79)**2)
-        nose -= .32*exp(-((abs(x)-1.42)/.55)**2 - ((z-152.06)/.33)**2)
+        nose += 1.17*exp(-((abs(x)-1.97)/.80)**2 - ((z-152.54)/.94)**2)
+        nose -= .22*exp(-((abs(x)-1.42)/.55)**2 - ((z-152.06)/.33)**2)
     # Cresta del naso e palpebra prendono luce, l'orbita rimane arretrata.
     socket = .68*exp(-((abs(x)-4.21)/2.86)**2-((z-159.87)/2.46)**2)
     return cy-depth*sqrt(max(0, 1-(x/width)**2))-cheek-nose+socket-chin
@@ -364,6 +364,9 @@ def head(m, delta, blink):
                 x = radius*sin(a)
                 if cos(a) > 0:
                     y = mid+(face_y(0, z)-mid)*jaw**(1.61-.193*k)
+                    # Ruota la superficie sotto il mento senza appiattire
+                    # il solco del labbro né cambiare l'apertura della bocca.
+                    y += (.17, .18, .07, -.15)[k]*jaw**3
                 else:
                     y = mid-(back-mid)*cos(a)
                 height += rise*(1-cos(a))*.5
@@ -380,7 +383,7 @@ def head(m, delta, blink):
                     height += (148.95-z)*pinch
                     height += (-.055, .024, 0, -.019, 0, 0)[k-5]*w
                     y = face_y(x, z+(148.95-z)*pinch+lift*smile*ease(abs(u)))
-                ridge = (.62, .515, .54-.26*w, .54, .54-.11*w, .6, .50, .26)[k-4]
+                ridge = (.36, .50, .54-.14*w, .54, .54-.11*w, .6, .50, .26)[k-4]
                 # La curva si appiattisce oltre l'angolo del sorriso, senza
                 # prolungare il solco sulla pelle della guancia.
                 if 5 <= k <= 10:
@@ -424,7 +427,7 @@ def head(m, delta, blink):
     for s in (-1, 1):
         nostril = len(m.vertices)
         # La narice affiora appena, in ombra sotto l'ala del naso.
-        egg(m, LIP, s*1.434, -12.64, 152.02, .385, .31, .119, 12, 6)
+        egg(m, LIP, s*1.434, face_y(1.434, 152.02)+.13, 152.02, .344, .265, .112, 12, 6)
         for index in range(nostril, len(m.vertices)):
             m.expressions.setdefault("NasoArricciato", {})[index] = (.084*s, -.08, .31)
         ear(m, s)
@@ -478,7 +481,7 @@ def eye(m, s, blink):
 
     def surf(u, v, bias=0):
         x = center+u
-        bulge = 1.04*max(.03, 1-(u/3.05)**2-(v/2.5)**2)
+        bulge = .98*max(.03, 1-(u/3.05)**2-(v/2.5)**2)
         return x, face_y(x, z+v)-bulge-bias, z+v
 
     def lid(u):
@@ -499,10 +502,10 @@ def eye(m, s, blink):
         bottom = top-2.02*arc
         line = top-1.63*arc
         # I tre anelli della sclera rientrano sotto il bordo della palpebra.
-        opened = [(bottom-1.31*arc, -.27), (bottom-1.09*arc, -.024),
-                  (bottom-.74*arc, .237), (bottom-.22*arc, .216), (bottom, .068),
+        opened = [(bottom-1.31*arc, -.27), (bottom-1.09*arc, .001),
+                  (bottom-.74*arc, .113), (bottom-.22*arc, .168), (bottom, .068),
                   ((bottom+top)/2, 0), (top, .078), (top+.216*arc, .265),
-                  (top+1.06*arc, .497), (top+1.58*arc, .35),
+                  (top+1.06*arc, .411), (top+1.58*arc, .29),
                   (top+1.76*arc, .067), (top+2.49*arc, -.345)]
         closed = [opened[0], (line-1.26*arc, -.19), (line-.71*arc, .13),
                   (line-.26*arc, .21), (line-.04*arc, .061), (line-.02*arc, -.048),
@@ -589,6 +592,29 @@ def eye(m, s, blink):
 
 
 def hair(m):
+    shapes = {name: {} for name in ("HairFringe", "HairCrest", "HairNape", "HairSide")}
+
+    def bend(indices, centers, name, direction, degrees):
+        # La prima sezione resta cucita. Ruota la tangente e trasporta
+        # l'anello lungo l'arco per conservare lunghezza e volume in punta.
+        axis = (centers[-1]-centers[0]).cross(Vector(direction))
+        if axis.length < .001:
+            return
+        angle = math.radians(degrees)
+        lengths = [(b-a).length for a, b in zip(centers, centers[1:])]
+        total, arc = sum(lengths), 0.
+        pos = centers[0].copy()
+        for j, length in enumerate(lengths, 1):
+            arc += length
+            swing = Quaternion(axis, angle*ease((arc-.5*length)/total))
+            pos += swing @ (centers[j]-centers[j-1])
+            roll = Quaternion(axis, angle*ease(arc/total))
+            for k in indices[j]:
+                vertex = m.vertices[k]
+                offset = pos + (roll @ (vertex-centers[j])) - vertex
+                offset.x *= 1.052  # come fit sulla testa
+                shapes[name][k] = offset
+
     # La massa di base segue il cranio. Le ciocche sono schiacciate radialmente,
     # larghe sulle tempie e corte alla nuca, con punte sollevate alla sommità.
     rows = []
@@ -642,7 +668,44 @@ def hair(m):
                 r = p.w*(1+.07*sin(5*a-.24*twist)+.055*cos(3*a+.28*twist)-cut)
                 row.append(p.xyz+r*(u*cos(a)+thickness*v*sin(a)))
             sections.append(row)
-        m.loft(HAIR, sections)
+        # La punta resta schiacciata come la ciocca. Chiuderla con un piano
+        # lascia un disco in controluce. Il raccordo si accorcia dove il
+        # profilo è già molto rastremato, soprattutto dietro le orecchie.
+        end = points[-1]
+        slope = (points[-2].w-end.w)/(end.xyz-points[-2].xyz).length
+        reach = end.w/(.96+1.24*slope)
+        pole = end.xyz+axis*reach
+        # Meridiano quadratico con tangente orizzontale in sommità.
+        middle = end.xyz+axis*(.75*reach)
+        scale = .75-.5*slope*reach/end.w
+        sections.append([middle+(v-end.xyz)*scale for v in sections[-1]])
+        previous = ring(m, sections[0])
+        indices = [previous]
+        m.face(reversed(previous), HAIR)
+        for row in sections[1:]:
+            current = ring(m, row)
+            indices.append(current)
+            band(m, HAIR, previous, current)
+            previous = current
+        tip = len(m.vertices)
+        m.vertices.append(pole)
+        for j, index in enumerate(previous):
+            m.face((index, previous[(j+1) % len(previous)], tip), HAIR, True)
+        if m.portrait:
+            return
+        indices.append([tip])
+        centers = [p.xyz.copy() for p in points] + [middle, pole]
+        # Separare la frangia dalle punte alte e dalla nuca lascia intatta
+        # la calotta. I piccoli ciuffi in cima piegano di più al vento.
+        if pole.z > 175:
+            bend(indices, centers, "HairCrest", (.25, 1, .32), 46 if not broad else 32)
+        elif pole.y < 0 and pole.z > 160:
+            bend(indices, centers, "HairFringe", (.08, -.34, 1), 32+4*sin(phase))
+        elif pole.y > 0 and pole.z < 164:
+            bend(indices, centers, "HairNape", (0, 1, .6), 24+5*sin(phase))
+        else:
+            bend(indices, centers, "HairCrest", (0, 1, .92), 26+6*cos(phase))
+        bend(indices, centers, "HairSide", (1, 0, 0), 16 if pole.z > 164 else 10)
 
     for s in (-1, 1):
         def side(*path):
@@ -709,18 +772,19 @@ def hair(m):
          (-4.2, -11.55, 167.94, 1.84), (-5.05, -11.43, 167.2, .61), thickness=.82)
     lock((2.1, -9.07, 171.52, .9), (3.25, -11.34, 171.61, 2.53), (5.12, -11.3, 169.53, 2.07),
          (6.3, -10.83, 166.84, 1.36), (6.95, -10.42, 166.04, .52))
+    return shapes
 
 
 # Il secondo elemento di ogni quota è la semilarghezza. L'ultimo misura
 # l'apertura davanti, dal piccolo spacco sull'orlo fino al collo a scialle.
 COAT = [
-    (71.12, 17.27, 11.76, 3.78), (71.61, 17.62, 12.03, 3.61), (73, 17.81, 12.21, 3.33),
-    (76.8, 17.88, 12.53, 2.45), (77.4, 17.91, 12.59, 2.32), (78.6, 18.42, 13.09, 2.17),
-    (81, 18.99, 13.35, 1.78), (87, 18.84, 13.36, 1.16), (93, 18.62, 12.96, .57),
+    (71.12, 17.27, 11.76, 2.97), (71.61, 17.62, 12.03, 2.85), (73, 17.81, 12.21, 2.7),
+    (76.8, 17.88, 12.53, 2.14), (77.4, 17.91, 12.59, 2.04), (78.6, 18.42, 13.09, 1.91),
+    (81, 18.99, 13.35, 1.60), (87, 18.84, 13.36, 1.09), (93, 18.62, 12.96, .57),
     (100, 17.42, 12.14, 0), (106, 16.56, 11.62, 0), (113, 15.92, 11.42, 0),
     (117, 15.78, 11.55, 1.53), (121, 16.31, 11.68, 4.05), (125, 16.58, 11.61, 6.05),
     (129, 16.92, 11.28, 7.68), (133, 16.78, 10.36, 8.44),
-    (135.6, 15.32, 9.24, 9.02), (137, 12.74, 8.49, 9.09), (139.3, 9.18, 8.11, 7.44),
+    (135.6, 15.32, 9.24, 9.02), (137, 12.74, 8.49, 9.09), (139.3, 7.18, 7.74, 7.44),
 ]
 WOOD, PATCH = "MI_Legno", "MI_Suola"
 
@@ -733,9 +797,8 @@ def interpolate(profile, z):
 
 
 def cloth(m, rows, columns, courses, rib=False, cyclic=True):
-    # La lavorazione dei punti nel ritratto di Blender usa gli stessi anelli della mesh.
-    if m.panels is not None:
-        m.panels.append((rows, columns, courses, rib, cyclic))
+    # Il ritratto e le coordinate UV usano lo stesso cartamodello.
+    m.panels.append((rows, columns, courses, rib, cyclic))
 
 
 def fabric_loft(m, slot, rows, columns, courses, rib=False, trim=0):
@@ -782,6 +845,7 @@ def coat_point(x, z, back=False, offset=0):
 
 def button(m, x, z, depth):
     center = coat_point(x, z, False, depth+.448)
+    start = len(m.vertices)
     rows = []
     for r, h in [(1.48, -.97), (1.77, -.18), (1.79, .29), (1.57, .51),
                  (1.33, .53), (1.19, .25), (.92, .23)]:
@@ -792,6 +856,7 @@ def button(m, x, z, depth):
             egg(m, DARK, *(center+Vector((s*.44, -.235, k*.44))), .225, .055, .225, 8, 4)
         m.tube("MI_Camoscio", [(*(center+Vector((.44*t, -.265-.14*(1-t*t), s*.44*t))), .103)
                        for t in (-1, 0, 1)], 7)
+    m.buttons.append((start, [v-center for v in m.vertices[start:]]))
 
 
 def pocket(m, s):
@@ -808,7 +873,7 @@ def pocket(m, s):
             weight = max(0, cos(a))**.74
             bulge = (.86*rise+.53+.28*sin(6.7*u+.17*z))*weight-.49
             if s > 0:
-                bulge += 2.44*weight*exp(-((h-91.24)/6.89)**2)
+                bulge += (2.44 if m.portrait else .52)*weight*exp(-((h-91.24)/6.89)**2)
             row.append(coat_point(x, h, offset=bulge)-Vector((0, .45, 0)))
         rows.append(row)
     start = len(m.vertices)
@@ -823,7 +888,7 @@ def pocket(m, s):
             inside.append(point+Vector((-.20*sin(a), margin*cos(a), .15 if j == outside-1 else .05)))
         rows.append(inside)
     m.loft(SHIRT, rows)
-    if s > 0 and m.panels is not None:
+    if s > 0 and m.portrait:
         # La mano tende la tasca solo durante il saluto. La costa superiore
         # si allarga sulle nocche e il fondo resta cucito al pannello.
         for j in range(len(rows)):
@@ -888,12 +953,14 @@ def shawl(m):
         halves.append(rows)
     # La costa continua da un lembo all'altro, anche al centro della nuca.
     continuous = halves[0][:-1]+[[r[-i % 16] for i in range(16)] for r in reversed(halves[1])]
+    first = len(m.faces)
     fabric_loft(m, SHIRT, continuous, 11, 144, "cross")
-    for x, z, depth in [(.04, 111.36, 2.19), (.03, 98.34, 2.18), (-1.87, 85.48, 1.81), (-2.65, 74.4, 1.44)]:
+    m.placket = m.faces[first:]
+    for x, z, depth in [(.04, 111.36, 2.19), (.03, 98.34, 2.18), (-1.75, 85.48, 1.81), (-2.43, 74.4, 1.44)]:
         button(m, x, z, depth)
     for z in (74.7, 85.61):
         x = interpolate(COAT, z)[-1]*.91+.05+.49*exp(-((z-86)/4.3)**2)
-        m.tube(PATCH, [(*coat_point(x+t, z+.092*t, offset=2.38), r)
+        m.tube(PATCH, [(*coat_point(x+t, z+.092*t, offset=2.04), r)
                        for t, r in [(-1, .107), (0, .244), (1, .107)]], 7)
 
 
@@ -910,8 +977,8 @@ def sweater(m):
             x, y = a*sin(angle), -b*cos(angle)
             front = cos(angle) > 0
             gap = max(0, opening-1.42)
-            if front and abs(x) < gap:
-                y += min(6, (gap-abs(x))*4) if z < 94 else .89
+            if front and z >= 94 and abs(x) < gap:
+                y += .89
             roll, rise = drape(x, z, not front)
             y -= roll*cos(angle)
             x += (.63*sin(4*angle+.45*z)+.48*cos(.18*z))*sin(angle)**5*exp(-((z-97)/16)**2)
@@ -933,14 +1000,22 @@ def sweater(m):
                 j = (i+1) % count
                 center = abs((row[i][0]+row[j][0])/2)
                 slot = SHIRT
-                if (z == COAT[-1][0] or
-                        row[i][1] < 0 and center < opening-(1.14 if 116 <= z < 137 else 0)):
+                if row[i][1] < 0 and center < (5.83 if z > 137 else opening-(1.45 if z >= 116 else 1.03)):
                     slot = WHITE if z >= 116 else PANTS
                 m.face((grid[-1][i], grid[-1][j], current[j], p), slot, True)
-        else:
-            m.face(reversed(current), SHIRT)
         grid.append(current)
     m.face(current, WHITE)
+    # L'orlo risvolta verso l'interno del capo. Chiudere direttamente il
+    # girovita deformato genera triangoli lunghi visibili da sotto.
+    bottom = grid[0]
+    m.hem = []
+    for _ in range(3):
+        inner = ring(m, [m.vertices[i] for i in bottom])
+        band(m, SHIRT, inner, bottom)
+        m.hem.append(inner)
+        bottom = inner
+    m.face(reversed(bottom), SHIRT)
+    m.slit = [row[30:35] for row in grid[:7]]
     # Lo scalfo è un'apertura nella stessa superficie del busto. Il bordo
     # comune alla manica descrive la salita dall'ascella all'acromion.
     rims = {}
@@ -1193,7 +1268,7 @@ def nail(m, sections, dorsal, salute):
 def hand(m, s):
     """Una superficie continua dall'avambraccio alle quattro dita, con archi fra le nocche."""
     wrist, axis, across, normal = wrist_frame(s)
-    salute = s < 0 and m.panels is not None
+    salute = s < 0 and m.portrait
 
     def local(t, u, v):
         return wrist + axis*(t if t < 0 else .937*t) + across*u + normal*v
@@ -1214,8 +1289,8 @@ def hand(m, s):
     start = -1 if s == 1 else -2
     gap = [(start+j) % 20 for j in range(3)]
     for t, u, a, b in [
-        (-21, -.27, 3.37, 3.32), (-17, -.29, 3.35, 3.16), (-12, -.23, 3.21, 3.02),
-        (-7, -.1, 3.07, 2.71), (-3.4, .11, 2.7, 2.31), (-1.6, .16, 2.78, 2.19),
+        (-21, -.13, 2.54, 2.44), (-17, -.15, 2.56, 2.44), (-12, -.12, 2.63, 2.48),
+        (-7, -.08, 2.77, 2.43), (-3.4, .11, 2.7, 2.31), (-1.6, .16, 2.78, 2.19),
         (0, 0, 2.7, 2.03), (1.7, -.1, 3.03, 2.06), (3.8, -.37, 4.01, 2.22),
         (5.7, -.28, 4.58, 2.15), (7.5, -.11, 4.64, 1.84), (8.65, 0, 4.56, 1.61),
     ]:
@@ -1425,9 +1500,12 @@ def trousers(m):
         chord = max(0, min(pi, (t+pi/4)*2/3))
         widen = (16.34*sin(chord)**.91-x-a*u)*span
         deepen = (10.08*cos(chord)-b*v)*span if -.7854 <= t <= 3.927 else 0
+        # Lascia spazio al raccordo arrotondato fra le gambe. La vecchia
+        # ultima sezione si avvicinava a soli 0,3 mm dal centro.
+        widen += 1.21*max(0, -u)**2*ease((z-58)/7)
         return Vector((s*(x+(a+crease)*u+widen), y-(b+crease)*v-deepen, z+ripples))
 
-    bridge = ring(m, [(0, -9.43*cos(pi*j/10)+.17, 69.64-3.1*sin(pi*j/10)) for j in range(11)])
+    bridge = ring(m, [(0, -9.74*cos(pi*j/10)+.17, 69.64-2.37*sin(pi*j/10)) for j in range(11)])
     halves = {}
     tubes = {}
     for s in (-1, 1):
@@ -1503,6 +1581,25 @@ def trousers(m):
             row.append((s*16.35*sin(a)**.91, .17-10.14*cos(a), 69.64-.32*sin(a)))
         halves[s] = [bridge[0]] + ring(m, row) + [bridge[-1]]
         current = halves[s] + bridge[-2:0:-1]
+        # All'interno la sezione sale e si piega orizzontalmente contro
+        # quella dell'altra gamba, all'esterno continua verso i fianchi.
+        last = tubes[s][-1]
+        # Raccordo più fitto sul sottogamba, visibile nelle inquadrature
+        # dal basso anche quando le cosce ruotano in direzioni opposte.
+        for step in range(1, 7):
+            t = step/7
+            points = []
+            for j, (a, b) in enumerate(zip(last, current)):
+                turn = 1-ease(min(j, 30-j)/4)
+                p, q = m.vertices[a], m.vertices[b]
+                v = p.lerp(q, t)
+                v.x += (q.x-p.x)*turn*(1-cos(t*pi/2)-t)
+                v.z += (q.z-p.z)*turn*(sin(t*pi/2)-t)
+                points.append(v)
+            row = ring(m, points)
+            tubes[s].append(row)
+            band(m, PANTS, previous, row[::s])
+            previous = row[::s]
         if s < 0:
             current.reverse()
         band(m, PANTS, previous, current)
@@ -1953,6 +2050,10 @@ def drape_profile(v):
 
 def fit(m, sections):
     for part, _, start, end in sections:
+        if part == "neck":
+            # La testa ora è nello stesso spazio del collo.
+            blend_nape(m, start, end)
+            continue
         for i in range(start, end):
             v = m.vertices[i]
             if part == "trunk":
@@ -2008,7 +2109,25 @@ def neck(m, delta):
     band(m, SKIN, last, m.jaw_rim)
 
 
-def bind_preview(obj, sections, digits):
+def blend_nape(m, start, end):
+    # Sul retro gli anelli del sorriso erano ammassati e la curva della nuca
+    # invertiva la pendenza in 2 mm. Raccordarli in spazio busto prima del rig.
+    # I vertici anteriori (mento, labbra, lingua) conservano tutte le forme.
+    cols = len(m.jaw_rim)
+    for i, jaw in enumerate(m.jaw_rim):
+        blend = ease((.44-cos(tau*(i-cols//2)/cols))/.44)
+        if not blend:
+            continue
+        # Dal quarto anello del collo fino alla quota della base del naso.
+        strip = [*range(start+3*cols+i, end, cols), *range(jaw, jaw+15*cols, cols)]
+        points = [m.vertices[k] for k in strip]
+        for _ in range(7):
+            points[1:-1] = [(a+2*b+c)*.25 for a, b, c in zip(points, points[1:], points[2:])]
+        for k, v in zip(strip, points):
+            m.vertices[k] = m.vertices[k].lerp(v, blend)
+
+
+def bind_preview(obj, sections, digits, buttons):
     """Scheletro ridotto per la prova di posa in Blender. Manca il confronto col manichino del 007."""
     data = bpy.data.armatures.new("ProvaPosa")
     rig = bpy.data.objects.new("Armature", data)
@@ -2077,44 +2196,57 @@ def bind_preview(obj, sections, digits):
         if weight > 0:
             groups[second].add([index], weight, "REPLACE")
 
+    def hip_weights(index, point):
+        # La stessa deformazione per lana e velluto, senza scegliere
+        # arbitrariamente una sola coscia sui vertici comuni al cavallo.
+        x, _, z = point
+        saddle = ease((z-59)/10)
+        center = saddle*(1-ease(abs(x)/10))
+        amount = ease((85-z)/14)*(1-.56*center)
+        left = ease(.5+x/(1.4+11*saddle))
+        for bone_name, weight in (("pelvis", 1-amount), ("thigh_l", amount*left),
+                                  ("thigh_r", amount*(1-left))):
+            if weight > 0:
+                groups[bone_name].add([index], weight, "REPLACE")
+
+    anchors = {start+i: center for start, center, size in buttons for i in range(size)}
     for part, suffix, start, end in sections:
         if part == "hand":
             wrist, axis, _, _ = wrist_frame(1 if suffix == "_l" else -1)
             wrist = limb_point(wrist)
         for i in range(start, end):
-            x, y, z = obj.data.vertices[i].co*100
+            point = anchors[i] if i in anchors else obj.data.vertices[i].co*100
+            x, y, z = point
             if part == "trousers":
                 suffix = "_l" if x > 0 else "_r"
             x = abs(x)
-            if part == "head":
-                assign(i, "head")
+            if part in ("neck", "head") and z >= 138:
+                # La mandibola segue la testa prima della nuca. La stessa
+                # curva sui due lati della giunzione evita una piega a collare.
+                rigid = ease((z-138)/(9.6-4.8*ease((-y-2.)/6.)))
+                if rigid >= 1:
+                    assign(i, "head")
+                else:
+                    top = ease((z-138)/5)
+                    for joint, weight in (("neck_01", (1-rigid)*(1-top)),
+                                          ("neck_02", (1-rigid)*top), ("head", rigid)):
+                        if weight > 0:
+                            groups[joint].add([i], weight, "REPLACE")
             elif part in ("trunk", "neck"):
                 if z < 85:
-                    # L'orlo appoggia sulle cosce. La parte centrale si divide
-                    # fra le due gambe per tenere uniti bordo e bottoni.
-                    t = min(1., (85-z)/9)
-                    amount = .92*t*t*(3-2*t)
-                    mix = min(1., max(0., .5+obj.data.vertices[i].co.x/.096))
-                    groups["pelvis"].add([i], 1-amount, "REPLACE")
-                    for side, weight in [("_l", mix), ("_r", 1-mix)]:
-                        if weight:
-                            groups["thigh"+side].add([i], amount*weight, "REPLACE")
+                    hip_weights(i, point)
                     continue
                 k = max(0, min(len(trunk)-2, sum(z > h for h in levels)-1))
                 assign(i, trunk[k], trunk[k+1], (z-levels[k])/(levels[k+1]-levels[k]))
             elif part == "arm":
                 x -= ARM_SHIFT
                 z -= 1.91
-                # Il peso dell'omero cresce con la distanza dalla cucitura.
-                # Anche i punti sul lato dell'ascella seguono le stesse sezioni.
-                row = (i-start)//28
-                if row < 7:
-                    weight = (.052, .177, .356, .576, .779, .91, 1)[row]
-                    inner = min(1., max(0., (124-z)/6))
-                    weight -= inner*(.073, .16, .237, .246, .195, .108, .03)[row]
-                    assign(i, "clavicle"+suffix, "upperarm"+suffix, weight)
-                elif z > 95:
-                    assign(i, "upperarm"+suffix, "lowerarm"+suffix, (x-34+107-z+8)/16)
+                if z > 95:
+                    # Anche il camoscio usa la bisettrice del gomito. Sul
+                    # dorso la transizione è più larga per tenere la toppa tesa.
+                    along = .60*(x-34) + .15*(-y) + .79*(107-z)
+                    width = 8.6+1.6*ease((y+1)/6)
+                    assign(i, "upperarm"+suffix, "lowerarm"+suffix, ease(.5+.5*along/width))
                 else:
                     assign(i, "lowerarm"+suffix, "hand"+suffix, (x-50.5+84.9-z+4)/8)
             elif part == "hand":
@@ -2124,9 +2256,8 @@ def bind_preview(obj, sections, digits):
                     t = (obj.data.vertices[i].co*100-wrist).dot(axis)
                     assign(i, "lowerarm"+suffix, "hand"+suffix, (t+4.4)/7.6)
             elif part == "trousers":
-                if z > 67:
-                    lateral = min(1, x/5.8 + max(0, 77-z)/9)
-                    assign(i, "pelvis", "thigh"+suffix, min(1, (90-z)/14)*lateral)
+                if z > 59:
+                    hip_weights(i, point)
                 elif z > 23:
                     assign(i, "thigh"+suffix, "calf"+suffix, (53-z)/14)
                 else:
@@ -2141,6 +2272,35 @@ def bind_preview(obj, sections, digits):
                     assign(i, "foot"+suffix, "ball"+suffix, bend*bend*(3-2*bend))
             else:
                 assign(i, part+suffix)
+    # Un solo campo di pesi attraversa la cucitura. Con la pelle lineare
+    # le prime file della manica non devono ruotare di colpo con l'omero.
+    for part, _, start, end in sections:
+        if part not in ("trunk", "arm"):
+            continue
+        for i in range(start, end):
+            point = anchors[i] if i in anchors else obj.data.vertices[i].co*100
+            x, z = abs(point.x), point.z
+            side = "_l" if point.x > 0 else "_r"
+            # Sfumare in X lasciava uno spigolo obliquo sulla manica nella
+            # spinta all'indietro. Usa la distanza lungo l'omero e conserva
+            # il campo della cucitura nei primi centimetri sotto la spalla.
+            along = .616*(x-16-ARM_SHIFT)+.788*(131.91-z)
+            blend = 1-ease((along-11)/8) if part == "arm" else ease((z-102)/19)*ease((x-5)/6)
+            if not blend:
+                continue
+            origin, reach = (11.5, 20.5) if part == "arm" else (13, 16)
+            upper = ease((x-origin-.18*(z-121))/reach)*ease((z-107)/10)
+            clavicle = ease((x-6)/10)*ease((z-99)/18)
+            mix = {"spine_04": (1-upper)*(1-clavicle), "clavicle"+side: (1-upper)*clavicle,
+                   "upperarm"+side: upper}
+            current = {obj.vertex_groups[g.group].name: g.weight for g in obj.data.vertices[i].groups
+                       if obj.vertex_groups[g.group].name in groups}
+            for name in sorted(current.keys() | mix.keys()):
+                w = current.get(name, 0)*(1-blend)+mix.get(name, 0)*blend
+                if w:
+                    groups[name].add([i], w, "REPLACE")
+                elif name in current:
+                    groups[name].remove([i])
     obj.parent = rig
     deform = obj.modifiers.new("ProvaPosa", "ARMATURE")
     deform.object = rig
@@ -2343,11 +2503,78 @@ def settle(m, sections):
             m.vertices[v] += d/sum(weights)
     for i, v in enumerate(ids):
         m.vertices[v] = Vector(p[i])
+    # Ripiega i lembi sotto l'abbottonatura dopo aver assestato le coste.
+    # Al centro dello spacco si vede il pantalone che sta sotto al cardigan.
+    for row in m.slit:
+        a, b = m.vertices[row[0]], m.vertices[row[-1]]
+        t = min(1., max(0., (83-(a.z+b.z)*.5)/6))
+        # Le estremità della piega risalgono dietro i due bordi a coste.
+        # A quota costante il tratto arretrato emerge sotto l'ultima asola
+        # quando la camera guarda la giacca dal basso.
+        curl = min(1., max(0., (79-(a.z+b.z)*.5)/8))
+        a.z += .51*curl
+        b.z += .74*curl
+        for k, depth in enumerate((-7.52, -7.32, -7.52), 1):
+            target = a.lerp(b, k/4)
+            target.y = depth
+            target.z += (2.65 if k == 2 else 2.37)*curl
+            m.vertices[row[k]] = m.vertices[row[k]].lerp(target, t)
+    # Due anelli ravvicinati arrotondano la lana. La chiusura piana resta
+    # dentro il bacino, senza facce tese da un fianco all'altro in vista.
+    for j, index in enumerate(m.body[:len(m.hem[0])]):
+        v = m.vertices[index]
+        for row, scale, height in zip(m.hem, (.982, .934, .63), (v.z-.18, v.z-.04, 80.)):
+            m.vertices[row[j]] = Vector((v.x*scale, v.y*scale, height))
 
 
-def build(name, panels=None):
+def tailor(m):
+    """Distendi la maglia tra giromanica e collo dopo la calzata, in cm."""
+    neighbors = {}
+    fabric = set(m.body+m.arms[-1][:168]+m.arms[1][:168])
+    for face in m.faces:
+        if len(face) == 4 and face[0] in fabric:
+            for a, b in zip(face, face[1:]+face[:1]):
+                neighbors.setdefault(a, set()).add(b)
+                neighbors.setdefault(b, set()).add(a)
+    weights = {}
+    for i in fabric:
+        x, y, z = m.vertices[i]
+        w = ease((abs(x)-7)/5)*ease((23-abs(x))/6)*ease((z-111)/12)
+        if w:
+            weights[i] = .52*w
+    for _ in range(10):
+        mean = {i: sum((m.vertices[j] for j in sorted(neighbors[i])), Vector())/len(neighbors[i])
+                for i in weights}
+        for i, target in mean.items():
+            m.vertices[i] = m.vertices[i].lerp(target, weights[i])
+    # Ogni bottone, compresi occhielli e filo, si muove con il punto di
+    # cucitura. Con pesi per vertice le cosce schiacciavano il disco di legno.
+    # La costa si sposta nella calzata. Cerca il punto sul lembo già deformato
+    # e inclina il disco secondo la stoffa. La base penetra nella maglia.
+    from mathutils.bvhtree import BVHTree
+    band = BVHTree.FromPolygons(m.vertices, m.placket)
+    anchors = []
+    for start, local in m.buttons:
+        center = sum((m.vertices[start+i]-v for i, v in enumerate(local)), Vector())/len(local)
+        stitch, normal, _, _ = band.ray_cast((center.x, -40, center.z), (0, 1, 0), 40.)
+        if stitch is None:
+            raise ValueError(f"Bottone esterno alla costa a {center.z:.1f} cm")
+        if normal.y > 0:
+            normal.negate()
+        facing = Vector((0, -1, 0))
+        tilt = facing.rotation_difference(normal.lerp(facing, .38).normalized())
+        center = stitch + normal*.19
+        for i, v in enumerate(local):
+            m.vertices[start+i] = center + (tilt @ v)
+        anchors.append((start, stitch, len(local)))
+    return anchors
+
+
+def build(name, panels=None, *, fabric_folder=None):
     m = Model()
-    m.panels = panels
+    m.portrait = panels is not None
+    m.panels = panels if m.portrait else []
+    m.buttons = []
     m.gesture = {}
     m.expressions = {}
     m.arms = {}
@@ -2360,7 +2587,7 @@ def build(name, panels=None):
         sections.append((part, suffix, start, len(m.vertices)))
 
     head(m, delta, blink)
-    hair(m)
+    hair_shapes = hair(m)
     section("head")
     neck(m, delta)
     section("neck")
@@ -2377,11 +2604,14 @@ def build(name, panels=None):
         section("shoe", suffix)
     settle(m, sections)
     fit(m, sections)
+    buttons = tailor(m)
     # Variante 03 ad alta definizione autorizzata per il 006. Il costo in gioco è da misurare.
     obj = m.finish(name, limit=None)
     obj.shape_key_add(name="Basis")
     shapes = [("BoccaAperta", delta), ("OcchiChiusi", blink)]
     shapes.extend(m.expressions.items())
+    if not m.portrait:
+        shapes.extend(hair_shapes.items())
     if m.gesture:
         shapes.append(("Saluto", m.gesture))
     for label, offsets in shapes:
@@ -2396,9 +2626,13 @@ def build(name, panels=None):
             for part, _, start, end in sections:
                 if part in parts:
                     group.add(list(range(start, end)), 1, "REPLACE")
-    bind_preview(obj, sections, digits)
+    bind_preview(obj, sections, digits, buttons)
+    if fabric_folder is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from tessuto import dress
+        dress(obj.data, m.panels, fabric_folder)
     return obj
 
 
 if __name__ == "__main__":
-    export_model(__file__, build, character=True)
+    export_model(__file__, build, character=True, with_textures=True)

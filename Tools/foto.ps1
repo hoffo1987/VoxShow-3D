@@ -10,17 +10,23 @@
 #   ... -Livello /Game/VoxShow/Modelli/Prova/L_ProvaPersonaggio            un'altra mappa: una sola foto da dove
 #                                                                          si entra, dopo -Attesa secondi (di solito 4),
 #                                                                          e quanto si sono aperte le bocche
-#   ... -ConSuono                                                          con l'audio (di solito è spento): serve
-#                                                                          perché la bocca segua la voce
-#   ... -Risoluzione 1920x1080 -SenzaBuild
+#   ... -ConSuono                                                          con l'audio (di solito è spento): la bocca si muove anche in silenzio
+#   ... -Gruppo -Risoluzione 1920x1080 -SenzaBuild                         sette giocatori visibili, tempi in foto.log
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
-    [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$SenzaBuild)
+    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$SenzaBuild)
 
 . "$PSScriptRoot\comune.ps1"
 
+if ($Gruppo) {
+    if ($Livello -or ($Modello -and $Modello -ne 'SK_Persona') -or $Luogo -ne 'foyer') {
+        Write-Output 'foto: -Gruppo usa SK_Persona nel foyer. Non specificare un altro modello, luogo o livello.'
+        exit 2
+    }
+    $Modello = 'SK_Persona'
+}
 if (-not $Modello -and -not $Livello) {
     Write-Output 'foto: quale modello? -Modello SM_Leggio (i nomi sono quelli degli script in Modelli\), oppure -Livello <mappa>'
     exit 2
@@ -46,17 +52,16 @@ if ($Livello) {
     $comando = "Vox.Scatto $($Attesa.ToString($cultura)) esci"
 } else {
     $mappa = '/Game/VoxShow/Mappa/L_Casa'
-    $comando = "Vox.Foto $Modello luogo=$Luogo animazione=$Animazione tempo=$($Tempo.ToString($cultura)) bocca=$($Bocca.ToString($cultura))$(if ($SoloLuceCasa) { ' solocasa' }) esci"
+    $comando = "Vox.Foto $Modello luogo=$Luogo animazione=$Animazione tempo=$($Tempo.ToString($cultura)) bocca=$($Bocca.ToString($cultura))$(if ($SoloLuceCasa) { ' solocasa' })$(if ($Gruppo) { ' gruppo' }) esci"
 }
 $lato = $Risoluzione -split 'x'
 if ($lato.Count -ne 2) { Write-Output "foto: la risoluzione si scrive come 1600x900, non $Risoluzione"; exit 2 }
 # -nosteam: le foto si fanno da soli; -nosound: di solito non serve sentire niente.
-# Con l'audio, il volume resta pieno anche se la finestra non è davanti: Unreal lo azzera, e con lui il volume che
-# fa muovere le bocche.
-$suono = if ($ConSuono) { ' -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0' } else { ' -nosound' }
+# Il livello di prova usa la voce originale anche senza uscita audio.
+$suono = if ($ConSuono) { '' } else { ' -nosound' }
 $riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono `"-abslog=$log`" `"-ExecCmds=$comando`""
 $inizio = Get-Date
-$p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru
+$p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
 # Larga: la prima volta che un materiale nuovo si vede, i suoi shader si compilano (il gioco li aspetta).
 $fine = (Get-Date).AddSeconds(600)
 $finale = $null
@@ -82,6 +87,11 @@ if (-not $finale) {
 }
 $testo = ($finale.Line -replace '^.*?foto:\s*', '').Trim()
 if ($testo -like 'FATTO*') {
+    if ($Gruppo) {
+        $tempi = Select-String -Path $log -Pattern 'foto: gruppo di 7 corpi' -Encoding UTF8 | Select-Object -Last 1
+        if (-not $tempi) { Write-Output 'foto: tempi del gruppo assenti'; exit 1 }
+        Write-Output ($tempi.Line -replace '^.*?foto:', 'foto:')
+    }
     Write-Output "foto: OK in $secondi s, $($testo -replace '^FATTO, ', '')"
     exit 0
 }

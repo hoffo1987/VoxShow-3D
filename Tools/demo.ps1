@@ -2,12 +2,12 @@
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
-      [switch]$SoloMicrofono, [switch]$FilmMicrofono)
+      [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
-    if ($FilmMicrofono) { $SoloMicrofono = $true }
+    if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
     if (($altreProve -or $SoloMicrofono) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
     if ($altreProve -and $SoloMicrofono) { throw 'La verifica del microfono va avviata separatamente dalle altre riprese.' }
@@ -31,6 +31,9 @@ try {
         'Content\VoxShow\Materiali\M_VoxAntipop.uasset'
         'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Morsetto.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Bilanciere.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Avambraccio.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Piega.uasset'
@@ -53,7 +56,7 @@ try {
         }
     }
 
-    $prova = if ($SoloMicrofono) { 'microfono' } else { 'demo' }
+    $prova = if ($FilmBraccio) { 'braccio' } elseif ($SoloMicrofono) { 'microfono' } else { 'demo' }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
@@ -79,7 +82,8 @@ try {
         if ($FilmFoglie) { $riga += ' -VoxFilmFoglie' }
         if ($SoloMicrofono) { $riga += ' -VoxSoloMicrofono' }
         if ($FilmMicrofono) { $riga += ' -VoxFilmMicrofono' }
-        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono) {
+        if ($FilmBraccio) { $riga += ' -VoxFilmBraccio' }
+        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono -or $FilmBraccio) {
             $riga += ' -UseFixedTimeStep -FPS=30'
         }
         Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
@@ -109,9 +113,15 @@ try {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\MicrofonoLeggera' } else { 'Foto\Microfono' })
             $viste = '1-ingresso','2-microfono','6-microfono','lettura','antipop','capsula','sospensione','lato'
             if ($FilmMicrofono) { $viste += 0..90 | ForEach-Object { 'microfono-{0:D3}' -f $_ } }
+            if ($FilmBraccio) {
+                $viste += 0..125 | ForEach-Object { 'braccio-{0:D3}' -f $_ }
+                $viste += 'braccio-voce','braccio-ripristino'
+                Select-String -Path $log -Pattern 'braccio: estremo' -Encoding UTF8 |
+                    ForEach-Object { Write-Output ($_.Line -replace '^.*?braccio:', 'braccio:') }
+            }
             $misura = Select-String -Path $log -Pattern 'microfono: 180 campioni,' -Encoding UTF8 | Select-Object -Last 1
             if (-not $misura) { throw "Misura incompleta a 1920x1080. Registro in $log" }
-            $passo = if ($FilmMicrofono) { 'passo fisso a 30 fps' } else { 'tempo reale' }
+            $passo = if ($FilmMicrofono -or $FilmBraccio) { 'passo fisso a 30 fps' } else { 'tempo reale' }
             Write-Output "Vista 6 a 1920x1080, $passo, prima della scrittura dei fotogrammi."
             Write-Output ($misura.Line -replace '^.*?microfono:', 'microfono:')
         }

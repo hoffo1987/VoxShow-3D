@@ -168,16 +168,21 @@ Chi lavora sul repository acquisisce prima i blocchi Git LFS per i binari intere
 
 ### Controllare il microfono in sala
 
-Su una copia con le finiture del 014 già importate, per rigenerare il solo microfono
-blocca con Git LFS `Content/VoxShow/Modelli/Stanze/SM_Microfono.uasset` e
-`Content/VoxShow/Materiali/M_VoxAntipop.uasset`. Dopo l'importazione libera i due blocchi.
+In prima persona punta un braccio e premi **F**. La rotella cambia l'altezza,
+**Z** ritira il braccio e **X** lo estende. Premi **F** o il tasto destro per bloccarlo.
+Punta la testata o il filtro e premi **F** per la voce. **Backspace** ripristina la posizione.
+
+Su una copia con le finiture del 014 già importate, per rigenerare il gruppo blocca con Git LFS
+i quattro file `.uasset` sotto `Content/VoxShow/Modelli/Stanze/` indicati nel comando
+e `Content/VoxShow/Materiali/M_VoxAntipop.uasset`. Dopo l'importazione libera i cinque blocchi.
 In PowerShell, con l'editor chiuso, compila il codice e aggiorna il modello.
 
 ```powershell
 .\Tools\build.ps1 -Gioco -AzioniParallele 3 -SenzaMappa -SenzaModelli
-.\Tools\modelli.ps1 -Modello SM_Microfono -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_Microfono,SM_Morsetto,SM_Bilanciere,SM_Avambraccio -RiusaMateriali
 .\Tools\demo.ps1 -Verifica -SoloMicrofono
 .\Tools\demo.ps1 -Verifica -FilmMicrofono -Leggera
+.\Tools\demo.ps1 -Verifica -FilmBraccio
 ```
 
 `-RiusaMateriali` richiede un elenco esplicito di statici e usa le finiture comuni già presenti.
@@ -189,6 +194,8 @@ registro `Saved/Logs/microfono.log` o `microfono-leggera.log`. Il profilo legger
 l'immagine all'80% della risoluzione. Le foto sono in `Saved/Foto/Microfono` e `MicrofonoLeggera`.
 Usa `-SoloMicrofono` per i tempi in gioco. Con `-FilmMicrofono` il passo di simulazione
 è fissato a 30 fps e si aggiungono 91 fotogrammi del passaggio da sinistra a destra.
+Con `-FilmBraccio` la camera segue la regolazione fino ai due fermi.
+La prova controlla anche le collisioni, la lunghezza del cavo e il riordino.
 
 ### Controllare i giocatori
 

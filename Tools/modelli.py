@@ -52,7 +52,8 @@ TEST_SOUND = "S_ProvaVoce"
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
-    "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 19, "SM_Tavolino": 5,
+    "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
+    "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
     "SM_Archivio": 12, "SM_Divano": 7, "SM_Scrivania": 6, "SM_Banco": 3,
     "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
     "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
@@ -193,6 +194,7 @@ def import_one(item):
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
                         "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
+                        "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
                         "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
                         "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
         if name == "SM_Pianta":

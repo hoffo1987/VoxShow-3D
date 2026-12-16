@@ -144,8 +144,130 @@ void UVoxStudioPreview::CheckMicrophone()
 			Photo(FString::Printf(TEXT("microfono-%03d.png"),MicFrame++));
 			return;
 		}
-		FinishCheck(true,TEXT("microfono, mire, voce simulata e arresto in prima persona"));
+		if (!FParse::Param(FCommandLine::Get(),TEXT("VoxFilmBraccio")))
+		{
+			FinishCheck(true,TEXT("microfono, mire, voce simulata e arresto in prima persona"));
+			return;
+		}
+		// Riaggancia la camera del giocatore dopo i dettagli della capsula.
+		SetFirstPerson(true);
+		bShowControls = true;
+		PC->SetControlRotation((Origin + FVector(110.5,25.4,147) - Lens->GetComponentLocation()).Rotation());
+		MicFrame = 0;
+		Next();
 		break;
+	case 17:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		const auto& Arm = Room.Arm;
+		const FVector2D Pose = Arm.Setting();
+		const FVector Base = Origin + FVector(110.5,60.9,114.5);
+		const FVector Elbow = Arm.Elbow();
+		const FVector Head = Arm.VoiceTarget();
+		const FVector Wrist = Head + FVector(0,5,-14);
+		const int32 Frame = MicFrame++;
+		auto Key = [&](const FKey& Button, bool Down)
+		{
+			PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+		};
+		auto Tap = [&](const FKey& Button) { Key(Button,true); Key(Button,false); };
+		auto Fail = [&](const TCHAR* Why)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("braccio: fotogramma %d, mira %s, presa %d, voce %d, posa %s, gomito %s, testa %s, cavo %.4f"),
+				Frame, *GetNameSafe(Aim().GetComponent()), Arm.IsAdjusting(), bSpeaking, *Pose.ToString(),
+				*(Elbow-Origin).ToString(), *(Head-Origin).ToString(), Arm.CableLength());
+			FinishCheck(false,Why);
+		};
+		// Le sonde usano le vere collisioni, senza rimediare a una mira mancata con la vicinanza.
+		auto Hits = [&](FVector To, EVoxControl Control)
+		{
+			FHitResult Hit;
+			const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxArmCheck), false, Player.Get());
+			GetWorld()->LineTraceSingleByChannel(Hit, To - FVector(25,0,0), To, ECC_PhysicsBody, Query);
+			if (Room.ControlAt(Hit.GetComponent()) == Control) { return true; }
+			UE_LOG(LogVoxShow, Display, TEXT("braccio: sonda %s, colpito %s"),
+				*(To-Origin).ToString(), *GetNameSafe(Hit.GetComponent()));
+			return false;
+		};
+		// Distanze fra i tre perni del modello e sviluppo della linea fra le due prese.
+		if (Pose.ContainsNaN() || Pose.X < 45.999 || Pose.X > 62.001 || Pose.Y < 15.999 || Pose.Y > 36.001 ||
+			!Head.Equals(Origin + FVector(110.5,55.9-Pose.X,128.5+Pose.Y),.02) ||
+			!FMath::IsNearlyEqual(FVector::Dist(Base,Elbow),FMath::Sqrt(1777.),.02) ||
+			!FMath::IsNearlyEqual(FVector::Dist(Elbow,Wrist),FMath::Sqrt(1690.),.02) ||
+			!FMath::IsNearlyEqual(Arm.CableLength(),133.33,.01))
+		{ Fail(TEXT("limiti, fulcri o lunghezza del cavo")); return; }
+		const FVector Grip = (Elbow+Wrist)*.5;
+		if (!Hits((Base+Elbow)*.5,EVoxControl::Arm) || !Hits(Grip,EVoxControl::Arm) || !Hits(Head,EVoxControl::Mic))
+		{ Fail(TEXT("collisioni delle bielle o della testata")); return; }
+
+		// A 30 fotogrammi al secondo, seguire l'avambraccio fino al blocco col destro.
+		// Si insiste oltre i fermi per provare il limite, poi si lascia smorzare il moto.
+		const bool bVoiceTest = Frame >= 126 && Frame < 156;
+		PC->SetControlRotation(((bVoiceTest ? Head : Grip) - Lens->GetComponentLocation()).Rotation());
+		if (bSpeaking && !bVoiceTest) { Fail(TEXT("voce durante la regolazione")); return; }
+		if (Frame == 0 && !Pose.Equals(FVector2D(55,26),.01)) { Fail(TEXT("posa di partenza")); return; }
+		if (Frame == 0 || Frame == 57 || Frame == 162)
+		{
+			if (Arm.IsAdjusting() || Room.ControlAt(Aim().GetComponent()) != EVoxControl::Arm)
+			{ Fail(TEXT("presa del braccio")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 6 || Frame == 63)
+		{
+			if (!Arm.IsAdjusting()) { Fail(TEXT("F sulle bielle")); return; }
+			Key(Frame == 6 ? EKeys::X : EKeys::Z,true);
+		}
+		if (Frame >= 6 && Frame <= 21 && Frame%3 == 0) { Tap(EKeys::MouseScrollUp); }
+		if (Frame >= 63 && Frame <= 96 && Frame%3 == 0) { Tap(EKeys::MouseScrollDown); }
+		if (Frame == 27) { Key(EKeys::X,false); }
+		if (Frame == 99) { Key(EKeys::Z,false); }
+		if (Frame == 43 || Frame == 116)
+		{
+			const bool bHigh = Frame == 43;
+			UE_LOG(LogVoxShow, Display, TEXT("braccio: estremo %s, posa %s, gomito %s, testa %s, cavo %.4f cm"),
+				bHigh ? TEXT("alto") : TEXT("basso"), *Pose.ToString(), *(Elbow-Origin).ToString(), *(Head-Origin).ToString(), Arm.CableLength());
+			if (!Arm.IsAdjusting() || !Pose.Equals(bHigh ? FVector2D(62,36) : FVector2D(46,16),.1))
+			{ Fail(TEXT("estremo della corsa")); return; }
+			Tap(bHigh ? EKeys::F : EKeys::RightMouseButton);
+		}
+		// Fuori dalla regolazione gli stessi tasti devono lasciare immobile il braccio.
+		if (Frame == 47) { Key(EKeys::Z,true); Tap(EKeys::MouseScrollDown); }
+		if (Frame == 52) { Key(EKeys::Z,false); }
+		if (Frame == 56 && (Arm.IsAdjusting() || !Pose.Equals(FVector2D(62,36),.1)))
+		{ Fail(TEXT("blocco con F")); return; }
+		if (Frame >= 123 && Frame <= 162 && (Arm.IsAdjusting() || !Pose.Equals(FVector2D(46,16),.1)))
+		{ Fail(TEXT("blocco col destro o stabilità durante la voce")); return; }
+		if (Frame == 132)
+		{
+			if (Room.ControlAt(Aim().GetComponent()) != EVoxControl::Mic) { Fail(TEXT("mira sulla testata spostata")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 148)
+		{
+			if (!bSpeaking) { Fail(TEXT("voce sulla testata spostata")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 168)
+		{
+			if (!Arm.IsAdjusting()) { Fail(TEXT("presa prima del riordino")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 186)
+		{
+			if (Arm.IsAdjusting() || !Pose.Equals(FVector2D(55,26),.01) ||
+				!Elbow.Equals(Origin+FVector(110.5,44.9,153.5),.01) || Room.ControlAt(Aim().GetComponent()) != EVoxControl::Arm)
+			{ Fail(TEXT("ripristino di fulcri, collisioni e presa")); return; }
+		}
+		if (Frame <= 125 || Frame == 147 || Frame == 186)
+		{
+			const FString File = Frame <= 125 ? FString::Printf(TEXT("braccio-%03d.png"),Frame)
+				: FString(Frame == 147 ? TEXT("braccio-voce.png") : TEXT("braccio-ripristino.png"));
+			PendingPhoto = MicFolder / File;
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,true,false);
+		}
+		if (Frame > 186) { FinishCheck(true,TEXT("braccio, estremi, cavo, collisioni, blocchi, voce e ripristino")); }
+		break;
+	}
 	}
 }
 

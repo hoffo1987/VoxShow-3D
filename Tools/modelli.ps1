@@ -56,6 +56,9 @@ $base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
+        if ($_.BaseName -in 'SM_Microfono','SM_Morsetto','SM_Avambraccio','SM_Bilanciere') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\braccio.py') -Algorithm SHA256).Hash
+        }
         if ($_.BaseName -eq 'SM_Pianta') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\vaso.py') -Algorithm SHA256).Hash
         }

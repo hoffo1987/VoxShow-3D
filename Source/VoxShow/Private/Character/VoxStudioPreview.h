@@ -43,6 +43,7 @@ private:
 	void Seat(EVoxControl SeatType);
 	void StandUp();
 	void AdjustMaster(int32 Step);
+	void ReleaseGrip();
 	void UpdateHands(float Delta);
 	FVoxStudioHands Hands;
 	bool bSeated = false;

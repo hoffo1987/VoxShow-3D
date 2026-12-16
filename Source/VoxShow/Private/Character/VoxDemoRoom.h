@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "VoxBoom.h"
 #include "VoxFoliage.h"
 
 class UMaterialInstanceDynamic;
@@ -10,7 +11,7 @@ class UTextRenderComponent;
 class AVoxStudioWindow;
 class AVoxStudioProp;
 
-enum class EVoxControl { None, Lamp, Script, Console, Rack, Chair, Sofa, Monitors, Wall, Lights, Mic, Screen };
+enum class EVoxControl { None, Lamp, Script, Console, Rack, Chair, Sofa, Monitors, Wall, Lights, Arm, Mic, Screen };
 
 /** Scenografia della sola prova locale. Le coordinate sono in spazio mondo. */
 struct FVoxDemoRoom
@@ -39,7 +40,7 @@ struct FVoxDemoRoom
 	int32 Master = 3;
 	TArray<TWeakObjectPtr<AVoxStudioProp>> Items;
 
-	FVector Mic = FVector::ZeroVector;
+	FVoxBoom Arm;
 	FVector Screen = FVector::ZeroVector;
 	FVector Desk = FVector::ZeroVector;
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;

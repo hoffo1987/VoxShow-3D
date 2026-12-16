@@ -39,6 +39,7 @@ namespace
 		{
 			for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
 				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
+				TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
 				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
 				TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
 				TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
@@ -605,7 +606,6 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Plant({411,723,.3},-38,1.06);
 	Plant({-192,727,.3},53,1.08);
 
-	Mic = Origin + FVector(108, 1, 154);
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);
 	SetVoxDemoSlot(Rug, TEXT("MI_Parete"), Rust);
@@ -659,6 +659,23 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetVoxDemoSlot(Boom, TEXT("MI_Tela"), Rubber);
 	SetVoxDemoSlot(Boom, TEXT("MI_Petrolio"), Set.Grain(Set.Satin, {.016f,.085f,.093f}, 3.f, 3.f));
 	if (!AddVoxPopScreen(Boom)) { return false; }
+
+	// Stessa origine di montaggio per le quattro mesh. L'antipop è figlio della
+	// testata e mantiene la distanza dalla capsula per tutta la corsa.
+	auto Link = [&](FName Model)
+	{
+		auto* Part = Set.Prop(Model,Boom->GetRelativeLocation(),float(Boom->GetRelativeRotation().Yaw));
+		SetVoxDemoSlot(Part, TEXT("MI_Metallo"), Charcoal);
+		SetVoxDemoSlot(Part, TEXT("MI_Alluminio"), Nickel);
+		SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Bronze);
+		SetVoxDemoSlot(Part, TEXT("MI_Tela"), Rubber);
+		return Part;
+	};
+	auto* Clamp = Solid(Link(TEXT("SM_Morsetto")));
+	auto* Rocker = Bind(Link(TEXT("SM_Bilanciere")),EVoxControl::Arm);
+	auto* Forearm = Bind(Link(TEXT("SM_Avambraccio")),EVoxControl::Arm);
+	Arm.Assemble(*Clamp,*Rocker,*Forearm,*Boom,*Rubber);
+
 	// Il piatto tornito parte a quota tappeto e incontra il morsetto a 75,7 cm.
 	auto* Stand = Furnish(TEXT("SM_Asta"), {110.5,81,.8}, 0, true);
 	Bind(Stand,EVoxControl::Mic);
@@ -846,6 +863,7 @@ void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 
 void FVoxDemoRoom::ResetItems()
 {
+	Arm.Reset();
 	Foliage.Restore();
 	for (const auto& Ref : Items)
 	{

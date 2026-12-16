@@ -102,6 +102,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     disco di raggio 6,24 cm al centro locale (−29,1, 7,5, 86) negli assi di Unreal.
     `M_VoxAntipop` usa UV0 sul diametro. Il tessuto è visibile dai due lati e segue il telaio.
     La collisione del telaio vale anche per il tessuto.
+  - **Braccio del microfono.** `SM_Morsetto`, `SM_Bilanciere`, `SM_Avambraccio` e
+    `SM_Microfono` hanno in comune l'origine al piede del morsetto. Prima dello
+    spostamento di (0,9, 2,5, 0) cm in Blender i tre perni sono in (30, 0, 46),
+    (14, 0, 85) e (−25, 0, 72). In Unreal Y cambia segno. `FVoxBoom` conserva la posa
+    iniziale e applica lo stesso moto alle mesh e alle collisioni. La capsula e il filtro
+    seguono il polso. Il cavo è un tubo dinamico senza collisioni.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
     Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi

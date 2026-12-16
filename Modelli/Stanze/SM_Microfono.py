@@ -1,11 +1,12 @@
-"""Microfono a condensatore su braccio doppio, con sospensione elastica e filtro antipop."""
+"""Testata del braccio con capsula, sospensione elastica e filtro antipop."""
 
 import sys
-from math import atan2, cos, degrees, hypot, sin, tau
+from math import cos, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
+from braccio import pivot, WRIST
 
 
 def pop_filter(m, dark, gold, steel):
@@ -99,8 +100,10 @@ def grille(m, dark, gold, steel):
                 r = radius+lift*cos(bend)
                 path.append((-30+r*cos(angle), r*sin(angle), z+lift*sin(bend), .052))
             m.tube(steel, path, 6)
+    # Il bordo risvolta all'interno e racchiude le ultime due file di intrecci.
     m.tube(dark, [(-30, 0, z, r) for z, r in (
-        (93.03, 1.89), (93.19, 1.93), (93.43, 1.63), (93.61, 1.12), (93.68, .56))], 48)
+        (92.94, 2.12), (93.00, 2.21), (93.13, 2.20), (93.35, 1.98),
+        (93.52, 1.64), (93.63, 1.12), (93.68, .56))], 48)
     m.rod(gold, (-30, 0, 93.62), (-30, 0, 93.76), .63, 36)
     # Archetto di protezione in due parti.
     for sign in (-1, 1):
@@ -109,7 +112,8 @@ def grille(m, dark, gold, steel):
             a = i*tau/32
             path.append((-30+sign*(.67+2.18*cos(a)), 0, 91.52+2.18*sin(a), .19))
         m.tube(dark, path, 12)
-        m.box(gold, (-30+sign*2.85, -.16, 87.6), (.29, 6.92, .16), .093, .05, 3, (90, 0, 0))
+        m.box(dark, (-30+sign*2.90, 0, 87.6), (.27, .56, 7.68), .12, .09, 4)
+        m.box(gold, (-30+sign*3.029, 0, 87.6), (.10, .28, 6.92), .045, .032, 4)
     # La fascetta blocca i fili alla base della cupola.
     m.collar(dark, (-30, 0, 91.37), (0, 0, 1), 2.98, 2.77, .35, 48)
     m.collar(steel, (-30, 0, 91.41), (0, 0, 1), 3, 2.96, .21, 48)
@@ -212,32 +216,6 @@ def capsule(m, dark, gold, steel):
     grille(m, dark, gold, steel)
 
 
-def linkage(m, dark, steel, gold, x1, z1, x2, z2):
-    # Profilati a sezione arrotondata e molla avvolta sul tirante in acciaio.
-    length = hypot(x2-x1, z2-z1)
-    ux, uz = (x2-x1)/length, (z2-z1)/length
-    rotation = (0, -degrees(atan2(uz, ux)), 0)
-    center = ((x1+x2)/2, 0, (z1+z2)/2)
-    for side in (-1, 1):
-        m.box(dark, (center[0], side*1.35, center[2]), (length, 1.6, 2), .58, .36, 4, rotation)
-        m.box(gold, (center[0], side*2.14, center[2]), (length-7, .13, .27), .05, 0, 3, rotation)
-
-    def point(t, y=0, offset=1.99):
-        return (x1+t*ux-offset*uz, y, z1+t*uz+offset*ux)
-
-    # Il cavo passa nelle fascette sul dorso del profilo.
-    for t in (8.2, length-8.2):
-        m.box(dark, point(t, .35, 0), (1.87, 5.75, 2.34), .6, .35, 4, rotation)
-        m.box(steel, point(t, -2.56, 0), (.48, .16, 1.72), .068, .04, 3, rotation)
-        m.rod(gold, point(t, 3, 0), point(t, 3.32, 0), .39, 6)
-    m.rod(steel, point(1), point(length-1), .16, 10)
-    for t in (4.4, length-4.4):
-        m.rod(gold, point(t-.39), point(t+.39), .57, 20)
-    spring = []
-    for i in range(241):
-        a = tau*i/10
-        spring.append((*point(4.72+(length-9.44)*i/240, .41*sin(a), 1.99+.41*cos(a)), .119))
-    m.tube(steel, spring, 6)
 
 
 def cable(m, points, radius):
@@ -257,66 +235,19 @@ def cable(m, points, radius):
 def build(name):
     m = Model()
     dark, gold, steel = "MI_Metallo", "MI_Ottone", "MI_Alluminio"
-    # Morsetto da 42 mm sul piano da 40. Il piattello arriva alla faccia inferiore.
-    m.box(dark, (30, 0, 1.5), (10, 7, 3), .87, .35, 5)
-    m.box(dark, (30, 0, 8.555), (10, 7, 2.49), .87, .35, 5)
-    m.box(dark, (26, 0, 5), (2, 7, 6), .48, .23, 4)
-    m.rod(steel, (32, 0, .4), (32, 0, 3.2), 1.33, 28)
-    m.rod(gold, (24.63, 0, 4.94), (25.1, 0, 4.94), 1.14, 28)
-    m.rod(dark, (24.23, 0, 4.94), (24.65, 0, 4.94), .72, 6)
-    # Rondelle svasate ai quattro angoli del collare di aggancio.
-    for x in (26.45, 33.55):
-        for y in (-2.03, 2.03):
-            m.rod(steel, (x, y, 9.77), (x, y, 9.93), .59, 16)
-            m.rod(dark, (x, y, 9.91), (x, y, 9.98), .31, 6)
-    m.tube(dark, [(30, 0, 9.5, 2.57), (30, 0, 13, 2.57),
-                  (30, 0, 13.8, 1.52), (30, 0, 46, 1.52)], 40)
-    m.rod(gold, (30, 0, 11.6), (30, 0, 12.35), 2.64, 40)
-    for h in (14.3, 14.8, 15.3, 42):
-        m.rod(steel, (30, 0, h), (30, 0, h+.16), 1.61, 32)
-    for h in (18, 38.5):
-        m.collar(dark, (30, 0, h), (0, 0, 1), 1.87, 1.46, 1.54, 24)
-        m.rod(dark, (30, 1.89, h-.72), (30, 1.89, h+.72), .65, 16)
-    for x, z in ((30, 46), (14, 85), (-25, 72)):
-        m.tube(dark, [(x, y, z, r) for y, r in (
-            (-2.32, 2.35), (-2.23, 2.55), (-1.99, 2.64),
-            (1.99, 2.64), (2.23, 2.55), (2.32, 2.35))], 40)
-        for side in (-1, 1):
-            m.collar(gold, (x, 2.41*side, z), (0, 1, 0), 1.89, 1.57, .27, 40)
-            m.rod(dark, (x, 2.26*side, z), (x, 2.59*side, z), 1.51, 36)
-            m.collar(steel, (x, 2.68*side, z), (0, 1, 0), .86, .46, .28, 6)
-    # Levetta a cricchetto per bloccare il gomito del braccio. La rondella
-    # graduata è leggibile dal leggio anche con la levetta inclinata.
-    m.rod(steel, (14, -2.39, 85), (14, -3.12, 85), 1.29, 32)
-    m.box(dark, (15.82, -3.26, 83.83), (6.6, 1.56, .93), .68, .34, 5, (90, 33, 0))
-    m.rod(gold, (14, -3.16, 85), (14, -3.81, 85), .84, 28)
-    m.collar(dark, (14, -3.84, 85), (0, 1, 0), .62, .31, .19, 6)
-    m.box(steel, (16.71, -3.73, 83.24), (2.75, .26, .12), .098, .046, 3, (90, 33, 0))
-    for i in range(10):
-        a = (.036*i+.09)*tau
-        m.rod(steel, (14+2*cos(a), -2.32, 85+2*sin(a)),
-              (14+2.32*cos(a), -2.32, 85+2.32*sin(a)), .065, 6)
-    linkage(m, dark, steel, gold, 30, 46, 14, 85)
-    linkage(m, dark, steel, gold, 14, 85, -25, 72)
-    # Il cavo passa dietro i bracci e scende sotto la capsula con un'ansa libera.
-    cable(m, [(30, 1, 11.7), (30, 1.95, 14), (30, 2, 39),
-              (29.6, 3, 45), (18.6, 2.5, 72), (12, 3, 78),
-              (5, 2.5, 81.93), (-17, 2.5, 74.6), (-23, 3, 71), (-25, 2, 68),
-              (-28, 1, 67), (-30, .5, 68), (-30, 0, 71)], .32)
+    pivot(m, WRIST)
     m.rod(dark, (-25, 0, 72), (-25, 0, 79), 1, 24)
     capsule(m, dark, gold, steel)
     pop_filter(m, dark, gold, steel)
     for v in m.vertices:
         v.x += .9
         v.y += 2.5
-    # Ingombri per gli oggetti in volo. La capsula del giocatore usa la base.
-    m.collision((-29.1,2.5,83), (11.4,11.4,23))
+    # Testata in quattro volumi. Lascia libero lo spazio fra il connettore
+    # e il fulcro di regolazione e mantiene la presa sulla capsula.
+    m.collision((-29.1,2.5,88.8), (6.1,6.1,10.6))
+    m.collision((-29.1,2.5,79.8), (11.4,11.4,7.6))
+    m.collision((-29.1,2.5,73.1), (4.9,4.9,5.8))
     m.collision((-29.1,-7.5,86), (13.7,1.3,13.7))
-    m.collision((30.9,2.5,26), (3.4,3.8,43))
-    for i in range(8):
-        t = (i+.5)/8
-        m.collision((30.9-16*t,2.5,46+39*t),(3.8,5,4.9))
-        m.collision((14.9-39*t,2.5,85-13*t),(4.9,5,4))
     return m.finish(name, 125000)
 
 

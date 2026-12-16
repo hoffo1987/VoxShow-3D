@@ -37,6 +37,48 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxPlayerModelTest, "VoxShow.Giocatori.Corpo",
 
 bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 {
+	const USkeletalMesh* Persona = LoadObject<USkeletalMesh>(nullptr,
+		TEXT("/Game/VoxShow/Modelli/Personaggi/SK_Persona.SK_Persona"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Persona)
+	{
+		AddWarning(TEXT("SK_Persona non è in Unreal (Tools/modelli.ps1): prova saltata"));
+		return true;
+	}
+
+	// Un modello presente ma incompleto deve fallire prima di campionare le pose.
+	const auto& Rig = Persona->GetRefSkeleton();
+	const auto& RestPose = Rig.GetRefBonePose();
+	if (!TestEqual(TEXT("una posa per ciascun osso di SK_Persona"), RestPose.Num(), Rig.GetNum()))
+	{
+		return false;
+	}
+	// La posa globale risale fino alla radice. Ogni genitore deve precedere il figlio.
+	for (int32 I = 0; I < RestPose.Num(); ++I)
+	{
+		const int32 Parent = Rig.GetParentIndex(I);
+		if (I == 0 ? Parent != INDEX_NONE : (Parent < 0 || Parent >= I))
+		{
+			AddError(FString::Printf(TEXT("SK_Persona, genitore %d non valido per l'osso %d"), Parent, I));
+			return false;
+		}
+	}
+	const FName SampledBones[] = {
+		TEXT("pelvis"), TEXT("spine_05"), TEXT("head"), TEXT("upperarm_l"), TEXT("hand_l"), TEXT("hand_r"),
+		TEXT("index_02_l"), TEXT("index_02_r"), TEXT("pinky_02_r"), TEXT("thigh_l"), TEXT("thigh_r"),
+		TEXT("calf_l"), TEXT("calf_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("ball_r")
+	};
+	TMap<FName, int32> BoneIndices;
+	for (FName Name : SampledBones)
+	{
+		const int32 Index = Rig.FindBoneIndex(Name);
+		if (!RestPose.IsValidIndex(Index))
+		{
+			AddError(FString::Printf(TEXT("SK_Persona, manca la posa di riferimento di %s"), *Name.ToString()));
+			return false;
+		}
+		BoneIndices.Add(Name, Index);
+	}
+
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("VoxProvaGiocatori"));
 	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 	TArray<AVoxCharacter*> Players;
@@ -51,8 +93,7 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		USkeletalMeshComponent* Mesh = Player->GetMesh();
 		const UTextRenderComponent* Tag = Player->FindComponentByClass<UTextRenderComponent>();
 		const UVoxLocomotion* Anim = Cast<UVoxLocomotion>(Mesh->GetAnimInstance());
-		if (!TestTrue(TEXT("modello e istanza di animazione disponibili"), Mesh->GetSkeletalMeshAsset() && Anim)
-			|| !TestTrue(TEXT("dodici clip di riferimento disponibili"), Anim->HasClips()))
+		if (!TestTrue(TEXT("modello e istanza di animazione disponibili"), Mesh->GetSkeletalMeshAsset() == Persona && Anim))
 		{
 			break;
 		}
@@ -60,6 +101,8 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("il viso guarda avanti"), Mesh->GetRightVector().Equals(Player->GetActorForwardVector(), .01));
 		TestTrue(TEXT("piedi a terra"), FMath::Abs(Mesh->GetComponentLocation().Z) < 1.f);
 		TestNotNull(TEXT("bocca"), Player->FindComponentByClass<UVoxMouthComponent>());
+		TestTrue(TEXT("il corpo in partita aggiorna la posa solo se visibile"),
+			Mesh->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered);
 		Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 		Players.Add(Player);
 	}
@@ -347,13 +390,12 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 
 		// Dopo la misura di costo tutti corrono a 350 cm/s. Distingui la frenata
 		// dal semplice ritorno a riposo osservando l'intero gesto e il contraccolpo.
-		const auto& Rig = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
 		auto Reference = [&](FName Bone)
 		{
 			FTransform T = FTransform::Identity;
-			for (int32 I = Rig.FindBoneIndex(Bone); I != INDEX_NONE; I = Rig.GetParentIndex(I))
+			for (int32 I = BoneIndices.FindChecked(Bone); I != INDEX_NONE; I = Rig.GetParentIndex(I))
 			{
-				T = T * Rig.GetRefBonePose()[I];
+				T = T * RestPose[I];
 			}
 			return T;
 		};
@@ -441,7 +483,7 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		// flessione fra due dita per escludere una mano che si chiude in blocco.
 		auto Angle = [&](FName Name)
 		{
-			const auto& Rest = Rig.GetRefBonePose()[Rig.FindBoneIndex(Name)];
+			const auto& Rest = RestPose[BoneIndices.FindChecked(Name)];
 			return FMath::RadiansToDegrees(Joint(Name).AngularDistance(Rest.GetRotation()));
 		};
 		for (double Speed : {155.,350.})
@@ -489,6 +531,105 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		for (FName Name : {FName(TEXT("HairCrest")),FName(TEXT("HairFringe")),FName(TEXT("HairNape")),FName(TEXT("HairSide"))})
 		{
 			TestTrue(FString::Printf(TEXT("%s torna a riposo"),*Name.ToString()), FMath::Abs(Body->GetMorphTarget(Name)) < .09f);
+		}
+
+		// Misura i tasselli nel mondo. In una piccola oscillazione la somma
+		// degli angoli percorsi cresce, ma non occorre spostare l'appoggio.
+		auto Pad = [&](int32 I) { return Body->GetBoneTransform(AnklesToTrack[I]).TransformPosition(Pads[I]); };
+		auto TurnTo = [&](double Yaw)
+		{
+			Jumper->SetActorRotation(FRotator(0., Yaw, 0.));
+			Evaluate(Body);
+		};
+		const FVector StartPads[] = {Pad(0), Pad(1)};
+		const FTransform StartPose = Jumper->GetActorTransform();
+		double Sway = 0.;
+		for (int32 Frame = 1; Frame <= 120; ++Frame)
+		{
+			TurnTo(2. * FMath::Sin(2. * UE_DOUBLE_PI * Frame * Step));
+			for (int32 I : {0, 1})
+			{
+				Sway = FMath::Max(Sway, FVector::Dist(Pad(I), StartPads[I]));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("oscillazione di ±2°, spostamento massimo delle suole %.2f cm"), Sway), Sway < 1.);
+
+		// A 12°/s si rimane sotto la vecchia soglia istantanea per dieci
+		// secondi. Ciascun piede deve staccarsi e ritrovare il proprio lato.
+		for (int32 Sign : {1, -1})
+		{
+			const double StartYaw = Jumper->GetActorRotation().Yaw;
+			double Lift[2] = {};
+			for (int32 Frame = 1; Frame <= 300; ++Frame)
+			{
+				TurnTo(StartYaw + Sign * 12. * Frame * Step);
+				for (int32 I : {0, 1}) { Lift[I] = FMath::Max(Lift[I], Pad(I).Z); }
+			}
+			// Dopo un secondo di assestamento osserva tutto il mezzo secondo
+			// successivo, anche se il piede scivola e poi torna al punto iniziale.
+			for (int32 Frame = 0; Frame < 30; ++Frame) { Evaluate(Body); }
+			const FVector Planted[] = {Pad(0), Pad(1)};
+			double Drift[2] = {};
+			for (int32 Frame = 0; Frame < 15; ++Frame)
+			{
+				Evaluate(Body);
+				for (int32 I : {0, 1}) { Drift[I] = FMath::Max(Drift[I], FVector::Dist(Pad(I), Planted[I])); }
+			}
+			for (int32 I : {0, 1})
+			{
+				const FVector Local = StartPose.InverseTransformPosition(StartPads[I]);
+				const FVector Target = Jumper->GetActorTransform().TransformPosition(Local);
+				const double Error = (Target - Planted[I]).Size2D();
+				TestTrue(FString::Printf(TEXT("rotazione %d°, %s, alzata %.1f cm, quota finale %.2f cm, scarto %.1f cm, deriva %.2f cm"),
+					Sign * 120, *AnklesToTrack[I].ToString(), Lift[I], Planted[I].Z, Error, Drift[I]),
+					Lift[I] > 2. && FMath::Abs(Planted[I].Z) < 1.5 && Error < 9. && Drift[I] < 1.);
+			}
+		}
+
+		// In questo mondo senza renderer riproduciamo il segnale di visibilità
+		// del componente base. Il tempo del mondo avanza anche a posa sospesa.
+		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+		auto VisibleFrame = [&](bool bVisible)
+		{
+			World->TimeSeconds += Step;
+			Body->bRecentlyRendered = bVisible;
+			if (!Body->USkinnedMeshComponent::ShouldTickPose()) { return false; }
+			Evaluate(Body);
+			return true;
+		};
+		for (bool bJump : {false,true})
+		{
+			for (int32 Frame = 0; Frame < 60; ++Frame)
+			{
+				const double T = (Frame-47)*Step;
+				if (bJump && T > 0.) { Move(Jumper,FVector(0.,0.,392.-980.*T),490.*T*(.8-T),true); }
+				else { Move(Jumper,bJump ? FVector::ZeroVector : FVector(350.,0.,0.)); }
+				VisibleFrame(true);
+			}
+			const FVector Before = Jumper->GetActorLocation();
+			Jumper->SetActorLocation(Before+FVector(40.,0.,0.));
+			Move(Jumper,FVector::ZeroVector);
+			int32 Skipped = 0;
+			for (int32 Frame = 0; Frame < 60; ++Frame) { if (!VisibleFrame(false)) { ++Skipped; } }
+			TestTrue(TEXT("due secondi fuori vista senza teletrasporto"),
+				Skipped == 60 && FVector::Dist(Before,Jumper->GetActorLocation()) < 110.);
+			double FootHeight = 0., HipError = 0., AnchorError = 0., HairImpulse = 0.;
+			int32 Rendered = 0;
+			for (int32 Frame = 0; Frame < 20; ++Frame)
+			{
+				if (VisibleFrame(true)) { ++Rendered; }
+				HipError = FMath::Max(HipError,FMath::Abs(HeightOf(TEXT("pelvis"))-Standing));
+				HairImpulse = FMath::Max(HairImpulse,double(FMath::Abs(Body->GetMorphTarget(TEXT("HairCrest")))));
+				for (int32 I : {0, 1})
+				{
+					const FVector Now = Pad(I);
+					FootHeight = FMath::Max(FootHeight,FMath::Abs(Now.Z));
+					AnchorError = FMath::Max(AnchorError,(Now-Jumper->GetActorLocation()).Size2D());
+				}
+			}
+			TestTrue(FString::Printf(TEXT("rientro dopo %s, quota suole %.2f, scarto bacino %.2f, distanza dalla capsula %.2f, ciuffo %.2f"),
+				bJump ? TEXT("salto") : TEXT("corsa"),FootHeight,HipError,AnchorError,HairImpulse),
+				Rendered == 20 && FootHeight < 1.5 && HipError < 3. && AnchorError < 20. && HairImpulse < .09);
 		}
 	}
 	GEngine->DestroyWorldContext(World);

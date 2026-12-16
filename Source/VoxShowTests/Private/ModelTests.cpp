@@ -394,8 +394,8 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Il personaggio usa le animazioni del manichino di UE5, riportate sul suo scheletro da Tools/modelli.py: ferma,
-// cammina e corre senza esplodere, coi piedi a terra e il bacino alla sua altezza, e camminando i piedi si alternano.
+// Verifica le clip di riferimento riportate sullo scheletro da Tools/modelli.py.
+// In partita il corpo usa la posa procedurale, verificata in VoxShow.Giocatori.Corpo.
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxCharacterAnimationTest, "VoxShow.Modelli.Personaggio",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)

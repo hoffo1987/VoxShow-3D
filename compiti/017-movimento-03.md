@@ -33,6 +33,43 @@ Nessuna.
 
 ## Consegna
 
+### Correzioni dopo la [revisione di Claude](https://github.com/hoffo1987/VoxShow-3D/pull/21#pullrequestreview-6378484414)
+
+Verificati i rilievi sul ramo a `880126f`. La [conferma della decisione 24](https://github.com/hoffo1987/VoxShow-3D/pull/21#issuecomment-7783821035)
+chiude il terzo punto.
+
+- `PreUpdate` confronta il tempo del mondo con l'ultima posa aggiornata. Dopo una
+  pausa superiore a 140 ms riparte dalla velocità e dalla condizione di volo correnti.
+  Dimentica i vecchi appoggi, le spinte dei capelli, la frenata e il recupero.
+  Rimane attiva l'ottimizzazione `OnlyTickPoseWhenRendered`.
+- Nella rotazione lenta da fermo il 03 accumula l'angolo con segno. A 12°/s, dopo
+  38° netti ripianta un piede alla volta in 0,44 s. La soglia si riduce quando gira
+  più in fretta. La presa parziale tiene conto del tempo trascorso. La portata della
+  gamba è misurata fra anca, ginocchio e caviglia con 6 mm di margine. I quattro
+  punti della suola rimangono specifici delle scarpe del 03 e del pavimento piano.
+- Rimossa la ricerca sincrona delle clip dalla verifica dei giocatori remoti, dalla
+  sonda e dal test Corpo. Le prove dei modelli controllano le clip di riferimento.
+  Se manca il modello, Corpo avvisa e salta la prova. Se manca un osso necessario
+  al test, segnala l'errore prima di indicizzare la posa di riferimento.
+
+Il test `VoxShow.Giocatori.Corpo` simula il segnale di visibilità nel mondo di prova
+senza renderer. Dopo corsa e salto lascia trascorrere due secondi senza aggiornare
+la posa e sposta la capsula di 40 cm sul piano. Controlla appoggi, bacino e ciuffo
+nei primi 20 fotogrammi di rientro. Misura anche le suole su piccole oscillazioni
+di ±2° e su due rotazioni di 120° in versi opposti a 12°/s.
+
+Compilati gioco ed editor Win64 Development. Superati 27 test Unreal, compreso
+`Corpo` con il modello caricato, e 64 controlli della pianta. La prova
+`Tools/rete.ps1 -SoloVoce -SenzaBuild` ha superato 12 controlli su 12 con due
+processi locali. Entrambi hanno rilevato il corpo remoto animato e il proprio nascosto.
+
+La serie `Verifica21` ripete 903 fotogrammi in `L_Casa` e li confronta con
+`SofficeC` a `880126f`. Nelle diagonali con input lo scivolamento medio resta
+sotto 0,001 cm/s su 64 intervalli di appoggio a 24 Hz e 91 a 30 Hz. A 24 Hz i
+picchi sui polpacci nelle due frenate sono 23,42° e 22,31°. Nella prova separata
+con traiettoria imposta rimane lo scivolamento all'atterraggio. La media sull'intero
+percorso passa da 0,427 a 0,436 cm/s.
+
 ### Maniche, appoggi, ciocche e recupero dopo lo sprint
 
 Partenza dal 017 a `86c854a`. Le riprese di confronto ripetono gli input sulla stessa

@@ -146,7 +146,7 @@ void AVoxCharacter::Tick(float DeltaSeconds)
 			&& FParse::Param(FCommandLine::Get(), TEXT("VoxLan")))
 		{
 			const UVoxLocomotion* Anim = Cast<UVoxLocomotion>(GetMesh()->GetAnimInstance());
-			if (Anim && Anim->HasClips() && GetMesh()->GetSkeletalMeshAsset() && !NameTag->Text.IsEmpty())
+			if (Anim && GetMesh()->GetSkeletalMeshAsset() && !NameTag->Text.IsEmpty())
 			{
 				UE_LOG(LogVoxShow, Display, TEXT("personaggio: remoto %s, nome presente, animazioni direzionali, corpo proprio nascosto=%d"),
 					*GetMesh()->GetSkeletalMeshAsset()->GetName(), int32(GetMesh()->bOwnerNoSee && NameTag->bOwnerNoSee));

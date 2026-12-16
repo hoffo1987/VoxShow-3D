@@ -2,34 +2,12 @@
 
 #include "Character/VoxMouth.h"
 #include "Animation/AnimInstanceProxy.h"
-#include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
 #include "TwoBoneIK.h"
 #include "VoxShoe.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "VoxShow.h"
-
-namespace
-{
-	UAnimSequence* LoadVoxGait(const TCHAR* Label)
-	{
-		const FString Path = FString::Printf(
-			TEXT("/Game/VoxShow/Modelli/Personaggi/Animazioni/SK_Persona/SK_Persona_%s.SK_Persona_%s"), Label, Label);
-		return LoadObject<UAnimSequence>(nullptr, *Path);
-	}
-}
-
-bool UVoxLocomotion::HasClips() const
-{
-	for (const TCHAR* Label : { TEXT("Fermo"), TEXT("Cammina"), TEXT("Destra"), TEXT("Indietro"), TEXT("Sinistra"),
-		TEXT("Corsa"), TEXT("CorsaDestra"), TEXT("CorsaIndietro"), TEXT("CorsaSinistra"),
-		TEXT("Salto"), TEXT("Caduta"), TEXT("Atterraggio") })
-	{
-		if (!LoadVoxGait(Label)) { return false; }
-	}
-	return true;
-}
 
 // Movimento originale del doppiatore 03. Il personaggio guarda verso +Y, la sua sinistra è +X.
 // Le distanze sono centimetri. Un ciclo va dal contatto del tallone sinistro al successivo.
@@ -175,6 +153,7 @@ namespace VoxActing
 		double Clock = 0., Phase = .26, Speed = 0., Move = 0., Run = 0.;
 		double Start = 2., Stop = 2., Landing = 2., Flight = 0., Air = 0., Push = 0.;
 		double Brake = 0., Turn = 0., Pivot = 0., Twist = 0., SwingSide = 1.;
+		double TurnDebt = 0., TurnStep = 1., LeadSign = 1.;
 		double RestTime = 1., Settle = 2., Side = 0., Span = 0., HalfStride = 0., StepLead = 0.;
 		double Crunch = 0., DoubleTake = 0., SwingRun = 0., Bank = 0., Drive = 0.;
 		double SprintTime = 0., LongRun = 0., Release = 1., After = 0.;
@@ -186,13 +165,40 @@ namespace VoxActing
 		FVector Direction = Y, LastLocation = FVector::ZeroVector;
 		FFoot Feet[2];
 
-		void Advance(double Dt, const FTransform& World, FVector Velocity, bool bFalling, double Level)
+		// Fuori campo il motore può saltare la posa per molti fotogrammi.
+		// Al rientro la velocità istantanea non è una partenza o una frenata.
+		void Resume(const FVector& Velocity, bool bFalling, double Level)
+		{
+			*this = FMotion();
+			PreviousSpeed = Speed = Velocity.Size2D();
+			Move = Ease(2.,112.,Speed);
+			Drive = SwingRun = Run = Ease(175.,320.,Speed);
+			if (Speed > 4.)
+			{
+				Direction = Velocity.GetSafeNormal2D();
+				Bank = Direction.X;
+				Span = FMath::Abs(Bank);
+				Side = Ease(.16,.68,Span);
+				Phase = Bank > .24 ? .75 : .25;
+			}
+			RestTime = Speed < 8. ? 1. : 0.;
+			bFlying = bFalling;
+			Flight = bFlying ? .38 : 0.;
+			Voice = Level;
+			Silence = Level > .18 ? 0. : 1.;
+			Speech = Level > .18 ? 1. : 0.;
+		}
+
+		void Advance(double Dt, const FTransform& World, FVector Velocity, bool bFalling, double Level, bool bGap)
 		{
 			if (Dt <= 0.) { Delta = 0.; return; }
+			if (bInitial || bGap || Dt > .14 || FVector::DistSquared(World.GetLocation(),LastLocation) > 110.*110.)
+			{
+				Resume(Velocity,bFalling,Level);
+			}
 			const double Yaw = World.Rotator().Yaw;
 			const double Spin = FRotator::NormalizeAxis(Yaw - PreviousYaw);
-			bReset = bInitial || Dt > .14 || FMath::Abs(Spin) > 65. ||
-				FVector::DistSquared(World.GetLocation(), LastLocation) > 110.*110.;
+			bReset = bInitial || FMath::Abs(Spin) > 65.;
 			bInitial = false;
 			PreviousYaw = Yaw;
 			LastLocation = World.GetLocation();
@@ -283,6 +289,25 @@ namespace VoxActing
 			{
 				Turn = Twist = 0.;
 				Feet[0] = Feet[1] = FFoot();
+			}
+			// Una rotazione lenta non dà abbastanza slancio al passo continuo.
+			// Somma l'angolo con segno e completa i due appoggi anche se ci si
+			// ferma a metà. Oscillare di pochi gradi non deve generare passi.
+			if (bReset || Target >= 8. || Move > .1 || bFalling || Air > .01 || Settle < .59 || Turn > .42)
+			{
+				TurnDebt = 0.;
+				TurnStep = 1.;
+			}
+			else
+			{
+				TurnDebt += Spin;
+				TurnStep += Delta;
+				const double ThresholdYaw = FMath::Clamp(43.-.28*FMath::Abs(Angular),26.,38.);
+				if (TurnStep >= .44 && FMath::Abs(TurnDebt) >= ThresholdYaw)
+				{
+					LeadSign = TurnDebt > 0. ? -1. : 1.;
+					TurnStep = TurnDebt = 0.;
+				}
 			}
 			// Le battute si leggono dalla stessa apertura che guida il viso, mai dal mixer.
 			Phrase += Delta;
@@ -548,7 +573,11 @@ namespace VoxActing
 			const double ToeOut = S*(8.+Still*(Left ? 6. : 15.) + 6.*Squash) + 14.*Side*M.Direction.X;
 			const double FreeYaw = -ToeOut + 17.*M.Twist*LiftTurn;
 			const double DeltaYaw = FRotator::NormalizeAxis(State.Heading-M.PreviousYaw-FreeYaw);
-			const double Yaw = FreeYaw + (1.-M.Turn)*Grip*DeltaYaw*(1.-Ease(24.,49.,FMath::Abs(DeltaYaw)));
+			const double Unlock = M.Move < .1 && M.Turn < .1 ? Ease(42.,55.,FMath::Abs(DeltaYaw))
+				: Ease(24.,49.,FMath::Abs(DeltaYaw));
+			const double Memory = (1.-M.Turn)*Grip*(1.-Unlock);
+			const double Keep = M.Delta > 0. ? FMath::Pow(Memory,30.*M.Delta) : 1.;
+			const double Yaw = FreeYaw + Keep*DeltaYaw;
 			const FVector Forward = Rotate(Z,Yaw).RotateVector(Y);
 			const FVector Axis = FVector::CrossProduct(Forward,Z);
 			const FQuat Aim = FQuat::FindBetweenNormals(Natural,Forward);
@@ -583,8 +612,14 @@ namespace VoxActing
 			Consider(Last.Heel,Now.Heel);
 			Consider(Last.Sole,Now.Sole);
 			Consider(Last.Toe,Now.Toe);
-			const double Release = M.Settle < .6 ? 3.+27.*Ease(.125,.23,M.Settle) : 7.+10.*Ease(2.,11.,Rise);
-			FVector Offset = FMath::Lerp(State.Offset*FMath::Exp(-Release*M.Delta),Anchor,Grip);
+			const double Release = M.TurnStep < .44 ? 26. :
+				M.Settle < .6 ? 3.+27.*Ease(.125,.23,M.Settle) : 7.+10.*Ease(2.,11.,Rise);
+			// Il perno si sposta già di una distanza per fotogramma. Integra
+			// il suo spostamento smorzando soltanto la frazione di presa libera.
+			const double Decay = Release*(1.-Grip)*M.Delta;
+			const double Retained = FMath::Exp(-Decay);
+			const double Travel = Decay > 1.e-6 ? (1.-Retained)/Decay : 1.;
+			FVector Offset = State.Offset*Retained + (Anchor-State.Offset)*(Grip*Travel);
 			Offset.Z = 0.;
 			// Il limite è la portata della gamba, non la distanza dalla traiettoria
 			// teorica. Così un'inversione non trascina il piede insieme al bacino.
@@ -860,7 +895,8 @@ namespace VoxActing
 			const double Move = M.Move*(1.-M.Air), Run = M.Drive*Move;
 			const double RestWeight = (1.-M.Move)*(1.-M.Air);
 			const double Breathe = RestWeight*FMath::Sin(2.45*M.Clock);
-			const double Swivel = M.Turn*FMath::Sin(M.Pivot);
+			const double Swivel = M.TurnStep < .44 ? .8*M.LeadSign*
+				(Beat(0.,.08,.14,.22,M.TurnStep)-Beat(.22,.30,.36,.44,M.TurnStep)) : M.Turn*FMath::Sin(M.Pivot);
 			const double Land = Beat(0.,.115,.145,.49,M.Landing);
 			const double Recoil = Land + .36*Beat(.28,.48,.52,.76,M.Landing);
 			const double Pause = RestWeight*(1.-M.Turn);
@@ -918,7 +954,12 @@ namespace VoxActing
 				const auto Thigh = Bone(Side==0 ? TEXT("thigh_l") : TEXT("thigh_r"));
 				const FVector Link = HipSpin.RotateVector(Rest(Thigh).GetLocation()-Rest(Pelvis).GetLocation());
 				const FVector Planar = Goals[Side].Ankle.GetLocation()-FVector(Lateral,Back,0.)-Link;
-				const double Limit = Planar.Z + FMath::Sqrt(FMath::Max(0.,75.45*75.45-Planar.SizeSquared2D()));
+				const auto Knee = Bone(Side==0 ? TEXT("calf_l") : TEXT("calf_r"));
+				const auto Ankle = Bone(Side==0 ? TEXT("foot_l") : TEXT("foot_r"));
+				// Sei millimetri di margine prima della completa estensione.
+				const double Reach = FVector::Dist(Rest(Thigh).GetLocation(),Rest(Knee).GetLocation()) +
+					FVector::Dist(Rest(Knee).GetLocation(),Rest(Ankle).GetLocation()) - .6;
+				const double Limit = Planar.Z + FMath::Sqrt(FMath::Max(0.,Reach*Reach-Planar.SizeSquared2D()));
 				// Dosa l'estensione negli ultimi centimetri per evitare un colpo al ginocchio.
 				const double Ceiling = FMath::Max(59.,Limit);
 				const double Blend = FMath::Max(0.,4.-FMath::Abs(Height-Ceiling));
@@ -983,8 +1024,11 @@ struct FVoxLocomotionProxy final : public FAnimInstanceProxy
 		if (!Player) { return; }
 		const FVector Velocity = Player->GetActorQuat().UnrotateVector(Player->GetVelocity());
 		const auto* Mouth = Player->FindComponentByClass<UVoxMouthComponent>();
+		const double Now = Player->GetWorld()->GetTimeSeconds();
+		const bool bGap = LastUpdate >= 0. && (Now-LastUpdate > .14 || Now < LastUpdate);
+		if (DeltaSeconds > 0.) { LastUpdate = Now; }
 		Motion.Advance(DeltaSeconds,Player->GetActorTransform(),FVector(-Velocity.Y,Velocity.X,0.),
-			Player->GetCharacterMovement()->IsFalling(),Mouth ? Mouth->GetOpening() : 0.);
+			Player->GetCharacterMovement()->IsFalling(),Mouth ? Mouth->GetOpening() : 0.,bGap);
 		Hair.Update(InInstance->GetSkelMeshComponent(),Motion,FVector(-Velocity.Y,Velocity.X,Velocity.Z));
 	}
 
@@ -997,6 +1041,7 @@ struct FVoxLocomotionProxy final : public FAnimInstanceProxy
 	}
 
 private:
+	double LastUpdate = -1.;
 	VoxActing::FMotion Motion;
 	VoxActing::FExposure Exposure;
 	VoxActing::FHair Hair;

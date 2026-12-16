@@ -110,7 +110,7 @@ namespace VoxGaitProbe
 			Camera = World->SpawnActor<ACameraActor>();
 			auto* Mesh = Subject.IsValid() ? Subject->GetMesh() : nullptr;
 			auto* Anim = Mesh ? Cast<UVoxLocomotion>(Mesh->GetAnimInstance()) : nullptr;
-			if (!Camera.IsValid() || !Anim || !Anim->HasClips()) { return Finish(World, TEXT("personaggio incompleto")); }
+			if (!Camera.IsValid() || !Anim || !Mesh->GetSkeletalMeshAsset()) { return Finish(World, TEXT("personaggio incompleto")); }
 			for (FName Bone : Bones)
 			{
 				if (Mesh->GetBoneIndex(Bone) == INDEX_NONE) { return Finish(World, TEXT("scheletro incompleto")); }

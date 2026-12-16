@@ -13,7 +13,4 @@ class VOXSHOW_API UVoxLocomotion : public UAnimInstance
 public:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
-
-	/** Controllo delle risorse di riferimento, solo su richiesta delle prove. */
-	bool HasClips() const;
 };

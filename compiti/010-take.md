@@ -122,3 +122,32 @@ Ramo `claude/010-take`, da `main`. Provato sul PC dell'utente il 16 dicembre 202
   dei file nella serata), comandi nella stanza (il compito della stanza).
 - Nel riascolto il picco tocca 0 dB: musica a 0,8 e take a 0,89 si sommano e il mix taglia a 1. VoxShow 2D abbassa
   la musica sotto le take (`loudness.js`, 0.8.23). Va portato con il rullo e il cinema.
+
+**Dopo la revisione di Astra (61bb43e)**
+- **La prova finta scriveva sulle take vere.** Col microfono finto la take va in `Saved/Prove/Take/<pack>/`, mai in
+  `Saved/Take`, che resta per le take vere (`-Vero`). `take.ps1` prende l'impronta di ogni file in `Saved/Take` prima
+  e dopo le due prove, compresi i casi che falliscono apposta, e la prova fallisce se uno cambia o ne compare uno
+  nuovo: «le take vere in Saved\Take non sono cambiate (1 file)».
+- **Senza silenzio si registrava lo stesso.** Ora, se dopo 2 s nella stanza suona ancora una voce, niente scena e
+  niente microfono: ON AIR si spegne e `OnDone` porta «Nella stanza si sentono ancora delle voci dopo 2.0 s: riprova
+  tra poco.». Le sezioni Voce e Take di `CONTRATTI.md` dicono la stessa cosa. Per provarlo `FVoxTakeRecordingSetup`
+  ha `IsQuiet` (chi dice se la stanza tace; di solito `IsQuietForTake`).
+- **Una sola fine.** `FVoxTakeRecording` finisce sempre in `Conclude`, una volta sola: spegne quello che è acceso
+  (microfono, scena, ON AIR), chiama `OnDone` e lo lascia andare, così il giro prova → registrazione → `OnDone` → prova
+  si rompe. Anche `Cancel`, la scena che sparisce e il microfono che non parte rispondono, con il loro errore. Un
+  risultato della rifinitura che arriva dopo `Cancel` si scarta. Se chi la tiene la lascia andare a metà, il
+  distruttore spegne microfono, scena e ON AIR (senza risposta).
+- **Il colpo nella coda tagliata abbassava la voce.** Il guadagno si conta sulla take che resta dopo il taglio
+  all'originale più 0,25 s. `RawPeak` resta il picco di tutta la voce registrata, per gli avvisi. Nuovo caso in
+  `VoxShow.Take.Rifinitura`: voce a -9 dB e un colpo da 0,95 dopo il taglio; picco grezzo 0,95, alzata 2,51 volte,
+  picco della take 0,89 (prima si alzava di 0,94 e la voce restava a -9 dB).
+- I casi d'errore col microfono finto, in una seconda volta di `take.ps1` (`Vox.Take casi`, o `-SenzaCasi` per
+  saltarli). Ognuno deve dare una risposta sola, nessuna take, ON AIR spento, microfono e scena fermi:
+  - la stanza che non tace: «Nella stanza si sentono ancora delle voci…», e la scena e il microfono non sono partiti;
+  - il microfono che non parte: «Il microfono non parte: controlla che sia collegato e riprova.»;
+  - annullata mentre si rifinisce (dopo `Stop`): «Take annullata.», e il risultato della rifinitura non arriva;
+  - lo schermo che sparisce mentre si registra: «La scena si è chiusa: niente take.».
+  Dopo la risposta la prova aspetta altri 1,5 s: una seconda risposta in ritardo la boccerebbe.
+- Provato: `test.ps1 -Filtro VoxShow.Take` 2 su 2; `take.ps1` con un pack vero (`<pack>`, battuta a 1,43 s), ritardo
+  finto +0,3 s: misurato +306 ms, scarto dell'attacco −10 ms, riascolto con la take; poi i quattro casi, tutti a
+  posto; le take vere intatte.

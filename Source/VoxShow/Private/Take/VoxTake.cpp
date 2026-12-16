@@ -190,7 +190,8 @@ FVoxTakeResult FVoxTake::Finish(FVoxTakeInput Input)
 	const int32 Edge = static_cast<int32>(RoundUpHalf(0.008 * Rate));
 	FadeEdge(Pcm, 0, Edge, true);
 	FadeEdge(Pcm, FMath::Max(0, Pcm.Num() - Edge), Edge, false);
-	// Leggera normalizzazione: il picco verso -1 dBFS, senza alzare più di 3 volte.
+	// Leggera normalizzazione: il picco verso -1 dBFS, senza alzare più di 3 volte. L'attacco si misura su questa, come
+	// in VoxShow 2D; il guadagno finale si rifà sotto, su quello che resta della take.
 	float Peak = 0.f;
 	for (const float Sample : Pcm)
 	{
@@ -249,6 +250,27 @@ FVoxTakeResult FVoxTake::Finish(FVoxTakeInput Input)
 		Result.Lag = Lag;
 		Result.Fix = Fix;
 		Result.ReferenceOnset = RefOn;
+	}
+	// Il guadagno si conta sulla take che resta: un colpo forte nella coda tagliata non deve abbassare la voce. Il picco
+	// grezzo (RawPeak, tutta la registrazione con la voce) resta per gli avvisi.
+	float KeptPeak = 0.f;
+	for (const float Sample : Pcm)
+	{
+		KeptPeak = FMath::Max(KeptPeak, FMath::Abs(Sample));
+	}
+	const float KeptRaw = KeptPeak / Gain;
+	const float FinalGain = KeptRaw > 0.f ? FMath::Min(3.f, 0.89f / KeptRaw) : Gain;
+	if (FinalGain != Gain)
+	{
+		const float Ratio = FinalGain / Gain;
+		for (float& Sample : Pcm)
+		{
+			Sample *= Ratio;
+		}
+	}
+	Result.Gain = FinalGain;
+	if (Ref.bValid)
+	{
 		Result.Onset = Pcm.Num() > 0 ? AnalyzeTake(Pcm).VoiceStart(MaxBack) : 0.0;
 	}
 	if (Peak > 0.98f)

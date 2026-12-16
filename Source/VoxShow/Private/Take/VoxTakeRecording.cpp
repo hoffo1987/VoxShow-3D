@@ -45,6 +45,58 @@ TSharedRef<FVoxTakeRecording> FVoxTakeRecording::Start(FVoxTakeRecordingSetup In
 FVoxTakeRecording::~FVoxTakeRecording()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(Ticker);
+	// Lasciata andare a metà: niente risposta, ma il microfono, la scena e ON AIR non restano accesi.
+	if (State == EState::WaitingQuiet || State == EState::Recording)
+	{
+		StopDevices();
+	}
+}
+
+void FVoxTakeRecording::StopDevices()
+{
+	if (Setup.Mic.IsValid() && Setup.Mic->IsRecording())
+	{
+		double Ignored = 0.0;
+		Setup.Mic->Stop(Ignored);
+	}
+	if (Stats.bSceneStarted)
+	{
+		if (AVoxScreen* Screen = Setup.Screen.Get())
+		{
+			Screen->StopScene();
+		}
+	}
+	SetOnAir(false);
+}
+
+void FVoxTakeRecording::Conclude(const FVoxTakeResult& Result)
+{
+	if (State == EState::Done)
+	{
+		return;
+	}
+	// In rifinitura microfono, scena e ON AIR sono già spenti (Finish).
+	if (State != EState::Finishing)
+	{
+		StopDevices();
+	}
+	State = EState::Done;
+	// Chi aspetta la risposta spesso tiene questa registrazione: lasciandola andare si rompe il giro.
+	TFunction<void(const FVoxTakeResult&, const FVoxTakeRecordingStats&)> Done = MoveTemp(Setup.OnDone);
+	Setup.OnDone = nullptr;
+	if (Done)
+	{
+		const TSharedRef<FVoxTakeRecording> Keep = AsShared();
+		Done(Result, Stats);
+	}
+}
+
+void FVoxTakeRecording::Fail(const FString& Error)
+{
+	UE_LOG(LogVoxShow, Warning, TEXT("take: niente take, %s"), *Error);
+	FVoxTakeResult Result;
+	Result.Error = Error;
+	Conclude(Result);
 }
 
 void FVoxTakeRecording::SetOnAir(bool bOnAir) const
@@ -73,25 +125,32 @@ bool FVoxTakeRecording::Tick(float)
 	{
 		if (State == EState::WaitingQuiet || State == EState::Recording)
 		{
-			UE_LOG(LogVoxShow, Warning, TEXT("take: lo schermo o il microfono non ci sono più, niente take"));
-			Cancel();
+			Fail(TEXT("La scena si è chiusa: niente take."));
 		}
 		return false;
 	}
 	const double Now = FPlatformTime::Seconds();
 	if (State == EState::WaitingQuiet)
 	{
-		const UVoxVoiceSubsystem* Voice = UVoxVoiceSubsystem::Get(Setup.World.Get());
-		const bool bQuiet = Voice && Voice->IsQuietForTake();
-		if (bQuiet || Now - WaitSince >= Setup.QuietTimeout)
+		bool bQuiet = false;
+		if (Setup.IsQuiet)
 		{
-			Stats.bQuiet = bQuiet;
-			Stats.QuietWait = Now - WaitSince;
-			if (!bQuiet)
-			{
-				UE_LOG(LogVoxShow, Warning, TEXT("take: dopo %.1f s qualche voce suona ancora nella stanza, registro lo stesso"), Stats.QuietWait);
-			}
+			bQuiet = Setup.IsQuiet();
+		}
+		else if (const UVoxVoiceSubsystem* Voice = UVoxVoiceSubsystem::Get(Setup.World.Get()))
+		{
+			bQuiet = Voice->IsQuietForTake();
+		}
+		Stats.QuietWait = Now - WaitSince;
+		if (bQuiet)
+		{
+			Stats.bQuiet = true;
 			Begin();
+		}
+		else if (Stats.QuietWait >= Setup.QuietTimeout)
+		{
+			// ON AIR vuol dire che chi doppia non sente nessuno: se una voce suona ancora non si registra.
+			Fail(FString::Printf(TEXT("Nella stanza si sentono ancora delle voci dopo %.1f s: riprova tra poco."), Stats.QuietWait));
 		}
 		return State != EState::Done;
 	}
@@ -113,16 +172,17 @@ void FVoxTakeRecording::Begin()
 	// La scena riparte un secondo prima della battuta (meno, se la battuta è all'inizio).
 	const double From = FMath::Max(0.0, Setup.LineAt - FVoxScene::PreRoll);
 	Screen->StartAt(From);
+	Stats.bSceneStarted = true;
 	Stats.From = From;
 	Stats.SceneLatency = Screen->GetSound()->GetLatency();
 	Stats.Device = Setup.Mic->GetDeviceName();
 	Stats.SampleRate = Setup.Mic->GetSampleRate();
 	if (!Setup.Mic->Start())
 	{
-		UE_LOG(LogVoxShow, Warning, TEXT("take: il microfono non parte"));
-		Cancel();
+		Fail(TEXT("Il microfono non parte: controlla che sia collegato e riprova."));
 		return;
 	}
+	Stats.bMicStarted = true;
 	Length = FVoxTake::RecordSeconds(Setup.Reference, Setup.LineAt - From);
 	RecordStart = FPlatformTime::Seconds();
 	State = EState::Recording;
@@ -148,17 +208,11 @@ void FVoxTakeRecording::Cancel()
 	{
 		return;
 	}
-	if (Setup.Mic.IsValid() && Setup.Mic->IsRecording())
-	{
-		double Ignored = 0.0;
-		Setup.Mic->Stop(Ignored);
-	}
-	if (AVoxScreen* Screen = Setup.Screen.Get())
-	{
-		Screen->StopScene();
-	}
-	SetOnAir(false);
-	State = EState::Done;
+	UE_LOG(LogVoxShow, Display, TEXT("take: annullata%s"), State == EState::Finishing ? TEXT(" mentre si rifiniva: il risultato si scarta") : TEXT(""));
+	Stats.bCancelled = true;
+	FVoxTakeResult Result;
+	Result.Error = TEXT("Take annullata.");
+	Conclude(Result);
 }
 
 void FVoxTakeRecording::Finish(bool bEarly)
@@ -166,15 +220,7 @@ void FVoxTakeRecording::Finish(bool bEarly)
 	AVoxScreen* Screen = Setup.Screen.Get();
 	if (!Screen || !Setup.Mic.IsValid())
 	{
-		UE_LOG(LogVoxShow, Warning, TEXT("take: lo schermo o il microfono non ci sono più, niente take"));
-		Cancel();
-		if (Setup.OnDone)
-		{
-			FVoxTakeResult Result;
-			Result.Error = TEXT("La scena si è chiusa durante la registrazione: niente take.");
-			const TSharedRef<FVoxTakeRecording> Keep = AsShared();
-			Setup.OnDone(Result, Stats);
-		}
+		Fail(TEXT("La scena si è chiusa durante la registrazione: niente take."));
 		return;
 	}
 	double FirstSample = 0.0;
@@ -202,14 +248,10 @@ void FVoxTakeRecording::Finish(bool bEarly)
 		AsyncTask(ENamedThreads::GameThread, [Weak, Result = MoveTemp(Result)]()
 		{
 			const TSharedPtr<FVoxTakeRecording> Pinned = Weak.Pin();
-			if (!Pinned.IsValid())
+			// Annullata (o lasciata andare) mentre si rifiniva: questo risultato non vale più.
+			if (Pinned.IsValid() && Pinned->State == EState::Finishing)
 			{
-				return;
-			}
-			Pinned->State = EState::Done;
-			if (Pinned->Setup.OnDone)
-			{
-				Pinned->Setup.OnDone(Result, Pinned->Stats);
+				Pinned->Conclude(Result);
 			}
 		});
 	});

@@ -2,7 +2,9 @@
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/PlatformTime.h"
 #include "Net/UnrealNetwork.h"
+#include "Net/VoxHostClock.h"
 #include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
 
@@ -53,6 +55,11 @@ void AVoxFileLink::Register()
 		bRegistered = true;
 		Scenes->LinkUp(this);
 	}
+	if (UVoxHostClock* Clock = UVoxHostClock::Get(this))
+	{
+		bRegistered = true;
+		Clock->LinkUp(this);
+	}
 }
 
 void AVoxFileLink::BeginPlay()
@@ -81,6 +88,10 @@ void AVoxFileLink::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
 		{
 			Scenes->LinkDown(this);
+		}
+		if (UVoxHostClock* Clock = UVoxHostClock::Get(this))
+		{
+			Clock->LinkDown(this);
 		}
 		bRegistered = false;
 	}
@@ -141,5 +152,19 @@ void AVoxFileLink::ServerSceneReply_Implementation(const FString& Upload, int32 
 	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
 	{
 		Scenes->HostReply(this, Upload, Seq, Reply);
+	}
+}
+
+void AVoxFileLink::ServerClockPing_Implementation(double Sent)
+{
+	// L'orologio si legge il più tardi possibile: subito prima di rispondere.
+	ClientClockPong(Sent, FPlatformTime::Seconds());
+}
+
+void AVoxFileLink::ClientClockPong_Implementation(double Sent, double Host)
+{
+	if (UVoxHostClock* Clock = UVoxHostClock::Get(this))
+	{
+		Clock->OnPong(Sent, Host);
 	}
 }

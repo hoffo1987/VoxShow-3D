@@ -31,10 +31,21 @@ public:
 
 	/** Apre il video (MP4) e mostra il quadro a ShowAt, fermo. Il suono si dà a parte con SetMix. */
 	void OpenVideo(const FString& Mp4, double ShowAt = 0.0);
+
+	/**
+	 * Vero se questo video è aperto, o si sta aprendo, senza errori: dopo un'apertura fallita (subito o più tardi nel
+	 * lettore) è falso, e chi lo vuole lo riapre (compito 021, revisione di Astra).
+	 */
+	bool HasVideo(const FString& Mp4) const;
 	void SetMix(TSharedPtr<const FVoxSceneMix, ESPMode::ThreadSafe> Mix);
 
 	/** Parte dal secondo FromScene: l'audio subito, il video appena è pronto. */
 	void StartAt(double FromScene);
+	/**
+	 * Parte in modo che all'istante LocalStart (FPlatformTime) si senta lo zero della scena: prima i secondi negativi
+	 * (il video resta fermo sul primo quadro), dopo quelli che seguono. Così il cinema parte insieme su tutti i PC.
+	 */
+	void StartAtTime(double LocalStart);
 	void StopScene();
 	bool IsRunning() const;
 
@@ -72,6 +83,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFileMediaSource> Source;
+
+	/** Il video aperto (o che si sta aprendo); vuoto se l'apertura non è partita. */
+	FString OpenedPath;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Material;

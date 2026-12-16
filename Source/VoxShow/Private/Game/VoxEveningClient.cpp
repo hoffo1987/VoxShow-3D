@@ -11,6 +11,7 @@
 #include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxPackSubsystem.h"
+#include "Scene/VoxCinema.h"
 #include "VoxShow.h"
 
 UVoxEveningClient* UVoxEveningClient::Get(const UObject* WorldContext)
@@ -94,8 +95,35 @@ const FVoxDubPack* UVoxEveningClient::FindScenePack() const
 {
 	const FVoxEveningView* View = GetView();
 	const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>();
-	const FString Key = View ? LocalPrint(View->Scene.Print) : FString();
-	return Packs && !Key.IsEmpty() ? Packs->FindPack(Key) : nullptr;
+	if (!View || !Packs || !View->Scene.IsSet())
+	{
+		return nullptr;
+	}
+	// Sull'host è il pack scelto: un altro con le stesse battute può avere un'altra musica o un altro video (compito 021).
+	if (!GetWorld() || GetWorld()->GetNetMode() != NM_Client)
+	{
+		return Packs->FindPack(View->Scene.Key);
+	}
+	// Su un ospite, la scena uguale a quella dell'host: un pack di qui controllato file per file, o quella arrivata.
+	const UVoxSceneMail* Scenes = UVoxSceneMail::Get(this);
+	if (!Scenes || Scenes->GetFetchPrint() != View->Scene.Print)
+	{
+		return nullptr;
+	}
+	if (Scenes->GetFetchState() == EVoxSceneFetch::Done)
+	{
+		return Packs->FindPack(Scenes->GetFetchPackKey());
+	}
+	// L'host non la può mandare (il suo video non si converte...): meglio la scena di qui che nessuna, ma si dice.
+	const FString Key = Scenes->GetFetchHostError().IsEmpty() ? FString() : LocalPrint(View->Scene.Print);
+	const FVoxDubPack* Pack = Key.IsEmpty() ? nullptr : Packs->FindPack(Key);
+	if (Pack && WarnedFallback != View->Scene.Print)
+	{
+		WarnedFallback = View->Scene.Print;
+		UE_LOG(LogVoxShow, Warning, TEXT("serata: qui: l'host non può mandare «%s» (%s): uso quella di questo PC, senza sapere se musica e video sono uguali"),
+			*View->Scene.Title, *Scenes->GetFetchHostError());
+	}
+	return Pack;
 }
 
 bool UVoxEveningClient::Ask(EVoxEveningAsk What, const FString& A, const FString& B, int32 N)
@@ -158,10 +186,11 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	}
 	if (View->Scene.IsSet() && Me->bHere)
 	{
-		const bool bHave = !LocalPrint(View->Scene.Print).IsEmpty();
+		// Su un ospite la scena c'è solo uguale a quella dell'host (compito 021): anche con un pack di qui si controlla.
+		const bool bHave = FindScenePack() != nullptr;
 		int32 Load = -1;
 		const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>();
-		if (Scenes && !bHave && Packs && !Packs->IsScanning() && GetWorld() && GetWorld()->GetNetMode() == NM_Client)
+		if (Scenes && !bHave && Packs && !Packs->IsScanning() && bGuest)
 		{
 			Scenes->Want(View->Scene.Print, View->Scene.Title);
 			const float Progress = Scenes->GetFetchPrint() == View->Scene.Print ? Scenes->GetFetchProgress() : -1.f;
@@ -178,6 +207,18 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	{
 		// Solo se è l'host a non averla più: da soli (usciti, magari per rientrare) quello che arriva resta a metà.
 		Scenes->NotNeeded(Scenes->GetFetchPrint());
+	}
+	// Con il rullo: a che punto è su questo PC (le take dall'host e la scena pronta per il cinema, compito 021).
+	const UVoxCinema* Cinema = GetWorld() ? GetWorld()->GetSubsystem<UVoxCinema>() : nullptr;
+	if (Cinema && Me->bHere && !View->ReelPrint.IsEmpty()
+		&& (View->Phase == EVoxEveningPhase::Rullo || View->Phase == EVoxEveningPhase::Proiezione))
+	{
+		const int32 Load = Cinema->GetReelLoad(View->ReelPrint);
+		if (Load != Me->ReelLoad && (Load == 100 || Now - LastReelSent > 2.0))
+		{
+			LastReelSent = Now;
+			Ask(EVoxEveningAsk::HoIlRullo, View->ReelPrint, FString(), Load);
+		}
 	}
 	LastRound = View->Round;
 	const UVoxTakeMail* Mail = GetGameInstance()->GetSubsystem<UVoxTakeMail>();
@@ -290,6 +331,9 @@ namespace VoxEveningCommands
 			Simple(TEXT("Vox.Via"), TEXT("Solo l'host: comincia il doppiaggio, con un timer se si danno i minuti (Vox.Via [minuti])."), EVoxEveningAsk::Via);
 			Simple(TEXT("Vox.Chiudi"), TEXT("Solo l'host: chiude il doppiaggio (o smette di aspettare le ultime take)."), EVoxEveningAsk::Chiudi);
 			Simple(TEXT("Vox.InAttesa"), TEXT("Solo l'host: torna in attesa con la stessa scena."), EVoxEveningAsk::InAttesa);
+			Simple(TEXT("Vox.Proietta"), TEXT("Solo l'host: monta il rullo; la proiezione parte quando tutti i PC sono pronti."), EVoxEveningAsk::Proietta);
+			Simple(TEXT("Vox.Rivedi"), TEXT("Solo l'host: la proiezione riparte da capo per tutti."), EVoxEveningAsk::Rivedi);
+			Simple(TEXT("Vox.Ferma"), TEXT("Solo l'host: ferma la proiezione."), EVoxEveningAsk::Ferma);
 		}
 	} Register;
 
@@ -380,11 +424,12 @@ namespace VoxEveningCommands
 						Characters.Add(Claim.A);
 					}
 				}
-				UE_LOG(LogVoxShow, Display, TEXT("serata:   %s%s%s: %s; personaggi: %s; battute %d, take %d%s"), *Player.Name,
+				UE_LOG(LogVoxShow, Display, TEXT("serata:   %s%s%s: %s; personaggi: %s; battute %d, take %d%s%s"), *Player.Name,
 					Player.bHost ? TEXT(" (host)") : TEXT(""), Player.bHere ? TEXT("") : TEXT(" (uscito)"),
 					Player.bHasScene ? TEXT("ha la scena") : TEXT("non ha la scena"),
 					Characters.Num() > 0 ? *FString::Join(Characters, TEXT(", ")) : TEXT("nessuno"), Player.Lines, Player.Takes,
-					Player.bDone && Player.Lines > 0 ? TEXT(", ha finito") : TEXT(""));
+					Player.bDone && Player.Lines > 0 ? TEXT(", ha finito") : TEXT(""),
+					Player.ReelLoad >= 0 ? *FString::Printf(TEXT(", rullo al %d%%"), Player.ReelLoad) : TEXT(""));
 			}
 		}));
 }

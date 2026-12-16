@@ -1,5 +1,6 @@
 #include "Net/VoxTakeMail.h"
 
+#include "Async/Async.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetConnection.h"
 #include "Engine/World.h"
@@ -8,7 +9,9 @@
 #include "Hash/Blake3.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
+#include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Net/VoxFileLink.h"
 #include "Take/VoxTake.h"
@@ -71,7 +74,65 @@ void UVoxTakeMail::Deinitialize()
 
 FString UVoxTakeMail::TakeDir()
 {
+	// Le prove in rete mettono due PC sulla stessa cartella del progetto: ognuno ha la sua (-VoxTakeDir=).
+	FString Dir;
+	if (FParse::Value(FCommandLine::Get(), TEXT("VoxTakeDir="), Dir) && !Dir.IsEmpty())
+	{
+		return Dir;
+	}
 	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Serata"), TEXT("Take"));
+}
+
+FString UVoxTakeMail::TakeHash(const TArray<uint8>& Wav)
+{
+	return LexToString(FBlake3::HashBuffer(Wav.GetData(), Wav.Num())).Left(40);
+}
+
+FString UVoxTakeMail::TakeFile(const FString& Hash)
+{
+	return FPaths::Combine(TakeDir(), Hash + TEXT(".wav"));
+}
+
+bool UVoxTakeMail::IsTakeStored(const FString& Hash)
+{
+	TArray<uint8> Bytes;
+	return FFileHelper::LoadFileToArray(Bytes, *TakeFile(Hash), FILEREAD_Silent) && TakeHash(Bytes) == Hash;
+}
+
+bool UVoxTakeMail::StoreTake(const TArray<uint8>& Wav, const FString& Hash)
+{
+	if (TakeHash(Wav) != Hash)
+	{
+		return false;
+	}
+	if (IsTakeStored(Hash))
+	{
+		return true;
+	}
+	// Prima in un file a parte, poi al suo posto: un file a metà non ha mai il nome giusto, e uno sbagliato si sostituisce.
+	const FString Final = TakeFile(Hash);
+	const FString Part = Final + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
+	if (FFileHelper::SaveArrayToFile(Wav, *Part))
+	{
+		IFileManager::Get().Move(*Final, *Part, true, true, false, true);
+	}
+	IFileManager::Get().Delete(*Part, false, true, true);
+	// Spostato o no (un altro l'ha scritto nello stesso momento, il file è aperto): conta cosa c'è dentro.
+	return IsTakeStored(Hash);
+}
+
+void UVoxTakeMail::KeepCopy(const TArray<uint8>& Wav)
+{
+	// Una copia della take su questo PC, con il nome della sua impronta come sull'host: al cinema non si riscarica
+	// (compito 021).
+	Async(EAsyncExecution::ThreadPool, [Bytes = Wav]()
+	{
+		const FString Hash = TakeHash(Bytes);
+		if (!StoreTake(Bytes, Hash))
+		{
+			UE_LOG(LogVoxShow, Warning, TEXT("take-rete: non riesco a tenere la copia della take %s"), *Hash.Left(12));
+		}
+	});
 }
 
 FString UVoxTakeMail::PlayerKey(const APlayerState* Player)
@@ -134,6 +195,7 @@ void UVoxTakeMail::Send(const FString& Clip, TArray<uint8> Wav)
 		OnSent.Broadcast(Entry);
 		return;
 	}
+	KeepCopy(Wav);
 	TSharedRef<FVoxPieceSender> Sender = MakeShared<FVoxPieceSender>(FGuid::NewGuid().ToString(EGuidFormats::Digits), Clip, MoveTemp(Wav), Now);
 	Sender->SetLink(Link.IsValid() && LinkEvening == Evening, Now);
 	Outbox.Add(FOutgoing{ Sender, Evening });
@@ -371,9 +433,11 @@ FVoxPieceAccepted UVoxTakeMail::Keep(const FString& PlayerId, const FString& Cli
 		UE_LOG(LogVoxShow, Display, TEXT("take-rete: rifiutata la battuta %s di %s: %s"), *Clip, *VoxTakeMail::NameOf(Player), *Result.Error);
 		return Result;
 	}
-	const FString Hash = LexToString(FBlake3::HashBuffer(Bytes.GetData(), Bytes.Num())).Left(40);
-	const FString File = FPaths::Combine(TakeDir(), Hash + TEXT(".wav"));
-	if (!IFileManager::Get().FileExists(*File) && !FFileHelper::SaveArrayToFile(Bytes, *File))
+	const FString Hash = TakeHash(Bytes);
+	const FString File = TakeFile(Hash);
+	// Si conferma solo con la take giusta nel file: uno con lo stesso nome ma troncato o diverso si sostituisce. Sull'host
+	// anche la copia della propria take (KeepCopy) può arrivare in quel momento: stesso contenuto, va bene.
+	if (!StoreTake(Bytes, Hash))
 	{
 		Result.Error = TEXT("l'host non riesce a salvare la take");
 		UE_LOG(LogVoxShow, Warning, TEXT("take-rete: non riesco a salvare %s"), *File);

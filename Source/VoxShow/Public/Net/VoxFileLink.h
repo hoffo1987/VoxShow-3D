@@ -13,7 +13,8 @@ class APlayerController;
  * I pezzi viaggiano qui e non sul PlayerController, così un invio lungo non ritarda i messaggi della serata (porte, ON
  * AIR) che passano dal giocatore. L'host lo crea quando uno entra e lo toglie quando esce. Le regole dei pezzi sono in
  * FVoxPieceSender e FVoxPieceInbox; chi decide cosa mandare e cosa tenere è UVoxTakeMail per le take (dal giocatore
- * all'host) e UVoxSceneMail per la scena (dall'host a chi non ce l'ha, compito 016).
+ * all'host) e UVoxSceneMail per la scena e le take del rullo (dall'host agli altri PC, compiti 016 e 021). Sulla via
+ * passano anche i ping dell'orologio dell'host (UVoxHostClock, compito 021).
  */
 UCLASS(NotPlaceable, Transient)
 class VOXSHOW_API AVoxFileLink : public AInfo
@@ -63,6 +64,14 @@ public:
 	/** La risposta dell'ospite a quel pezzo. */
 	UFUNCTION(Server, Reliable)
 	void ServerSceneReply(const FString& Upload, int32 Seq, const FVoxPieceReply& Reply);
+
+	/** Un ping per l'orologio dell'host (compito 021): Sent sull'orologio di chi lo manda. */
+	UFUNCTION(Server, Unreliable)
+	void ServerClockPing(double Sent);
+
+	/** La risposta: Host è l'orologio dell'host quando l'ha letto. */
+	UFUNCTION(Client, Unreliable)
+	void ClientClockPong(double Sent, double Host);
 
 private:
 	void Register();

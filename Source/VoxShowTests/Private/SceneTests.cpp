@@ -1,14 +1,18 @@
 #include "Async/Async.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "Packs/VoxAudio.h"
 #include "Packs/VoxVideo.h"
 #include "Scene/VoxScene.h"
 #include "Scene/VoxSceneMix.h"
 #include "Scene/VoxSceneSound.h"
+#include "Scene/VoxScreen.h"
 #include "Scene/VoxVideoFollow.h"
 
 // La scena del compito 009: il mix (musica e battute ai loro tempi), le regole con cui il video insegue l'audio, e i
@@ -246,6 +250,48 @@ bool FVoxSceneClockTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneAnchorTest, "VoxShow.Scena.Aggancio",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxSceneAnchorTest::RunTest(const FString& Parameters)
+{
+	// Compito 021: il cinema fa partire la scena a un istante dell'orologio (lo zero si sente a LocalStart).
+	FVoxSceneClock Clock;
+	Clock.RestartAt(100.0, 0.05, 98.0);
+	TestTrue(TEXT("prima del primo blocco la scena è dove deve essere adesso"), FMath::IsNearlyEqual(Clock.GetPosition(98.0), -2.0, 1e-9));
+	// La scheda audio chiede il primo blocco mezzo secondo dopo: il punto si decide lì, non alla richiesta.
+	const FVoxSceneClock::FBlock A = Clock.BeginBlock(480, 98.5);
+	TestEqual(TEXT("il primo blocco comincia da dove sarà la scena quando si sente"), A.First, FMath::RoundToInt64((98.5 + 0.05 - 100.0) * FVoxPcm::Rate));
+	TestTrue(TEXT("il primo blocco conta"), Clock.EndBlock(A, 98.5));
+	TestTrue(TEXT("si sente un secondo e mezzo prima dello zero"), FMath::IsNearlyEqual(Clock.GetPosition(98.5), -1.5, 1e-6));
+	TestTrue(TEXT("e lo zero arriva all'istante giusto"), FMath::IsNearlyEqual(Clock.GetPosition(100.0), 0.0, 1e-6));
+	const FVoxSceneClock::FBlock B = Clock.BeginBlock(480, 98.51);
+	TestEqual(TEXT("il blocco dopo segue il primo"), B.First, A.First + 480);
+
+	// Chi entra in corsa: l'istante è passato da un pezzo, la scena parte dal punto in cui sono gli altri.
+	Clock.RestartAt(100.0, 0.02, 160.0);
+	const FVoxSceneClock::FBlock C = Clock.BeginBlock(256, 160.01);
+	TestEqual(TEXT("in corsa: dal secondo giusto"), C.First, FMath::RoundToInt64((160.01 + 0.02 - 100.0) * FVoxPcm::Rate));
+	TestTrue(TEXT("conta"), Clock.EndBlock(C, 160.01));
+	TestTrue(TEXT("in corsa: l'orologio è con gli altri"), FMath::IsNearlyEqual(Clock.GetPosition(161.0), 61.0, 1e-6));
+
+	// Una ripartenza normale dopo una agganciata non si aggancia più.
+	Clock.Restart(5.0, 0.03, 200.0);
+	const FVoxSceneClock::FBlock D = Clock.BeginBlock(256, 250.0);
+	TestEqual(TEXT("una ripartenza normale parte dal suo punto"), D.First, static_cast<int64>(5 * FVoxPcm::Rate));
+
+	// Il mix suona anche i suoni messi prima dello zero (i bip prima della proiezione).
+	FVoxSceneMix Mix;
+	Mix.Add({ Constant(4800, 8000), -1.0, 1.f, 0.0 });
+	TArray<float> Out;
+	Out.SetNumZeroed(480 * FVoxPcm::Channels);
+	Mix.Render(-48000 + 100, 480, Out.GetData());
+	TestTrue(TEXT("un suono a -1 s si sente a -1 s"), Out[0] > 0.2f);
+	Mix.Render(-48000 + 4800 + 10, 480, Out.GetData());
+	TestTrue(TEXT("e finisce quando deve"), FMath::Abs(Out[0]) < 1e-6f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneAudioTest, "VoxShow.Scena.Audio",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -427,5 +473,31 @@ bool FVoxScenePrepareTest::RunTest(const FString& Parameters)
 		}
 	}
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxScreenReopenTest, "VoxShow.Scena.VideoDaRiaprire",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxScreenReopenTest::RunTest(const FString& Parameters)
+{
+	// Revisione di Astra (#25): un video che non si è aperto non conta come aperto, anche con lo stesso nome; chi lo
+	// vuole (il cinema, a ogni partenza) lo riapre.
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("VoxProvaSchermo"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	AVoxScreen* Screen = World->SpawnActor<AVoxScreen>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("lo schermo"), Screen))
+	{
+		const FString Missing = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TestData"), FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".mp4"));
+		TestFalse(TEXT("prima di aprire niente"), Screen->HasVideo(Missing));
+		// Il lettore lo dice da sé: senza il file non apre niente.
+		AddExpectedError(TEXT("Failed to validate media source"), EAutomationExpectedErrorFlags::Contains, 1);
+		Screen->OpenVideo(Missing, 0.0);
+		TestFalse(TEXT("un video che non si apre non è aperto, anche con lo stesso nome"), Screen->HasVideo(Missing));
+		TestFalse(TEXT("e nemmeno un altro"), Screen->HasVideo(Missing + TEXT(".altro")));
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }

@@ -1,5 +1,6 @@
 #include "Game/VoxEvening.h"
 
+#include "HAL/PlatformTime.h"
 #include "Hash/Blake3.h"
 #include "Packs/VoxPacks.h"
 
@@ -131,6 +132,7 @@ const TCHAR* FVoxEveningView::PhaseName(EVoxEveningPhase Phase)
 	case EVoxEveningPhase::Doppiaggio: return TEXT("doppiaggio");
 	case EVoxEveningPhase::Montaggio: return TEXT("montaggio");
 	case EVoxEveningPhase::Rullo: return TEXT("rullo");
+	case EVoxEveningPhase::Proiezione: return TEXT("proiezione");
 	}
 	return TEXT("?");
 }
@@ -201,6 +203,8 @@ void FVoxEvening::Leave(const FString& Key, double Now)
 	}
 	Player->bHere = false;
 	Player->bHasScene = false;
+	// Al rientro il suo PC dice di nuovo a che punto è il rullo.
+	Player->ReelLoad = -1;
 	LeftAt.Add(Key, Now);
 	const bool bWaited = (State.Phase == EVoxEveningPhase::Doppiaggio || State.Phase == EVoxEveningPhase::Montaggio) && Player->Lines > 0 && !Player->bDone;
 	Say(bWaited
@@ -458,13 +462,16 @@ FString FVoxEvening::BackToWaiting(const FString& By)
 	State.Phase = EVoxEveningPhase::Attesa;
 	State.Assign.Reset();
 	State.Reel.Reset();
+	State.ReelPrint.Reset();
 	State.TimerEnd = 0.0;
+	ClearShow();
 	Takes.Reset();
 	for (FVoxEveningPlayer& Player : State.Players)
 	{
 		Player.Lines = 0;
 		Player.Takes = 0;
 		Player.bDone = false;
+		Player.ReelLoad = -1;
 	}
 	Say(FString::Printf(TEXT("si torna in attesa con «%s»: il cast resta, si può cambiare"), *State.Scene.Title));
 	Changed();
@@ -478,6 +485,7 @@ FString FVoxEvening::TakeRefusal(const FString& Key, const FString& Clip) const
 	case EVoxEveningPhase::Attesa:
 		return TEXT("il doppiaggio non è cominciato");
 	case EVoxEveningPhase::Rullo:
+	case EVoxEveningPhase::Proiezione:
 		return TEXT("il doppiaggio è terminato");
 	default:
 		break;
@@ -522,6 +530,26 @@ void FVoxEvening::RecountTakes()
 
 void FVoxEvening::Update(double Now)
 {
+	// Il rullo montato parte quando tutti i PC presenti sono pronti; chi non lo è dopo ShowWaitSeconds entra in corsa.
+	if (State.Phase == EVoxEveningPhase::Proiezione && State.bShowWaiting)
+	{
+		TArray<FString> NotReady;
+		for (const FVoxEveningPlayer& Player : State.Players)
+		{
+			if (Player.bHere && Player.ReelLoad < 100)
+			{
+				NotReady.Add(Player.Name);
+			}
+		}
+		if (NotReady.Num() == 0)
+		{
+			StartShow(TEXT("tutti sono pronti"));
+		}
+		else if (Now - MountedAt >= ShowWaitSeconds)
+		{
+			StartShow(FString::Printf(TEXT("dopo %.0f s non aspetto più %s, entra in corsa"), ShowWaitSeconds, *FString::Join(NotReady, TEXT(", "))));
+		}
+	}
 	// Chi ha battute ha finito se l'ha detto, o se è uscito da più di AwaySeconds.
 	auto Settled = [this, Now](const FVoxEveningPlayer& Player)
 	{
@@ -578,13 +606,130 @@ void FVoxEvening::EnterReel()
 {
 	State.Phase = EVoxEveningPhase::Rullo;
 	State.Reel.Reset();
+	ClearShow();
 	int32 WithTake = 0;
+	// L'impronta del rullo: il giro, la scena e la take di ogni battuta. Chi dice «ho il rullo» dice quale.
+	FString Canon = FString::Printf(TEXT("%d\n%s\n"), State.Round, *State.Scene.Print);
 	for (const FVoxEveningClip& Clip : State.Scene.Clips)
 	{
 		const TPair<FString, FString>* Take = Takes.Find(Clip.Id);
 		State.Reel.Add(FVoxEveningPair{ Clip.Id, Take ? Take->Value : FString() });
 		WithTake += Take ? 1 : 0;
+		Canon += FString::Printf(TEXT("%s=%s\n"), *Clip.Id, Take ? *Take->Value : TEXT(""));
+	}
+	const FTCHARToUTF8 Utf8(*Canon);
+	State.ReelPrint = LexToString(FBlake3::HashBuffer(Utf8.Get(), Utf8.Length())).Left(24);
+	for (FVoxEveningPlayer& Player : State.Players)
+	{
+		Player.ReelLoad = -1;
 	}
 	Say(FString::Printf(TEXT("il rullo è pronto: %d take, %d battute originali"), WithTake, State.Reel.Num() - WithTake));
+	Changed();
+}
+
+// ---------------------------------------------------------------- la proiezione (compito 021)
+
+double FVoxEvening::ClockNow() const
+{
+	return ShowClock ? ShowClock() : FPlatformTime::Seconds();
+}
+
+void FVoxEvening::ClearShow()
+{
+	State.ShowStart = 0.0;
+	State.bShowWaiting = false;
+	MountedAt = 0.0;
+}
+
+void FVoxEvening::StartShow(const FString& Why)
+{
+	State.bShowWaiting = false;
+	State.ShowStart = ClockNow() + ShowLead;
+	++State.ShowPlay;
+	Say(FString::Printf(TEXT("la proiezione di «%s» parte tra %.1f s (%s)"), *State.Scene.Title, ShowLead, *Why));
+	Changed();
+}
+
+FString FVoxEvening::MountReel(const FString& By, double Now)
+{
+	if (!IsHost(By))
+	{
+		return TEXT("Il rullo lo monta l'host.");
+	}
+	if (State.Phase == EVoxEveningPhase::Proiezione)
+	{
+		return TEXT("Il rullo è già sul proiettore.");
+	}
+	if (State.Phase != EVoxEveningPhase::Rullo)
+	{
+		return TEXT("Il rullo non è ancora pronto.");
+	}
+	State.Phase = EVoxEveningPhase::Proiezione;
+	State.bShowWaiting = true;
+	State.ShowStart = 0.0;
+	MountedAt = Now;
+	Say(TEXT("l'host ha montato il rullo: si parte quando tutti sono pronti"));
+	Changed();
+	Update(Now);
+	return FString();
+}
+
+FString FVoxEvening::ReplayShow(const FString& By)
+{
+	if (!IsHost(By))
+	{
+		return TEXT("Si rivede quando lo dice l'host.");
+	}
+	if (State.Phase != EVoxEveningPhase::Proiezione)
+	{
+		return TEXT("Il rullo non è sul proiettore.");
+	}
+	if (State.bShowWaiting)
+	{
+		// La prima partenza aspetta ancora i PC (o il minuto): rivedere non la anticipa (compito 021, revisione di Astra).
+		return TEXT("La proiezione parte quando tutti hanno il rullo.");
+	}
+	StartShow(TEXT("l'host rivede da capo"));
+	return FString();
+}
+
+FString FVoxEvening::StopShow(const FString& By)
+{
+	if (!IsHost(By))
+	{
+		return TEXT("La proiezione la ferma l'host.");
+	}
+	if (State.Phase != EVoxEveningPhase::Proiezione)
+	{
+		return TEXT("Il rullo non è sul proiettore.");
+	}
+	if (State.ShowStart <= 0.0 && !State.bShowWaiting)
+	{
+		return FString();
+	}
+	ClearShow();
+	++State.ShowPlay;
+	Say(TEXT("l'host ha fermato la proiezione"));
+	Changed();
+	return FString();
+}
+
+void FVoxEvening::SetReelLoad(const FString& Key, const FString& Print, int32 Load)
+{
+	FVoxEveningPlayer* Player = Find(Key);
+	if (!Player || State.ReelPrint.IsEmpty() || Print != State.ReelPrint)
+	{
+		return;
+	}
+	const int32 NewLoad = FMath::Clamp(Load, -1, 100);
+	if (Player->ReelLoad == NewLoad)
+	{
+		return;
+	}
+	if (NewLoad == 100)
+	{
+		Say(FString::Printf(TEXT("%s ha il rullo pronto"), *Player->Name));
+	}
+	Player->ReelLoad = NewLoad;
 	Changed();
 }

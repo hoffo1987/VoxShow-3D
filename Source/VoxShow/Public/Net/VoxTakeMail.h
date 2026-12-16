@@ -32,7 +32,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVoxTakeArrived, APlayerState*, const FVo
  * Le take in rete (compito 012), come in VoxShow 2D: ogni take parte appena è pronta e va all'host a pezzi, con
  * conferma e ripresa (FVoxPieceSender), e l'host la tiene (FVoxPieceInbox).
  *
- * Sul PC di chi doppia: Send mette la take in coda. I pezzi vanno alla velocità che la linea permette (FVoxLine: al
+ * Sul PC di chi doppia: Send mette la take in coda, e ne tiene una copia in TakeDir per il cinema (compito 021). I pezzi vanno alla velocità che la linea permette (FVoxLine: al
  * massimo metà della connessione del motore, mai tanto da saturarla, e meno se le conferme cominciano a tardare).
  * Una take va alla serata in cui è partita (l'id che porta AVoxFileLink), anche se parte mentre la connessione è
  * caduta: aspetta, e quando si rientra in quella serata riprende da dove l'aveva lasciata. In un'altra serata non
@@ -98,8 +98,25 @@ public:
 
 	FOnVoxTakeArrived OnArrived;
 
-	/** La cartella delle take sull'host. */
+	/** La cartella delle take, sull'host e (le proprie e quelle del rullo, compito 021) sugli altri PC. */
 	static FString TakeDir();
+
+	/** L'impronta di una take: le prime 40 cifre del suo BLAKE3. È il nome del suo file e quello che sta nel rullo. */
+	static FString TakeHash(const TArray<uint8>& Wav);
+
+	/** Il file di una take con questa impronta (TakeDir/<impronta>.wav). */
+	static FString TakeFile(const FString& Hash);
+
+	/**
+	 * Scrive una take nel suo file (TakeFile), se non c'è già giusta: un file con quel nome ma con altri byte (una take
+	 * troncata, rimasta da prima) si sostituisce. Prima in un file a parte, poi al suo posto. Vero solo se alla fine nel
+	 * file ci sono proprio questi byte: la stessa lunghezza non basta (compito 021, revisione di Astra). Legge e scrive
+	 * il disco: da un altro thread, o con take piccole.
+	 */
+	static bool StoreTake(const TArray<uint8>& Wav, const FString& Hash);
+
+	/** Vero se nel file c'è proprio la take con questa impronta. */
+	static bool IsTakeStored(const FString& Hash);
 
 	/** La chiave di un giocatore: la stessa anche se esce e rientra. */
 	static FString PlayerKey(const APlayerState* Player);
@@ -132,6 +149,7 @@ public:
 private:
 	bool Tick(float DeltaTime);
 	void Pump(double Now);
+	static void KeepCopy(const TArray<uint8>& Wav);
 	void Finish(const TSharedRef<FVoxPieceSender>& Sender, double Now);
 	FVoxPieceAccepted Keep(const FString& Player, const FString& Clip, TArray<uint8>&& Bytes, const FString& How);
 

@@ -69,6 +69,67 @@ namespace VoxSceneMail
 		return true;
 	}
 
+	/** Un file com'è nell'elenco dell'host: stessa misura, e la stessa impronta se non è vuoto. */
+	bool SameFile(const FString& Path, int64 Size, const FString& Hash)
+	{
+		if (FMath::Max<int64>(0, IFileManager::Get().FileSize(*Path)) != Size)
+		{
+			return false;
+		}
+		return Size == 0 || FVoxVideo::HashFile(Path).ToLower() == Hash;
+	}
+}
+
+bool UVoxSceneMail::SameAsHost(const FVoxSceneManifest& Manifest, const FVoxDubPack& Pack)
+{
+	using namespace VoxSceneMail;
+	auto IsVideo = [](const FString& Lower)
+	{
+		return Lower == TEXT("dub_video.ogv") || Lower == VideoName || Lower == SoundName;
+	};
+	TSet<FString> Mine;
+	for (const FString& Name : Pack.Files)
+	{
+		const FString Lower = Name.ToLower();
+		if (!IsVideo(Lower))
+		{
+			Mine.Add(Lower);
+		}
+	}
+	int32 Theirs = 0;
+	for (const FVoxSceneFile& File : Manifest.Files)
+	{
+		if (IsVideo(File.Name.ToLower()))
+		{
+			continue;
+		}
+		++Theirs;
+		if (!Mine.Contains(File.Name.ToLower()) || !SameFile(FPaths::Combine(Pack.Dir, File.Name), File.Size, File.Hash))
+		{
+			return false;
+		}
+	}
+	if (Theirs != Mine.Num())
+	{
+		return false;
+	}
+	if (!Pack.bVideoReady)
+	{
+		// Un pack con il suo video di partenza: lo stesso dell'host (il suono del video viene da lì).
+		return IsHash(Manifest.SourceHash) && SameFile(Pack.VideoPath, Manifest.SourceSize, Manifest.SourceHash);
+	}
+	// Una scena ricevuta: il video già convertito, e il suo suono, come quelli dell'host.
+	const FVoxSceneFile* Video = Manifest.Find(VideoName);
+	const FVoxSceneFile* Sound = Manifest.Find(SoundName);
+	if (!Video || !SameFile(Pack.VideoPath, Video->Size, Video->Hash))
+	{
+		return false;
+	}
+	return Sound ? !Pack.VideoSoundPath.IsEmpty() && SameFile(Pack.VideoSoundPath, Sound->Size, Sound->Hash) : Pack.VideoSoundPath.IsEmpty();
+}
+
+namespace VoxSceneMail
+{
 	/** «<impronta>/<file>»: il nome di un invio della scena. */
 	bool Split(const FString& Name, FString& OutPrint, FString& OutFile)
 	{
@@ -188,6 +249,12 @@ void UVoxSceneMail::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		FString Print;
 		FString File;
+		if (VoxSceneMail::Split(Name, Print, File) && !Reel.Print.IsEmpty() && Print == Reel.Print)
+		{
+			// Una take del rullo (compito 021).
+			return Reel.State == EVoxSceneFetch::Receiving && Reel.Missing.Contains(File) && !Reel.Saving.Contains(File)
+				? FString() : FString(TEXT("non serve più"));
+		}
 		const bool bOpen = Fetch.State == EVoxSceneFetch::Asking || Fetch.State == EVoxSceneFetch::Checking
 			|| Fetch.State == EVoxSceneFetch::Receiving;
 		if (!VoxSceneMail::Split(Name, Print, File) || !bOpen || Print != Fetch.Print || !Fetch.Missing.Contains(File)
@@ -214,8 +281,10 @@ void UVoxSceneMail::Deinitialize()
 	CancelGuests();
 	Guests.Empty();
 	Share.Reset();
+	ReelShare.Reset();
 	OpenFiles.Empty();
 	++FetchSerial;
+	++Reel.Serial;
 	Super::Deinitialize();
 }
 
@@ -238,6 +307,12 @@ bool UVoxSceneMail::Tick(float DeltaTime)
 		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: dall'host non arriva niente da %.0f s, gli ridico cosa manca"), VoxSceneMail::WantAgain);
 		SendWant();
 	}
+	if (bRemote && Reel.State == EVoxSceneFetch::Receiving && Reel.Missing.Num() > Reel.Saving.Num()
+		&& Now - FMath::Max(Reel.LastPiece, Reel.LastWant) > VoxSceneMail::WantAgain)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: del rullo non arriva niente da %.0f s, ridico all'host quali take mancano"), VoxSceneMail::WantAgain);
+		SendReelWant();
+	}
 	return true;
 }
 
@@ -252,7 +327,38 @@ void UVoxSceneMail::CancelGuests()
 			Sender->Cancel();
 		}
 		Pair.Value.Queue.Empty();
-		Pair.Value.bReported = true;
+		Pair.Value.Jobs.Empty();
+	}
+}
+
+void UVoxSceneMail::CancelPrint(const FString& Print)
+{
+	if (Print.IsEmpty())
+	{
+		return;
+	}
+	for (TPair<FString, FGuest>& Pair : Guests)
+	{
+		FGuest& Guest = Pair.Value;
+		for (int32 Index = Guest.Queue.Num() - 1; Index >= 0; --Index)
+		{
+			FString SenderPrint;
+			FString File;
+			VoxSceneMail::Split(Guest.Queue[Index]->GetName(), SenderPrint, File);
+			if (SenderPrint == Print)
+			{
+				Guest.Queue[Index]->Cancel();
+				Guest.Queue.RemoveAt(Index);
+			}
+		}
+		Guest.Jobs.Remove(Print);
+	}
+	for (auto It = OpenFiles.CreateIterator(); It; ++It)
+	{
+		if (It.Key().StartsWith(Print + TEXT("/")))
+		{
+			It.RemoveCurrent();
+		}
 	}
 }
 
@@ -265,6 +371,7 @@ void UVoxSceneMail::NewEvening()
 	CancelGuests();
 	Guests.Empty();
 	Share.Reset();
+	ReelShare.Reset();
 	OpenFiles.Empty();
 }
 
@@ -286,8 +393,10 @@ void UVoxSceneMail::HostScene(const FVoxDubPack* Pack)
 	{
 		return;
 	}
-	CancelGuests();
-	OpenFiles.Empty();
+	if (Share.IsValid())
+	{
+		CancelPrint(Share->Print);
+	}
 	Share.Reset();
 	if (!Pack || Print.IsEmpty())
 	{
@@ -557,19 +666,79 @@ void UVoxSceneMail::HostAsk(AVoxFileLink* Via, const FString& Print)
 	SendManifest(Via);
 }
 
-TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> UVoxSceneMail::OpenBytes(const FString& Name)
+UVoxSceneMail::FShare* UVoxSceneMail::FindShare(const FString& Print) const
 {
-	if (const TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe>* Known = OpenFiles.Find(Name))
+	for (const TSharedPtr<FShare>& Each : { Share, ReelShare })
+	{
+		if (Each.IsValid() && Each->Print == Print && Each->Manifest.bReady)
+		{
+			return Each.Get();
+		}
+	}
+	return nullptr;
+}
+
+TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> UVoxSceneMail::OpenBytes(const FShare& From, const FString& Name)
+{
+	const FString Key = From.Print + TEXT("/") + Name;
+	if (const TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe>* Known = OpenFiles.Find(Key))
 	{
 		return *Known;
 	}
-	const FString* Path = Share.IsValid() ? Share->Paths.Find(Name) : nullptr;
+	const FString* Path = From.Paths.Find(Name);
 	TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> Bytes = Path ? FVoxPieceBytes::Open(*Path) : nullptr;
 	if (Bytes.IsValid())
 	{
-		OpenFiles.Add(Name, Bytes);
+		OpenFiles.Add(Key, Bytes);
 	}
 	return Bytes;
+}
+
+void UVoxSceneMail::HostReel(const FString& Print, const TArray<FString>& TakeHashes)
+{
+	if (ReelShare.IsValid() && ReelShare->Print == Print)
+	{
+		return;
+	}
+	if (ReelShare.IsValid())
+	{
+		CancelPrint(ReelShare->Print);
+	}
+	ReelShare.Reset();
+	if (Print.IsEmpty())
+	{
+		return;
+	}
+	// Le take sono già sull'host, con il nome della loro impronta: niente da preparare, basta sapere quanto pesano.
+	const TSharedRef<FShare> New = MakeShared<FShare>();
+	New->Print = Print;
+	New->Manifest.Print = Print;
+	New->Manifest.Title = TEXT("rullo");
+	New->T0 = FPlatformTime::Seconds();
+	int64 Total = 0;
+	for (const FString& Hash : TakeHashes)
+	{
+		const FString Name = Hash + TEXT(".wav");
+		const FString Path = UVoxTakeMail::TakeFile(Hash);
+		const int64 Size = IFileManager::Get().FileSize(*Path);
+		if (!IsSafeName(Name) || Size <= 0)
+		{
+			UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: la take %s del rullo non è su questo PC"), *Hash.Left(12));
+			continue;
+		}
+		FVoxSceneFile& File = New->Manifest.Files.AddDefaulted_GetRef();
+		File.Name = Name;
+		File.Size = Size;
+		New->Paths.Add(Name, Path);
+		Total += Size;
+	}
+	New->bListed = true;
+	New->bVideoDone = true;
+	New->Manifest.bReady = true;
+	New->Manifest.Progress = 1.f;
+	ReelShare = New;
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: il rullo %s è pronto per gli altri PC: %d take, %s"), *VoxSceneMail::Short(Print),
+		New->Manifest.Files.Num(), *VoxSceneMail::Mb(Total));
 }
 
 void UVoxSceneMail::HostWant(AVoxFileLink* Via, const FString& Print, const TArray<FString>& Names)
@@ -579,22 +748,26 @@ void UVoxSceneMail::HostWant(AVoxFileLink* Via, const FString& Print, const TArr
 	{
 		return;
 	}
-	if (!Share.IsValid() || Share->Print != Print || !Share->Manifest.bReady)
+	FShare* From = FindShare(Print);
+	if (!From)
 	{
-		// L'host non ha più quella scena (o non è pronta): l'ospite lo sa dall'elenco e richiede.
+		// L'host non ha più quella scena (o non è pronta): l'ospite lo sa dall'elenco e richiede. Un rullo che l'host non
+		// ha più non serve dirlo: il rullo nuovo arriva a tutti con la serata.
 		HostAsk(Via, Print);
 		return;
 	}
+	const bool bReel = From == ReelShare.Get();
 	const double Now = FPlatformTime::Seconds();
 	TSet<FString> Wanted;
 	for (const FString& Name : Names)
 	{
-		if (Share->Manifest.Find(Name))
+		if (From->Manifest.Find(Name))
 		{
 			Wanted.Add(Name);
 		}
 	}
-	// Gli invii che vanno ancora restano (riprendono da dove erano); gli altri non servono più.
+	// Gli invii di questa scena (o di questo rullo) che vanno ancora restano e riprendono da dove erano; gli altri non
+	// servono più. Quelli di altro (la scena mentre arriva il rullo) non si toccano.
 	TSet<FString> Going;
 	for (int32 Index = Guest->Queue.Num() - 1; Index >= 0; --Index)
 	{
@@ -602,7 +775,12 @@ void UVoxSceneMail::HostWant(AVoxFileLink* Via, const FString& Print, const TArr
 		FString SenderPrint;
 		FString File;
 		VoxSceneMail::Split(Sender->GetName(), SenderPrint, File);
-		if (Sender->IsSending() && SenderPrint == Print && Wanted.Contains(File))
+		const bool bThis = SenderPrint == Print;
+		if (!bThis && (SenderPrint == (Share.IsValid() ? Share->Print : FString()) || SenderPrint == (ReelShare.IsValid() ? ReelShare->Print : FString())))
+		{
+			continue;
+		}
+		if (Sender->IsSending() && bThis && Wanted.Contains(File))
 		{
 			Going.Add(File);
 			continue;
@@ -611,7 +789,7 @@ void UVoxSceneMail::HostWant(AVoxFileLink* Via, const FString& Print, const TArr
 		Guest->Queue.RemoveAt(Index);
 	}
 	int64 Bytes = 0;
-	for (const FVoxSceneFile& File : Share->Manifest.Files)
+	for (const FVoxSceneFile& File : From->Manifest.Files)
 	{
 		if (!Wanted.Contains(File.Name))
 		{
@@ -622,7 +800,7 @@ void UVoxSceneMail::HostWant(AVoxFileLink* Via, const FString& Print, const TArr
 		{
 			continue;
 		}
-		const TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> Data = OpenBytes(File.Name);
+		const TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> Data = OpenBytes(*From, File.Name);
 		if (!Data.IsValid() || Data->View().Num() != File.Size)
 		{
 			UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: non riesco ad aprire %s per %s"), *File.Name, *Guest->Name);
@@ -635,17 +813,20 @@ void UVoxSceneMail::HostWant(AVoxFileLink* Via, const FString& Print, const TArr
 		Guest->Queue.Add(MakeShared<FVoxPieceSender>(FGuid::NewGuid().ToString(EGuidFormats::Digits), Print + TEXT("/") + File.Name,
 			Data.ToSharedRef(), Now, Tune));
 	}
+	FJob& Job = Guest->Jobs.FindOrAdd(Print);
 	if (Going.Num() == 0)
 	{
-		Guest->T0 = Now;
+		Job.T0 = Now;
 	}
 	Guest->bHold = false;
-	Guest->DoneFiles = 0;
-	Guest->FailedFiles = 0;
-	Guest->Files = Wanted.Num();
-	Guest->Bytes = Bytes;
-	Guest->bReported = Wanted.Num() == 0;
-	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: a %s mancano %d file della scena, %s%s"), *Guest->Name, Wanted.Num(), *VoxSceneMail::Mb(Bytes),
+	Job.bReel = bReel;
+	Job.DoneFiles = 0;
+	Job.FailedFiles = 0;
+	Job.Files = Wanted.Num();
+	Job.Bytes = Bytes;
+	Job.bReported = Wanted.Num() == 0;
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: a %s mancano %d %s, %s%s"), *Guest->Name, Wanted.Num(),
+		bReel ? TEXT("take del rullo") : TEXT("file della scena"), *VoxSceneMail::Mb(Bytes),
 		Going.Num() > 0 ? *FString::Printf(TEXT(" (%d riprendono)"), Going.Num()) : TEXT(""));
 }
 
@@ -731,32 +912,51 @@ void UVoxSceneMail::PumpHost(double Now)
 			Sender->Update(Now);
 		}
 		// I file finiti escono dalla coda.
+		TSet<FString> Pending;
 		for (int32 Index = Guest.Queue.Num() - 1; Index >= 0; --Index)
 		{
 			const TSharedRef<FVoxPieceSender>& Sender = Guest.Queue[Index];
+			FString SenderPrint;
+			FString File;
+			VoxSceneMail::Split(Sender->GetName(), SenderPrint, File);
 			if (Sender->IsSending())
 			{
+				Pending.Add(SenderPrint);
 				continue;
 			}
+			FJob* Job = Guest.Jobs.Find(SenderPrint);
 			if (Sender->GetState() == EVoxSendState::Done)
 			{
-				++Guest.DoneFiles;
+				if (Job)
+				{
+					++Job->DoneFiles;
+				}
 			}
 			else if (Sender->GetState() != EVoxSendState::Cancelled)
 			{
-				++Guest.FailedFiles;
+				if (Job)
+				{
+					++Job->FailedFiles;
+				}
 				UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: %s a %s non è arrivato: %s"), *Sender->GetName(), *Guest.Name, *Sender->GetError());
 			}
 			Guest.Queue.RemoveAt(Index);
 		}
-		if (!Guest.bReported && Guest.Queue.Num() == 0)
+		for (TPair<FString, FJob>& Pair : Guest.Jobs)
 		{
-			Guest.bReported = true;
-			const double Seconds = FMath::Max(0.001, Now - Guest.T0);
+			FJob& Job = Pair.Value;
+			if (Job.bReported || Pending.Contains(Pair.Key))
+			{
+				continue;
+			}
+			Job.bReported = true;
+			const double Seconds = FMath::Max(0.001, Now - Job.T0);
 			const FVoxLineRate& Rate = Guest.Line.Rate;
+			const TCHAR* What = Job.bReel
+				? (Job.FailedFiles == 0 ? TEXT("sono arrivate tutte le take del rullo") : TEXT("le take del rullo non sono arrivate tutte"))
+				: (Job.FailedFiles == 0 ? TEXT("è arrivata tutta la scena") : TEXT("la scena non è arrivata tutta"));
 			UE_LOG(LogVoxShow, Display, TEXT("scena-rete: a %s %s: %d file su %d, %s in %.1f s (%.0f KB/s); linea: velocità %.0f KB/s, ritardo di base %.0f ms, coda %.0f ms, %d rallentamenti"),
-				*Guest.Name, Guest.FailedFiles == 0 ? TEXT("è arrivata tutta la scena") : TEXT("la scena non è arrivata tutta"), Guest.DoneFiles,
-				Guest.Files, *VoxSceneMail::Mb(Guest.Bytes), Seconds, Guest.Bytes / 1024.0 / Seconds, Rate.Get() / 1024.0,
+				*Guest.Name, What, Job.DoneFiles, Job.Files, *VoxSceneMail::Mb(Job.Bytes), Seconds, Job.Bytes / 1024.0 / Seconds, Rate.Get() / 1024.0,
 				Rate.GetBase() * 1000.0, Rate.GetQueue() * 1000.0, Rate.GetDowns());
 		}
 	}
@@ -802,6 +1002,11 @@ void UVoxSceneMail::LinkUp(AVoxFileLink* InLink)
 		// Si è rientrati: l'host riprende i file a metà da dove erano.
 		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: di nuovo collegato, la scena riprende (%d file mancano)"), Fetch.Missing.Num() - Fetch.Saving.Num());
 		SendWant();
+	}
+	if (Reel.State == EVoxSceneFetch::Receiving && InLink && InLink->GetNetMode() == NM_Client)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: di nuovo collegato, il rullo riprende (%d take mancano)"), Reel.Missing.Num() - Reel.Saving.Num());
+		SendReelWant();
 	}
 }
 
@@ -865,7 +1070,16 @@ void UVoxSceneMail::StartFetch(const FString& Print, const FString& Title)
 	Fetch.Print = Print;
 	Fetch.Title = Title;
 	Fetch.T0 = FPlatformTime::Seconds();
-	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: la scena «%s» (%s) non c'è su questo PC, la chiedo all'host"), *Title, *VoxSceneMail::Short(Print));
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: chiedo all'host i file della scena «%s» (%s)"), *Title, *VoxSceneMail::Short(Print));
+}
+
+FString UVoxSceneMail::GetFetchPackKey() const
+{
+	if (Fetch.State != EVoxSceneFetch::Done)
+	{
+		return FString();
+	}
+	return Fetch.LocalKey.IsEmpty() ? FVoxPacks::ReceivedKey(Fetch.Print) : Fetch.LocalKey;
 }
 
 void UVoxSceneMail::FailFetch(const FString& Error)
@@ -895,6 +1109,7 @@ void UVoxSceneMail::GuestManifest(const FVoxSceneManifest& Manifest)
 	{
 		return;
 	}
+	Fetch.HostError = Manifest.Error;
 	if (!Manifest.Error.IsEmpty())
 	{
 		Note(FString::Printf(TEXT("l'host non può mandare «%s»: %s"), *Fetch.Title, *Manifest.Error), 60.0);
@@ -947,11 +1162,17 @@ void UVoxSceneMail::CheckLocal()
 	// I pack di questo PC dove cercare file uguali: prima quelli con lo stesso titolo (localpack.js di VoxShow 2D).
 	TArray<FString> Dirs;
 	TArray<FString> Sources;
+	// E quelli con le stesse battute: se uno ha anche gli stessi file dell'host, la scena è già qui così com'è.
+	TArray<FVoxDubPack> Twins;
 	if (const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>())
 	{
 		TArray<FString> Others;
 		for (const FVoxDubPack& Pack : Packs->GetPacks())
 		{
+			if (FVoxEveningScene::FromPack(Pack).Print == Fetch.Manifest.Print)
+			{
+				Twins.Add(Pack);
+			}
 			(Pack.Title == Fetch.Manifest.Title ? Dirs : Others).Add(Pack.Dir);
 			if (!Pack.bVideoReady && Fetch.Manifest.SourceSize > 0 && Pack.VideoSize == Fetch.Manifest.SourceSize)
 			{
@@ -963,8 +1184,22 @@ void UVoxSceneMail::CheckLocal()
 	TWeakObjectPtr<UVoxSceneMail> Weak(this);
 	const int32 Serial = Fetch.Serial;
 	const FVoxSceneManifest Manifest = Fetch.Manifest;
-	Async(EAsyncExecution::ThreadPool, [Weak, Serial, Manifest, Dirs = MoveTemp(Dirs), Sources = MoveTemp(Sources)]()
+	Async(EAsyncExecution::ThreadPool, [Weak, Serial, Manifest, Dirs = MoveTemp(Dirs), Sources = MoveTemp(Sources), Twins = MoveTemp(Twins)]()
 	{
+		for (const FVoxDubPack& Local : Twins)
+		{
+			if (SameAsHost(Manifest, Local))
+			{
+				AsyncTask(ENamedThreads::GameThread, [Weak, Serial, Key = Local.Key]()
+				{
+					if (UVoxSceneMail* Self = Weak.Get())
+					{
+						Self->OnChecked(Serial, TSet<FString>(), 0, FString(), Key);
+					}
+				});
+				return;
+			}
+		}
 		const FString Final = FPaths::Combine(FVoxPacks::ReceivedDir(), Manifest.Print);
 		const FString Arriving = FPaths::Combine(FVoxPacks::ArrivingDir(), Manifest.Print);
 		IFileManager::Get().MakeDirectory(*Arriving, true);
@@ -1033,16 +1268,23 @@ void UVoxSceneMail::CheckLocal()
 		{
 			if (UVoxSceneMail* Self = Weak.Get())
 			{
-				Self->OnChecked(Serial, MoveTemp(Missing), Reused, LocalSource);
+				Self->OnChecked(Serial, MoveTemp(Missing), Reused, LocalSource, FString());
 			}
 		});
 	});
 }
 
-void UVoxSceneMail::OnChecked(int32 Serial, TSet<FString> Missing, int32 Reused, FString LocalSource)
+void UVoxSceneMail::OnChecked(int32 Serial, TSet<FString> Missing, int32 Reused, FString LocalSource, FString SameKey)
 {
 	if (Serial != Fetch.Serial || Fetch.State != EVoxSceneFetch::Checking)
 	{
+		return;
+	}
+	if (!SameKey.IsEmpty())
+	{
+		Fetch.LocalKey = SameKey;
+		Fetch.State = EVoxSceneFetch::Done;
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: «%s» c'è già su questo PC, uguale a quella dell'host file per file (%s)"), *Fetch.Title, *SameKey);
 		return;
 	}
 	const double Now = FPlatformTime::Seconds();
@@ -1156,8 +1398,18 @@ void UVoxSceneMail::GuestPiece(AVoxFileLink* Via, const FString& Upload, const F
 	const FVoxPieceReply Reply = Inbox.Receive(In, Now);
 	if (!Reply.bRefused && Data.Num() > 0)
 	{
-		Fetch.BytesIn += Data.Num();
-		Fetch.LastPiece = Now;
+		FString Print;
+		FString File;
+		if (VoxSceneMail::Split(Name, Print, File) && !Reel.Print.IsEmpty() && Print == Reel.Print)
+		{
+			Reel.BytesIn += Data.Num();
+			Reel.LastPiece = Now;
+		}
+		else
+		{
+			Fetch.BytesIn += Data.Num();
+			Fetch.LastPiece = Now;
+		}
 	}
 	if (Via)
 	{
@@ -1170,6 +1422,10 @@ FVoxPieceAccepted UVoxSceneMail::KeepPiece(const FString& Name, TArray<uint8>&& 
 	FVoxPieceAccepted Result;
 	FString Print;
 	FString File;
+	if (VoxSceneMail::Split(Name, Print, File) && !Reel.Print.IsEmpty() && Print == Reel.Print)
+	{
+		return KeepReelPiece(File, MoveTemp(Bytes));
+	}
 	const FVoxSceneFile* Entry = VoxSceneMail::Split(Name, Print, File) && Print == Fetch.Print ? Fetch.Manifest.Find(File) : nullptr;
 	if (!Entry || Bytes.Num() != Entry->Size)
 	{
@@ -1382,4 +1638,231 @@ void UVoxSceneMail::Promote()
 		});
 	}
 	Packs->Rescan();
+}
+
+// ---------------------------------------------------------------- il rullo su questo PC (compito 021)
+
+float UVoxSceneMail::GetReelProgress() const
+{
+	if (Reel.State == EVoxSceneFetch::None || Reel.State == EVoxSceneFetch::Failed)
+	{
+		return -1.f;
+	}
+	if (Reel.State == EVoxSceneFetch::Done || Reel.Hashes.Num() == 0)
+	{
+		return 1.f;
+	}
+	if (Reel.State == EVoxSceneFetch::Checking)
+	{
+		return 0.f;
+	}
+	return static_cast<float>(Reel.Hashes.Num() - Reel.Missing.Num()) / Reel.Hashes.Num();
+}
+
+void UVoxSceneMail::WantReel(const FString& Print, const TArray<FString>& TakeHashes)
+{
+	if (Print.IsEmpty())
+	{
+		NotNeededReel();
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Reel.Print == Print && Reel.State != EVoxSceneFetch::None)
+	{
+		// Dopo un errore si riprova, ma non di continuo.
+		if (Reel.State != EVoxSceneFetch::Failed || Now - Reel.T0 < VoxSceneMail::AskAfterError)
+		{
+			return;
+		}
+	}
+	if (Reel.State == EVoxSceneFetch::Receiving && Reel.Print != Print)
+	{
+		NotNeededReel();
+	}
+	Reel = FReelFetch();
+	Reel.Serial = ++FetchSerial;
+	Reel.State = EVoxSceneFetch::Checking;
+	Reel.Print = Print;
+	Reel.T0 = Now;
+	for (const FString& Hash : TakeHashes)
+	{
+		// Un'impronta di take è fatta di cifre esadecimali: niente altro finisce in un nome di file.
+		bool bHex = Hash.Len() == 40;
+		for (const TCHAR C : Hash)
+		{
+			bHex &= FChar::IsHexDigit(C);
+		}
+		if (bHex)
+		{
+			Reel.Hashes.AddUnique(Hash);
+		}
+	}
+	// Quello che c'è già (le proprie take, un rullo visto prima) si controlla in un altro thread: l'impronta di ogni file.
+	TWeakObjectPtr<UVoxSceneMail> Weak(this);
+	const int32 Serial = Reel.Serial;
+	const TArray<FString> Wanted = Reel.Hashes;
+	Async(EAsyncExecution::ThreadPool, [Weak, Serial, Wanted]()
+	{
+		TSet<FString> Missing;
+		for (const FString& Hash : Wanted)
+		{
+			const FString Path = UVoxTakeMail::TakeFile(Hash);
+			TArray<uint8> Bytes;
+			if (!FFileHelper::LoadFileToArray(Bytes, *Path, FILEREAD_Silent) || UVoxTakeMail::TakeHash(Bytes) != Hash)
+			{
+				Missing.Add(Hash + TEXT(".wav"));
+			}
+		}
+		AsyncTask(ENamedThreads::GameThread, [Weak, Serial, Missing = MoveTemp(Missing)]() mutable
+		{
+			if (UVoxSceneMail* Self = Weak.Get())
+			{
+				Self->OnReelChecked(Serial, MoveTemp(Missing));
+			}
+		});
+	});
+}
+
+void UVoxSceneMail::OnReelChecked(int32 Serial, TSet<FString> Missing)
+{
+	if (Serial != Reel.Serial || Reel.State != EVoxSceneFetch::Checking)
+	{
+		return;
+	}
+	const int32 Here = Reel.Hashes.Num() - Missing.Num();
+	Reel.Missing = MoveTemp(Missing);
+	if (Reel.Missing.Num() == 0)
+	{
+		Reel.State = EVoxSceneFetch::Done;
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: il rullo %s è tutto su questo PC (%d take)"), *VoxSceneMail::Short(Reel.Print), Here);
+		return;
+	}
+	// Host o ospite lo dice la partita, non il collegamento dei file: appena entrati il rullo può arrivare prima di lui
+	// (compito 021, revisione di Astra). Allora la richiesta parte quando si collega (LinkUp).
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() != NM_Client)
+	{
+		// Qui c'è l'host: se una take non c'è, non c'è da nessuna parte.
+		Reel.State = EVoxSceneFetch::Failed;
+		UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: del rullo %s mancano %d take anche sull'host"), *VoxSceneMail::Short(Reel.Print), Reel.Missing.Num());
+		return;
+	}
+	Reel.State = EVoxSceneFetch::Receiving;
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: del rullo %s ho %d take, le altre %d le chiedo all'host%s"), *VoxSceneMail::Short(Reel.Print), Here,
+		Reel.Missing.Num(), Link.IsValid() ? TEXT("") : TEXT(" appena si collega"));
+	SendReelWant();
+}
+
+void UVoxSceneMail::SendReelWant()
+{
+	AVoxFileLink* Via = Link.Get();
+	if (!Via || Via->GetNetMode() != NM_Client || Reel.Print.IsEmpty())
+	{
+		return;
+	}
+	TArray<FString> Names;
+	for (const FString& Name : Reel.Missing)
+	{
+		if (!Reel.Saving.Contains(Name))
+		{
+			Names.Add(Name);
+		}
+	}
+	Names.Sort();
+	Reel.LastWant = FPlatformTime::Seconds();
+	Via->ServerSceneWant(Reel.Print, Names);
+}
+
+void UVoxSceneMail::NotNeededReel()
+{
+	if (Reel.State == EVoxSceneFetch::None)
+	{
+		return;
+	}
+	if (Reel.State == EVoxSceneFetch::Receiving)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: il rullo %s non serve più"), *VoxSceneMail::Short(Reel.Print));
+		Reel.Missing.Reset();
+		Reel.Saving.Reset();
+		SendReelWant();
+	}
+	Reel = FReelFetch();
+	Reel.Serial = ++FetchSerial;
+}
+
+FVoxPieceAccepted UVoxSceneMail::KeepReelPiece(const FString& File, TArray<uint8>&& Bytes)
+{
+	FVoxPieceAccepted Result;
+	if (Reel.State != EVoxSceneFetch::Receiving || !Reel.Missing.Contains(File))
+	{
+		Result.bRefused = true;
+		Result.Error = TEXT("file non atteso");
+		return Result;
+	}
+	// Il nome è l'impronta: si controlla e si scrive in un altro thread. Se non torna, la take si richiede.
+	Result.bOk = true;
+	Result.Hash = FPaths::GetBaseFilename(File);
+	Result.Size = Bytes.Num();
+	Reel.Saving.Add(File);
+	TWeakObjectPtr<UVoxSceneMail> Weak(this);
+	const int32 Serial = Reel.Serial;
+	const FString Hash = FPaths::GetBaseFilename(File);
+	Async(EAsyncExecution::ThreadPool, [Weak, Serial, File, Hash, Bytes = MoveTemp(Bytes)]()
+	{
+		FString Error;
+		if (UVoxTakeMail::TakeHash(Bytes) != Hash)
+		{
+			Error = TEXT("impronta sbagliata");
+		}
+		else if (!UVoxTakeMail::StoreTake(Bytes, Hash))
+		{
+			// Il file con quel nome resta sbagliato (aperto da un altro programma...): la stessa lunghezza non basta.
+			Error = FString::Printf(TEXT("non riesco a scrivere %s"), *UVoxTakeMail::TakeFile(Hash));
+		}
+		AsyncTask(ENamedThreads::GameThread, [Weak, Serial, File, Error]()
+		{
+			if (UVoxSceneMail* Self = Weak.Get())
+			{
+				Self->OnReelSaved(Serial, File, Error);
+			}
+		});
+	});
+	return Result;
+}
+
+void UVoxSceneMail::OnReelSaved(int32 Serial, const FString& File, const FString& Error)
+{
+	if (Serial != Reel.Serial)
+	{
+		return;
+	}
+	Reel.Saving.Remove(File);
+	if (!Error.IsEmpty())
+	{
+		if (++Reel.Retries > VoxSceneMail::MaxRetries)
+		{
+			Reel.State = EVoxSceneFetch::Failed;
+			Reel.T0 = FPlatformTime::Seconds();
+			UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: il rullo non arriva: %s: %s"), *File, *Error);
+			return;
+		}
+		UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: take del rullo %s: %s, la richiedo"), *File, *Error);
+		SendReelWant();
+		return;
+	}
+	Reel.Missing.Remove(File);
+	++Reel.FromHost;
+	FinishReel();
+}
+
+void UVoxSceneMail::FinishReel()
+{
+	if (Reel.State != EVoxSceneFetch::Receiving || Reel.Missing.Num() > 0 || Reel.Saving.Num() > 0)
+	{
+		return;
+	}
+	Reel.State = EVoxSceneFetch::Done;
+	const double Seconds = FMath::Max(0.001, FPlatformTime::Seconds() - Reel.T0);
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: il rullo %s è arrivato: %d take dall'host, %s in %.1f s (%.0f KB/s)"), *VoxSceneMail::Short(Reel.Print),
+		Reel.FromHost, *VoxSceneMail::Mb(Reel.BytesIn), Seconds, Reel.BytesIn / 1024.0 / Seconds);
 }

@@ -47,4 +47,6 @@ private:
 	FDelegateHandle ArrivedHandle;
 	/** La scena che UVoxSceneMail prepara per gli ospiti. */
 	FString SharedPrint;
+	/** Il rullo che UVoxSceneMail offre agli altri PC (compito 021). */
+	FString SharedReel;
 };

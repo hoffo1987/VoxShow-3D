@@ -373,7 +373,7 @@ void UVoxStudioPreview::CheckDemo()
 {
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > 70.)
+	if (Now - StartedAt > 90.)
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;
@@ -430,6 +430,20 @@ void UVoxStudioPreview::CheckDemo()
 		{
 			FinishCheck(false, TEXT("passaggi laterali o divisorio della regia"));
 			return;
+		}
+		// Il primo ostacolo all'altezza degli occhi deve essere la lastra al centro
+		// del muro. Un rivestimento davanti al vano lo nasconderebbe dalla sala.
+		for (double Direction : {-1., 1.})
+		{
+			FHitResult Hit;
+			const FVector Center = Origin + FVector(213, 400, 165);
+			const FVector Delta(0, 60 * Direction, 0);
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, Center - Delta, Center + Delta, ECC_Pawn, Query)
+				|| FMath::Abs(Hit.ImpactPoint.Y - Center.Y) > 1.)
+			{
+				FinishCheck(false, TEXT("vetro verso il corridoio assente o coperto"));
+				return;
+			}
 		}
 		for (const TCHAR* Name : {TEXT("r.Nanite"), TEXT("r.Shadow.Virtual.Enable"), TEXT("r.DynamicGlobalIlluminationMethod"),
 			TEXT("r.ReflectionMethod"), TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow")})
@@ -624,6 +638,55 @@ void UVoxStudioPreview::CheckDemo()
 		if (Time > 2.) { Photo(TEXT("18-cabina.png")); }
 		break;
 	case 40:
+		Place(39, 100, -15, -47);
+		Next();
+		break;
+	case 41:
+		if (Time > 2.) { Photo(TEXT("19-asta.png")); }
+		break;
+	case 42:
+		Place(40, -352, -101, 4);
+		Next();
+		break;
+	case 43:
+		if (Time > 2.) { Photo(TEXT("20-stampe.png")); }
+		break;
+	case 44:
+		Place(-207, -19, 0, 29);
+		Next();
+		break;
+	case 45:
+		if (Time > 2.) { Photo(TEXT("21-soffitto.png")); }
+		break;
+	case 46:
+		Place(104, 189, 25, -31);
+		Next();
+		break;
+	case 47:
+		if (Time > 2.) { Photo(TEXT("22-salotto.png")); }
+		break;
+	case 48:
+		Place(-88, 178, 69, -11);
+		Next();
+		break;
+	case 49:
+		if (Time > 2.) { Photo(TEXT("23-ingresso.png")); }
+		break;
+	case 50:
+		Place(191, 55, 86, -4);
+		Next();
+		break;
+	case 51:
+		if (Time > 2.) { Photo(TEXT("24-finestra.png")); }
+		break;
+	case 52:
+		Place(109, 653, -68, -2);
+		Next();
+		break;
+	case 53:
+		if (Time > 2.) { Photo(TEXT("25-corridoio.png")); }
+		break;
+	case 54:
 		if (Time > .4)
 		{
 			FinishCheck(true, TEXT("cammino, passaggi, voce fittizia, luci, schermo, due visuali, rientro e dettagli"));

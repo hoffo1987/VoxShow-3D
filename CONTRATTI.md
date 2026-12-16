@@ -63,18 +63,24 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     vengono da `Data/pianta.json`: per esempio 110 × 220 cm, cioè 1,10 × 2,20 m, è il vano della porta, non l'anta.
   - **Orientamento e origine.**
     - Z verso l'alto; il davanti guarda verso −Y, cioè si vede nella vista «Front» di Blender.
-    - L'origine sta a terra, al centro; per le ante delle porte sta sul cardine.
+    - L'origine sta a terra al centro, sul cardine per le ante e alla base del vano per le finestre.
   - **La porta** è fatta di due modelli, ognuno con il suo script.
     - `SM_Porta` è l'anta: 106 × 219 × 4 cm, cioè il vano meno 2 cm per lato e 1 cm in altezza, come l'anta
       provvisoria di `Tools/genera_mappa.py`. Sta 0,5 cm sopra il pavimento. L'origine è a terra sotto il cardine
       sinistro visto dal corridoio, sullo spigolo verso la stanza: l'anta gira intorno a Z senza spostarsi.
     - `SM_Telaio` è il telaio fisso, con l'origine a terra al centro del vano. Non si muove con l'anta.
+  - **La finestra sul corridoio** (`SM_Finestra`) comprende telaio, davanzale e tenda raccolta.
+    `Tools/genera_mappa.py` ricava un vano di 262 × 122 cm sopra quota 117 cm negli studi di doppiaggio.
+    L'origine è al centro della soglia del vano, a metà spessore del muro. Il tessuto guarda verso
+    l'interno dello studio. Solo la lastra con `M_VoxVetro` blocca il passaggio, su entrambi i lati.
   - **Materiali.** `Tools/materiali.py` genera `M_VoxSuperficie`, `M_VoxTessuto` e le istanze `MI_*` in
     `Content/VoxShow/Materiali/`. Lo slot ha il nome dell'istanza. Su `SK_Persona` soltanto, `MI_Ocra`, `MI_Avorio`,
     `MI_Tela` e `MI_Risvolto` prendono l'istanza col suffisso `_03` e usano UV0, tinta sRGB e normale tangente
     DirectX. I due materiali di base abilitano `Used with Skeletal Mesh` e `Used with Morph Targets`.
     Gli arredi usano `M_VoxLegno` per `MI_Legno` e `M_VoxPanno` per `MI_Petrolio`, `MI_Parete` e `MI_Ocra`.
-    `Modelli/finiture.py` genera tinta e rilievo di legno e tessuto. `RepeatUV` regola le ripetizioni su UV0.
+    `Modelli/finiture.py` genera tinta e rilievo di legno, tessuto e metallo satinato oltre a fotogramma,
+    stampe e monitor di regia. `RepeatUV` regola le ripetizioni su UV0 delle finiture. I materiali opachi
+    degli arredi si salvano con `Used with Nanite` per l'uso in gioco.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
   - **Triangoli.** Primo obiettivo di 1.000 per oggetto piccolo, 5.000 per oggetto grande e 20.000 per personaggio.

@@ -48,6 +48,11 @@ def build(name):
         m.rod(METAL, (w/2-jamb+.1, 0, z), (w/2-jamb+.02, 0, z), .31, 10)
     # Tre volumi distinti mantengono libero il passaggio.
     for side in (-1, 1):
+        # Guarnizione e filetto sulle due facce, in sede nel solco di battuta.
+        for x in (-1,1):
+            m.box("MI_Ottone",(x*(w/2-1.057),side*(d/2-.04),h/2),(.155,.12,h-.31))
+            m.box("MI_Tela",(x*(w/2-jamb+.18),side*(d*.5-1.76),h/2),(.27,.53,h-.8),.11)
+        m.box("MI_Ottone",(0,side*(d/2-.04),h-1.057*head/jamb),(w-2.37,.12,.15))
         m.collision((side*(w-jamb)/2, 0, (h-head)/2), (jamb, d, h-head))
     m.collision((0, 0, h-head/2), (w, d, head))
     return m.finish(name, 5000)

@@ -47,13 +47,18 @@ def book(m, center, size, angle, color, print_cover):
     m.box(HONEY, (x*.57, -y+.25, height*.5), (1.22, 4.4, .041))
     if print_cover:
         # Copertina serigrafata. Sole al tramonto e solchi di un disco.
-        top = height+.012
-        m.rod(HONEY, (2.4, 3, top-.023), (2.4, 3, top), 5.2, 72)
+        top = height+.052
+        m.rod(HONEY, (2.4, 3, top-.082), (2.4, 3, top), 5.2, 72)
         for k in range(5):
             r = 5.83+k*.64
-            m.collar(BRASS, (2.4, 3, top-.003), (0, 0, 1), r, r-.119, .02, 96)
-        for k, length in enumerate((16, 11, 6)):
-            m.box(PAPER, (-x+2.65+length/2, -y+4-k*.71, top), (length, .31, .024), .15)
+            m.collar(BRASS, (2.4, 3, top-.023), (0, 0, 1), r, r-.14, .079, 96)
+        for k, line in enumerate((16, 11, 6)):
+            m.box(PAPER, (-x+2.65+line/2, -y+4-k*.71, top-.023), (line, .31, .073), .15)
+        # Tacca di piegatura sul dorso e fregio in lamina sul piatto.
+        m.box(DARK, (-x+1.23, 0, top-.024), (.12,length-.74,.071), .052)
+        for i in range(-5, 6):
+            height_mark = .55 + 1.94*cos(i*1.1)**2 + .75*sin(i*1.4)
+            m.box(BRASS, (2.4+i*.55, 3, top+.026), (.24, height_mark+.35, .087), .1)
     place(m, start, center, angle)
 
 
@@ -87,8 +92,15 @@ def coffee(m):
     spin(PAPER, [(.47, 2.82), (.58, 2.96), (.87, 2.96), (1.05, 3.28), (1.33, 3.6), (1.83, 3.92),
                  (2.88, 4.37), (4.61, 4.73), (6.6, 4.89), (7.36, 4.94), (7.49, 4.9),
                  (7.56, 4.78), (7.49, 4.65), (7.25, 4.62), (5.84, 4.49)])
-    m.collar(TEAL, (0, 0, 6.86), (0, 0, 1), 4.943, 4.79, .38, 96)
-    m.collar(TEAL, (0, 0, 6.36), (0, 0, 1), 4.913, 4.79, .11, 96)
+    m.collar(TEAL, (0, 0, 6.86), (0, 0, 1), 4.972, 4.79, .38, 96)
+    m.collar(TEAL, (0, 0, 6.36), (0, 0, 1), 4.94, 4.79, .11, 96)
+    for i in range(32):
+        a = i*tau/32
+        if min(i,32-i) < 2:
+            continue
+        m.tube(PAPER, [(r*cos(a),r*sin(a),h,w) for r,h,w in (
+            (3.77,1.96,.14), (4.11,2.52,.23), (4.41,3.54,.26),
+            (4.61,4.35,.24), (4.68,5.75,.2), (4.7,5.98,.11))], 8)
     m.tube(PAPER, [(x, 0, z, r) for x, z, r in (
         (4.58, 6, .79), (5.15, 6.1, .62), (5.82, 6.27, .53), (6.52, 6.21, .5),
         (7.02, 5.92, .48), (7.33, 5.39, .46), (7.38, 4.74, .44), (7.17, 4.13, .44),
@@ -110,6 +122,47 @@ def coffee(m):
     place(m, start, (21, -6.5, 42), -28)
 
 
+def biscuits(m):
+    """Un piattino coordinato con la tazza e due frollini con gocce di cioccolato."""
+    start = len(m.vertices)
+    m.loft(PAPER, [[(r*cos(t),r*sin(t),z) for t in (tau*i/64 for i in range(64))]
+                  for r,z in ((4.85,0),(5.04,.21),(5.15,.42),(6.21,.56),(7.7,1.04),(8.44,1.47),
+                              (8.57,1.61),(8.43,1.77),(8.21,1.79),(7.16,1.25),(6.21,.92),(5.76,.86))])
+    m.collar(TEAL, (0,0,1.67), (0,0,1), 8.61,8.48,.105,72)
+    for sign in (-1,1):
+        center = 3.08*sign
+        rings = []
+        for r,z in ((2.42,.84),(2.77,.97),(2.84,1.49),(2.62,1.84),(2.03,1.99),(.91,2.06)):
+            ring = []
+            for i in range(42):
+                a = tau*i/42
+                u = r + .067*sin(13*a+sign) + .061*cos(5*a+2*sign)
+                ring.append((center+u*cos(a), .33*sign+u*sin(a), z+.065*cos(7*a+sign)+.05*sign*u*cos(a)))
+            rings.append(ring)
+        m.loft(HONEY, rings)
+        for j in range(9):
+            a = 2.4*j+sign
+            x,y = .72*j**.5*cos(a), .72*j**.5*sin(a)
+            z = 2.02+.05*sign*x-.019*j
+            r = .203+.068*cos(3*j+sign)
+            m.tube(DARK, [(center+x,.33*sign+y,z+h,k*r) for h,k in (
+                (-.23,1.2), (.045,1), (.12,.63), (.15,.35))], 8)
+    place(m, start, (10.3,9.3,42), -16)
+
+
+def spoon(m):
+    """Cucchiaino con coppa concava e manico schiacciato."""
+    start = len(m.vertices)
+    oval(m, BRASS, [(0,.45,.74),(.054,.76,1.22),(.19,1.14,1.82),(.45,1.49,2.27),
+                    (.58,1.57,2.44),(.64,1.55,2.40),(.61,1.44,2.26),
+                    (.35,1.12,1.76),(.16,.71,1.17),(.11,.38,.64)], 40)
+    m.loft(BRASS, [[(r*cos(a),y,h-.076*sin(a)) for a in (i*tau/12 for i in range(12))]
+                    for y,h,r in ((1.96,.54,.42), (2.42,.61,.41), (3.2,.56,.31), (6,.4,.34),
+                                  (9.5,.165,.49), (10.72,.086,.65), (11.4,.09,.63),
+                                  (11.78,.11,.43), (11.95,.13,.16))])
+    place(m, start, (32.6,-7.2,42), -19)
+
+
 def build(name):
     m = Model()
     # Bordo raccordato sopra l'inserto di ottone.
@@ -119,6 +172,11 @@ def build(name):
     m.loft(BRASS, [[(x*cos(a), y*sin(a), z) for a in (i*tau/128 for i in range(128))]
                    for x, y, z in ((54.84,27.84,40.28), (55.04,28.04,40.55),
                                    (55.04,28.04,40.76), (54.84,27.84,40.8))], closed=True)
+    for slot, inset, width in ((DARK, .53, .74), (BRASS, 1.71, .18)):
+        m.loft(slot, [[((54-inset-d)*cos(a), (27-inset-d)*sin(a), h)
+                       for a in (i*tau/144 for i in range(144))]
+                      for d,h in ((0,41.91),(0,42.048),(width,42.048),(width,41.91))],
+               False, closed=True)
     oval(m, DARK, [(35.68, 45, 20.25), (36.19, 45.4, 20.65), (38.52, 45.4, 20.65)])
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -131,6 +189,8 @@ def build(name):
     book(m, (-19.5, 4.42, 45.4), (21, 25, 2.8), 5.5, TEAL, True)
     spectacles(m)
     coffee(m)
+    biscuits(m)
+    spoon(m)
     m.collision((0, 0, 21), (83, 39, 42))
     for sign in (-1, 1):
         m.collision((47*sign, 0, 40), (12, 21, 4))

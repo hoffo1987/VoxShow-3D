@@ -24,14 +24,29 @@ def build(name):
     for s in (-1,1):
         m.box(wood, (s*32.5,-18,24.5), (64.25,2.4,33.6), .6,.32)
         m.rod("MI_Ottone",(s*7,-19,34),(s*7,-21.5,34),1.2)
+        m.box("MI_Ottone",(s*32.5,-19.58,29),(18,6.45,.92),.78,.26,3,(90,0,0))
+        m.box("MI_Avorio",(s*32.5,-20.07,29),(14,4.7,.16),.32,rotation=(90,0,0))
+        for i in range(3):
+            m.box(dark,(s*32.5,-20.16,30.23-1.11*i),(10-2*i,.09,.28))
+        for t in (-1,1):
+            x = s*32.5+8*t
+            m.rod(dark,(x,-19.97,29),(x,-20.14,29),.43,12)
+        # Griglia di ventilazione nell'anta inferiore.
+        for i in range(4):
+            m.box("MI_Noce",(s*32.5,-19.21,13.2+i*1.63),(38,.84,.13),.38,rotation=(90,0,0))
+    for level in range(1,5):
+        for s in (-1,1):
+            for h in (1.97,32.58):
+                m.rod("MI_Alluminio",(65.4*s,-14,7.5+37*level+h),(64.68*s,-14,7.5+37*level+h),.48)
     colors = ("MI_Petrolio","MI_Ocra","MI_Noce","MI_Camoscio","MI_Tela","MI_Avorio")
     front = (90, 0, 0)
     for j, start, end in ((1,-62,61),(2,-62,-6),(3,-15,56),(4,16,63)):
         x = start
         while x < end-6:
-            w, h = rng.uniform(2,6), rng.uniform(23,31)
+            w, h = rng.uniform(2,6), rng.uniform(21,32)
             z, y = 7.52+37*j, rng.uniform(-5,-1)
             m.box(rng.choice(colors), (x+w/2,y,z+h/2), (w,24,h), .56,.15,1)
+            m.box("MI_Avorio",(x+w/2,y+.46,z+h+.032),(w-.74,21.7,.13),.24)
             for t in (h-3,h-4,2):
                 m.box("MI_Ottone", (x+w/2,y-12,z+t), (w-.56,.1,.25))
             # Etichette d'archivio e occhielli sui dorsi dei faldoni.
@@ -67,6 +82,9 @@ def build(name):
         m.box("MI_Avorio",(x+8.54,-10.28,z),(7.41,2.52,.13),.38,rotation=front)
         for i in range(j+1):
             m.box(dark,(x+6.85+i*.83,-10.36,z),(.39,.055,1.23))
+        # Fermi in sughero sotto ciascuna bobina.
+        for s in (-1,1):
+            m.box("MI_Camoscio",(x+7.61*s,-8.6,z-15.31),(3.36,8.35,1.52),.48,.29)
     m.collision((0,0,96),(138,38,192))
     return m.finish(name, 90000)
 

@@ -79,6 +79,8 @@ di Unreal e `.\Tools\build.ps1 -Gioco`.
 
 La Stanza 1 misura 8,80 × 9 m. La prova allestisce il leggio e il microfono davanti allo schermo.
 Per entrare in regia passa a destra o a sinistra della vetrata. Il computer si trova fra mixer e rack.
+Sopra il divano la finestra dà sul corridoio. Ognuna delle otto stanze di doppiaggio ha un solo
+vano vetrato verso il corridoio, con la tenda raccolta in alto.
 
 | Avvio locale | Resa |
 | --- | --- |

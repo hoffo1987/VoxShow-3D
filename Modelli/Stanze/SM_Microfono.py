@@ -12,15 +12,22 @@ def pop_filter(m, dark, gold, steel):
     # La rete lascia leggere la capsula in controluce, anche di tre quarti.
     # Le due famiglie di fili passano su piani distinti. I capi entrano nel cerchio.
     m.collar(dark, (-30, -10, 86), (0, 1, 0), 6.8, 6.17, 1, 80)
-    m.collar(gold, (-30, -10, 86), (0, 1, 0), 6.86, 6.72, .18, 80)
+    m.collar(gold, (-30, -10, 86), (0, 1, 0), 6.86, 6.72, .19, 80)
+    # La corona frontale serra il tessuto con sei viti a taglio.
+    m.collar(steel, (-30, -10.58, 86), (0, 1, 0), 6.67, 6.51, .08, 80)
+    for i in range(6):
+        a = i*tau/6
+        x, z = -30+6.46*cos(a), 86+6.46*sin(a)
+        m.rod(gold, (x, -10.49, z), (x, -10.68, z), .176, 12)
+        m.rod(dark, (x-.09, -10.68, z-.07), (x+.09, -10.68, z+.07), .032, 6)
     for sign in (-1, 1):
         m.collar(dark, (-30, -10+sign*.51, 86), (0, 1, 0), 6.69, 6.31, .12, 80)
-        for i in range(-19, 20):
-            offset = i*.325
+        for i in range(-17, 18):
+            offset = i*.36
             half = sqrt(6.36**2 - offset**2)
             a, b = (offset-half)/sqrt(2), (offset+half)/sqrt(2)
-            y = -10 + .042*sign
-            m.rod(dark, (-30+a, y, 86+sign*b), (-30+b, y, 86+sign*a), .041, 6)
+            y = -10 + .048*sign
+            m.rod(dark, (-30+a, y, 86+sign*b), (-30+b, y, 86+sign*a), .046, 6)
     m.rod(steel, (-30, -10, 78.9), (-30, -10, 79.75), .66, 24)
     m.rod(gold, (-30, -10, 78.74), (-30, -10, 78.97), .68, 24)
     # L'insegna in basso porta la stessa onda del leggio.
@@ -41,10 +48,10 @@ def grille(m, dark, gold, steel):
             for step in range(37):
                 angle = tau*(wire + sign*step*.5)/36
                 bend = max(step-30, 0)*.195
-                radius = 2.81 + .045*sign - 1.94*(1-cos(bend))
+                radius = 2.81 + .058*sign - 1.94*(1-cos(bend))
                 z = 83.72 + min(step, 30)*.26 + 1.94*sin(bend)
-                path.append((-30+radius*cos(angle), radius*sin(angle), z, .045))
-            m.tube(steel, path, 6)
+                path.append((-30+radius*cos(angle), radius*sin(angle), z, .057))
+            m.tube(steel, path, 5)
     m.tube(dark, [(-30, 0, z, r) for z, r in (
         (93.11, 1.94), (93.27, 1.94), (93.51, 1.63), (93.73, 1.12), (93.82, .56))], 40)
     m.rod(gold, (-30, 0, 93.75), (-30, 0, 93.87), .63, 36)
@@ -55,6 +62,10 @@ def grille(m, dark, gold, steel):
             a = i*tau/32
             path.append((-30+sign*(.67+2.18*cos(a)), 0, 91.52+2.18*sin(a), .19))
         m.tube(dark, path, 12)
+        m.box(gold, (-30+sign*2.85, -.16, 87.6), (.21, 6.92, .16), .093, .05, 3, (90, 0, 0))
+    # La fascetta blocca i fili alla base della cupola.
+    m.collar(dark, (-30, 0, 91.37), (0, 0, 1), 2.98, 2.77, .35, 48)
+    m.collar(steel, (-30, 0, 91.46), (0, 0, 1), 3, 2.96, .09, 48)
     m.collar(dark, (-30, 0, 83.64), (0, 0, 1), 2.98, 2.48, .57, 48)
     m.collar(gold, (-30, 0, 83.66), (0, 0, 1), 3.01, 2.95, .18, 48)
 
@@ -85,6 +96,12 @@ def capsule(m, dark, gold, steel):
     m.rod(dark, (-30, -2.51, 78.8), (-30, -2.59, 78.8), .71, 32)
     for sign in (-1, 1):
         m.rod(gold, (-30, -2.6, 78.47), (-30+sign*.36, -2.6, 79.1), .08, 8)
+    # Selettore dell'attenuatore sul fusto, sotto gli elastici.
+    m.box(steel, (-30, -2.33, 74.4), (2.24, 1.17, .41), .42, .15, 4, (90, 0, 0))
+    m.box(dark, (-30, -2.55, 74.4), (1.84, .78, .23), .32, .08, 4, (90, 0, 0))
+    m.box(gold, (-30.42, -2.74, 74.4), (.68, .55, .28), .15, .076, 4, (90, 0, 0))
+    for sign in (-1, 1):
+        m.rod(steel, (-30+sign*1.53, -1.65, 74.4), (-30+sign*1.53, -2.02, 74.4), .18, 10)
     grille(m, dark, gold, steel)
 
 
@@ -101,13 +118,18 @@ def linkage(m, dark, steel, gold, x1, z1, x2, z2):
     def point(t, y=0, offset=1.99):
         return (x1+t*ux-offset*uz, y, z1+t*uz+offset*ux)
 
+    # Il cavo passa nelle fascette sul dorso del profilo.
+    for t in (8.2, length-8.2):
+        m.box(dark, point(t, .35, 0), (1.87, 5.75, 2.34), .6, .35, 4, rotation)
+        m.box(steel, point(t, -2.56, 0), (.48, .16, 1.72), .068, .04, 3, rotation)
+        m.rod(gold, point(t, 3, 0), point(t, 3.32, 0), .39, 6)
     m.rod(steel, point(1), point(length-1), .16, 10)
     for t in (4.4, length-4.4):
         m.rod(gold, point(t-.39), point(t+.39), .57, 20)
     spring = []
-    for i in range(337):
-        a = tau*i/12
-        spring.append((*point(4.72+(length-9.44)*i/336, .41*sin(a), 1.99+.41*cos(a)), .105))
+    for i in range(241):
+        a = tau*i/10
+        spring.append((*point(4.72+(length-9.44)*i/240, .41*sin(a), 1.99+.41*cos(a)), .119))
     m.tube(steel, spring, 6)
 
 
@@ -130,7 +152,7 @@ def build(name):
     dark, gold, steel = "MI_Metallo", "MI_Ottone", "MI_Alluminio"
     # Morsetto da 42 mm sul piano da 40. Il piattello arriva alla faccia inferiore.
     m.box(dark, (30, 0, 1.5), (10, 7, 3), .87, .35, 5)
-    m.box(dark, (30, 0, 8.5), (10, 7, 2.6), .87, .35, 5)
+    m.box(dark, (30, 0, 8.555), (10, 7, 2.49), .87, .35, 5)
     m.box(dark, (26, 0, 5), (2, 7, 6), .48, .23, 4)
     m.rod(steel, (32, 0, .4), (32, 0, 3.2), 1.33, 28)
     m.rod(gold, (24.63, 0, 4.94), (25.1, 0, 4.94), 1.14, 28)
@@ -140,6 +162,9 @@ def build(name):
     m.rod(gold, (30, 0, 11.6), (30, 0, 12.35), 2.64, 40)
     for h in (14.3, 14.8, 15.3, 42):
         m.rod(steel, (30, 0, h), (30, 0, h+.16), 1.61, 32)
+    for h in (18, 38.5):
+        m.collar(dark, (30, 0, h), (0, 0, 1), 1.87, 1.46, 1.54, 24)
+        m.rod(dark, (30, 1.89, h-.72), (30, 1.89, h+.72), .65, 16)
     for x, z in ((30, 46), (14, 85), (-25, 72)):
         m.tube(dark, [(x, y, z, r) for y, r in (
             (-2.32, 2.35), (-2.23, 2.55), (-1.99, 2.64),
@@ -148,6 +173,17 @@ def build(name):
             m.collar(gold, (x, 2.41*side, z), (0, 1, 0), 1.89, 1.57, .27, 40)
             m.rod(dark, (x, 2.26*side, z), (x, 2.59*side, z), 1.51, 36)
             m.collar(steel, (x, 2.68*side, z), (0, 1, 0), .86, .46, .28, 6)
+    # Levetta a cricchetto per bloccare il gomito del braccio. La rondella
+    # graduata è leggibile dal leggio anche con la levetta inclinata.
+    m.rod(steel, (14, -2.39, 85), (14, -3.12, 85), 1.29, 32)
+    m.box(dark, (15.82, -3.26, 83.83), (6.6, 1.56, .93), .68, .34, 5, (90, 33, 0))
+    m.rod(gold, (14, -3.16, 85), (14, -3.81, 85), .84, 28)
+    m.collar(dark, (14, -3.84, 85), (0, 1, 0), .62, .31, .19, 6)
+    m.box(steel, (16.71, -3.73, 83.24), (2.75, .26, .12), .098, .046, 3, (90, 33, 0))
+    for i in range(10):
+        a = (.036*i+.09)*tau
+        m.rod(steel, (14+2*cos(a), -2.32, 85+2*sin(a)),
+              (14+2.32*cos(a), -2.32, 85+2.32*sin(a)), .065, 6)
     linkage(m, dark, steel, gold, 30, 46, 14, 85)
     linkage(m, dark, steel, gold, 14, 85, -25, 72)
     # Il cavo passa dietro i bracci e scende sotto la capsula con un'ansa libera.

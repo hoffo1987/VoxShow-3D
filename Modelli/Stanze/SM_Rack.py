@@ -28,6 +28,14 @@ def dial(m, x, z, size, angle, slot):
     m.tube(DARK, [(x, y, z, size*r) for y, r in (
         (-22.44, 1.1), (-22.87, 1.1), (-23.02, 1), (-24.41, 1), (-24.63, .87))], 24)
     m.rod(slot, (x, -24.59, z), (x, -24.74, z), .83*size, 24)
+    m.collar(STEEL, (x, -22.66, z), (0, 1, 0), 1.17*size, 1.08*size, .42, 24)
+    if size > 2:
+        # Bordo dell'attenuatore zigrinato e calotta incassata.
+        for i in range(32):
+            a = tau*i/32
+            u, h = x+size*cos(a), z+size*sin(a)
+            m.rod(DARK, (u, -23.07, h), (u, -24.38, h), .128, 6)
+        m.collar(GOLD, (x, -24.67, z), (0, 1, 0), size*.87, size*.815, .22, 40)
     m.rod(RUBBER, (x+.18*size*sin(angle), -24.76, z+.18*size*cos(angle)),
           (x+.73*size*sin(angle), -24.76, z+.73*size*cos(angle)), .075, 6)
     for i in range(-5, 6):
@@ -48,6 +56,10 @@ def vu(m, x, z, angle):
               (x+5.04*sin(a), -23.33, z-2.46+5.04*cos(a)), .045, 6)
     m.rod(DARK, (x, -23.41, z-2.46), (x+4.72*sin(angle), -23.41, z-2.46+4.72*cos(angle)), .063, 8)
     m.box(RUBBER, (x, -23.42, z-2.39), (2.18, .86, .32), .36, rotation=FRONT)
+    for sign in (-1, 1):
+        m.box(DARK, (x+sign*2.99, -23.32, z-1.81), (2.61, .19, .13), .09, rotation=FRONT)
+        for h in (-2.82, 2.82):
+            m.rod(STEEL, (x+sign*5.15, -23.17, z+h), (x+sign*5.15, -23.34, z+h), .154, 12)
 
 
 def preamp(m, z, slot):
@@ -55,8 +67,13 @@ def preamp(m, z, slot):
     for i in range(6):
         x = (i-2.5)*7.52
         # Connettori frontali a tre poli, spie di livello e attenuatori.
-        m.collar(STEEL, (x, -22.79, z+2.25), (0, 1, 0), 2.26, 1.78, .88, 24)
+        m.box(DARK, (x, -22.62, z+2.25), (5.33, 5.42, .51), .86, .21, 4, FRONT)
+        for sign in (-1, 1):
+            m.rod(STEEL, (x+2.04*sign, -22.84, z+2.25-2.04*sign),
+                  (x+2.04*sign, -23, z+2.25-2.04*sign), .24, 12)
+        m.collar(STEEL, (x, -22.99, z+2.25), (0, 1, 0), 2.26, 1.78, 1.04, 28)
         m.rod(RUBBER, (x, -22.47, z+2.25), (x, -23, z+2.25), 1.81, 24)
+        m.box(STEEL, (x, -23.3, z+4.46), (1.66, .72, 1.48), .27, .16, 3, FRONT)
         for j in range(3):
             u, h = x+sin(j*tau/3), z+2.25+cos(j*tau/3)
             m.collar(GOLD, (u, -23.05, h), (0, 1, 0), .32, .19, .13, 12)
@@ -88,6 +105,8 @@ def patch(m):
             m.rod(GOLD, (x, -22.68, z), (x, -24.03, z), .54, 16)
             m.tube(RUBBER, [(x, p, z, r) for p, r in (
                 (-23.88, .62), (-24.45, .62), (-24.92, .48), (-25.14, .37))], 16)
+            for h in (-24.05, -24.33):
+                m.collar(color, (x, h, z), (0, 1, 0), .685, .58, .146, 12)
         path = [(x0, -25.03, z0, .28)]
         for j in range(31):
             t = j/30
@@ -107,6 +126,27 @@ def equalizer(m):
         f = 65+1.82*sin(i*.83)+1.4*cos(i*.37)
         m.box(STEEL, (x, -23.32, f), (1.42, 1.76, 1.85), .24, .16, 3, FRONT)
         m.box(BLUE if i % 7 else AMBER, (x, -24.26, f), (1.25, .27, .07), rotation=FRONT)
+        m.box((GOLD, STEEL, TEAL)[i//7], (x, -22.5, 57.39), (1.74, .6, .13))
+
+
+def cooling(m, side):
+    """Due bocche laterali abbinate al dissipatore sul tetto del mobile."""
+    for z in (29., 95.):
+        m.box(DARK, (side*30.94, 3., z), (25.64, 15.43, .46), 1.46, .18, 5, (90, 0, 90))
+        m.box(RUBBER, (side*31.16, 3., z), (23.71, 13.41, .15), .97, steps=4, rotation=(90, 0, 90))
+        for i in range(-4, 5):
+            m.box(DARK, (side*31.42, 3., z+1.39*i), (1.45, 22.95, .53), .57, .17, 3, (0, side*27, 0))
+        for u in (-8.74, 14.74):
+            for dh in (-6.77, 6.77):
+                m.rod(GOLD, (side*31.08, u, z+dh), (side*31.33, u, z+dh), .32, 12)
+    # Maniglia laterale per caricare il rack piegata nella piastra.
+    m.box(DARK, (side*30.94, 3., 63), (21.4, 12.62, .68), 2.09, .27, 6, (90, 0, 90))
+    m.box(RUBBER, (side*31.29, 3., 63), (16.71, 9.18, .13), 1.43, steps=5, rotation=(90, 0, 90))
+    m.tube(STEEL, [(side*x, y, z, .51) for x,y,z in (
+        (31., -4.78, 65.39), (31.77, -4.78, 65.36), (32.06, -4.78, 64.93), (32.1, -4.78, 60.51),
+        (32.1, -4.44, 60.02), (32.1, -3.72, 59.65), (32.1, 9.72, 59.65), (32.1, 10.44, 60.02),
+        (32.1, 10.78, 60.51), (32.06, 10.78, 64.93), (31.77, 10.78, 65.36), (31., 10.78, 65.39))], 12)
+    m.rod(DARK, (side*32.1, -3.3, 59.65), (side*32.1, 9.3, 59.65), .96, 20)
 
 
 def power(m):
@@ -138,6 +178,7 @@ def build(name):
             m.rod(STEEL, (x, y, 119.85), (x, y, 119.96), .48, 16)
             m.rod(DARK, (x, y, 119.94), (x, y, 120), .22, 6)
     for side in (-1, 1):
+        cooling(m, side)
         x = 28.88*side
         m.box(WOOD, (x, 2, 63), (4.11, 53.84, 106.12), 1.43, .48, 5)
         m.box(GOLD, (x, -24.92, 63), (.37, .25, 105.38), .1)
@@ -161,6 +202,11 @@ def build(name):
             vu(m, 6.32*side, z+.62, .34*sin(z+side))
             dial(m, side*17.12, z, 3.17, side*.77, GOLD)
             m.rod(AMBER, (side*20.8, -22.4, z+4.64), (side*20.8, -22.77, z+4.64), .31, 16)
+            for j in range(8):
+                x = side*(2.18+j*1.17)
+                m.box(DARK, (x, -22.59, z-4.85), (1., 1.38, .44), .18, steps=2, rotation=FRONT)
+                m.box((BLUE if j < 5+i else AMBER if j == 5+i else RUBBER), (x, -22.82, z-4.85),
+                      (.65, .99, .22), .16, steps=2, rotation=FRONT)
     equalizer(m)
     preamp(m, 80, DARK)
     preamp(m, 92, TEAL)

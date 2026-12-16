@@ -1,7 +1,7 @@
 """Poltroncina a cinque razze. Seduta sagomata a 48 cm e schienale avvolgente."""
 
 import sys
-from math import copysign, cos, sin, tau
+from math import copysign, cos, exp, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -38,7 +38,7 @@ def seat(m, slot, piping):
         for offset in (0, .56):
             a = (i+offset)*tau/120
             x, y = 23.88*rounded(cos(a)), 23.18*rounded(sin(a))
-            points.append((x*(1-.09*max(y/24, 0)), y, 47.26-.82*max(-y/24, 0)**4))
+            points.append((x*(1-.09*max(y/24, 0)), y, 47.19-.82*max(-y/24, 0)**4))
         m.rod("MI_Camoscio", *points, .084, 6)
 
 
@@ -49,14 +49,21 @@ def back(m, slot, frame):
                 (76, 24.2, 4.6, 24.8), (82, 24.5, 4.55, 26.35),
                 (86, 23.1, 4, 27.1), (89.1, 19.4, 3.05, 27.5),
                 (90.2, 14.8, 1.6, 27.8), (90.6, 10.1, .6, 27.9))
-    steps = 96
+    steps = 160
     rings = []
     for z, w, d, center in profiles:
         ring = []
         for i in range(steps):
             a = tau*i/steps
-            x = w*rounded(cos(a))
-            ring.append((x, center + d*rounded(sin(a)) - .009*x*x, z))
+            # Sul davanti la trapuntatura si attenua lungo la cimosa e sui bordi.
+            x = w*(rounded(cos(a)) if i <= steps//2 else cos(a))
+            profile = rounded(sin(a)) if i <= steps//2 else -(1-abs(cos(a))**(2/.58))**.29
+            pinch = 0
+            if i > steps//2:
+                weight = min(1., (z-52)/8, (90.6-z)/7)
+                pinch = (.48*exp(-((abs(x)-12.8)/.89)**2)
+                         + .34*exp(-((abs(x)-4.21)/.89)**2) - .24)*weight
+            ring.append((x, center + d*profile - .009*x*x+pinch, z))
         rings.append(ring)
     start = len(m.faces)
     m.loft(slot, rings)
@@ -79,6 +86,20 @@ def back(m, slot, frame):
                 section.append((u, y+depth, z))
             rings.append(section)
         m.loft("MI_Legno", rings)
+    # Staffa sagomata a ponte sul retro. I perni fissano il sostegno all'imbottitura.
+    for sign in (-1, 1):
+        x = sign*6.92
+        m.tube(frame, [(x, y, z, r) for y, z, r in (
+            (22.66, 59, 1.21), (24.47, 59.17, 1.41), (25.61, 59.84, 1.18),
+            (26.28, 62.22, 1.14), (28.74, 69.12, 1.14), (32.13, 77.77, 1.18),
+            (32.37, 79.66, 1.24), (31.7, 80.32, 1.45), (29.57, 80.41, 1.3))], 18)
+        for z, y in ((59.9, 25.6), (79.8, 32.4)):
+            m.rod(frame, (x, y-2.27, z), (x, y+1.24, z), 1.54, 28)
+            m.rod("MI_Ottone", (x, y+1.22, z), (x, y+1.45, z), 1.14, 24)
+            m.rod(frame, (x, y+1.43, z), (x, y+1.51, z), .48, 6)
+    m.box(frame, (0, 27.1, 65.6), (14.2, 1.93, 5.84), .75, .48, 5, (-20, 0, 0))
+    for i, size in enumerate((.9, 1.61, 2.69, 1.29, 2.71, 1.92, .86)):
+        m.box("MI_Ottone", ((i-3)*.84, 28.12, 65.25), (.43, .23, size), .1, .06, 3, (-20, 0, 0))
 
 
 def build(name):
@@ -95,7 +116,8 @@ def build(name):
             offset = -v.x*sin(a)+v.y*cos(a)
             v.x -= .25*offset*sin(a)
             v.y += .25*offset*cos(a)
-        m.rod(dark, (x, y, 3), (x, y, 9), 1.2, 8)
+        m.rod(dark, (x, y, 3), (x, y, 9), 1.2, 16)
+        m.collar("MI_Ottone", (x, y, 6.43), (0, 0, 1), 1.67, 1.13, .52, 20)
         for side in (-1, 1):
             def axle(d):
                 return (x-d*side*sin(a), y+d*side*cos(a), 3.35)
@@ -120,6 +142,11 @@ def build(name):
             (16, 4, 38, 1.95), (24, 4, 39, 1.91), (27, 4, 41, 1.84),
             (28, 4.3, 46, 1.7), (28, 6, 54, 1.56), (28, 7, 60, 1.5),
             (28, 5, 63.1, 1.5))], 10)
+        # Snodo di regolazione del bracciolo con perno a testa esagonale.
+        for material, inner, outer, radius, sides in (
+                (dark, 26.88, 29.54, 2.31, 32), ("MI_Ottone", 29.49, 29.88, 1.68, 32),
+                (dark, 29.8, 30, .71, 6)):
+            m.rod(material, (side*inner, 5.9, 54), (side*outer, 5.9, 54), radius, sides)
         # L'arco segue l'avambraccio e rientra sotto lo schienale.
         m.tube(dark, [(side*x, y, z, r) for x, y, z, r in (
             (28, 9, 63.53, 1.62), (27, 16, 61.95, 1.52), (25, 19.2, 59, 1.47),
@@ -128,6 +155,10 @@ def build(name):
         m.box("MI_Legno", (side*28, 1, 63.18), (6.5, 29, 2.3), 3, .71, 7)
         m.box(teal, (side*28, 1, 65.2), (6.14, 28.5, 2.12), 2.97, .97, 7)
         m.box("MI_Ottone", (side*28, 1, 64.19), (6.32, 28.65, .25), 2.95, .09, 7)
+        for sign in (-1, 1):
+            x = side*28+sign*2.03
+            for i in range(-12, 13):
+                m.rod("MI_Camoscio", (x, .76+.84*i, 66.26), (x, 1.24+.84*i, 66.26), .057, 6)
         for v in m.vertices[start:]:
             v.z -= .006*(v.y-4)**2
     m.collision((0, 0, 24), (50, 49, 48))

@@ -18,7 +18,7 @@ def build(name):
     m.rod(dark, (0, 0, 9.5), (0, 0, 84), 2.44, 36)
     m.rod(steel, (0, 0, 83), (0, 0, 113), 1.65, 36)
     m.collar(brass, (0, 0, 1.28), (0, 0, 1), 21.04, 20.82, .22, 96)
-    # Repere graduato sul cursore telescopico e tacca lunga ogni cinque cm.
+    # Scala sul cursore telescopico e tacca lunga ogni cinque cm.
     for i in range(24):
         m.box(dark, (0, -1.65, i+86.6), (.76 if i%5 == 0 else .44, .12, .08))
     for h in (9.42, 79.84):
@@ -59,7 +59,11 @@ def build(name):
             m.rod(steel, local(x,y,2.31), local(x,y,1.94), .61, 6)
     board(dark, 0, -19.5, 7.24, (58, 2.5, 4.4), 1, .6)
     board(wood, 0, -19.5, 9.48, (57.4, 2.16, .64), 1.02, .27)
-    board(brass, 0, -19.5, 9.81, (56.2, .14, .09), .06, .025)
+    for sign in (-1, 1):
+        board(brass, sign*15.25, -19.5, 9.81, (24.9, .14, .09), .06, .025)
+    board(dark, 0, -19.5, 9.79, (5.16, 1.56, .19), .72, .07)
+    for i, size in enumerate((.27, .61, .91, .55, 1.09, .67, .31)):
+        board(brass, (i-3)*.42, -19.5, 9.89, (.21, size, .07), .09)
     for x in (-26.5, 26.5):
         for y in (-15, 16):
             m.collar(brass, local(x,y,5.43), (0,-s,c), .94,.66,.17,28)
@@ -70,18 +74,27 @@ def build(name):
     for x in (-11, 11):
         # La seconda pagina sporge appena dalla prima. Il foglio superiore
         # resta piano, così il copione a schermo ha sempre la stessa origine.
-        for i in range(4):
-            board("MI_Avorio", x*(1+.013*i), -3.2+.16*i, 5.60-.056*i, (21, 29.7, .06), .16, .018)
+        # La cartellina con retro in noce sporge dal fascicolo.
+        board(wood, x, -2.94, 5.432, (21.92, 30.55, .096), .42, .036)
+        for i in range(3):
+            board("MI_Avorio", x*(1+.012*i), -3.2+.17*i, 5.603-.055*i, (21, 29.7, .054), .16)
         # Filetti tipografici, numerazione nel margine e piccolo simbolo sonoro.
         # Le basi dei testi in Unreal restano a quota 5,73.
-        board(brass, x, 4.45, 5.64, (17.8, .075, .04), .03)
+        board(brass, x, 4.45, 5.64, (17.8, .094, .04), .036)
         for side in (-1, 1):
             board(brass, x+side*5.82, -13.8, 5.64, (6.12, .066, .04), .025)
         for i, size in enumerate((.21, .46, .74, .39, .87, .54, .23)):
             board(dark, x+(i-3)*.29, 8.29, 5.64, (.14, size, .04), .06)
+        # Segni di respiro a matita e richiami alla battuta sul margine.
+        for y in ((-6.25,) if x < 0 else (.23, -6.21)):
+            m.tube(dark, [(*local(x+u, y+v, 5.645), .054)
+                          for u, v in ((-9.25, .71), (-9.76, .64), (-9.8, -.63), (-9.26, -.66))], 6)
+            for dx in (9.21, 9.54):
+                m.rod(dark, local(x+dx, y-.36, 5.645), local(x+dx+.22, y+.33, 5.645), .046, 6)
         # Due mollette corte, con perno, sopra il margine dei fogli.
         board(dark, x, 12.62, 5.79, (6.22, 1.69, .92), .54, .24)
         board(brass, x, 11.63, 5.73, (4.2, 2.56, .26), .52, .11)
+        board(dark, x, 10.77, 5.86, (3.42, .37, .1), .16, .04)
         m.rod(steel, local(x-3.32, 12.4, 6.18), local(x+3.32, 12.4, 6.18), .39, 24)
         for side in (-1, 1):
             m.rod(brass, local(x+side*2.24, 12.4, 6.18),
@@ -94,12 +107,29 @@ def build(name):
         for y in (13.55, 14.08, 14.61):
             board(steel, x, y, 6.43, (2.43, .14, .11), 0)
     for side, y in ((-1, 6), (1, -3)):
-        board(brass, side*21.84, y, 5.56, (2.47, 3.78, .08), .31)
+        board(brass, side*21.84, y, 5.54, (2.47, 3.78, .08), .31)
+        board(dark, side*22.48, y, 5.59, (.46, 2.46, .06), .18)
+
+    # Segnariga mobile su una guida a sinistra del copione.
+    m.rod(steel, local(-25.65, -12.9, 5.88), local(-25.65, 12.9, 5.88), .18, 16)
+    for y in (-12.7, 12.7):
+        board(wood, -25.65, y, 5.76, (2.54, 1.48, .82), .61, .22)
+        m.rod(brass, local(-25.65, y, 6.09), local(-25.65, y, 6.32), .36, 16)
+    for i in range(19):
+        board(brass, -27.13, i*1.22-11.18, 5.41, (.98 if i%3 == 0 else .44, .092, .04), 0)
+    board(dark, -25.65, -6.3, 5.93, (2.56, 2.63, 1.16), .75, .41)
+    m.loft(brass, [[local(x, -6.3+y, z) for x, y in ((-25.49,-.53), (-22.7,-.53),
+                   (-20.35,0), (-22.7,.53), (-25.49,.53))] for z in (5.92, 6.16)], False)
+    m.rod(brass, local(-25.65, -6.3, 6.43), local(-25.65, -6.3, 6.59), .88, 24)
+    m.rod(dark, local(-25.65, -6.3, 6.55), local(-25.65, -6.3, 6.69), .41, 6)
     # Matita esagonale con ghiera, gomma e punta sul margine destro.
     # Due fermi d'ottone la sostengono a metà corsa.
     def pencil(y):
         return local(25.1, y, 5.89)
 
+    # Canale sagomato che impedisce alla mina di urtare il piano.
+    for x in (24.38, 25.82):
+        board(wood, x, -3.29, 5.53, (.4, 18.4, .39), .17, .082)
     m.tube(wood, [(*pencil(y), r) for y, r in (
         (-10, .45), (3.1, .45), (3.47, .4), (5.01, .1))], 6, smooth=False)
     m.tube(dark, [(*pencil(y), r) for y, r in ((4.85, .135), (5.4, .04))], 8)
@@ -108,8 +138,8 @@ def build(name):
         m.rod(brass, pencil(y), pencil(y+.11), .51, 24)
     m.rod("MI_Avorio", pencil(-11.82), pencil(-10.92), .41, 20)
     for y in (-7.6, .54):
-        board(brass, 25.1, y, 5.93, (1.64, .83, 1.21), .21)
-        board(dark, 25.1, y, 6.54, (1.44, .27, .07), 0)
+        m.tube(brass, [(*local(25.1+.63*cos(radians(a)), y, 5.88+.63*sin(radians(a))), .16)
+                       for a in range(-48, 229, 12)], 8)
     # Due colli piegati portano il diffusore verso la carta.
     for x in (-12, 12):
         m.tube(dark, [(*local(x, y, z), .7) for y, z in
@@ -121,12 +151,20 @@ def build(name):
     board(brass, 0, 15.36, 11, (24, .12, .32), .04)
     board(wood, 0, 17.31, 12.28, (28, 2.86, .21), 1.3, .07)
     board(dark, -.5, 17.31, 12.41, (9.86, 1.69, .17), .69, .07)
-    for i in range(15):
-        board(steel, (i-7)*.61-.5, 17.31, 12.55, (.19, 1.11, .26), .083, .066)
+    for i in range(11):
+        board(steel, (i-5)*.81-.5, 17.31, 12.55, (.19, 1.11, .26), .083)
     board(dark, -10.21, 17.31, 12.43, (4.11, 1.87, .46), .37)
     board(brass, -9.48, 17.31, 12.75, (2.07, 1.38, .36), .29)
-    for x in (6.1, 7.3, 8.5, 9.7, 10.9):
-        board(steel, x, 17.31, 12.41, (.44, 1.71, .12), .2, .048)
+    board("MI_Opale", -11.54, 17.31, 12.66, (.27, .92, .16), .12)
+    # Potenziometro con scala radiale e indice incastonato.
+    for i in range(11):
+        a = radians(i*28-50)
+        m.rod(dark, local(9+1.29*cos(a), 17.31+1.29*sin(a), 12.38),
+              local(9+1.56*cos(a), 17.31+1.56*sin(a), 12.38), .063, 6)
+    m.tube(dark, [(*local(9, 17.31, h), r) for h, r in (
+        (12.27, 1.14), (12.48, 1.14), (12.59, .93), (13.11, .93), (13.21, .84))], 32)
+    m.rod(brass, local(9, 17.31, 13.17), local(9, 17.31, 13.27), .79, 32)
+    m.rod(dark, local(9.1, 17.45, 13.28), local(9.44, 17.94, 13.28), .079, 8)
     m.collision((0, 0, 55), (11, 11, 110))
     m.collision((0, -3, 116), (60, 31, 24))
     return m.finish(name, 38000)

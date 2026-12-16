@@ -1,10 +1,12 @@
-"""Boiserie da 92 × 270 cm, fresature di bordo e fondo in feltro."""
+"""Boiserie in rovere oliato con biselli, fresatura e due correnti applicati."""
 
 import sys
 from pathlib import Path
 
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
+
 
 
 def build(name):
@@ -12,11 +14,20 @@ def build(name):
     m.box("MI_Tela", (0, 0, 135), (91.98, 3, 270), .45, .2)
     for i in range(16):
         x = (i-7.5)*5.75
-        m.box("MI_Legno", (x, -3, 135), (3.77, 3.78, 269.8), .39, .21)
+        # Il profilo lascia due gole d'ombra sul lato del listello.
+        section = [(-1.88,-1.34),(-1.88,-3.15),(-1.64,-3.38),(-1.64,-3.7),
+                   (-1.88,-3.89),(-1.88,-4.49),(-1.54,-4.91),(1.54,-4.91),
+                   (1.88,-4.49),(1.88,-3.89),(1.64,-3.7),(1.64,-3.38),(1.88,-3.15),(1.88,-1.34)]
+        m.loft("MI_Noce" if i in (0,6,11) else "MI_Legno",
+               [[(x+u,v,z) for u,v in section] for z in (.1,269.9)],False)
     for z in (4, 266):
-        m.box("MI_Ottone", (0, -5, z), (91.94, .72, .87), .28, .12)
+        m.box("MI_Noce", (0, -5, z), (91.94, .94, 2.28), .28, .12)
+        m.box("MI_Ottone", (0, -5.48, z), (91.94, .33, .47), .14, .09)
+        for x in (-43.125,43.125):
+            m.rod("MI_Metallo",(x,-5.43,z),(x,-5.79,z),.73,16)
+            m.rod("MI_Ottone",(x,-5.72,z),(x,-5.88,z),.42,8)
     m.collision((0,-1.7,135), (92, 6.5, 270))
-    return m.finish(name, 90000)
+    return m.finish(name, 2700)
 
 
 if __name__ == "__main__":

@@ -24,17 +24,25 @@ def stand(m):
     m.collar(BRASS, (0, 0, .66), (0, 0, 1), 9.31, 9.21, .19, 72)
     m.tube(WOOD, [(0, 0, z, r) for z, r in (
         (1.21, 8.89), (1.44, 8.87), (1.53, 8.74), (1.58, 8.59))], 72)
+    m.collar(BRASS, (0, 0, 1.56), (0, 0, 1), 8.23, 8.06, .12, 72)
     m.tube(BLACK, [(0, 0, z, r) for z, r in (
         (1.49, 2.92), (1.83, 2.92), (2.12, 2.65), (2.67, 1.77),
         (3.17, 1.33), (3.85, 1.2), (25.98, 1.2), (26.26, 1.46),
         (26.68, 1.83), (27.94, 1.83))], 40)
     for z in (4.11, 25.78):
         m.collar(BRASS, (0, 0, z), (0, 0, 1), 1.28, 1.15, .26, 40)
+    # Impugnatura tornita e spalle raccordate sopra il piedistallo.
+    m.tube(WOOD, [(0, 0, z, r) for z, r in (
+        (4.32, 1.22), (4.63, 1.42), (5.03, 1.49), (7.4, 1.42),
+        (9.17, 1.34), (11.93, 1.29), (12.27, 1.22))], 32)
+    m.collar(BRASS, (0, 0, 12.15), (0, 0, 1), 1.31, 1.18, .24, 32)
     m.box(WOOD, (0, 0, 28.18), (6.36, 5.92, 1.49), 1.42, .62, 8)
     m.box(FELT, (0, 0, 29.31), (5.94, 5.54, .96), 1.34, .41, 8)
     for sign in (-1, 1):
         m.box(BLACK, (0, sign*2.89, 29.11), (4.6, .54, 2.36), .24, .17, 6)
-        m.collar(BRASS, (0, sign*3.17, 28.86), (0, 1, 0), .44, .23, .14, 24)
+        for i, size in enumerate((.27, .73, 1.22, .62, 1.07, .59, .25)):
+            x = (i-3)*.44
+            m.rod(BRASS, (x, sign*3.17, 29.07-size/2), (x, sign*3.17, 29.07+size/2), .121, 8)
 
 
 def cup(m, side):
@@ -53,9 +61,12 @@ def cup(m, side):
         m.loft(slot, sections, closed=closed)
 
     profile(FELT, [(4.47, 3.14), (4.22, 3.48), (4.28, 3.89), (4.54, 4.24),
-                   (4.86, 4.47), (5.61, 4.63), (6.15, 4.54), (6.54, 4.17),
+                   (4.86, 4.47), (5.24, 4.61), (5.49, 4.49), (5.73, 4.62),
+                   (6.15, 4.54), (6.54, 4.17),
                    (6.72, 3.63), (6.69, 2.9), (6.36, 2.47), (5.81, 2.33),
-                   (5.13, 2.42), (4.73, 2.71)], closed=True, steps=96)
+                   (5.13, 2.42), (4.73, 2.71)], closed=True, steps=72)
+    profile(BLACK, [(5.33, 4.5), (5.34, 4.65), (5.49, 4.73), (5.62, 4.65),
+                    (5.65, 4.49)], closed=True, steps=72)
     profile(BLACK, [(6.33, 2.84), (6.51, 4.11), (6.81, 4.41), (7.18, 4.52),
                     (7.74, 4.46), (8.28, 4.23), (8.61, 3.89)])
     profile(BRASS, [(7.21, 4.45), (7.24, 4.55), (7.39, 4.54), (7.43, 4.44)])
@@ -65,25 +76,27 @@ def cup(m, side):
                     (10.71, 2.26), (10.78, 1.32)])
     profile(BRASS, [(10.51, 2.37), (10.51, 2.58), (10.62, 2.56), (10.64, 2.39)], closed=True)
 
-    # Surfilo e filetto del cuscinetto.
-    for i in range(52):
-        a = i*tau/52
+    # Il punto di cucitura scavalca il cordoncino del cuscinetto.
+    for i in range(38):
+        a = i*tau/38
         path = []
-        for da, r in ((0, 4.56), (.026, 4.69), (.074, 4.69), (.1, 4.56)):
-            path.append((side*5.49, r*cos(a+da), CENTER+1.156*r*sin(a+da), .036))
-        m.tube(BLACK, path, 6)
+        for dx, da, r in ((-.32, 0, 4.53), (-.19, .013, 4.69), (0, .026, 4.77),
+                          (.19, .039, 4.69), (.32, .052, 4.53)):
+            path.append((side*(5.49+dx), r*cos(a+da), CENTER+1.156*r*sin(a+da), .044))
+        m.tube(WOOD, path, 5)
     for i, size in enumerate((.47, 1.25, 2.36, 1.35, 1.97, .86, .35)):
         y = (i-3)*.38
         m.rod(BRASS, (side*10.79,y,CENTER-size/2), (side*10.79,y,CENTER+size/2), .096, 10)
-    for i in range(16):
-        y = 1.99*cos(i*tau/16)
-        z = CENTER+2.25*sin(i*tau/16)
-        m.collar(STEEL, (side*10.7, y, z), (1, 0, 0), .104, .061, .082, 12)
+    for i in range(12):
+        y = 1.99*cos(i*tau/12)
+        z = CENTER+2.25*sin(i*tau/12)
+        m.collar(STEEL, (side*10.7, y, z), (1, 0, 0), .148, .084, .115, 10)
 
     # Forcella articolata sui due fianchi, con perni a brugola.
     arc = [(side*8.46, 4.76*cos(pi*i/32), CENTER+5.73*sin(pi*i/32), .31)
            for i in range(33)]
     m.tube(BLACK, arc, 16)
+    m.tube(BRASS, [(x+side*.29, y, z, .101) for x, y, z, _ in arc], 8)
     for sign in (-1,1):
         def spindle(y):
             return (side*8.46, sign*y, CENTER)
@@ -103,6 +116,18 @@ def headband(m):
         return ((8.46+thickness)*sin(t), y, 21.69+(8.83+thickness)*cos(t))
 
     m.loft(FELT, [[curve(t*pi/64, y, h) for y,h in profile] for t in range(-32,33)])
+    # La guaina centrale tiene in squadra i due archetti sopra la fascia.
+    cover = ((-1.78,-.13), (-1.61,-.39), (1.61,-.39), (1.78,-.13),
+             (1.78,.09), (1.61,.26), (-1.61,.26), (-1.78,.09))
+    for center, width, slot in ((0, .454, BLACK), (-.46, .025, BRASS), (.46, .025, BRASS)):
+        sections = []
+        steps = 18 if slot == BLACK else 2
+        for i in range(steps+1):
+            a = center+width*(2*i/steps-1)
+            # La ghiera copre la fine della guaina senza facce coincidenti.
+            k = 1. if slot == BLACK else 1.09
+            sections.append([((8.46+k*h)*sin(a), k*y, 21.36+(11.36+k*h)*cos(a)) for y, h in cover])
+        m.loft(slot, sections)
     for sign in (-1,1):
         m.tube(BLACK, [(*curve(i*pi/64, sign*1.93, -.28), .083)
                        for i in range(-32,33)], 8)

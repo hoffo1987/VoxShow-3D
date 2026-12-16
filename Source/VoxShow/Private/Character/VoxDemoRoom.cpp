@@ -6,6 +6,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Engine/PointLight.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -24,15 +25,18 @@ namespace
 		UMaterialInterface* Timber = nullptr;
 		UMaterialInterface* Glass = nullptr;
 		UMaterialInterface* Film = nullptr;
+		UMaterialInterface* ScreenUI = nullptr;
+		UMaterialInterface* Print = nullptr;
+		UMaterialInterface* Satin = nullptr;
 
 		bool Prepare(UWorld* World, const FVector& Origin)
 		{
 			for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
 				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
-				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Tenda"),
+				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
 				TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
 				TEXT("SM_Pianta"), TEXT("SM_Tappeto"),
-				TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
+				TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
 			{
 				const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
 					? TEXT("/Game/VoxShow/Modelli/Stanze") : TEXT("/Engine/BasicShapes");
@@ -62,7 +66,10 @@ namespace
 			Timber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLegno.M_VoxLegno"));
 			Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxVetro.M_VoxVetro"));
 			Film = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFotogramma.M_VoxFotogramma"));
-			if (!Surface || !Wool || !Timber || !Glass || !Film)
+			ScreenUI = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxRegia.M_VoxRegia"));
+			Print = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxStampa.M_VoxStampa"));
+			Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
+			if (!Surface || !Wool || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 			{
 				return false;
 			}
@@ -130,10 +137,6 @@ namespace
 			return Prop(TEXT("Cube"), Position, 0, bSolid, Size / 100., Mat);
 		}
 
-		void Round(FVector Position, double Diameter, double Height, UMaterialInterface* Mat, bool bSolid = false) const
-		{
-			Prop(TEXT("Cylinder"), Position, 0, bSolid, FVector(Diameter, Diameter, Height) / 100., Mat);
-		}
 
 		UPointLightComponent* Light(FVector Position, FLinearColor Color, float Lumens, float Radius) const
 		{
@@ -145,6 +148,8 @@ namespace
 			Bulb->SetIntensity(Lumens);
 			Bulb->SetAttenuationRadius(Radius);
 			Bulb->SetSourceRadius(FMath::Min(28.f, Radius * .1f));
+			// Il rimbalzo dei LED non deve disegnare una sorgente circolare sulla vetrata.
+			Bulb->SetSpecularScale(.045f);
 			Bulb->SetCastShadows(false);
 			Bulb->RegisterComponent();
 			return Bulb;
@@ -163,6 +168,7 @@ namespace
 			Panel->SetAttenuationRadius(Radius);
 			Panel->SetSourceWidth(Width);
 			Panel->SetSourceHeight(Height);
+			Panel->SetSpecularScale(bShadow ? .88f : .19f);
 			Panel->SetCastShadows(bShadow);
 			Panel->RegisterComponent();
 			return Panel;
@@ -230,25 +236,27 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	auto* Ink = Set.Finish({.022f, .032f, .042f});
 	auto* Felt = Set.Grain(Set.Wool, {.044f, .078f, .091f}, 1, 1);
 	auto* Walnut = Set.Grain(Set.Timber, {.174f, .069f, .038f}, 1.8f, .68f);
-	auto* Oak = Set.Grain(Set.Timber, {.36f, .164f, .074f}, 1.f, 1.f);
 	auto* Piping = Set.Finish({.62f, .303f, .095f}, 0, .44f);
-	auto* Linen = Set.Finish(Cream, .32f);
-
 
 	// Regia al di là del vetro, asse del microfono a 60 cm dal centro della nuova pianta.
 	auto* Rust = Set.Grain(Set.Wool, {.398f, .098f, .041f}, 1, 1);
 	auto* Gold = Set.Grain(Set.Wool, {.64f,.30f,.067f}, 1, 1);
 	auto* Ivory = Set.Grain(Set.Wool, Cream, 1, 1);
-	auto* Velvet = Set.Grain(Set.Wool, {.052f,.047f,.101f}, .72f, .72f);
+
 	auto* Wood = Set.Grain(Set.Timber, {.248f,.091f,.046f}, 1.24f, 1.4f);
 	auto* Opal = Set.Finish({1.f,.594f,.29f}, 3.2f);
 	auto* Neon = Set.Finish({.032f,.53f,.68f}, 2.45f);
-	auto* Brass = Set.Finish({.46f,.214f,.068f}, 0, .35f);
+	auto* Brass = Set.Grain(Set.Satin, {.53f,.245f,.069f}, 2.4f, 2.4f);
+	Brass->SetScalarParameterValue(TEXT("Roughness"), .39f);
+	auto* DarkOak = Set.Grain(Set.Timber, {.146f,.059f,.029f}, 1.15f, 1.31f);
+	auto* Honey = Set.Grain(Set.Timber, {.342f,.175f,.084f}, 1.24f, 1.12f);
 	Brass->SetScalarParameterValue(TEXT("Metallic"), .64f);
 	auto Furnish = [&](FName Model, FVector At, float Yaw=0.f, bool bSolid=false, FVector Scale=FVector::OneVector)
 	{
 		auto* Part = Set.Prop(Model, At, Yaw, bSolid, Scale);
 		SetVoxDemoSlot(Part, TEXT("MI_Legno"), Wood);
+		SetVoxDemoSlot(Part, TEXT("MI_Noce"), DarkOak);
+		if (Model == TEXT("SM_Diffrazione")) { SetVoxDemoSlot(Part, TEXT("MI_Camoscio"), Honey); }
 		SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Brass);
 		SetVoxDemoSlot(Part, TEXT("MI_LED"), Led);
 		SetVoxDemoSlot(Part, TEXT("MI_Opale"), Opal);
@@ -282,38 +290,35 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		Set.Block({424*Side, -60, 307}, {2, 900, 2}, Led);
 		Set.Block({0, -60+445*Side, 302}, {852, 8, 16}, Walnut);
 		Set.Block({0, -60+440*Side, 307}, {848, 2, 2}, Led);
-		Set.Block({251*Side, 389, 160}, {374, 2, 320}, Panels);
 		Set.Block({251*Side, 385, 7}, {374, 7, 14}, Walnut);
 		Set.Block({60*Side, 385, 115}, {10, 7, 230}, Wood);
 		Set.Block({55.5*Side, 381, 115}, {1, 1, 230}, Brass);
 	}
+	// Le quattro fasce si fermano ai bordi del vano da 262 × 122 cm di genera_mappa.py.
+	Set.Block({-251,389,160}, {374,2,320}, Panels);
+	Set.Block({73,389,160}, {18,2,320}, Panels);
+	Set.Block({391,389,160}, {94,2,320}, Panels);
+	Set.Block({213,389,58.5}, {262,2,117}, Panels);
+	Set.Block({213,389,279.5}, {262,2,81}, Panels);
 	Set.Block({0, 389, 275}, {128, 2, 90}, Panels);
 	Set.Block({0, 385, 226}, {130, 7, 10}, Wood);
 	Set.Block({0, -509, 160}, {876, 2, 320}, Panels);
 	Set.Block({0, -506, 7}, {876, 4, 14}, Walnut);
 
 	// Il telaio del telo arretra tra due torri in noce. I diffusori a pozzetti
-	// e le tende spezzano la superficie delle pareti laterali.
+	// e il rivestimento in noce spezzano la superficie delle pareti laterali.
 	for (double Side : {-1., 1.})
 	{
 		for (int32 I=0; I<2; ++I)
 		{
 			Furnish(TEXT("SM_Listelli"), {434, Side*(228+92*I), 15}, 90);
 			Furnish(TEXT("SM_Listelli"), {-434, Side*(135+92*I), 15}, -90);
-			Furnish(TEXT("SM_Listelli"), {Side*(121+92*I), 384, 15}, 180);
 		}
 		Set.Block({425, Side*181, 154}, {3, 1.6, 259}, Opal);
 		Furnish(TEXT("SM_Diffrazione"), {428, Side*260, 115}, 90, true);
 		Furnish(TEXT("SM_Diffrazione"), {-428, Side*166, 115}, -90, true);
-		auto* Curtain = Furnish(TEXT("SM_Tenda"), {Side*369, 368, .3}, 180, true);
-		SetVoxDemoSlot(Curtain, TEXT("MI_Parete"), Velvet);
 		Furnish(TEXT("SM_Listelli"), {Side*385, -504, 16});
 		Furnish(TEXT("SM_Diffrazione"), {Side*326, -497, 122}, 0, true);
-		for (int32 I = 0; I < 3; ++I)
-		{
-			auto* Panel = Furnish(TEXT("SM_Pannello"), {Side*(144+I*66), 373, 97}, 180, false, {1,1,1.53});
-			SetVoxDemoSlot(Panel, TEXT("MI_Parete"), Felt);
-		}
 		for (int32 I = 0; I < 2; ++I)
 		{
 			Furnish(TEXT("SM_Pannello"), {Side*(143+I*66), -504, 114}, 0, false, {1,1,1.44});
@@ -339,7 +344,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		Set.Block({0,Y,314}, {834,5,5}, Ink);
 		for (double X : {-371., -174., 13., 175., 371.})
 		{
-			Furnish(TEXT("SM_Faro"), {X,Y,312});
+			Furnish(TEXT("SM_Faro"), {X,Y,312}, Y < 0 ? 180.f : 0.f);
 		}
 	}
 	// Il fotogramma è disegnato per il copione sul leggio, sulla stessa UV 16:9 del video.
@@ -368,30 +373,32 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		Set.Block({Side*218,-218,160}, {2,2,271}, Led);
 		Set.Block({Side*208,-230,178}, {7,13,157}, Ink);
 		Set.Block({Side*110,-220,47}, {213,2.4,82}, Wood);
+		// Battuta in ottone a filo del pannello e guarnizione sul lato regia.
+		for (double Z : {9.,85.})
+		{
+			Set.Block({Side*110,-218.72,Z}, {207,.22,.46}, Brass);
+		}
+		Set.Block({Side*206,-236.6,177}, {1.5,.45,143}, Brass);
 	}
 	for (double Z : {103.,251.})
 	{
 		Set.Block({0,-230,Z}, {420,13,6}, Ink);
-		Set.Block({0,-222,Z}, {420,2,.7}, Brass);
+		Set.Block({0,-223.4,Z}, {414,.45,.7}, Brass);
+		Set.Block({0,-236.6,Z}, {414,.45,.7}, Brass);
 	}
 	Set.Block({0,-218,260}, {415,1,1.8}, Led);
 	Set.Block({0,-242,260}, {415,1,1.8}, Led);
 	Set.Label(TEXT("R E G I A     /     0 1"), {0,-220,282}, 90, 12, 125);
 	Set.Label(TEXT("S A L A     /     0 1"), {0,-241,282}, -90, 12, 125);
-	constexpr int32 Peaks[] = {4,6,11,6,8,15,23,18,8,14,28,19,13,25,34,20,9,12,21,14,7,10,16,8,4,6,3};
 	Desk = Origin + FVector(10, -439, 105);
 	SetVoxDemoSlot(Furnish(TEXT("SM_Scrivania"), {10, -450, 0}, 0, true), TEXT("MI_LED"), Led);
 	auto* Monitor = Furnish(TEXT("SM_Computer"), {10, -459, 75});
-	SetVoxDemoSlot(Monitor, TEXT("MI_Schermo"), Set.Finish({.011f, .026f, .042f}, .38f));
+	SetVoxDemoSlot(Monitor, TEXT("MI_Schermo"), Set.ScreenUI);
 	// Interfaccia diegetica. Il computer mostra la tinta effettivamente applicata.
 	Set.Label(TEXT("STUDIO   01"), {-8.5, -455.5, 118}, 90, 2.45f, 15);
 	Set.Label(TEXT("ATMOSFERA"), {27, -455.5, 118}, 90, 2.05f, 17);
-	Set.Block({10, -455.5, 115.1}, {51, .08, .11}, Linen);
-	MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -455.5, 108.1}, 90, 6.1f, 35);
-	for (int32 I = 0; I < UE_ARRAY_COUNT(Peaks); ++I)
-	{
-		Set.Block({10+(I-13)*1.78, -455.5, 99.3}, {1., .08, .12*Peaks[I]}, Led);
-	}
+	MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -455.5, 109.2}, 90, 5.85f, 35);
+	Set.Block({10, -455.5, 104.1}, {15, .075, .19}, Led);
 	Set.Label(TEXT("F     Cambia luce"), {10, -455.5, 93.8}, 90, 2.4f, 23);
 	Furnish(TEXT("SM_Sedia"), {-38, -364, .3}, 155, true);
 
@@ -431,12 +438,61 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetVoxDemoSlot(Couch, TEXT("MI_Ocra"), Rust);
 	SetVoxDemoSlot(Couch, TEXT("MI_Avorio"), Ivory);
 	Furnish(TEXT("SM_Tavolino"),{220,167,.3},-8,true);
-	Furnish(TEXT("SM_Lettura"),{347,298,.3},0,true);
-	Set.Light({347,298,140}, Warm, 175, 318);
+	auto* Lamp = Furnish(TEXT("SM_Lettura"),{347,298,.3},0,true);
+	SetVoxDemoSlot(Lamp, TEXT("MI_Opale"), Set.Finish({1.f,.675f,.39f}, 2.45f, .93f));
+	Set.Light({347,298,140}, Warm, 159, 318)->SetSourceRadius(5.f);
 	Set.Softbox({345,298,119}, {289,281,0}, Warm, 94, 250, 43, 42);
 	Plant({375,212,.3},-64,.89);
-	Furnish(TEXT("SM_Tenda"),{-423,320,0},-90,true);
-	Furnish(TEXT("SM_Tenda"),{-423,-265,0},-90,true);
+	// Sul lato opposto alla finestra rimane il trattamento acustico.
+	for (int32 I = 0; I < 2; ++I)
+	{
+		Furnish(TEXT("SM_Listelli"), {-121.-92.*I, 384, 15}, 180);
+	}
+	for (int32 I = 0; I < 3; ++I)
+	{
+		auto* Panel = Furnish(TEXT("SM_Pannello"), {-144.-66.*I, 373, 97}, 180, false, {1,1,1.53});
+		SetVoxDemoSlot(Panel, TEXT("MI_Parete"), Felt);
+	}
+	Set.Softbox({210,315,271}, {210,386,156}, Warm, 56, 278, 226, 31);
+
+	// Dal divano si vede il corridoio vero. Attenuare le pareti bianche del prototipo
+	// solo nella prova locale, senza sostituire né coprire i vetri o le porte.
+	auto* Hall = Set.Grain(Set.Wool, {.038f,.099f,.115f}, 15, 9);
+	auto* Shade = Set.Grain(Set.Wool, {.035f,.138f,.146f}, 3, 1);
+	auto* Runner = Set.Grain(Set.Wool, {.052f,.041f,.037f}, 156, 13);
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		auto* Part = It->GetStaticMeshComponent();
+		if (!It->ActorHasTag(TEXT("VoxGenerato")) || !Part) { continue; }
+		const FVector Size = Part->Bounds.BoxExtent * 2.;
+		const FVector Offset = It->GetActorLocation() - Origin;
+		if (Part->GetStaticMesh() == Set.Models.FindChecked(TEXT("SM_Finestra")))
+		{
+			SetVoxDemoSlot(Part, TEXT("MI_Noce"), DarkOak);
+			SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Brass);
+			SetVoxDemoSlot(Part, TEXT("MI_Petrolio"), Shade);
+		}
+		else if (Offset.Y > 389. && Part->GetStaticMesh() == Set.Models.FindChecked(TEXT("Cube")))
+		{
+			if (FMath::IsNearlyEqual(Size.Y, 20., .1) || FMath::IsNearlyEqual(Size.X, 20., .1))
+			{
+				Part->SetMaterial(0, Hall);
+			}
+			else if (Size.X > 4000.) { Part->SetMaterial(0, Offset.Z < 0. ? Runner : Ink); }
+		}
+	}
+	// Al di là della vetrata, le finiture del tratto di corridoio di fronte allo studio.
+	for (double Y : {411.,769.})
+	{
+		Set.Block({200,Y,296}, {1280,2,12}, Walnut);
+		Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
+		Set.Block({451,Y,8}, {774,2,16}, Walnut);
+		Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+	}
+	Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
+	Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
+	Plant({411,723,.3},-38,1.06);
+	Plant({-192,727,.3},53,1.08);
 
 	Mic = Origin + FVector(108, 1, 154);
 	auto* Rug = Furnish(TEXT("SM_Tappeto"), {87,0,.3});
@@ -469,33 +525,28 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Script(11, -10.6, TEXT("2   /   2"), 1.f, true);
 	auto* Boom = Set.Prop(TEXT("SM_Microfono"), {108, 30, 68.5}, 90);
 	// Vernice a polvere, abbastanza opaca da leggere il filtro senza riflessi bianchi su ogni filo.
-	auto* Charcoal = Set.Finish({.011f,.013f,.016f}, 0, .74f);
+	auto* Charcoal = Set.Grain(Set.Satin, {.018f,.021f,.026f}, 3.1f, 3.1f);
+	Charcoal->SetScalarParameterValue(TEXT("Roughness"), .61f);
 	Charcoal->SetScalarParameterValue(TEXT("Specular"), .085f);
 	SetVoxDemoSlot(Boom, TEXT("MI_Metallo"), Charcoal);
 	auto* Nickel = Set.Finish({.18f,.161f,.135f}, 0, .48f);
 	Nickel->SetScalarParameterValue(TEXT("Metallic"), .64f);
 	SetVoxDemoSlot(Boom, TEXT("MI_Alluminio"), Nickel);
 	SetVoxDemoSlot(Boom, TEXT("MI_Ottone"), Set.Finish({.236f, .107f, .038f}, 0, .58f));
-	Set.Round({110.5, 81, 2.2}, 42, 2.6, Ink, true);
-	Set.Round({110.5, 81, 3.35}, 38, .4, Piping);
-	Set.Round({110.5, 81, 3.9}, 37, .85, Charcoal);
-	Set.Round({110.5, 81, 6}, 11, 3.6, Ink);
-	Set.Round({110.5, 81, 8}, 10, .45, Piping);
-	Set.Round({110.5, 81, 37.5}, 6, 68.4, Charcoal, true);
-	Set.Round({110.5, 81, 66}, 7, 2, Piping);
-	Set.Round({110.5, 81, 69.25}, 8.5, 4.5, Ink);
-	Set.Round({110.5, 81, 71}, 19, 1.5, Ink);
-	Set.Round({110.5, 81, 73.7}, 46, 4, Walnut, true);
-	Set.Round({110.5, 81, 74.4}, 46.08, .27, Piping);
-	Set.Round({110.5, 81, 75.7}, 43, .06, Piping);
-	Set.Round({110.5, 81, 75.74}, 42.6, .06, Walnut);
+	// Il piatto tornito parte a quota tappeto e incontra il morsetto a 75,7 cm.
+	auto* Stand = Furnish(TEXT("SM_Asta"), {110.5,81,.8}, 0, true);
+	SetVoxDemoSlot(Stand, TEXT("MI_InOnda"), Red);
+	SetVoxDemoSlot(Stand, TEXT("MI_Metallo"), Charcoal);
 
 	// La postazione riceve luce calda dall'alto e un controluce più freddo dal vetro.
-	Set.Softbox({-99,-159,278}, {96,0,96}, {1.f,.756f,.54f}, 375, 640, 136, 88, true);
-	Set.Softbox({164,287,282}, {153,92,55}, Warm, 243, 466, 91, 74, true);
+	// Il piano di emissione resta parallelo alle isole acustiche. Inclinarlo
+	// taglierebbe la luce a metà del pannello e sopra la scritta della regia.
+	Set.Softbox({-68,-123,286}, {-68,-123,0}, {1.f,.756f,.54f}, 351, 624, 128, 83, true);
+	Set.Softbox({164,260,282}, {164,260,0}, Warm, 227, 466, 98, 68, true);
+	Set.Light({0,-178,282}, Warm, 39, 170);
 	Set.Softbox({12,-294,272}, {4,-460,72}, {1.f,.706f,.52f}, 272, 467, 172, 80, true);
 	Set.Softbox({-132,-415,190}, {-131,-427,35}, Warm, 66, 227, 71, 61);
-	Set.Softbox({0,-217,172}, {35,45,115}, {.37f,.619f,1.f}, 96, 453, 318, 113);
+	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 96, 453, 304, 108);
 	Set.Softbox({-350,152,196}, {-71,52,101}, {.75f,.8f,1.f}, 94, 542, 186, 168);
 	Set.Softbox({0,0,12}, {0,0,210}, {1.f,.72f,.51f}, 29, 492, 412, 310);
 	for (double Side : {-1.,1.})
@@ -518,30 +569,11 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Set.Label(TEXT("S A L A    P R O V E"), {-429., 0, 134}, 0, 9.5f, 85);
 	Set.Softbox({-339, 60, 238}, {-430, 0, 150}, Warm, 72, 280, 100, 58);
 
-
-	// Due stampe geometriche e una cornice sottile sulla parete della regia.
-	auto* Clay = Set.Finish({.48f, .075f, .042f});
-	auto* Teal = Set.Finish({.018f, .12f, .14f});
-	auto Disc = [&](FVector At, double Radius, UMaterialInterface* Mat)
-	{
-		auto* Shape = Set.Prop(TEXT("Cylinder"), At, 0, false, FVector(Radius/50., Radius/50., .002), Mat);
-		Shape->SetRelativeRotation(FRotator(0, 0, 90));
-	};
-	for (double Side : {-1., 1.})
-	{
-		const double X = 10. + Side*40.;
-		Set.Block({X, -506, 190}, {66, 3, 83}, Ink);
-		Set.Block({X, -504, 190}, {62, 1.2, 79}, Set.Finish(Cream));
-		Set.Block({X, -503, 190}, {51, .9, 68}, Side < 0 ? Teal : Clay);
-		Disc({X + Side * 8, -502, 201}, 13., Side < 0 ? Clay : Oak);
-		Set.Label(Side < 0 ? TEXT("V O X S H O W") : TEXT("I L   T R A G H E T T O"), {X, -501.7, 219}, 90, 3.5f, 43);
-		Set.Block({X, -501.7, 216}, {43, .1, .2}, Linen);
-		for (int32 I = 0; I < 5; ++I)
-		{
-			const double Height = 10. + 16.*FMath::Square(FMath::Cos(.5 * I + Side));
-			Set.Block({X + (I-2)*9., -501, 156 + Height/2}, {7., .35, Height}, I % 2 ? Walnut : Linen);
-		}
-	}
+	// Il dittico riporta le immagini del copione sulla parete della regia.
+	auto* Frames = Furnish(TEXT("SM_Stampe"), {10,-506,190});
+	SetVoxDemoSlot(Frames, TEXT("MI_Schermo"), Set.Print);
+	Set.Label(TEXT("01   /   LA VOCE"), {-30,-504.17,152.3}, 90, 1.88f, 32)->SetTextRenderColor(FColor(26,24,21));
+	Set.Label(TEXT("02   /   IL TRAGHETTO"), {50,-504.17,152.3}, 90, 1.88f, 39)->SetTextRenderColor(FColor(26,24,21));
 	SetLighting(0);
 	SetScreen(true);
 	SetOnAir(false);

@@ -175,7 +175,8 @@ def import_one(item):
         settings.set_editor_property("explicit_tangents", True)
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
-                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio"}
+                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
+                        "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra"}
         settings.set_editor_property("fallback_percent_triangles", 1.0 if full else .62)
         mesh.set_editor_property("nanite_settings", settings)
         result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")

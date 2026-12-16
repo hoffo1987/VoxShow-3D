@@ -13,6 +13,7 @@ from comune import Model, export_static
 def glyph(m, x, outline, hole=(), split=1):
     """Estrude il glifo. Le due facce piane si dividono ai lati del foro."""
     slot = "MI_Avorio"
+    x += 1.16  # Allineamento ottico del gruppo, compreso il piede della R.
     if not hole:
         m.loft(slot, [[(x+u, y, 8+v) for u, v in outline] for y in (-3.96, -4.15)], False)
         return
@@ -63,17 +64,22 @@ def build(name):
            (1.11, 2.21), (.52, 2.5), (-1.36, 2.5)], split=6)
     # Doppia battuta con un profilo lucido attorno alla lente e un secondo
     # profilo sul corpo, indipendenti dalla tinta attiva della spia.
-    m.box("MI_Ottone", (0, -2.81, 8), (47.47, 14.47, 1.12), 2.16, .34, 9, front)
-    m.box("MI_Metallo", (0, -2.94, 8), (46.84, 13.8, 1.21), 1.93, .26, 9, front)
+    m.box("MI_Ottone", (0, -3.08, 8), (47.71, 14.66, 1.12), 2.16, .34, 9, front)
+    m.box("MI_Metallo", (0, -3.18, 8), (46.74, 13.82, 1.21), 1.93, .26, 9, front)
     m.box("MI_Ottone", (0, 1.8, 8), (49.1, 15.93, .29), 2.74, .11, 9, front)
     for sign in (-1, 1):
+        # Le tre tacche sulla lente richiamano i livelli della regia.
+        for i, height in enumerate((3.31, 5.86, 2.08)):
+            m.box("MI_Ottone", (sign*(20.06+i*.81), -4, 8),
+                  (.38, height, .16), .17, .053, 3, front)
         for z in (4.4, 11.6):
             x = 23.26 * sign
-            m.rod("MI_Ottone", (x, -3.15, z), (x, -3.56, z), .36, 24)
-            m.rod("MI_Metallo", (x, -3.47, z), (x, -3.61, z), .18, 6)
-        # Piccole lamelle di ventilazione sulla fiancata.
-        for i in range(8):
-            m.box("MI_Metallo", (24.47*sign, .13, 4.5+i), (.35, 2.47, .39), .15, .09, 4)
+            m.rod("MI_Ottone", (x, -3.55, z), (x, -3.88, z), .36, 18)
+            m.rod("MI_Metallo", (x, -3.85, z), (x, -3.94, z), .18, 6)
+        # La luce attraversa le feritoie anche vista di fianco.
+        m.box("MI_InOnda", (24.43*sign, .13, 8), (8.47, 2.8, .36), .57, .13, 4, (0, 90, 0))
+        for i in range(7):
+            m.box("MI_Metallo", (24.58*sign, .13, 4.4+i*1.2), (.74, 3.08, .74), .26, .12, 2)
     return m.finish(name, 10500)
 
 

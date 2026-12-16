@@ -67,7 +67,10 @@ def keyboard(m, dark, steel, brass):
         y = (row-2)*1.98-.7
         for key, width in enumerate(widths):
             w = width*.98
-            slot = brass if row == 2 and width == 2.2 else dark
+            printed = key < len(letters) and letters[key] != " "
+            slot = "MI_Avorio" if printed else "MI_Petrolio"
+            if row == 2 and width == 2.2 or row == 0 and width == 6:
+                slot = brass
             if row == 0 and key >= 7:
                 slot = steel
             # Spigoli morbidi e profilo rastremato dei copritasti.
@@ -80,36 +83,69 @@ def keyboard(m, dark, steel, brass):
                         ring.append(local(x+w+i*(w-d-.18)+.18*cos(a), y+j*(.81-d)+.18*sin(a), h))
                 rings.append(ring)
             m.loft(slot, rings)
-            if key < len(letters) and letters[key] != " ":
-                legend(m, "MI_Avorio", local, x+w-.13, y+.08, letters[key])
+            if printed:
+                legend(m, dark, local, x+w-.13, y+.08, letters[key])
+                if letters[key] in ("F", "J"):
+                    m.box(dark, local(x+w, y-.49, 1.255), (.52, .086, .073), rotation=(tilt, 0, 0))
+            elif width > 1.4 and width < 3:
+                # Scorciatoie di montaggio e tasti di ritorno.
+                length = 1.18
+                m.box("MI_Avorio", local(x+w, y, 1.25), (length, .13, .065), rotation=(tilt, 0, 0))
+                for sign in (-1, 1):
+                    m.rod("MI_Avorio", local(x+w-.58, y, 1.26), local(x+w-.19, y+sign*.31, 1.26), .064, 5)
             x += 2*w
     for i in range(12):
         m.box(brass if i == 0 else dark, local((i-5.5)*2.12-4, 5.1, .77),
               (1.84, 1.26, .6), .18, .07, 3, (tilt, 0, 0))
     for i in range(3):
-        m.box(steel, local(11+i*1.6, 5.15, .58), (1, .24, .12), rotation=(tilt, 0, 0))
+        m.box("MI_Opale" if i == 0 else steel, local(11+i*1.6, 5.15, .58), (1, .24, .12),
+              rotation=(tilt, 0, 0))
+    # Poggiapolsi da banco in noce, con piede in gomma e inserto di panno.
+    m.box("MI_Tela", (-4, -30.08, .11), (36.14, 6.32, .22), 1.22, steps=4)
+    m.box("MI_Legno", (-4, -30.08, .75), (36.53, 6.81, 1.24), 1.45, .49, 5)
+    m.box("MI_Petrolio", (-4, -30.08, 1.37), (35.21, 5.66, .89), 1.13, .4, 5)
+    for sign in (-1, 1):
+        y = -30.08+sign*2.18
+        for i in range(-20, 21):
+            m.rod("MI_Camoscio", (-4.2+i*.78, y, 1.818), (-3.81+i*.78, y, 1.818), .044, 5)
 
 
 def mouse(m, dark, steel, brass):
     pad_start = len(m.vertices)
     m.box(dark, (23.2, -16.3, .11), (16.3, 18.7, .22), 2.45, steps=4)
     m.box(steel, (23.2, -16.3, .23), (16.1, 18.5, .07), 2.35, steps=4)
-    m.box(dark, (23.2, -16.3, .27), (15.89, 18.29, .07), 2.24, steps=4)
+    m.box("MI_Petrolio", (23.2, -16.3, .27), (15.89, 18.29, .07), 2.24, steps=6)
+    for sign in (-1, 1):
+        x = 23.2+sign*7.53
+        y = -16.3+sign*8.74
+        for i in range(-8, 9):
+            m.rod("MI_Camoscio", (x, -16.5+i*.78, .315), (x, -16.11+i*.78, .315), .038, 5)
+        for i in range(-7, 8):
+            m.rod("MI_Camoscio", (23+i*.78, y, .315), (23.39+i*.78, y, .315), .038, 5)
     start = len(m.vertices)
     # La gobba è arretrata verso il palmo e scende sotto l'indice.
     profiles = ((0, 2.55, 4.93, 0), (.32, 3.17, 5.41, 0), (.54, 3.22, 5.48, 0),
+                (.68, 3.23, 5.49, 0), (.86, 3.2, 5.46, 0),
                 (1.1, 3.19, 5.44, 0), (2.12, 3.1, 4.75, -.25),
                 (3.17, 2.66, 3.32, -.88), (3.81, 1.71, 2.12, -1.31),
                 (4.07, .83, 1, -1.47))
+    begin = len(m.faces)
     m.loft(dark, [[(23+w*cos(i*tau/48), -19+dy+l*sin(i*tau/48), h)
                    for i in range(48)] for h, w, l, dy in profiles])
-    m.rod(brass, (22.68, -16.9, 2.68), (23.32, -16.9, 2.68), .74, 32)
+    # I due pulsanti nascono dalla stessa superficie. Una sottile fuga arriva fino alla rotella.
+    for i in range(48):
+        m.surface[begin+2*48+i] = (brass, True)
+        if 2 <= i < 22:
+            for ring in range(5, 8):
+                m.surface[begin+ring*48+i] = ("MI_Avorio", True)
+    m.rod(brass, (22.63, -16.9, 2.95), (23.37, -16.9, 2.95), .74, 32)
     for i in range(18):
         a = i*tau/18
-        y, z = -16.9+.74*sin(a), 2.68+.74*cos(a)
+        y, z = -16.9+.74*sin(a), 2.95+.74*cos(a)
         m.rod("MI_Tela", (22.72, y, z), (23.28, y, z), .062, 8)
-    m.tube(steel, [(23, -13.6, .9, .07), (23, -14.5, 2.3, .07),
-                   (23, -15.7, 2.87, .07), (23, -16.42, 3.07, .07)], 5)
+    m.tube(dark, [(23, -13.55, 1.09, .069), (23, -14.46, 2.13, .069),
+                  (23, -16.52, 3.18, .069)], 7)
+    m.tube(dark, [(23, -17.48, 3.53, .069), (23, -18.18, 3.82, .069)], 7)
     for v in m.vertices[start:]:
         v.z += .305
     for v in m.vertices[pad_start:]:
@@ -130,7 +166,17 @@ def build(name):
     m.rod(dark, (26, -3.32, 12.35), (26, -3.47, 12.35), .77, 20)
     m.box(steel, (26, -3.48, 12.63), (.14, .64, .06), rotation=front)
     # Piedistallo, snodo inclinabile e feritoie di raffreddamento.
-    m.box(steel, (0, 0, 1.48), (30.4, 19.4, .44), 3.55, .18, 3)
+    m.box(steel, (0, 0, 1.48), (30.4, 19.4, .44), 3.55, .18, 6)
+    m.box(dark, (0, 0, 1.7), (29.99, 18.99, .32), 3.45, .12, 6)
+    # Attacco girevole, prese sul piede e gommini laterali.
+    m.rod(brass, (0, 4.75, 1.78), (0, 4.75, 2.09), 4.69, 48)
+    for x in (-11.6, -8.7):
+        m.box(steel, (x, -10.47, .77), (1.97, .83, .17), .26, steps=3, rotation=front)
+        m.box("MI_Tela", (x, -10.58, .77), (1.64, .54, .12), .17, steps=3, rotation=front)
+    for x in (-11.8, 11.8):
+        m.box("MI_Tela", (x, -.9, 1.876), (3.29, 11.5, .15), .63, steps=4)
+        for i in range(12):
+            m.box(dark, (x, -5.83+i*.88, 1.944), (2.78, .23, .097), .11, steps=2)
     m.box(dark, (0, 4.75, 2.2), (11, 5, 1.3), 2, .4)
     m.box(dark, (0, 2.47, 29), (43, 26, 4.2), 3, 1.2, 1, front)
     m.rod(dark, (-5.35, 5, 26), (5.35, 5, 26), 2.36, 16)

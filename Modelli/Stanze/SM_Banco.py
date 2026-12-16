@@ -18,15 +18,16 @@ def fader(m, x, fraction, cap):
     m.box(RUBBER, (x, y, .21), (.58, 21.3, .15), .26, steps=3)
     m.box(DARK, (x, y, .29), (.25, 20.86, .06), .11)
     for sign in (-1, 1):
+        m.box(DARK, (x+sign*.46, y, .285), (.14, 21.76, .23), .064, steps=3)
         for i in range(-10, 11):
             major = i % 5 == 0
             width = .91 if major else .45
-            m.box(PAPER, (x+sign*(.49+width*.5), y+.96*i, .215), (width, .076, .038))
+            m.box(PAPER, (x+sign*(.61+width*.5), y+.96*i, .229), (width, .101, .053))
         m.rod(STEEL, (x, y+sign*11.16, .15), (x, y+sign*11.16, .27), .16, 8)
     py = y+fraction*18.85-9.425
     m.box(RUBBER, (x, py, .74), (2.31, 3.13, .96), .28, .17, 3)
     m.box(cap, (x, py, 1.22), (2.19, 3.04, .69), .21, .16, 3)
-    m.box(DARK, (x, py, 1.57), (2.2, .22, .054))
+    m.box(RUBBER, (x, py, 1.57), (2.2, .26, .054))
     for sign in (-1, 1):
         for i in range(3):
             m.box(cap, (x, py+sign*(.54+i*.32), 1.58), (1.81, .09, .09))
@@ -53,6 +54,38 @@ def knob(m, x, y, size, angle, cap):
 def switch(m, x, y, tint):
     m.box(RUBBER, (x, y, .39), (1.82, 1.98, .46), .24, steps=2)
     m.box(tint, (x, y, .74), (1.51, 1.68, .55), .18, .1, 1)
+
+
+def transport(m, x):
+    """Comandi di trasporto e coppia di scale del master."""
+    m.box(RUBBER, (x, -18.22, .29), (5.66, 24.7, .31), .54, steps=4)
+    m.box(GOLD, (x, -18.22, .431), (5.31, 24.37, .1), .43, steps=4)
+    m.box(DARK, (x, -18.22, .492), (5.04, 24.13, .11), .33, steps=4)
+    # Ogni tasto ha un simbolo in rilievo, leggibile anche a luci spente.
+    for i, cap in enumerate((PAPER, TEAL, PAPER, RED)):
+        y = -28.15+i*3.59
+        m.box(RUBBER, (x, y, .61), (4.38, 3.38, .32), .36)
+        m.box(cap, (x, y, .97), (4., 2.97, .68), .26, .18, 3)
+        if i == 0:
+            m.box(DARK, (x, y, 1.33), (1.38, 1.38, .13), .13)
+        elif i == 1:
+            m.loft(PAPER, [[(x-.51,y-.82,z), (x+.87,y,z), (x-.51,y+.82,z)] for z in (1.29,1.44)], False)
+        elif i == 2:
+            for side in (-1, 1):
+                m.box(DARK, (x+side*.37, y, 1.33), (.44, 1.54, .13))
+        else:
+            m.rod(RUBBER, (x, y, 1.28), (x, y, 1.45), .79, 24)
+            m.rod(RED, (x, y, 1.42), (x, y, 1.51), .55, 24)
+    for sign in (-1, 1):
+        for i in range(13):
+            tint = RUBBER if i > 8+sign else BLUE if i < 8 else AMBER
+            m.box(tint, (x+sign*1.04, -15.36+i*.638, .562), (1.73, .41, .147))
+    # Grande presa frontale per il ritorno in cuffia.
+    for i in (-1, 1):
+        y = -2.37+i*1.81
+        m.collar(STEEL, (x, y, .45), (0, 0, 1), 1.34, .78, .63, 6)
+        m.collar(GOLD, (x, y, .72), (0, 0, 1), 1.17, .78, .59, 24)
+        m.rod(RUBBER, (x, y, .18), (x, y, .5), .79, 24)
 
 
 def needle(m, x, angle):
@@ -82,7 +115,13 @@ def channel_id(m, x, number):
 def strip(m, i):
     x = -50.2+i*5.25
     group = i//4
-    m.box(DARK if group % 2 == 0 else TEAL, (x, 0, .05), (5.16, 63.1, .31), .36, steps=3)
+    m.box(DARK if group % 2 == 0 else TEAL, (x, 0, .05), (5.12, 63.1, .31), .36, .12, 3)
+    for side in (-1, 1):
+        for y in (16.46, -6.68):
+            m.rod(STEEL, (x+side*2., y, .16), (x+side*2., y, .3), .24, 12)
+            m.rod(RUBBER, (x+side*2., y, .27), (x+side*2., y, .34), .119, 6)
+    for y in (-6.68, 16.46):
+        m.box(GOLD, (x, y, .22), (2.75, .12, .078))
     m.box(PAPER, (x, -30.3, .223), (4.11, 1.34, .058), .17, steps=2)
     channel_id(m, x, i+1)
     m.box((TEAL, DARK, GOLD, RUBBER)[group], (x-1.55, -30.3, .26), (.53, .9, .05))
@@ -140,6 +179,7 @@ def build(name):
 
     # Sezione stereo con mix finale, due strumenti ad ago e ascolto in cuffia.
     m.box(TEAL, (42.68, 0, .05), (22, 63.1, .31), .51)
+    transport(m, 42.68)
     for sign in (-1, 1):
         x = 42.68+sign*4.98
         needle(m, x, .37 if sign < 0 else -.24)

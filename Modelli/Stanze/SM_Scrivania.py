@@ -22,6 +22,25 @@ def inlay(m, slot, x, y, width, depth, radius, stroke):
     m.loft(slot, rings, False, closed=True)
 
 
+def lead(m, slot, points, radius):
+    """Interpola il cavo mantenendo fisse le spine."""
+    path = []
+    for i, (b, c) in enumerate(zip(points, points[1:])):
+        a = points[max(0, i-1)]
+        d = points[min(len(points)-1, i+2)]
+        for k in range(5):
+            t = k/5
+            coords = []
+            for p, q, r, s in zip(a, b, c, d):
+                v = q+.5*t*((r-p)+t*((2*p-5*q+4*r-s)+t*(3*q-3*r+s-p)))
+                coords.append(min(max(q, r)+.21, max(min(q, r)-.21, v)))
+            if 40 <= coords[0] <= 74 and coords[1] < -22:
+                coords[2] = max(coords[2], 75+radius)
+            path.append((*coords, radius))
+    path.append((*points[-1], radius))
+    m.tube(slot, path, 12)
+
+
 def interface(m, wood, dark, brass):
     """Interfaccia da banco con due strumenti a lancetta e una manopola graduata."""
     face = (90, 0, 0)
@@ -36,8 +55,17 @@ def interface(m, wood, dark, brass):
             m.rod(brass, (x, y, 84.54), (x, y, 84.65), .32, 16)
             m.rod(dark, (x, y, 84.63), (x, y, 84.68), .13, 6)
     m.box(steel, (50, -20.98, 80), (25.1, 8, .36), .7, .12, 4, face)
+    m.box(rubber, (50, -6.9, 84.4), (21.5, 6.93, .26), .89, .11, 5)
     for i in range(19):
-        m.box(rubber, (41+.98*i, -6.9, 84.4), (.53, 5.86, .09), .25, steps=4)
+        m.box(dark, (41+.98*i, -6.9, 84.67), (.51, 6.44, .44), .25, .16, 3)
+    # Cornice superiore con viti e firma a onda sonora.
+    for x in (38.71, 61.29):
+        for y in (-18.46, -4.18):
+            m.rod(steel, (x, y, 84.35), (x, y, 84.53), .36, 16)
+            m.rod(rubber, (x, y, 84.5), (x, y, 84.56), .21, 6)
+    m.box(rubber, (50, -15.36, 84.41), (12.17, 5.26, .26), .76, .11, 5)
+    for i, size in enumerate((.81, 1.94, 3.64, 1.78, 2.92, 3.42, 1.47, 2.25, 1.19)):
+        m.box(brass, (50+(i-4)*1.12, -15.36, 84.57), (.62, size, .22), .29, .094, 3)
     for index, x in enumerate((41.65, 49.5)):
         m.box(dark, (x, -21.31, 81.11), (7.5, 4.99, .61), .49, .15, 6, face)
         m.box("MI_Opale", (x, -21.63, 81.11), (6.88, 4.23, .15), .36, steps=5, rotation=face)
@@ -50,6 +78,10 @@ def interface(m, wood, dark, brass):
         a = (-.19, .32)[index]
         m.rod(rubber, (x, -21.84, 79.05), (x+3.32*sin(a), -21.84, 79.05+3.32*cos(a)), .056, 8)
         m.box(dark, (x, -21.83, 79.19), (1.96, .55, .28), .26, steps=4, rotation=face)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                m.rod(brass, (x+sx*3.47, -21.56, 81.11+sz*2.18),
+                      (x+sx*3.47, -21.72, 81.11+sz*2.18), .15, 12)
     for i in range(7):
         x = 43.3+i*1.52
         m.box(dark, (x, -21.24, 77.29), (1.22, 1.21, .3), .16, .08, 3, face)
@@ -69,11 +101,11 @@ def interface(m, wood, dark, brass):
         x, z = 57.78+2.76*sin(a), 80+2.76*cos(a)
         m.rod(brass, (x, -21.73, z), (x, -22.9, z), .062, 6)
     m.rod(rubber, (56.1, -23.11, 81.77), (56.87, -23.11, 80.97), .094, 8)
+    m.collar(steel, (57.78, -23.08, 80), (0, 1, 0), 2.59, 2.4, .14, 48)
     # Cavo di segnale tra interfaccia e passacavi. Il tratto finale si infila nel tappo.
-    m.tube(rubber, [(x, y, z, .29) for x, y, z in
-                    ((42, -2.35, 78), (41, .5, 77.5), (37, 3, 76), (35.8, 7, 75.34),
+    lead(m, rubber, ((42, -2.35, 78), (41, .5, 77.5), (37, 3, 76), (35.8, 7, 75.34),
                      (36, 16, 75.31), (36.5, 23, 75.36), (38, 27, 76.34), (40, 28, 76.77),
-                     (41.7, 29, 76.16), (42, 29.1, 75.1))], 12)
+                     (41.7, 29, 76.16), (42, 29.1, 75.1)), .29)
 
 
 def headphones(m, dark, brass):
@@ -97,19 +129,27 @@ def headphones(m, dark, brass):
                       ((6.1, 4.36), (7.9, 4.62), (9.63, 4.51), (10.46, 4.09), (10.89, 3.8))], 48)
         m.collar(brass, (78, -9+side*9.39, 48), (0, 1, 0), 4.65, 4.31, .49, 48)
         m.rod(teal, (78, -9+side*10.83, 48), (78, -9+side*10.99, 48), 3.51, 40)
+        m.collar(brass, (78, -9+side*10.93, 48), (0, 1, 0), 3.46, 3.25, .27, 40)
+        for i, h in enumerate((1.09, 2.36, 3.48, 1.83, 2.89, 1.72, 1.11)):
+            m.box(brass, (78+.64*(i-3), -9+side*11.04, 48), (.29, h, .19),
+                  .13, .068, 3, (90, 0, 0))
         m.loft(rubber, [[(78+r*cos(i*tau/48), -9+d*side, 48+r*sin(i*tau/48)*1.14)
                          for i in range(48)] for r, d in
                         ((4.11, 6.9), (4.59, 6.11), (4.57, 4.81), (4.02, 4.16),
                          (2.99, 4.09), (2.37, 4.71), (2.36, 6.71))][::side], closed=True)
     # Cavo con lasco, dal jack frontale alla coppa anteriore.
-    m.rod(brass, (40.24, -21, 77.27), (40.24, -23.8, 77.27), .62, 18)
-    m.tube(rubber, [(x, y, z, .23) for x, y, z in
-                    ((40.24, -23.74, 77.27), (40.5, -26, 76.8), (42, -28, 75.6),
+    m.collar(dark, (40.24, -21.37, 77.27), (0, 1, 0), .88, .53, .59, 6)
+    m.rod(brass, (40.24, -21, 77.27), (40.24, -23.5, 77.27), .62, 18)
+    m.tube(dark, [(40.24, y, 77.27, r) for y, r in (
+        (-22.24, .69), (-23.56, .69), (-23.98, .46), (-24.29, .36))], 18)
+    for i in range(3):
+        m.collar(brass, (40.24, -22.54-.37*i, 77.27), (0, 1, 0), .73, .67, .16, 16)
+    lead(m, rubber, ((40.24, -24.21, 77.27), (40.5, -26, 76.8), (42, -28, 75.6),
                      (45, -29, 75.25), (55, -29.8, 75.27), (68, -28, 75.32),
                      (73, -27, 75.59), (75, -26.6, 75.23), (76, -26, 74),
                      (76.8, -25, 68), (77, -25, 46), (77, -24.4, 39),
                      (77, -23, 36), (77, -21, 35.5), (77, -19, 36.3),
-                     (77.8, -17.5, 38.6), (78, -17.5, 44))], 12)
+                     (77.8, -17.5, 38.6), (78, -17.5, 44)), .23)
 
 
 def build(name):

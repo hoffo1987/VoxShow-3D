@@ -2,7 +2,7 @@
 
 La mappa (/Game/VoxShow/Mappa/L_Casa) non si tocca a mano: si cambia la pianta e si rilancia questo script.
 Ogni pezzo generato ha il tag "VoxGenerato"; a ogni giro si tolgono i pezzi vecchi e si rifanno tutti.
-Costruisce il corridoio con le sue aperture, le stanze dietro (pavimento, muri, soffitto, una luce), le porte
+Costruisce il corridoio con le finestre degli studi, le stanze dietro (pavimento, muri, soffitto, una luce), le porte
 (AVoxDoor: anta, targhetta, tre stati), i luoghi (AVoxRoom: dove si sente la voce e con che riverbero), le luci del
 corridoio e il punto di partenza.
 
@@ -22,6 +22,10 @@ MAP_PATH = "/Game/VoxShow/Mappa/L_Casa"
 # Anta e telaio di Astra (compito 007), se Tools/modelli.ps1 li ha importati.
 DOOR_MODELS = {"leaf_model": "/Game/VoxShow/Modelli/Stanze/SM_Porta",
                "frame_model": "/Game/VoxShow/Modelli/Stanze/SM_Telaio"}
+WINDOW_MODEL = "/Game/VoxShow/Modelli/Stanze/SM_Finestra"
+WINDOW_GLASS = "/Game/VoxShow/Materiali/M_VoxVetro"
+WINDOW_OFFSET, WINDOW_WIDTH = 82, 262
+WINDOW_SILL, WINDOW_TOP = 117, 239
 TAG = "VoxGenerato"
 SIDES = ("left", "right", "start", "end")
 ENTRANCES = ("door", "opening")
@@ -189,6 +193,35 @@ def _wall_box(wall, lo, hi, z0, z1, t, name):
     return _box(name, "Generato/Muri", "wall", center, size)
 
 
+def _add_window(pieces, plan, wall, opening):
+    """Completa il tratto dopo la porta dello studio e restituisce la X da cui riprendere il muro."""
+    room = opening["room"]
+    start = opening["hi"]
+    if room.get("kind") != "dubbing" or room["side"] not in ("left", "right"):
+        return start
+    lo = room["at"] + WINDOW_OFFSET
+    hi = lo + WINDOW_WIDTH
+    height, t = plan["wall"]["height"], plan["wall"]["thickness"]
+    if start > lo or hi > min(_room_box(plan, room)[1], plan["corridor"]["length"]) or height < WINDOW_TOP:
+        return start
+
+    name = room["name"]
+    if start < lo:
+        pieces.append(_wall_box(wall, start, lo, 0, height, t, f"Spalla finestra {name}"))
+    pieces.append(_wall_box(wall, lo, hi, 0, WINDOW_SILL, t, f"Sottofinestra {name}"))
+    if height > WINDOW_TOP:
+        pieces.append(_wall_box(wall, lo, hi, WINDOW_TOP, height, t, f"Architrave finestra {name}"))
+    x, y = (lo + hi) / 2, wall["fixed"]
+    glass = _box(f"Vetro {name}", "Generato/Finestre", "glass", (x, y, (WINDOW_SILL + WINDOW_TOP) / 2),
+                 (WINDOW_WIDTH, 1.4, WINDOW_TOP - WINDOW_SILL))
+    glass["room"] = room["id"]
+    pieces.append(glass)
+    pieces.append({"type": "window", "name": f"Finestra {name}", "folder": "Generato/Finestre",
+                   "room": room["id"], "location": (*glass["center"][:2], WINDOW_SILL),
+                   "yaw": 180 if room["side"] == "left" else 0})
+    return hi
+
+
 def build_layout(plan):
     """Tutti i pezzi della mappa, come dati: scatole, ante, targhette, luci, partenza."""
     errors = check_plan(plan)
@@ -214,7 +247,6 @@ def build_layout(plan):
             if o["height"] < height:
                 pieces.append(_wall_box(wall, o["lo"], o["hi"], o["height"], height, t,
                                         f"Architrave {o['room']['name']}"))
-            cursor = o["hi"]
             room = o["room"]
             at = room["at"]
             # La porta (o il passaggio) è un AVoxDoor: anta, targhetta e stato li fa il gioco. L'origine è sul
@@ -228,6 +260,7 @@ def build_layout(plan):
                            "model": o["entrance"] == "door" and o["hi"] - o["lo"] == plan["door"]["width"]
                            and o["height"] == plan["door"]["height"],
                            "label": room["name"], "space_a": c.get("id", "corridoio"), "space_b": room["id"]})
+            cursor = _add_window(pieces, plan, wall, o)
         if cursor < wall["to"]:
             n += 1
             pieces.append(_wall_box(wall, cursor, wall["to"], 0, height, t, f"Muro {side} {n}"))
@@ -319,7 +352,7 @@ def summary(pieces):
     count = {}
     for p in pieces:
         key = {"box": "scatole", "door": "porte e passaggi", "room": "luoghi", "light": "luci",
-               "spawn": "partenze"}[p["type"]]
+               "spawn": "partenze", "window": "finestre"}[p["type"]]
         count[key] = count.get(key, 0) + 1
     return ", ".join(f"{v} {k}" for k, v in sorted(count.items()))
 
@@ -344,6 +377,16 @@ def _spawn_in_editor(pieces):
     cube = unreal.load_asset("/Engine/BasicShapes/Cube.Cube")
     materials = {key: unreal.load_asset(path) for key, path in MATERIALS.items()}
     warnings = []
+    window_model = None
+    if any(p["type"] == "window" for p in pieces):
+        if unreal.EditorAssetLibrary.does_asset_exist(WINDOW_MODEL):
+            window_model = unreal.load_asset(WINDOW_MODEL)
+        else:
+            warnings.append(f"{WINDOW_MODEL} non c'è (Tools/modelli.ps1), finestre senza telaio")
+        if unreal.EditorAssetLibrary.does_asset_exist(WINDOW_GLASS):
+            materials["glass"] = unreal.load_asset(WINDOW_GLASS)
+        else:
+            warnings.append(f"{WINDOW_GLASS} non c'è, vetri invisibili in gioco con collisione attiva")
     door_models = {}
     for prop, path in DOOR_MODELS.items():
         if unreal.EditorAssetLibrary.does_asset_exist(path):
@@ -367,6 +410,23 @@ def _spawn_in_editor(pieces):
             if materials.get(p["material"]):
                 comp.set_material(0, materials[p["material"]])
             actor.set_actor_scale3d(unreal.Vector(*(s / 100 for s in p["size"])))
+            if p["material"] == "glass":
+                comp.set_cast_shadow(False)
+                comp.set_collision_profile_name("BlockAll")
+                if not materials.get("glass"):
+                    comp.set_hidden_in_game(True)
+        elif p["type"] == "window":
+            if not window_model:
+                continue
+            actor = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*p["location"]),
+                                               unreal.Rotator(0, 0, p["yaw"]))
+            comp = actor.static_mesh_component
+            comp.set_static_mesh(window_model)
+            # La collisione del vano è già coperta dal cubo del vetro.
+            # Il solo set_collision_enabled viene ripristinato dal profilo della
+            # mesh al caricamento. Salva il profilo e disabilita anche l'attore.
+            comp.set_collision_profile_name("NoCollision")
+            actor.set_actor_enable_collision(False)
         elif p["type"] == "door":
             actor = eas.spawn_actor_from_class(unreal.VoxDoor, unreal.Vector(*p["location"]),
                                                unreal.Rotator(0, 0, p["yaw"]))

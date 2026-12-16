@@ -50,21 +50,25 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False, throw=False):
             corner = (u*v)**4
             x, y, z = width*r*u, length*r*v, depth*h
             if throw:
-                z *= 1 - .6*r*corner
-                z += .9*sin(2*a + .51)*r*r
+                z *= 1 - .62*r**3*corner
+                z += 1.15*sin(2*a + .51)*r*r
+                z -= max(0, h)*1.47*exp(-((x/4.6)**2+(y/4.3)**2))
                 x *= 1 - .074*(1 - v*v)*r
                 y *= 1 - .085*(1 - u*u)*r
             elif seat:
-                z -= .028*y + 1.05*exp(-((x/20)**2+(y/19)**2))*max(0, h)
+                z -= .028*y + 1.4*exp(-((x/20)**2+(y/19)**2))*max(0, h)
+                z -= max(0, h)*.85*exp(-(((x-11)/13)**2+((y+1)/11)**2))
             else:
                 z += .00155*x*x
                 y += .62*r*sin(4*a+phase)
                 if h > 0:
                     # La tensione del tessuto si attenua intorno al bottone.
                     z -= h * 2.95 * exp(-((x/6)**2 + (y/5.5)**2))
-                    z -= h * .48 * exp(-((x/12)**2 + (y/10)**2))*cos(4*a + phase)
+                    z -= h * .58 * exp(-((x/12)**2 + (y/10)**2))*cos(4*a + phase)*min(1,r*8)
             pull = exp(-((r - .81)/.18)**2) * max(0, h)
-            z -= pull * (.12 + .72*abs(u*v)) * (.5+.5*cos(24*a+6*r+phase))**3
+            z -= pull * (.29 + .92*abs(u*v)) * (.5+.5*cos(16*a+5*r+phase+sin(7*a)))**3
+            z += r*r*(.31*sin(3*a+phase) + .21*sin(7*a+3*r))
+            y += r*r*.35*sin(5*a+phase+1.6*h)
             points.append((x, y, z))
         return points
 
@@ -74,9 +78,12 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False, throw=False):
                                                   .23,.19,.15,.12,.09,.06,.035)]
     m.loft(TEAL if throw else VELVET, [ring(r, h) for r, h in side+crown])
     piping(m, LINEN if throw else VELVET, ring(1.001, 0), .32 if throw else .37)
-    if not seat and not throw:
-        m.tube(VELVET, [(0, 0, depth*1.09 + z, radius)
-                        for z, radius in ((-3.8,1.3),(-2.87,1.63),(-2.57,1.53),(-2.32,1.02))], 24)
+    if not seat:
+        button = depth*1.09 - (1.55 if throw else 3.06)
+        m.tube(TEAL if throw else VELVET, [(0, 0, button + z, radius)
+               for z, radius in ((-.62,1.3),(.25,1.62),(.57,1.57),(.82,1.21),(.96,.54))], 24)
+        if throw:
+            m.collar(LINEN, (0,0,button+.46), (0,0,1), 1.63, 1.39, .16, 24)
     for i in range(start, len(m.vertices)):
         m.vertices[i] = Vector(center) + transform @ m.vertices[i]
 
@@ -103,6 +110,46 @@ def bolster(m):
     rot = Euler((0, radians(-1.5), radians(24))).to_matrix()
     for i in range(start, len(m.vertices)):
         m.vertices[i] = Vector((46, -9, 54)) + rot @ m.vertices[i]
+
+
+def blanket(m):
+    """Plaid sul bracciolo. La trama si allenta alle due estremità del risvolto."""
+    guide = [(69,41.25), (69.5,44.45), (70.45,49), (71.35,53), (72,55.6),
+             (73,58), (74.7,60.2), (77.4,61.78), (80.25,62.43),
+             (83,62.67), (86.1,62.58), (88.8,62.11), (90.9,61.1), (93.2,59.15),
+             (94.51,56), (95.1,53.35), (95.26,49), (95.15,45), (95,41),
+             (94.89,37.25), (95,35), (95.14,33.85), (95.36,33.11),
+             (95.39,32.33), (95.26,30.73), (95.09,29.9), (95.18,29.18)]
+    count = len(guide)
+    def section(t):
+        bands = []
+        for i, (x,z) in enumerate(guide):
+            prev, nxt = guide[max(0,i-1)], guide[min(count-1,i+1)]
+            normal = Vector((prev[1]-nxt[1], 0, nxt[0]-prev[0])).normalized()
+            y = -34+26*t+1.63*sin(i*.27+t)-1.9*t*t
+            z += 14*((y+44.5)/86)**2 + max(0, (i-17)/10)*(.65*sin(9*t)+1.9*t)
+            # La sommità del bracciolo è interpolata tra i due raccordi.
+            z += (.39+.86*t)*exp(-((i-10)/3.7)**2)
+            fold = .21 + .43*(1+sin(19*t+.25*i+sin(i*.28))) + .24*cos(35*t-.1*i)
+            p = Vector((x,y,z)) + normal*fold
+            bands.append((p+normal*.42, p-normal*.42))
+        return [v[0] for v in bands]+[v[1] for v in reversed(bands)]
+    start = len(m.surface)
+    rows = 54
+    strips = [section(i/rows) for i in range(rows+1)]
+    m.loft(LINEN, strips)
+    for row in range(rows):
+        for i in range(count-1):
+            selvage = min(row, rows-row-1)
+            if i in (20, 23, 24) or selvage in (1, 4, 5, 6):
+                slot = VELVET if i in (20, 24) and selvage in (4, 5, 6) else TEAL
+                for j in (i, 2*count-2-i):
+                    m.surface[start+row*2*count+j] = (slot, True)
+    for i in range(1,rows,2):
+        p = (strips[i][count-1]+strips[i][count])*.5
+        m.tube(LINEN, [(*(p+Vector((.12*sin(i+h), .28*sin(i*.61+h*.28), -h))),r)
+                       for h,r in ((-.31,.17),(.45,.22),(.97,.29),(1.38,.18),(3.86,.24),
+                                   (5.45+.65*sin(i),.31))], 8)
 
 
 def build(name):
@@ -132,8 +179,9 @@ def build(name):
         cushion(m, (x, -10.5, 34.8), (71.8, 68, 19.2), seat=True)
         cushion(m, (x, 19, 62), (72.1, 50, 23), (76, 0, 0))
         m.collision((83*side, 0, 53), (22, 84, 21))
-    cushion(m, (-47, -2, 60), (39, 38, 17), (67, -11, 14), throw=True)
+    cushion(m, (-47, -2, 62.7), (39, 38, 17), (67, -11, 14), throw=True)
     bolster(m)
+    blanket(m)
     m.collision((0, -1, 21), (185, 85, 42))
     m.collision((0, 25, 64), (144, 32, 44))
     return m.finish(name, 80000)

@@ -16,8 +16,10 @@ def build(name):
     m.box("MI_Schermo", (0, -3.47, 70), (240, 135, .2), rotation=front)
     # Tamburo sopra il bordo, chiuso da flange e viti. Due staffe a L sulla parete.
     m.box(dark, (0, -.16, 138.76), (242, 7.72, 2.48), 2.1, 1.04, 8)
-    m.rod(dark, (-121.2, -3.44, 138.5), (121.2, -3.44, 138.5), .93, 32)
-    m.box(brass, (0, -4.31, 138.6), (238, .21, .19), .08, .05, 4, front)
+    m.rod(dark, (-121.2, -3.44, 138.67), (121.2, -3.44, 138.67), 1.12, 32)
+    m.box(brass, (0, -4.53, 139.04), (238, .26, .21), .12, .07, 4, front)
+    # Listello antiriflesso inclinato sopra la tela.
+    m.box(dark, (0, -4.28, 137.93), (240, .45, .72), .16, .11, 3, (109, 0, 0))
     for side in (-1, 1):
         m.box(dark, (side*121.55, -.16, 138.76), (1.9, 8.04, 2.48), .72, .45, 6)
         m.rod(brass, (side*120.3, -3.44, 138.5), (side*121.04, -3.44, 138.5), 1.05, 32)
@@ -27,23 +29,36 @@ def build(name):
         m.box(dark, (side*77, .98, 136.86), (6.4, 5.86, 1.68), .78, .35, 3)
         for z in (125.1, 133.6):
             m.rod(brass, (side*77, 3.26, z), (side*77, 2.92, z), .81, 10)
-        # Cordino del bordo e contrappeso con due ghiere a vista.
-        m.rod(dark, (side*121.6, -3.37, 1.78), (side*121.6, -3.37, 138.25), .31, 16)
+        # Morsetti di fine corsa e fune di tensione. Il tirante passa davanti
+        # al bordo nero, lasciando libero l'intero fotogramma.
+        for z in (2.12, 138.12):
+            m.box(dark, (side*121.34, -3.71, z), (2.46, 3.32, 1.68), .68, .47, 5, front)
+            m.collar(brass, (side*121.34, -4.55, z), (0, 1, 0), .76, .46, .22, 24)
+            m.rod(dark, (side*121.34, -4.48, z), (side*121.34, -4.73, z), .44, 6)
+        m.rod(dark, (side*121.6, -3.89, 1.89), (side*121.6, -3.89, 138), .31, 16)
+        m.rod(brass, (side*120.27, -3.46, 2.71), (side*120.27, -3.46, 137.29), .12, 10)
         for i in range(7):
             z = 7+21*i
-            m.box(dark, (side*121.21, -3.6, z), (1.58, 2.87, .32), .42, .14, 6, front)
-            m.collar(brass, (side*121.6, -3.72, z), (0, 1, 0), .27, .14, .21, 20)
-            m.rod(dark, (side*121.6, -3.67, z), (side*121.6, -3.88, z), .13, 6)
+            m.box(dark, (side*121.21, -3.85, z), (1.58, 3.38, .98), .53, .26, 3, front)
+            m.collar(brass, (side*121.34, -4.34, z), (0, 1, 0), .46, .26, .14, 14)
+            m.rod(dark, (side*121.34, -4.29, z), (side*121.34, -4.49, z), .25, 6)
+            for gap in (-1.34, 1.34):
+                m.rod(brass, (side*120.97, -4.29, z+gap), (side*121.78, -4.29, z+gap), .084, 6)
         m.rod(brass, (side*120.4, -3.23, 1.74), (side*121.2, -3.23, 1.74), .76, 16)
         m.tube(dark, [(side*121, -3.23, 1.74, .82), (side*122.1, -3.23, 1.74, .82),
                       (side*122.5, -3.23, 1.74, .53)], 16)
-    m.rod(dark, (-121.1, -3.23, 1.74), (121.1, -3.23, 1.74), .69, 32)
-    m.rod(brass, (-119, -3.89, 1.72), (119, -3.89, 1.72), .085, 12)
+    m.rod(dark, (-121.1, -3.23, 1.55), (121.1, -3.23, 1.55), .94, 32)
+    m.rod(brass, (-119, -4.15, 1.72), (119, -4.15, 1.72), .15, 12)
+    for sign in (-1, 1):
+        for x in (4.38, 114, 117):
+            m.collar(brass, (sign*x, -3.23, 1.45), (1, 0, 0), 1.04, .83, 1.19, 20)
     # Linguetta sagomata a trapezio. Il bordo basso della presa fissa lo zero locale.
     start = len(m.vertices)
-    m.tube(brass, [(-4.2, -3.3, 1.82, .22), (-4, -3.3, .92, .22), (-3.46, -3.3, .31, .22),
-                   (-2.96, -3.3, .22, .22), (2.96, -3.3, .22, .22), (3.46, -3.3, .31, .22),
-                   (4, -3.3, .92, .22), (4.2, -3.3, 1.82, .22)], 16)
+    m.tube(brass, [(-4.2, -3.73, 1.82, .22), (-4, -4.18, .92, .22), (-3.46, -4.51, .42, .22),
+                   (-2.96, -4.55, .34, .22), (2.96, -4.55, .34, .22), (3.46, -4.51, .42, .22),
+                   (4, -4.18, .92, .22), (4.2, -3.73, 1.82, .22)], 16)
+    m.tube(dark, [(x, -4.55, .34, r) for x, r in (
+        (-2.65, .3), (-2.48, .41), (-2.23, .42), (2.23, .42), (2.48, .41), (2.65, .3))], 18)
     bottom = min(v.z for v in m.vertices[start:])
     for v in m.vertices[start:]:
         v.z -= bottom

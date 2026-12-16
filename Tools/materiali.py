@@ -77,6 +77,10 @@ def master(name, maps=None, tiling=False):
     LIB.delete_all_material_expressions(base)
     for flag in ("used_with_skeletal_mesh", "used_with_morph_targets"):
         base.set_editor_property(flag, True)
+    # L'importazione senza renderer non può dedurre gli usi dalle mesh.
+    # Salviamoli sul materiale padre anche per le istanze create in gioco.
+    if name not in ("M_VoxVetro", "M_VoxTessuto"):
+        base.set_editor_property("used_with_nanite", True)
 
     def expr(cls, x, y, **props):
         node = LIB.create_material_expression(base, cls, x, y)
@@ -96,13 +100,17 @@ def master(name, maps=None, tiling=False):
         return product
 
     prop = ue.MaterialProperty
+    default_tint = (.082, .154, .19) if name == "M_VoxVetro" else (1., 1., 1.)
     tint = expr(ue.MaterialExpressionVectorParameter, -820, -450, parameter_name="Tint",
-                default_value=ue.LinearColor(1, 1, 1, 1))
-    if name == "M_VoxFotogramma":
+                default_value=ue.LinearColor(*default_tint, 1.))
+    if name in {"M_VoxFotogramma", "M_VoxRegia", "M_VoxStampa"}:
         color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
                      sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
-        link(multiply(tint, color, -160), prop.MP_EMISSIVE_COLOR)
-        link(expr(ue.MaterialExpressionConstant, -520, -420, r=.009), prop.MP_BASE_COLOR)
+        if name == "M_VoxStampa":
+            link(multiply(tint, color, -160), prop.MP_BASE_COLOR)
+        else:
+            link(multiply(tint, color, -160), prop.MP_EMISSIVE_COLOR)
+            link(expr(ue.MaterialExpressionConstant, -520, -420, r=.009), prop.MP_BASE_COLOR)
     elif name == "M_VoxVetro":
         base.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
         base.set_editor_property("translucency_lighting_mode", ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
@@ -125,7 +133,17 @@ def master(name, maps=None, tiling=False):
             for node in (color, relief):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
-        link(multiply(tint, color, -160), prop.MP_BASE_COLOR)
+        albedo = multiply(tint, color, -160)
+        if name == "M_VoxPanno":
+            # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
+            rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
+            gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=.54)
+            add = expr(ue.MaterialExpressionAdd, -10, -580, const_b=1.)
+            if not (LIB.connect_material_expressions(rim, "", gain, "A") and
+                    LIB.connect_material_expressions(gain, "", add, "A")):
+                raise RuntimeError("profilo del tessuto mancante")
+            albedo = multiply(albedo, add, -220, 210)
+        link(albedo, prop.MP_BASE_COLOR)
         link(relief, prop.MP_NORMAL)
     else:
         link(tint, prop.MP_BASE_COLOR)
@@ -134,7 +152,16 @@ def master(name, maps=None, tiling=False):
     for y, param, value, target in [(110, "Roughness", .8, prop.MP_ROUGHNESS),
                                     (260, "Metallic", 0., prop.MP_METALLIC),
                                     (410, "Specular", .26, prop.MP_SPECULAR)]:
-        link(expr(ue.MaterialExpressionScalarParameter, -530, y, parameter_name=param, default_value=value), target)
+        if name == "M_VoxVetro" and param == "Roughness":
+            value = .14
+        node = expr(ue.MaterialExpressionScalarParameter, -530, y, parameter_name=param, default_value=value)
+        if tiling and param == "Roughness":
+            # La finitura cambia anche il riflesso. Riutilizza la mappa di tinta già campionata.
+            blend = expr(ue.MaterialExpressionLinearInterpolate, -640, -36, const_b=1., const_alpha=.46)
+            if not LIB.connect_material_expressions(color, "R", blend, "A"):
+                raise RuntimeError(f"mappa di ruvidità mancante per {name}")
+            node = multiply(node, blend, 130)
+        link(node, target)
     # La generazione usa -nullrhi. La prima foto compila gli shader col renderer attivo.
     save(base)
     return base
@@ -145,9 +172,12 @@ def prepare(items):
     folder = Path(items[0]["fbx"]).parent
     master("M_VoxVetro")
     master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
+    master("M_VoxRegia", (texture(folder, "T_Studio_Regia", False),))
+    master("M_VoxStampa", (texture(folder, "T_Studio_Stampa", False),))
     finishes = {}
-    for kind, prefix, slots in (("Legno", "Vena", ("MI_Legno",)),
-                                ("Panno", "Fibra", ("MI_Ocra", "MI_Petrolio", "MI_Parete"))):
+    for kind, prefix, slots in (("Legno", "Vena", ("MI_Legno", "MI_Noce")),
+                                ("Satinato", "Studio_Satinato", ("MI_Metallo", "MI_Alluminio", "MI_Ottone")),
+                                ("Panno", "Fibra", ("MI_Ocra", "MI_Petrolio", "MI_Parete", "MI_Tela"))):
         maps = (texture(folder, f"T_{prefix}_Tinta", False), texture(folder, f"T_{prefix}_Rilievo", True))
         surface = master(f"M_Vox{kind}", maps, tiling=True)
         for slot in slots:
@@ -167,6 +197,8 @@ def prepare(items):
                 values["Glow"] = glow
             if not LIB.set_material_instance_vector_parameter_value(mi, "Tint", ue.LinearColor(*tint, 1.)):
                 raise RuntimeError(f"tinta assente in {name}")
+            if slot == "MI_Tela" and not woven:
+                LIB.set_material_instance_vector_parameter_value(mi, "RepeatUV", ue.LinearColor(4.,4.,0.,0.))
             for key, value in values.items():
                 if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
                     raise RuntimeError(f"{key} assente in {name}")

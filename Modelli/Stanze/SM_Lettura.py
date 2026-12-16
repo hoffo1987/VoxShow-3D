@@ -14,6 +14,18 @@ INK = "MI_Metallo"
 SILK = "MI_Opale"
 
 
+def trim(m, z, radius):
+    """Orlo cucito su una fascia di noce. Il filo passa sopra il telaio di ottone."""
+    m.collar(WOOD, (0, 0, z), (0, 0, 1), radius, radius-1.11, 2.26, 144)
+    for sign in (-1, 1):
+        m.collar(BRASS, (0, 0, z+.99*sign), (0, 0, 1), radius+.05, radius-.23, .24, 144)
+    for i in range(72):
+        a = (i+.5)*tau/72
+        m.tube(BRASS, [((radius+r)*cos(a+t), (radius+r)*sin(a+t), z+h, .097)
+                       for t, h, r in ((-.019,-.64,-.08), (-.015,-.59,.08),
+                                       (.015,.59,.08), (.019,.64,-.08))], 6)
+
+
 def build(name):
     m = Model()
 
@@ -27,7 +39,8 @@ def build(name):
     m.collar(BRASS, (0, 0, 1.77), (0, 0, 1), 18.06, 17.8, .32, 96)
     turn(BRASS, [(4.35, 5.2), (4.65, 5.2), (4.8, 4.95), (4.88, 3.64), (5.14, 3.42),
                  (7.85, 3.42), (8, 3.25)])
-    turn(WOOD, [(7.86, 3.25), (10, 3.06), (39, 2.67), (68, 2), (81, 1.78), (83, 1.68)])
+    turn(WOOD, [(7.86, 3.25), (10, 3.06), (14, 3.25), (20, 3.42),
+                (32, 3.29), (48, 2.92), (68, 2), (81, 1.78), (83, 1.68)])
     turn(BRASS, [(82.9, 1.84), (83.22, 1.96), (85.6, 1.96), (85.82, 1.78),
                  (85.88, 1.18), (86.1, 1.04), (124.6, 1.04)])
     for z in (83.78, 84.28, 84.78):
@@ -42,18 +55,22 @@ def build(name):
         points = []
         for i in range(72*8):
             a = tau*i/(72*8)
-            r = base + pleat*(.44*cos(72*a)+.026*cos(216*a))
-            points.append((r*cos(a), r*sin(a), z))
+            bulge = sin((z-121)*tau/82)
+            twist = bulge*(.007*sin(5*a)+.006*cos(7*a))
+            r = base + pleat*(.59*cos(72*a)+.043*cos(216*a))
+            r += bulge*(.75+.16*cos(3*a)+.09*sin(11*a))
+            points.append((r*cos(a+twist), r*sin(a+twist), z))
         return points
 
     m.loft(SILK, [ring(z, r, fold) for z, r, fold in (
         (121, 24.7, 0), (121.45, 24.98, .23), (122.53, 24.83, .91), (123.8, 24.63, 1),
+        (131, 23.31, 1), (141, 21.49, 1), (152, 19.48, 1),
         (159, 18.2, 1), (160.28, 18, .86), (161.5, 17.8, .16), (161.9, 17.6, 0),
         (161.9, 17.36, 0), (161.3, 17.34, .10), (160, 17.62, .7), (159, 17.82, 1),
+        (152, 19.10, 1), (141, 21.11, 1), (131, 22.93, 1),
         (123.8, 24.25, 1), (122.6, 24.42, .77), (121.38, 24.44, 0), (121, 24.38, 0))], closed=True)
-    for z, radius in ((121.26, 24.89), (161.55, 17.72)):
-        m.collar(BRASS, (0, 0, z), (0, 0, 1), radius+.34, radius-.68, .87, 128)
-        m.collar(WOOD, (0, 0, z), (0, 0, 1), radius+.38, radius+.25, .48, 128)
+    trim(m, 122, 25.59)
+    trim(m, 160.95, 18.93)
 
     # Archetto portalampada e raggiera di sostegno, visibili anche da sotto.
     for sign in (-1, 1):
@@ -62,7 +79,7 @@ def build(name):
             (8.1, 156.7), (6.44, 159.05), (3.3, 160.7), (0, 161))], 12)
     for i in range(3):
         a = i*tau/3 + .44
-        m.rod(BRASS, (0, 0, 161), (17.52*cos(a), 17.52*sin(a), 161.56), .21)
+        m.rod(BRASS, (0, 0, 161), (18.2*cos(a), 18.2*sin(a), 161.56), .21)
     turn(BRASS, [(160.46, 1.84), (161.3, 2), (161.5, 1.96), (161.8, 1.27),
                  (162.24, 1.12), (163, 1.54), (164.13, 1.45), (164.78, .92), (165, .48)])
 

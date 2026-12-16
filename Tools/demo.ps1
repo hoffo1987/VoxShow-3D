@@ -31,10 +31,11 @@ try {
     foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
         $necessari += "Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_$clip.uasset"
     }
-    foreach ($materiale in 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo') {
+    foreach ($materiale in 'M_VoxLegno','M_VoxPanno','T_Fibra_Tinta','T_Fibra_Rilievo','T_Vena_Tinta','T_Vena_Rilievo',
+        'M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa','M_VoxSatinato','T_Studio_Satinato_Tinta','T_Studio_Satinato_Rilievo') {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
-    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Tenda','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello') {
+    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio') {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
     foreach ($file in $necessari) {
@@ -68,6 +69,9 @@ try {
         }
         if ($nanite -and -not (Select-String -Path $log -Pattern 'studio: Nanite=([1-9][0-9]*)/\1 SM6=1' -Quiet)) {
             throw "Verifica Nanite fallita. Controlla SM6 e i dati dei modelli in $log"
+        }
+        if (Select-String -Path $log -Pattern '/Game/VoxShow/Materiali/.*missing usage flag Nanite|Failed to compile Material .*?/Game/VoxShow/Materiali/' -Quiet) {
+            throw "Materiale di VoxShow incompatibile con il profilo grafico. Controlla $log"
         }
         Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
         exit 0

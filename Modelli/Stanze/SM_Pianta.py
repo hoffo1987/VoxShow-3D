@@ -25,17 +25,23 @@ def pot(m):
     # La battuta interna del sottovaso è a 1,9 cm dal pavimento.
     turn(RIM, [(0, 15.1), (.23, 16.4), (.64, 16.9), (2.9, 18.6), (3.4, 18.64), (3.67, 18.4),
                (3.73, 18.04), (3.48, 17.58), (2.1, 16.5), (1.9, 15.93)])
-    turn(POT, [(1.89, 14.45), (2.15, 14.86), (3.42, 14.99), (3.9, 15.48), (6.6, 15.87),
-               (15, 17.1), (30, 18.86), (33.4, 19.11), (34, 19.37), (35.2, 19.44),
-               (35.56, 19.32), (35.84, 19.06), (35.91, 18.15), (35.83, 17.86),
-               (35.56, 17.66), (34.87, 17.64), (29, 17.1)])
-    turn(RIM, [(32.29, 18.89), (32.39, 19.13), (32.84, 19.18), (32.98, 18.99)], True)
-    # Strie della tornitura, un poco più fitte alla base.
-    for j in range(17):
-        z = 7+j*.96+j*j*.032
-        r = 15.87+.146*(min(z, 15)-6.6)+.117*max(z-15, 0)
-        turn(POT, [(z-.28, r-.17), (z-.16, r+.04), (z, r+.121), (z+.18, r+.072),
-                   (z+.29, r-.1)], True)
+    # Le scanalature nella terracotta si arrestano sotto il labbro smaltato.
+    rings = []
+    for z, base, flute in ((1.89,14.45,0), (3.48,15.1,0), (4.78,15.46,0), (5.7,15.9,.35),
+                           (7.7,16.56,.81), (10.4,17.22,1), (19,18.3,1), (24,18.58,1),
+                           (28.2,18.82,.82), (29.4,18.94,.37), (30.4,19,0), (31,19.04,0),
+                           (33.56,19.14,0), (34.15,19.4,0), (35.1,19.44,0), (35.65,19.23,0),
+                           (35.95,18.58,0), (35.75,17.93,0), (35.38,17.65,0), (29,17.1,0)):
+        ring = []
+        for i in range(224):
+            a = tau*i/224
+            r = base - .65*flute*(.5+.5*cos(32*a+.20*sin(3*a)))**3
+            r += .103*sin(a*3+z*.13) + .061*cos(a*8-z*.06)
+            ring.append((r*cos(a), r*sin(a), z+.11*sin(4*a+z*.15)))
+        rings.append(ring)
+    m.loft(POT, rings)
+    turn(RIM, [(30.96,18.8), (31.22,19.31), (32.94,19.38), (33.15,18.82)], True)
+    turn(GREEN[1], [(31.65,19.2), (31.73,19.42), (32.31,19.46), (32.4,19.2)], True)
     turn(SOIL, [(30.13, 16.93), (31.77, 17.45), (32, 16.22), (32.57, 8.6), (32.61, 6.05)])
     rng = Random(23)
     for i in range(79):
@@ -56,8 +62,8 @@ def leaf(m, index, angle, reach, start, end, lift, width, tint):
     radial = Vector((cos(a), sin(a), 0))
     side = Vector((-sin(a), cos(a), 0))
     up = Vector((0, 0, 1))
-    base = 5.2+.22*(reach-10)
-    sway = 2.45*sin(index*3.4)
+    base = 6.35+.32*(reach-10)
+    sway = 3.83*sin(index*3.4+.98)
     slot = GREEN[tint]
 
     def mid(t):
@@ -68,9 +74,16 @@ def leaf(m, index, angle, reach, start, end, lift, width, tint):
     stalk = []
     for k in range(11):
         t = k/10
-        p = radial * ((1.85+index*.17)*(1-t*t)+base*t*t) + up * (30.4+(start-30.4)*t)
+        p = radial * ((5.13-index*.28)*(1-t*t)+base*t*t) + up * (30.4+(start-30.4)*t)
         stalk.append((*p, 1.1-.58*t+.21*cos(t*pi*2)**6))
     m.tube(GREEN[0], stalk, 14)
+    # Guaina della base. Il lembo muore sul fusto a un'altezza diversa per ciascun getto.
+    sheath = []
+    for j in range(6):
+        x,y,z,r = stalk[j]
+        t = j/5
+        sheath.append((x, y, z, r*(1.39-.57*t)))
+    m.tube(GREEN[1 if index%3 else 2], sheath, 10)
 
     rings = []
     vein = []
@@ -82,21 +95,21 @@ def leaf(m, index, angle, reach, start, end, lift, width, tint):
         center = mid(t)
         along = (mid(t+.001) - mid(t-.001)).normalized()
         normal = along.cross(side).normalized()
-        roll = .36*sin(index*1.29) + (.44*t-.22)*cos(3.21*index)
+        roll = .52*sin(index*1.29) + (.66*t-.33)*cos(3.21*index)
         across = normal.cross(along)*cos(roll) + normal*sin(roll)
         normal = along.cross(across)
-        radius = .34 + (width-.34)*sin(pi*t)**.63*(1.13-.27*t)
+        radius = .21 + (width-.21)*sin(pi*t)**.66*(1.16-.29*t)
         spine = .33*(1-t)+.058
         vein.append((*(center+normal*.037), spine))
         ring = []
         for face in (1, -1):
             for j in range(13):
                 u = face*(1-j/6)
-                if reach > 32 and u > 0:
-                    u *= 1-.56*exp(-((t-split)/.0058)**2)
+                if reach > 32 and u*(-1)**index > 0:
+                    u *= 1-(.34+.1*(index%4))*exp(-((t-split)/.0058)**2)
                 # Nervature diagonali sottili e un'onda più evidente sul bordo.
-                bend = radius*(.205*u*u - .158*u**4 + .051*abs(u)*sin(2*pi*(14*t-abs(u)*.85))
-                               + .14*u**4*sin(23*t+index+u))
+                bend = radius*(.39*abs(u) - .36*u**4 + .026*abs(u)*sin(2*pi*(11*t-abs(u)*.73))
+                               + .085*u**4*sin(20*t+index+u))
                 ring.append(center+across*(radius*u)+normal*(bend+face*.066))
         rings.append(ring)
     m.loft(slot, rings)
@@ -108,12 +121,14 @@ def build(name):
     pot(m)
     # Azimut, distanza radiale, altezza del picciolo e della punta, freccia, semilarghezza e tinta.
     for index, parameters in enumerate((
-        (8, 41, 65, 61, 13, 9.8, 1), (148, 40, 66, 75, 12, 9, 0),
-        (254, 41, 75, 65, 15, 9, 0), (81, 41, 79, 94, 10, 10, 1),
+        (8, 41, 59, 52, 16, 9.8, 1), (148, 40, 61, 68, 13, 9, 0),
+        (254, 41, 65, 59, 15, 9, 0), (81, 41, 79, 94, 10, 10, 1),
         (317, 40, 87, 98, 13, 10.1, 1), (198, 40, 88, 110, 10, 10.5, 2),
         (27, 38, 101, 125, 12, 10.9, 0), (124, 36, 98, 136, 8, 11.6, 0),
         (267, 32, 111, 137, 11, 10, 1), (342, 25, 115, 156, 7, 9.5, 2),
         (181, 24, 114, 152, 8, 11, 0), (72, 14, 122, 170, 4, 7.2, 1),
+        (74, 30, 54, 53, 9.4, 7.3, 0), (203, 32, 54, 48, 10.1, 7.4, 1),
+        (303, 30, 58, 61, 8.5, 6.8, 2),
     )):
         leaf(m, index, *parameters)
     # L'altezza comprende la costa e il risvolto della foglia più alta.

@@ -13,7 +13,14 @@ def build(name):
     m.box("MI_Metallo", (0, 1.59, 50), (60, 100, 1.82), 1.66, .52, 6, front)
     # L'imbottitura è tesa sui bordi. Ai lati si appiattisce e rientra
     # lungo due cuciture sottili. Al centro resta libera per il colore.
-    half = [(0, -2.44), (12, -2.39), (23, -2.33), (26.26, -2.26),
+    # Sei canali cuciti nella stessa imbottitura. Il rilievo si attenua
+    # ai due capi dove il tessuto è teso sulla struttura del pannello.
+    half = [(0, -2.1)]
+    for i in range(3):
+        half += [(i*4.74+x, y) for x, y in (
+            (.23, -2.18), (.74, -2.66), (1.51, -2.9), (2.37, -2.99),
+            (3.17, -2.9), (4, -2.66), (4.51, -2.18), (4.74, -2.1))]
+    half += [(15.23, -2.31), (23, -2.33), (26.26, -2.26),
             (26.94, -2.18), (27.27, -2.01), (27.54, -2.01), (27.89, -2.15),
             (28.61, -2.09), (29.27, -1.78), (29.63, -1.22), (29.77, -.41)]
     edge = [(-x, y) for x, y in half[:0:-1]] + half
@@ -37,19 +44,23 @@ def build(name):
         m.rod("MI_Ottone", (side*27.5, -3.27, 97.5), (side*27.5, -3.42, 97.5), .43, 20)
         m.rod("MI_Metallo", (side*27.5, -3.38, 97.5), (side*27.5, -3.47, 97.5), .2, 6)
         # Cucitura in rilievo su entrambi i lati della tela.
-        for i in range(63):
-            z = 4.4+i*1.34
+        for i in range(42):
+            z = 4.4+i*2
             x = side*27.4
-            m.tube("MI_Parete", [(x,-1.89,z,.092), (x,-2.14,z+.18,.092),
-                                 (x,-2.14,z+.77,.092), (x,-1.89,z+.93,.092)], 6)
+            m.tube("MI_Parete", [(x,-1.89,z,.12), (x,-2.21,z+.28,.12),
+                                 (x,-2.21,z+1.24,.12), (x,-1.89,z+1.48,.12)], 5)
     # Diffusore a stecche sulle fasce laterali. Il centro resta assorbente.
     # Profondità differenziate e giunto arretrato alla base dei listelli.
     for side in (-1, 1):
         for i, depth in enumerate((.95, 1.43, 1.13)):
             x = side*(24.5-i*3.86)
-            m.box("MI_Metallo", (x, -2.37, 46.5), (2.91, 85.1, .53), .91, .19, 5, front)
-            m.box("MI_Legno", (x, -2.51-depth/2, 46.5),
-                  (2.54, 84.61, depth), .82, .36, 6, front)
+            height = (83.5, 76, 64.5)[i]
+            m.box("MI_Metallo", (x, -2.37, 46.5), (2.91, height+.84, .53), .91, .19, 4, front)
+            m.box("MI_Legno", (x, -2.51-depth/2, 46.5), (2.54, height, depth), 1.12, .36, 5, front)
+            for end in (-1, 1):
+                z = 46.5+end*(height/2-2.1)
+                m.rod("MI_Ottone", (x, -2.41-depth, z), (x, -2.59-depth, z), .48, 16)
+                m.rod("MI_Metallo", (x, -2.54-depth, z), (x, -2.68-depth, z), .23, 6)
     return m.finish(name, 18000)
 
 

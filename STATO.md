@@ -17,7 +17,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
 | 012 Le take all'host: a pezzi, con conferma e ripresa | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#16](https://github.com/hoffo1987/VoxShow-3D/pull/16)); su Steam tra due PC si prova con la prossima serata con un amico |
 | 015 La serata sull'host: scena, cast e fasi | Claude | consegnato, da rivedere per Astra ([#18](https://github.com/hoffo1987/VoxShow-3D/pull/18)); l'interfaccia del computer e la stanza vengono dopo |
-| 016 La scena a chi non ce l'ha: pack e video dall'host | Claude | consegnato, da rivedere per Astra ([#19](https://github.com/hoffo1987/VoxShow-3D/pull/19), sopra il 015); su Steam tra due PC si prova con la prossima serata con un amico |
+| 016 La scena a chi non ce l'ha: pack e video dall'host | Claude | consegnato, da rivedere per Astra ([#20](https://github.com/hoffo1987/VoxShow-3D/pull/20), sopra il 015); su Steam tra due PC si prova con la prossima serata con un amico |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

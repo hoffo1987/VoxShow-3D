@@ -93,6 +93,7 @@ private:
 	TMap<TWeakObjectPtr<class ULightComponent>,float> CinemaLights;
 	double SampledFilmTime = 0;
 	int32 CinemaFrame = 0;
+	int32 StairTrips = 0;
 	void CheckMicrophone();
 	TSharedPtr<IPerformanceDataConsumer> MicSamples;
 	FString MicFolder;

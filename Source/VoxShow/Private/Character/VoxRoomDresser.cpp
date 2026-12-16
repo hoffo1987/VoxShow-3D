@@ -1,4 +1,6 @@
 #include "VoxRoomDresser.h"
+#include "Components/BoxComponent.h"
+#include "Math/RotationMatrix.h"
 #include "VoxBoom.h"
 #include "VoxLectern.h"
 #include "World/VoxRoom.h"
@@ -352,12 +354,29 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	Set.Block(Pit+FVector(305,0,180),{10,720,360},Dark,true);
 	for (double Side : {-1.,1.}) { Set.Block(Pit+FVector(228,355*Side,180),{144,10,360},Dark,true); }
 	Set.Block(Pit+FVector(148,56,175),{16,588,350},Dark,true);
+	// Il raggio della capsula supera la pedata. Sui singoli spigoli il contatto
+	// in salita può bloccarsi fra due alzate. Solo per i passi, un solo piano
+	// segue i 20 gradini. Gli oggetti e la camera trovano ancora il legno.
+	const FVector Run(0,480,360);
+	const FRotator Slope = FRotationMatrix::MakeFromXY(FVector::ForwardVector,Run).Rotator();
+	auto* Ramp = NewObject<UBoxComponent>(Set.Stage,NAME_None,RF_Transient);
+	Ramp->SetupAttachment(Set.Stage->GetRootComponent());
+	Ramp->SetCanEverAffectNavigation(false);
+	Ramp->SetGenerateOverlapEvents(false);
+	Ramp->InitBoxExtent(FVector(72,Run.Size()*.5,8));
+	// La punta arrotondata sale di 34 * (1/cos(angolo) - 1) = 8,5 cm.
+	Ramp->SetRelativeLocationAndRotation(Booth + FVector(228,0,-188.5) - Slope.RotateVector(FVector(0,0,8)),Slope);
+	Ramp->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Ramp->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Ramp->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+	Ramp->CanCharacterStepUpOn = ECB_Yes;
+	Ramp->RegisterComponent();
 	for (int32 I=0; I<20; ++I)
 	{
 		const double Y = 228.-24.*I;
 		const double Z = -18.*(I+1);
 		auto* Step = Set.Block(Booth+FVector(228,Y,Z-9.),{144,24,18},Oak,true);
-		Step->CanCharacterStepUpOn = ECB_Yes;
+		Step->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
 		Set.Block(Booth+FVector(228,Y-10.9,Z+.05),{142,1.7,.14},Edge);
 		for (double Side : {-1.,1.})
 		{

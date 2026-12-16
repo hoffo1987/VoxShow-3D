@@ -623,7 +623,16 @@ void UVoxStudioPreview::CheckProps()
 			else
 			{
 				Key(EKeys::W,false);
-				FinishCheck(true,TEXT("casa, cinema e scala nei due sensi"));
+				if (++StairTrips < 2)
+				{
+					// Riparti dal punto raggiunto, senza riposizionare la capsula.
+					Player->GetCharacterMovement()->StopMovementImmediately();
+					PC->SetControlRotation(FRotator(-26,-90,0));
+					Phase = 149;
+					CheckSeconds = 0.f;
+					break;
+				}
+				FinishCheck(true,TEXT("casa, cinema e due giri della scala nei due sensi"));
 			}
 		}
 		break;

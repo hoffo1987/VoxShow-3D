@@ -8,6 +8,12 @@
 #      poi la riapre, poi mette l'ospite ON AIR (Vox.ProvaVoceRete). L'host deve smettere di mandare la sua voce
 #      all'ospite e ricominciare, tutti e due devono smettere di sentirsi a porta chiusa, chi è ON AIR non sente
 #      nessuno. Senza microfono: si prova chi sente chi; il suono lo prova Tools\voce.ps1.
+#   6. Le take in rete (compito 012): un host e un ospite (Vox.ProvaTakeRete). L'ospite manda una take che deve
+#      arrivare identica; ne manda un'altra, la via cade a un terzo e finisce una take a via caduta; esce, da solo
+#      nessuna delle due manda un byte, rientra e riprendono nella loro serata; manda una battuta che l'host rifiuta,
+#      un WAV vuoto e uno troncato (rifiutati); rifà la prima take. Poi l'host chiude e riapre la serata allo stesso
+#      indirizzo: non eredita le take, e una take della serata di prima non gli arriva. La linea dell'ospite non deve
+#      mai saturarsi (il motore butterebbe la voce).
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -18,9 +24,10 @@
 #   ... -ConSteam                                                         anche la lobby di Steam
 #   ... -Pacchetto                                                        con il gioco di Saved\Pacchetto
 #   ... -SoloVoce                                                         solo la 5 (due istanze invece di tre)
+#   ... -SoloTake                                                         solo la 6 (due istanze)
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -49,9 +56,10 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$ramServe = if ($SoloVoce) { 3 } else { 4 }
+$dueSole = $SoloVoce -or $SoloTake
+$ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
-    $quante = if ($SoloVoce) { 'due' } else { 'tre' }
+    $quante = if ($dueSole) { 'due' } else { 'tre' }
     Write-Output "rete: FERMO, ci sono solo $ram GB di RAM liberi e ne servono circa $ramServe per $quante istanze del gioco. Chiudi qualcosa e rilancia."
     exit 2
 }
@@ -120,7 +128,7 @@ function Test-Passo([string]$Cosa, $Riga, [string]$Registro) {
 $inizio = Get-Date
 try {
     # 1-3. Host, un ospite che entra, un ospite che resta fuori.
-    if (-not $SoloVoce) {
+    if (-not $dueSole) {
     $host1 = Start-VoxIstanza 'host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita"'
     $aperta = Wait-VoxRiga $host1 'rete: serata aperta'
     if (Test-Passo "l'host apre la serata (2 posti)" $aperta $host1.Log) {
@@ -145,6 +153,7 @@ try {
     }
 
     # 5. La voce in rete. Prima della 4, che lascia il gioco in «Doppia da solo».
+    if (-not $SoloTake) {
     $hostV = Start-VoxIstanza 'voce-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaVoceRete"'
     $apertaV = Wait-VoxRiga $hostV 'rete: serata aperta'
     if (Test-Passo "voce: l'host apre la serata" $apertaV $hostV.Log) {
@@ -174,9 +183,47 @@ try {
         $null = Test-Passo "voce: l'ospite ha una voce sola, quella dell'host (ne ha $($voci.Count))" $sola $ospiteV.Log
     }
     Stop-VoxIstanze
+    }
+
+    # 6. Le take in rete.
+    if (-not $SoloVoce) {
+    $hostT = Start-VoxIstanza 'take-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaTakeRete host"'
+    $apertaT = Wait-VoxRiga $hostT 'rete: serata aperta'
+    if (Test-Passo "take: l'host apre la serata" $apertaT $hostT.Log) {
+        $ospiteT = Start-VoxIstanza 'take-ospite' '-nosteam -VoxLan "-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaTakeRete esci"'
+        $fineT = Wait-VoxRiga $ospiteT 'take-rete-prova: (FATTO|FALLITO)' $Attesa
+        $null = Test-Passo "take: la prova dell'ospite arriva in fondo" ($(if ($fineT -match 'FATTO') { $fineT })) $ospiteT.Log
+        $passiT = @(
+            @($ospiteT, 'take-rete-prova: linea ferma: ', 'la linea prima delle take'),
+            @($ospiteT, 'take-rete-prova: battuta prova-a arrivata identica', "la prima take arriva identica e lo stato la dice"),
+            @($hostT, 'take-rete: arrivata la battuta prova-a ', "l'host la tiene"),
+            @($hostT, 'take-rete-prova: la take dell''host è arrivata all''host stesso', "la take dell'host arriva all'host stesso"),
+            @($ospiteT, 'take-rete-prova: esco dalla serata con .+ per la serata ', "la via cade a metà della seconda e una take finisce lì: è della serata"),
+            @($ospiteT, 'take-rete-prova: da soli .+ restano ferme', 'da soli le take della serata non mandano un byte'),
+            @($hostT, 'take-rete: .+ è rientrato, l''host ha ancora le sue take \(1\)', "quando rientra l'host gli ridà le sue take"),
+            @($ospiteT, 'take-rete-prova: battuta prova-b arrivata identica', 'la seconda arriva identica dopo il rientro'),
+            @($ospiteT, 'take-rete-prova: ripresa: ', 'ed è ripresa da dove era'),
+            @($ospiteT, 'take-rete-prova: la take finita a via caduta è arrivata', 'la take finita a via caduta arriva alla sua serata'),
+            @($hostT, 'take-rete: rifiutata la battuta rifiutata ', "l'host rifiuta una battuta non sua"),
+            @($ospiteT, 'take-rete-prova: battuta rifiutata: ferma subito', "l'ospite si ferma subito"),
+            @($ospiteT, 'take-rete-prova: WAV vuoto e troncato: rifiutati', "l'host rifiuta un WAV vuoto e uno troncato"),
+            @($ospiteT, 'take-rete-prova: take rifatta: nello stato 3 take', 'una take rifatta prende il posto della vecchia'),
+            @($hostT, 'take-rete-prova: da solo, serata .+ nello stato 0 take', "l'host da solo non ha le take della serata"),
+            @($hostT, 'take-rete-prova: serata nuova .+ nello stato dell''host 0 take', "la serata nuova allo stesso indirizzo non eredita le take"),
+            @($ospiteT, 'take-rete-prova: nella serata nuova .+ resta ferma .+ nello stato 0 take', 'una take della serata di prima non va alla nuova'),
+            @($ospiteT, 'take-rete-prova: battuta dentro-b arrivata identica', 'una take nuova arriva alla serata nuova'),
+            @($hostT, 'take-rete-prova: FATTO host', "per l'host è tutto a posto")
+        )
+        foreach ($passo in $passiT) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "take: $($passo[2])" $trovata $passo[0].Log
+        }
+    }
+    Stop-VoxIstanze
+    }
 
     # 4. Senza Steam: «Doppia da solo».
-    if (-not $SoloVoce) {
+    if (-not $dueSole) {
     $comeSenza = if ($steamAperto) { '-nosteam' } else { '' }
     $solo = Start-VoxIstanza 'senza-steam' $comeSenza
     $detto = Wait-VoxRiga $solo "rete: Steam non c'è"

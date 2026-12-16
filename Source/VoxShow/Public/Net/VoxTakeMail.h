@@ -1,0 +1,145 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Game/VoxPlayerState.h"
+#include "Net/VoxPieces.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "VoxTakeMail.generated.h"
+
+class AVoxFileLink;
+class APlayerState;
+
+/** Com'è finito l'invio di una take, sul PC di chi l'ha mandata. */
+struct VOXSHOW_API FVoxTakeSent
+{
+	FString Clip;
+	EVoxSendState State = EVoxSendState::Sending;
+	FString Hash;
+	FString Error;
+	int64 Bytes = 0;
+	double Seconds = 0.0;
+	int32 Pieces = 0;
+	int32 Asks = 0;
+	int64 BytesSent = 0;
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnVoxTakeSent, const FVoxTakeSent&);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVoxTakeArrived, APlayerState*, const FVoxTakeArrived&);
+
+/**
+ * Le take in rete (compito 012), come in VoxShow 2D: ogni take parte appena è pronta e va all'host a pezzi, con
+ * conferma e ripresa (FVoxPieceSender), e l'host la tiene (FVoxPieceInbox).
+ *
+ * Sul PC di chi doppia: Send mette la take in coda. I pezzi usano al massimo metà della linea (CurrentNetSpeed della
+ * connessione) e mai tanto da saturarla: quando la linea è satura il motore butta la voce e le RPC non affidabili.
+ * Una take va alla serata in cui è partita (l'id che porta AVoxFileLink), anche se parte mentre la connessione è
+ * caduta: aspetta, e quando si rientra in quella serata riprende da dove l'aveva lasciata. In un'altra serata non
+ * manda un byte, anche se l'host ha lo stesso indirizzo. Da soli (anche dopo essere usciti) si è host di sé stessi, in
+ * una serata a parte: una take partita lì resta lì.
+ *
+ * Sull'host: Policy decide chi può mandare cosa (il cast, la fase della serata: per ora tutto). Una take arrivata
+ * finisce in Saved/Serata/Take/<impronta>.wav e nello stato del giocatore (AVoxPlayerState::GetTakes), che lo fa vedere
+ * a tutti; l'host se le ricorda anche se il giocatore esce e rientra.
+ */
+UCLASS()
+class VOXSHOW_API UVoxTakeMail : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static UVoxTakeMail* Get(const UObject* WorldContext);
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	// ---------------------------------------------------------------- chi manda
+
+	/** Manda una take all'host. Una take nuova della stessa battuta prende il posto di quella che sta ancora andando. */
+	void Send(const FString& Clip, TArray<uint8> Wav);
+
+	/** L'invio di una battuta, se c'è ancora (in viaggio); nullo se finito o mai partito. */
+	const FVoxPieceSender* FindSending(const FString& Clip) const;
+
+	/** Com'è finito l'ultimo invio di una battuta. */
+	const FVoxTakeSent* FindSent(const FString& Clip) const;
+
+	/** Se c'è la via con un host (da soli: sé stessi). */
+	bool HasLink() const;
+
+	/** Chi è l'host della via di adesso: il suo indirizzo, o «locale» se è questo PC. Vuoto se non c'è la via. */
+	FString GetLinkHost() const;
+
+	/** La serata della via di adesso, o dell'ultima che c'era se è caduta: lì va una take che parte ora. */
+	const FString& GetSendEvening() const { return LastEvening; }
+
+	/** Per le prove: fa come se la via fosse caduta (la connessione resta, ma non passa niente fino alla prossima via). */
+	void SimulateLinkLost();
+
+	FOnVoxTakeSent OnSent;
+
+	/** Quanto della linea va ai pezzi. Il resto resta alla voce e alla serata. */
+	static constexpr double LineShare = 0.5;
+
+	// ---------------------------------------------------------------- l'host
+
+	/** Chi può mandare cosa: vuoto se va bene, altrimenti il motivo («questa battuta non è tua»). */
+	TFunction<FString(const APlayerState* Player, const FString& Clip)> Policy;
+
+	FOnVoxTakeArrived OnArrived;
+
+	/** La cartella delle take sull'host. */
+	static FString TakeDir();
+
+	/** La chiave di un giocatore: la stessa anche se esce e rientra. */
+	static FString PlayerKey(const APlayerState* Player);
+
+	/** Sull'host, quando un giocatore entra (o rientra): le sue take già arrivate tornano nel suo stato. */
+	void RestoreTakes(APlayerState* Player);
+
+	/**
+	 * Sull'host, quando si apre una serata (o si torna da soli), prima che entri chiunque (AVoxGameMode::InitGame): un id
+	 * nuovo, e via le take e gli invii della serata di prima.
+	 */
+	void NewEvening();
+
+	/** La serata di questo PC come host (un GUID); le vie la portano a chi entra. */
+	const FString& GetEveningId() const { return EveningId; }
+
+	// ---------------------------------------------------------------- da AVoxFileLink
+
+	void LinkUp(AVoxFileLink* Link);
+	void LinkDown(AVoxFileLink* Link);
+	void HostPiece(AVoxFileLink* Link, const FString& Upload, const FString& Clip, int64 Size, int32 Seq, int64 Offset, const TArray<uint8>& Data);
+	void ClientReply(const FString& Upload, int32 Seq, const FVoxPieceReply& Reply);
+
+private:
+	bool Tick(float DeltaTime);
+	void Pump(double Now);
+	void Finish(const TSharedRef<FVoxPieceSender>& Sender, double Now);
+	FVoxPieceAccepted Keep(const FString& Player, const FString& Clip, TArray<uint8>&& Bytes, const FString& How);
+
+	FTSTicker::FDelegateHandle Ticker;
+
+	struct FOutgoing
+	{
+		TSharedRef<FVoxPieceSender> Sender;
+		/** La serata per cui è partita: va solo lì. */
+		FString Evening;
+	};
+
+	TArray<FOutgoing> Outbox;
+	TMap<FString, FVoxTakeSent> Sent;
+	TWeakObjectPtr<AVoxFileLink> Link;
+	/** La serata della via di adesso (vuota senza via) e l'ultima che c'è stata. */
+	FString LinkEvening;
+	FString LastEvening;
+	double Budget = 0.0;
+	double LastPump = 0.0;
+
+	FVoxPieceInbox Inbox;
+	FString EveningId;
+	TWeakObjectPtr<APlayerState> Receiving;
+	/** Per giocatore (PlayerKey), per battuta. */
+	TMap<FString, TMap<FString, FVoxTakeArrived>> Arrived;
+};

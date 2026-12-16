@@ -8,6 +8,38 @@ void AVoxPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AVoxPlayerState, bOnAir);
+	DOREPLIFETIME(AVoxPlayerState, Takes);
+}
+
+const FVoxTakeArrived* AVoxPlayerState::FindTake(const FString& Clip) const
+{
+	return Takes.FindByPredicate([&Clip](const FVoxTakeArrived& Take) { return Take.Clip == Clip; });
+}
+
+void AVoxPlayerState::SetTake(const FVoxTakeArrived& Take)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (FVoxTakeArrived* Old = Takes.FindByPredicate([&Take](const FVoxTakeArrived& Other) { return Other.Clip == Take.Clip; }))
+	{
+		*Old = Take;
+	}
+	else
+	{
+		Takes.Add(Take);
+	}
+	ForceNetUpdate();
+}
+
+void AVoxPlayerState::SetTakes(TArray<FVoxTakeArrived> InTakes)
+{
+	if (HasAuthority())
+	{
+		Takes = MoveTemp(InTakes);
+		ForceNetUpdate();
+	}
 }
 
 void AVoxPlayerState::SetOnAir(bool bInOnAir)

@@ -23,6 +23,7 @@ MAP_PATH = "/Game/VoxShow/Mappa/L_Casa"
 DOOR_MODELS = {"leaf_model": "/Game/VoxShow/Modelli/Stanze/SM_Porta",
                "frame_model": "/Game/VoxShow/Modelli/Stanze/SM_Telaio"}
 WINDOW_MODEL = "/Game/VoxShow/Modelli/Stanze/SM_Finestra"
+FOLD_MODEL = "/Game/VoxShow/Modelli/Stanze/SM_Piega"
 WINDOW_GLASS = "/Game/VoxShow/Materiali/M_VoxVetro"
 WINDOW_OFFSET, WINDOW_WIDTH = 82, 262
 WINDOW_SILL, WINDOW_TOP = 117, 239
@@ -377,12 +378,16 @@ def _spawn_in_editor(pieces):
     cube = unreal.load_asset("/Engine/BasicShapes/Cube.Cube")
     materials = {key: unreal.load_asset(path) for key, path in MATERIALS.items()}
     warnings = []
-    window_model = None
+    window_model = fold_model = None
     if any(p["type"] == "window" for p in pieces):
         if unreal.EditorAssetLibrary.does_asset_exist(WINDOW_MODEL):
             window_model = unreal.load_asset(WINDOW_MODEL)
         else:
             warnings.append(f"{WINDOW_MODEL} non c'è (Tools/modelli.ps1), finestre senza telaio")
+        if unreal.EditorAssetLibrary.does_asset_exist(FOLD_MODEL):
+            fold_model = unreal.load_asset(FOLD_MODEL)
+        else:
+            warnings.append(f"{FOLD_MODEL} non c'è (Tools/modelli.ps1), finestre senza tenda")
         if unreal.EditorAssetLibrary.does_asset_exist(WINDOW_GLASS):
             materials["glass"] = unreal.load_asset(WINDOW_GLASS)
         else:
@@ -418,15 +423,11 @@ def _spawn_in_editor(pieces):
         elif p["type"] == "window":
             if not window_model:
                 continue
-            actor = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*p["location"]),
+            actor = eas.spawn_actor_from_class(unreal.VoxStudioWindow, unreal.Vector(*p["location"]),
                                                unreal.Rotator(0, 0, p["yaw"]))
-            comp = actor.static_mesh_component
-            comp.set_static_mesh(window_model)
-            # La collisione del vano è già coperta dal cubo del vetro.
-            # Il solo set_collision_enabled viene ripristinato dal profilo della
-            # mesh al caricamento. Salva il profilo e disabilita anche l'attore.
-            comp.set_collision_profile_name("NoCollision")
-            actor.set_actor_enable_collision(False)
+            actor.set_editor_property("frame_model", window_model)
+            if fold_model:
+                actor.set_editor_property("fold_model", fold_model)
         elif p["type"] == "door":
             actor = eas.spawn_actor_from_class(unreal.VoxDoor, unreal.Vector(*p["location"]),
                                                unreal.Rotator(0, 0, p["yaw"]))

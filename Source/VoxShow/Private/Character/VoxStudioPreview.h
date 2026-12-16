@@ -34,6 +34,7 @@ private:
 	void SetFirstPerson(bool bFirst);
 	void SetPlayback(bool bPlay);
 	EStation Nearby() const;
+	AVoxStudioWindow* AimedWindow() const;
 	void Interact();
 	void CreateOverlay();
 	void UpdateOverlay();
@@ -66,4 +67,7 @@ private:
 	double StartedAt = 0.;
 	double Since = 0.;
 	FString PendingPhoto;
+	TWeakObjectPtr<AVoxStudioWindow> TestWindow;
+	bool bFilmShade = false;
+	int32 FilmFrame = 0;
 };

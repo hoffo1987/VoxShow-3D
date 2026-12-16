@@ -48,17 +48,24 @@ def book(m, center, size, angle, color, print_cover):
     if print_cover:
         # Copertina serigrafata. Sole al tramonto e solchi di un disco.
         top = height+.052
-        m.rod(HONEY, (2.4, 3, top-.082), (2.4, 3, top), 5.2, 72)
+        m.rod(HONEY, (.87, 3, top-.082), (.87, 3, top), 5.2, 72)
         for k in range(5):
             r = 5.83+k*.64
-            m.collar(BRASS, (2.4, 3, top-.023), (0, 0, 1), r, r-.14, .079, 96)
-        for k, line in enumerate((16, 11, 6)):
-            m.box(PAPER, (-x+2.65+line/2, -y+4-k*.71, top-.023), (line, .31, .073), .15)
+            m.collar(BRASS, (.87, 3, top-.023), (0, 0, 1), r, r-.14, .079, 96)
+        # Marchio VOX in battuta sulla copertina, con il centro della O forato.
+        for s in (-1,1):
+            m.box(PAPER, (-6.14+s*.64, -8.67, top-.023), (.54,3.54,.079), .086,
+                  rotation=(0,0,-s*22))
+            m.box(PAPER, (1.51,-8.67,top-.026+s*.006), (.54,3.96,.079), .086,
+                  rotation=(0,0,s*36))
+        m.collar(PAPER, (-2.46,-8.67,top-.023), (0,0,1), 1.77,1.22,.079,48)
+        for j in range(5):
+            m.box(BRASS, (6.59,-8.67+(j-2)*.73,top-.023), (4.38,.13,.079), .06)
         # Tacca di piegatura sul dorso e fregio in lamina sul piatto.
         m.box(DARK, (-x+1.23, 0, top-.024), (.12,length-.74,.071), .052)
         for i in range(-5, 6):
             height_mark = .55 + 1.94*cos(i*1.1)**2 + .75*sin(i*1.4)
-            m.box(BRASS, (2.4+i*.55, 3, top+.026), (.24, height_mark+.35, .087), .1)
+            m.box(BRASS, (.87+i*.55, 3, top+.026), (.24, height_mark+.35, .087), .1)
     place(m, start, center, angle)
 
 
@@ -109,16 +116,20 @@ def coffee(m):
     spin(DARK, [(6.33, 4.63), (6.78, 4.6)])
     spin(WOOD, [(6.75, 4.35), (6.81, 4.3)])
     # Rosetta di latte con foglie progressivamente più corte.
+    foam = len(m.vertices)
     for j in range(5):
-        d = 2.61-j*.37
+        d = 2.94-j*.39
         for sign in (-1, 1):
-            m.tube(PAPER, [(u*d*sign, j*.86-2.09+y*d, 6.83, r*d)
-                           for u, y, r in ((0,0,.022), (.32,-.05,.113), (.67,0,.121),
-                                           (.92,.15,.077), (1,.31,.012))], 12)
-    m.rod(PAPER, (0, -2.91, 6.84), (0, 2.33, 6.84), .11, 12)
-    spin_start = len(m.vertices)
-    spin(PAPER, [(6.75, .41), (6.87, .47)])
-    place(m, spin_start, (0, 2.58, 0), 0)
+            m.tube(PAPER, [(u*d*sign, j*.86-2.27+y*d, 6.81, r*d)
+                           for u, y, r in ((0,0,.036), (.32,-.06,.116), (.67,.02,.145),
+                                           (.94,.24,.093), (1,.48,.05), (.92,.71,.011))], 12)
+    m.rod(PAPER, (0, -3.2, 6.82), (0, 2.26, 6.82), .106, 12)
+    for sign in (-1,1):
+        m.tube(PAPER, [(sign*x,y,6.81,r) for x,y,r in (
+            (0,1.72,.05),(.17,2.18,.32),(.39,2.53,.39),(.41,2.81,.21),(.31,2.99,.05))],12)
+    # La schiuma è a pelo della bevanda. Il disegno affiora di mezzo millimetro.
+    for p in m.vertices[foam:]:
+        p.z = 6.815 + (p.z-6.81)*.12
     place(m, start, (21, -6.5, 42), -28)
 
 
@@ -129,6 +140,13 @@ def biscuits(m):
                   for r,z in ((4.85,0),(5.04,.21),(5.15,.42),(6.21,.56),(7.7,1.04),(8.44,1.47),
                               (8.57,1.61),(8.43,1.77),(8.21,1.79),(7.16,1.25),(6.21,.92),(5.76,.86))])
     m.collar(TEAL, (0,0,1.67), (0,0,1), 8.61,8.48,.105,72)
+    m.collar(TEAL, (0,0,1.44), (0,0,1), 7.61,7.44,.09,96)
+    for j in range(11):
+        a = 1.25+.19*sin(3*j) if j%3 else -1.73+.11*j
+        d = 3.4+1.92*cos(j)**2
+        r = .062+.09*sin(2.4*j)**2
+        m.tube(HONEY, [(d*cos(a),d*sin(a),.86+h*r,k*r)
+                       for h,k in ((-.4,.73),(.49,1),(1.21,.47))],6)
     for sign in (-1,1):
         center = 3.08*sign
         rings = []
@@ -136,7 +154,7 @@ def biscuits(m):
             ring = []
             for i in range(42):
                 a = tau*i/42
-                u = r + .067*sin(13*a+sign) + .061*cos(5*a+2*sign)
+                u = r + .091*sin(13*a+sign) + .089*cos(5*a+2*sign) + .12*sin(3*a+sign)
                 ring.append((center+u*cos(a), .33*sign+u*sin(a), z+.065*cos(7*a+sign)+.05*sign*u*cos(a)))
             rings.append(ring)
         m.loft(HONEY, rings)

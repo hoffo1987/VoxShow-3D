@@ -28,8 +28,21 @@ def pop_filter(m, dark, gold, steel):
             a, b = (offset-half)/sqrt(2), (offset+half)/sqrt(2)
             y = -10 + .048*sign
             m.rod(dark, (-30+a, y, 86+sign*b), (-30+b, y, 86+sign*a), .046, 6)
-    m.rod(steel, (-30, -10, 78.9), (-30, -10, 79.75), .66, 24)
-    m.rod(gold, (-30, -10, 78.74), (-30, -10, 78.97), .68, 24)
+    # Snodo laterale a ore quattro e mezza. Il flessibile passa a destra
+    # dell'attenuatore e termina nel manicotto al di sotto del telaio.
+    cable(m, [(-25, -2.63, 72), (-25, -5.23, 72), (-25.46, -8.67, 73.96),
+              (-25.56, -9.73, 76.54), (-25.56, -9.75, 78.98)], .41)
+    m.rod(steel, (-25, -2.71, 72), (-25, -4.18, 72), .68, 20)
+    m.rod(gold, (-25, -4.1, 72), (-25, -4.32, 72), .71, 20)
+    m.tube(dark, [(-25.56, -9.75, h, r) for h, r in (
+        (77.32, .51), (77.54, .69), (79.88, .69), (80.77, .97))], 24)
+    for i in range(4):
+        h = 77.63+.29*i
+        m.rod(steel, (-25.56, -9.75, h), (-25.56, -9.75, h+.12), .715, 18)
+    m.rod(gold, (-25.56, -9.75, 79.21), (-25.56, -9.75, 79.52), .72, 24)
+    m.rod(dark, (-25.56, -10.6, 80.79), (-25.56, -9.24, 80.79), 1.09, 28)
+    m.rod(gold, (-25.56, -10.68, 80.79), (-25.56, -10.58, 80.79), .84, 28)
+    m.collar(steel, (-25.56, -10.69, 80.79), (0, 1, 0), .54, .27, .12, 6)
     # L'insegna in basso porta la stessa onda del leggio.
     m.box(dark, (-30, -10.52, 79.82), (3.2, 1.24, .38), .51, .12, 5, (90, 0, 0))
     for i, size in enumerate((.21, .46, .74, .39, .87, .54, .23)):
@@ -41,16 +54,16 @@ def grille(m, dark, gold, steel):
     # disegnano i rombi e si stringono sulla sommità sotto la calotta.
     profile = ((83.63, 2.45), (84, 2.57), (91.6, 2.57), (92.14, 2.5),
                (92.65, 2.29), (93.03, 1.9), (93.38, 1.14), (93.56, .64))
-    m.tube(dark, [(-30, 0, z, r) for z, r in profile], 48)
+    m.tube(dark, [(-30, 0, z, r) for z, r in profile], 32)
     for sign in (-1, 1):
-        for wire in range(36):
+        for wire in range(32):
             path = []
             for step in range(37):
-                angle = tau*(wire + sign*step*.5)/36
+                angle = tau*(wire + sign*step*.5)/32
                 bend = max(step-30, 0)*.195
-                radius = 2.81 + .058*sign - 1.94*(1-cos(bend))
+                radius = 2.81 + .071*sign - 1.94*(1-cos(bend))
                 z = 83.72 + min(step, 30)*.26 + 1.94*sin(bend)
-                path.append((-30+radius*cos(angle), radius*sin(angle), z, .057))
+                path.append((-30+radius*cos(angle), radius*sin(angle), z, .07))
             m.tube(steel, path, 5)
     m.tube(dark, [(-30, 0, z, r) for z, r in (
         (93.11, 1.94), (93.27, 1.94), (93.51, 1.63), (93.73, 1.12), (93.82, .56))], 40)
@@ -62,10 +75,10 @@ def grille(m, dark, gold, steel):
             a = i*tau/32
             path.append((-30+sign*(.67+2.18*cos(a)), 0, 91.52+2.18*sin(a), .19))
         m.tube(dark, path, 12)
-        m.box(gold, (-30+sign*2.85, -.16, 87.6), (.21, 6.92, .16), .093, .05, 3, (90, 0, 0))
+        m.box(gold, (-30+sign*2.85, -.16, 87.6), (.29, 6.92, .16), .093, .05, 3, (90, 0, 0))
     # La fascetta blocca i fili alla base della cupola.
     m.collar(dark, (-30, 0, 91.37), (0, 0, 1), 2.98, 2.77, .35, 48)
-    m.collar(steel, (-30, 0, 91.46), (0, 0, 1), 3, 2.96, .09, 48)
+    m.collar(steel, (-30, 0, 91.41), (0, 0, 1), 3, 2.96, .21, 48)
     m.collar(dark, (-30, 0, 83.64), (0, 0, 1), 2.98, 2.48, .57, 48)
     m.collar(gold, (-30, 0, 83.66), (0, 0, 1), 3.01, 2.95, .18, 48)
 
@@ -84,7 +97,15 @@ def capsule(m, dark, gold, steel):
             m.rod(gold, hook, (x, y, 79+sign*.96), .32, 12)
             for k in (-1, 1):
                 b = a+k*tau/16
-                m.rod(steel, hook, (-30+2.48*cos(b), 2.48*sin(b), 79+sign*3.1), .095, 8)
+                m.rod(steel, hook, (-30+2.48*cos(b), 2.48*sin(b), 79+sign*3.1), .122, 8)
+    # Nottolini che serrano la coppia di tiranti sulle ghiere del fusto.
+    for i in range(8):
+        a = i*tau/8
+        for z in (75.91, 82.13):
+            m.rod(dark, (-30+2.36*cos(a), 2.36*sin(a), z),
+                  (-30+2.84*cos(a), 2.84*sin(a), z), .32, 10)
+            m.rod(gold, (-30+2.79*cos(a), 2.79*sin(a), z),
+                  (-30+2.91*cos(a), 2.91*sin(a), z), .19, 6)
     m.tube(dark, [(-30, 0, z, r) for z, r in (
         (70, .83), (71.2, .92), (72.8, 1.03), (73, 2.06), (73.5, 2.4),
         (81.8, 2.4), (83, 2.62), (83.9, 2.62))], 48)
@@ -157,6 +178,11 @@ def build(name):
     m.rod(steel, (32, 0, .4), (32, 0, 3.2), 1.33, 28)
     m.rod(gold, (24.63, 0, 4.94), (25.1, 0, 4.94), 1.14, 28)
     m.rod(dark, (24.23, 0, 4.94), (24.65, 0, 4.94), .72, 6)
+    # Rondelle svasate ai quattro angoli del collare di aggancio.
+    for x in (26.45, 33.55):
+        for y in (-2.03, 2.03):
+            m.rod(steel, (x, y, 9.77), (x, y, 9.93), .59, 16)
+            m.rod(dark, (x, y, 9.91), (x, y, 9.98), .31, 6)
     m.tube(dark, [(30, 0, 9.5, 2.57), (30, 0, 13, 2.57),
                   (30, 0, 13.8, 1.52), (30, 0, 46, 1.52)], 40)
     m.rod(gold, (30, 0, 11.6), (30, 0, 12.35), 2.64, 40)
@@ -193,8 +219,6 @@ def build(name):
               (-28, 1, 67), (-30, .5, 68), (-30, 0, 71)], .32)
     m.rod(dark, (-25, 0, 72), (-25, 0, 79), 1, 24)
     capsule(m, dark, gold, steel)
-    cable(m, [(-25, -2.6, 72), (-25.3, -5, 72), (-29, -9, 75), (-30, -10, 77.8),
-              (-30, -10, 79.6)], .4)
     pop_filter(m, dark, gold, steel)
     for v in m.vertices:
         v.x += .9

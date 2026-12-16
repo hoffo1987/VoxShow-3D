@@ -89,13 +89,14 @@ def leaf(m, index, angle, reach, start, end, lift, width, tint):
     vein = []
     # Gli spacchi a V delle foglie adulte sono sezioni della stessa lamina.
     split = .49 + .045*(index % 4)
-    rows = sorted([k/46 for k in range(47) if abs(k/46-split) > .027]
+    rows = sorted([k/38 for k in range(39) if abs(k/38-split) > .027]
                   + [split-.022, split-.008, split, split+.009, split+.021])
     for t in rows:
         center = mid(t)
         along = (mid(t+.001) - mid(t-.001)).normalized()
         normal = along.cross(side).normalized()
         roll = .52*sin(index*1.29) + (.66*t-.33)*cos(3.21*index)
+        roll += .49*t**4*sin(2.07*index+.7) + .083*sin(8*t+index)
         across = normal.cross(along)*cos(roll) + normal*sin(roll)
         normal = along.cross(across)
         radius = .21 + (width-.21)*sin(pi*t)**.66*(1.16-.29*t)
@@ -108,12 +109,24 @@ def leaf(m, index, angle, reach, start, end, lift, width, tint):
                 if reach > 32 and u*(-1)**index > 0:
                     u *= 1-(.34+.1*(index%4))*exp(-((t-split)/.0058)**2)
                 # Nervature diagonali sottili e un'onda più evidente sul bordo.
-                bend = radius*(.39*abs(u) - .36*u**4 + .026*abs(u)*sin(2*pi*(11*t-abs(u)*.73))
-                               + .085*u**4*sin(20*t+index+u))
+                bend = radius*(.45*abs(u) - .38*u**4 + .035*abs(u)*sin(2*pi*(9*t-abs(u)*.73))
+                               + .104*u**4*sin(20*t+index+u) + .16*t*t*u*u*cos(index+u))
                 ring.append(center+across*(radius*u)+normal*(bend+face*.066))
         rings.append(ring)
     m.loft(slot, rings)
     m.tube(GREEN[2] if tint != 2 else GREEN[0], vein, 8)
+    # Costole secondarie dello stesso verde della foglia. Seguono i vertici
+    # della superficie lungo le diagonali senza scavalcare gli spacchi.
+    for sign in (-1, 1):
+        for root in (5,11,17,25,31):
+            row = root + (1 if sign == 1 else 0)
+            path = []
+            for k in range(6):
+                j = 6+sign*k
+                p = rings[row+k][j]
+                normal = (p-rings[row+k][25-j]).normalized()
+                path.append((*(p+normal*.008), (.087-.012*k)*width/10))
+            m.tube(slot, path, 5)
 
 
 def build(name):

@@ -8,6 +8,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
 
 
+def script_sheet(m, local, center):
+    """Un angolo del foglio si solleva. La zona stampata resta a 56,3 mm."""
+    side = 1 if center > 0 else -1
+    columns = sorted(side*x for x in (-10.5, 3.8, 5.3, 6.7, 8.1, 9.2, 10.1, 10.5))
+    # La piega si sviluppa solo negli ultimi 22,5 mm sotto il numero di pagina.
+    rows = (-18.05, -17.87, -17.56, -17.14, -16.58, -15.8, 11.65)
+    rings = []
+    for y in rows:
+        fold = max(0, (-15.8-y)/2.25)
+        edge = []
+        for x in columns:
+            lift = max(0, (side*x-3.8)/6.7)**2 * fold**2
+            z = 5.63 + (.84 if center > 0 else .45)*lift
+            edge.append((center+x, y+.18*lift*fold, z))
+        rings.append([local(*p) for p in edge] + [local(x, y, z-.054) for x, y, z in reversed(edge)])
+    # I bordi tagliati hanno normali distinte dalle due facce della carta.
+    start = len(m.faces)
+    m.loft("MI_Avorio", rings)
+    for i in range(len(rings)-1):
+        for k in (1, 2):
+            m.surface[start+(2*i+k)*len(columns)-1] = ("MI_Avorio", False)
+    # Anche gli spessori terminali sono a quad, senza ventagli di triangoli allineati.
+    for i in range(len(m.faces)-2, len(m.faces)):
+        cap = m.faces[i]
+        # Entrambe le testate hanno gli stessi indici speculari sul verso inferiore.
+        m.faces[i] = (cap[0], cap[1], cap[-2], cap[-1])
+        for j in range(1, len(columns)-1):
+            m.face((cap[j], cap[j+1], cap[-2-j], cap[-1-j]), "MI_Avorio")
+
+
 def build(name):
     m = Model()
     dark, steel, brass, wood = "MI_Metallo", "MI_Alluminio", "MI_Ottone", "MI_Legno"
@@ -72,12 +102,15 @@ def build(name):
             board(dark, x, y, 5.76, (.82, .14, .05), .055)
             board(dark, x, y, 5.76, (.14, .82, .04), .055)
     for x in (-11, 11):
-        # La seconda pagina sporge appena dalla prima. Il foglio superiore
-        # resta piano, così il copione a schermo ha sempre la stessa origine.
-        # La cartellina con retro in noce sporge dal fascicolo.
+        # La cartellina sporge dal fascicolo. Le due copie sotto si aprono a ventaglio.
         board(wood, x, -2.94, 5.432, (21.92, 30.55, .096), .42, .036)
-        for i in range(3):
-            board("MI_Avorio", x*(1+.012*i), -3.2+.17*i, 5.603-.055*i, (21, 29.7, .054), .16)
+        script_sheet(m, local, x)
+        for offset, y, z, angle in ((.09, -3.08, 5.548, 1.17), (.28, -2.91, 5.493, -.55)):
+            sign = 1 if x > 0 else -1
+            a = radians(sign*angle)
+            corners = [(-10.5, -14.85), (10.5, -14.85), (10.5, 14.85), (-10.5, 14.85)]
+            m.loft("MI_Avorio", [[local(x+sign*offset+u*cos(a)-v*sin(a), y+u*sin(a)+v*cos(a), h)
+                                  for u, v in corners] for h in (z-.027, z+.027)], False)
         # Filetti tipografici, numerazione nel margine e piccolo simbolo sonoro.
         # Le basi dei testi in Unreal restano a quota 5,73.
         board(brass, x, 4.45, 5.64, (17.8, .094, .04), .036)
@@ -101,14 +134,15 @@ def build(name):
                   local(x+side*2.62, 12.4, 6.18), .57, 24)
             for j in range(4):
                 m.collar(steel, local(x+side*(1.60+.16*j), 12.4, 6.18),
-                         (1, 0, 0), .54, .38, .12, 20)
+                         (1, 0, 0), .54, .38, .12, 14)
         # Linguetta di presa e dentellatura per sollevare la pinza.
         board(dark, x, 13.72, 6.17, (3.3, 2.67, .46), .44)
         for y in (13.55, 14.08, 14.61):
             board(steel, x, y, 6.43, (2.43, .14, .11), 0)
     for side, y in ((-1, 6), (1, -3)):
-        board(brass, side*21.84, y, 5.54, (2.47, 3.78, .08), .31)
-        board(dark, side*22.48, y, 5.59, (.46, 2.46, .06), .18)
+        board(brass, side*21.84, y, 5.664, (2.47, 3.78, .12), .31)
+        board(dark, side*22.48, y, 5.729, (.46, 2.46, .06), .18)
+        board(brass, side*22.96, y, 5.54, (.23, 3.23, .36), .1, .073)
 
     # Segnariga mobile su una guida a sinistra del copione.
     m.rod(steel, local(-25.65, -12.9, 5.88), local(-25.65, 12.9, 5.88), .18, 16)
@@ -130,14 +164,20 @@ def build(name):
     # Canale sagomato che impedisce alla mina di urtare il piano.
     for x in (24.38, 25.82):
         board(wood, x, -3.29, 5.53, (.4, 18.4, .39), .17, .082)
+    # Fusto laccato con due anelli vicino alla ghiera. Il legno resta in vista alla punta.
+    m.tube(dark, [(*pencil(y), .45) for y in (-10, 3.13)], 6, smooth=False)
+    for y in (-9.38, -9.02):
+        m.tube(brass, [(*pencil(t), .46) for t in (y, y+.14)], 6, smooth=False)
     m.tube(wood, [(*pencil(y), r) for y, r in (
-        (-10, .45), (3.1, .45), (3.47, .4), (5.01, .1))], 6, smooth=False)
+        (3.1, .45), (3.47, .4), (5.01, .1))], 6, smooth=False)
     m.tube(dark, [(*pencil(y), r) for y, r in ((4.85, .135), (5.4, .04))], 8)
     m.rod(steel, pencil(-11), pencil(-9.85), .48, 24)
     for y in (-10.88, -10.66, -10.13):
         m.rod(brass, pencil(y), pencil(y+.11), .51, 24)
     m.rod("MI_Avorio", pencil(-11.82), pencil(-10.92), .41, 20)
     for y in (-7.6, .54):
+        for x in (24.38, 25.82):
+            board(brass, x, y, 5.62, (.62, .67, .47), .18, .076)
         m.tube(brass, [(*local(25.1+.63*cos(radians(a)), y, 5.88+.63*sin(radians(a))), .16)
                        for a in range(-48, 229, 12)], 8)
     # Due colli piegati portano il diffusore verso la carta.

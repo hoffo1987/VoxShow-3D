@@ -80,7 +80,10 @@ di Unreal e `.\Tools\build.ps1 -Gioco`.
 La Stanza 1 misura 8,80 × 9 m. La prova allestisce il leggio e il microfono davanti allo schermo.
 Per entrare in regia passa a destra o a sinistra della vetrata. Il computer si trova fra mixer e rack.
 Sopra il divano la finestra dà sul corridoio. Ognuna delle otto stanze di doppiaggio ha un solo
-vano vetrato verso il corridoio, con la tenda raccolta in alto.
+vano vetrato verso il corridoio. Per provare la tenda a pacchetto in prima persona avvicinati
+al divano, guarda il vetro, il tessuto o il cordino e premi **F**. Il suggerimento in basso
+indica la direzione. Puoi invertire la corsa anche a metà. Il comando è sul lato interno
+di ogni studio e lo stato dura fino alla chiusura della prova locale.
 
 | Avvio locale | Resa |
 | --- | --- |
@@ -98,6 +101,7 @@ usano una finestra di 1600 × 900.
 | F vicino al microfono | Avvia o ferma gli otto secondi di voce sintetica. Osserva la bocca e la spia. |
 | F vicino al computer | Cambia il colore dei LED e delle pareti fra Lavanda, Laguna e Tramonto. |
 | F vicino allo schermo | Spegne e riaccende lo schermo. |
+| F guardando la finestra in prima persona | Abbassa o alza la tenda dello studio. |
 | V, R | V cambia visuale. R torna all’ingresso in prima persona. |
 | H, Esc | H nasconde o mostra tutta l’interfaccia della prova. Esc apre il menu da cui si esce dal gioco. |
 
@@ -106,6 +110,7 @@ La profondità è nella pianta condivisa. Arredi e interazioni vengono creati pe
 La voce è sintetica, il microfono resta spento e nessun take viene salvato. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
 e chiude soltanto la propria partita. Con `-Verifica -Leggera` salva le stesse viste in `Saved/Foto/SalaLeggera/`.
+Con `-Verifica -FilmTenda` salva anche la sequenza a 30 fotogrammi al secondo in `Saved/Foto/Tenda/`.
 
 ## Modelli, materiali e foto
 

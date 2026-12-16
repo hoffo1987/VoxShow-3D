@@ -36,7 +36,7 @@ def dial(m, x, z, size, angle, slot):
             u, h = x+size*cos(a), z+size*sin(a)
             m.rod(DARK, (u, -23.07, h), (u, -24.38, h), .128, 6)
         m.collar(GOLD, (x, -24.67, z), (0, 1, 0), size*.87, size*.815, .22, 40)
-    m.rod(RUBBER, (x+.18*size*sin(angle), -24.76, z+.18*size*cos(angle)),
+    m.rod(PAPER if slot == STEEL else RUBBER, (x+.18*size*sin(angle), -24.76, z+.18*size*cos(angle)),
           (x+.73*size*sin(angle), -24.76, z+.73*size*cos(angle)), .075, 6)
     for i in range(-5, 6):
         a = i*.46
@@ -49,6 +49,9 @@ def vu(m, x, z, angle):
     m.box(GOLD, (x, -22.69, z), (11.4, 7.17, .85), .88, .21, 4, FRONT)
     m.box(DARK, (x, -23.02, z), (11, 6.77, .35), .77, .12, 4, FRONT)
     m.box(AMBER, (x, -23.19, z), (10.4, 6.19, .18), .52, steps=4, rotation=FRONT)
+    for start, end, tint, radius in ((-15, 10, RUBBER, .047), (10, 15, RED, .139)):
+        m.tube(tint, [(x+5.04*sin(i*.057), -23.31, z-2.46+5.04*cos(i*.057), radius)
+                      for i in range(start, end+1)], 6)
     for i in range(-15, 16):
         a = i*.057
         r = 4.13 if i % 5 == 0 else 4.63
@@ -56,6 +59,7 @@ def vu(m, x, z, angle):
               (x+5.04*sin(a), -23.33, z-2.46+5.04*cos(a)), .045, 6)
     m.rod(DARK, (x, -23.41, z-2.46), (x+4.72*sin(angle), -23.41, z-2.46+4.72*cos(angle)), .063, 8)
     m.box(RUBBER, (x, -23.42, z-2.39), (2.18, .86, .32), .36, rotation=FRONT)
+    m.rod(GOLD, (x, -23.56, z-2.39), (x, -23.7, z-2.39), .31, 16)
     for sign in (-1, 1):
         m.box(DARK, (x+sign*2.99, -23.32, z-1.81), (2.61, .19, .13), .09, rotation=FRONT)
         for h in (-2.82, 2.82):
@@ -81,6 +85,20 @@ def preamp(m, z, slot):
         m.rod(BLUE if i % 3 else AMBER, (x+2.57, -22.42, z-1.15), (x+2.57, -22.76, z-1.15), .24, 12)
 
 
+def patch_lead(m, x0, z0, x1, z1, layer, drop, color):
+    """Raccordo morbido fra le spine. I ponti che si incrociano passano a profondità diverse."""
+    path = []
+    for j in range(41):
+        t = j/40
+        h = t*t*(3-2*t)
+        bow = sin(tau*t/2)
+        # Le estremità escono in asse dai pressacavi prima della caduta.
+        fall = bow*bow/(.15+.85*bow)
+        y = -25.03-(1.14+layer*.98)*(1-(1-bow)**5)
+        path.append((x0+(x1-x0)*h, y, z0+(z1-z0)*h-drop*fall, .28))
+    m.tube(color, path, 10)
+
+
 def patch(m):
     faceplate(m, 108, 16, DARK)
     for row in range(3):
@@ -90,9 +108,16 @@ def patch(m):
             x = (i-7.5)*2.8
             m.collar(STEEL, (x, -22.88, z), (0, 1, 0), .84, .48, .71, 16)
             m.rod(DARK, (x, -22.56, z), (x, -22.76, z), .5, 12)
-        for i in range(4):
-            m.box((PAPER, TEAL, PAPER, GOLD)[i], ((i-1.5)*11.2, -22.53, z+1.98),
-                  (10.84, .74, .11), .16, rotation=FRONT)
+        for i, tint in enumerate((PAPER, TEAL, PAPER, GOLD)):
+            mid = (i-1.5)*11.2
+            m.box(tint, (mid, -22.53, z+1.98), (10.84, .74, .11), .16, rotation=FRONT)
+            for dx in (-2.8, 0, 2.8):
+                m.box(DARK, (mid+dx, -22.598, z+1.98), (.075, .69, .047), rotation=FRONT)
+            # Tacche sulle strisce adesive per riconoscere le quattro prese di ciascun banco.
+            for col in range(4):
+                for tick in range(col+1):
+                    u = mid+(col-1.5)*2.8+(tick-col*.5)*.338
+                    m.box(PAPER if tint == TEAL else DARK, (u, -22.59, z+1.98), (.169, .407, .064), rotation=FRONT)
     # Bordi del percorso fissati ai bocchettoni, curva a U più profonda sui ponti lunghi.
     for i, (start, end, drop, color) in enumerate((
             ((0, 0), (3, 0), 9, RUBBER), ((1, 1), (6, 0), 15, "MI_Ocra"),
@@ -100,20 +125,15 @@ def patch(m):
             ((10, 2), (15, 1), 15, TEAL), ((13, 1), (15, 0), 8, "MI_Ocra"))):
         x0, x1 = (start[0]-7.5)*2.8, (end[0]-7.5)*2.8
         z0, z1 = 103+5*start[1], 103+5*end[1]
-        y = -25.5-(i % 3)*.95
         for x, z in ((x0, z0), (x1, z1)):
             m.rod(GOLD, (x, -22.68, z), (x, -24.03, z), .54, 16)
             m.tube(RUBBER, [(x, p, z, r) for p, r in (
                 (-23.88, .62), (-24.45, .62), (-24.92, .48), (-25.14, .37))], 16)
             for h in (-24.05, -24.33):
                 m.collar(color, (x, h, z), (0, 1, 0), .685, .58, .146, 12)
-        path = [(x0, -25.03, z0, .28)]
-        for j in range(31):
-            t = j/30
-            path.append((x0+(x1-x0)*t*t*(3-2*t), y-.91*sin(tau*t/2),
-                         z0+(z1-z0)*t-drop*sin(tau*t/2), .28))
-        path.append((x1, -25.03, z1, .28))
-        m.tube(color, path, 12)
+            for p in (-24.63, -24.84):
+                m.rod(RUBBER, (x, p, z), (x, p-.092, z), .617 if p > -24.8 else .53, 12)
+        patch_lead(m, x0, z0, x1, z1, i % 3, drop, color)
 
 
 def equalizer(m):
@@ -126,7 +146,9 @@ def equalizer(m):
         f = 65+1.82*sin(i*.83)+1.4*cos(i*.37)
         m.box(STEEL, (x, -23.32, f), (1.42, 1.76, 1.85), .24, .16, 3, FRONT)
         m.box(BLUE if i % 7 else AMBER, (x, -24.26, f), (1.25, .27, .07), rotation=FRONT)
-        m.box((GOLD, STEEL, TEAL)[i//7], (x, -22.5, 57.39), (1.74, .6, .13))
+        m.box((GOLD, STEEL, TEAL)[i//7], (x, -22.5, 57.39), (1.74, .6, .13), .13, rotation=FRONT)
+        for dz in (-.58, .58):
+            m.box(DARK, (x, -24.25, f+dz), (1.12, .12, .096), rotation=FRONT)
 
 
 def cooling(m, side):
@@ -211,6 +233,12 @@ def build(name):
     preamp(m, 80, DARK)
     preamp(m, 92, TEAL)
     m.box(RUBBER, (0, -21.76, 99), (51.72, 1.74, 1.43), .42, .16, 3, FRONT)
+    # Feritoie e viti di fissaggio sulla traversa sotto il pannello.
+    for side in (-1, 1):
+        m.rod(STEEL, (side*24.46, -22.43, 99), (side*24.46, -22.61, 99), .43, 12)
+        m.rod(RUBBER, (side*24.46, -22.58, 99), (side*24.46, -22.65, 99), .21, 6)
+        for i in range(6):
+            m.box(STEEL, (side*(1.9+i*3.74), -22.47, 99), (3.17, .45, .22), .2, steps=3, rotation=FRONT)
     patch(m)
     m.collision((0, 0, 60), (62, 58, 120))
     return m.finish(name, 130000)

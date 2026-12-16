@@ -25,6 +25,7 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 #include "World/VoxRoom.h"
+#include "World/VoxStudioWindow.h"
 
 bool UVoxStudioPreview::ShouldCreateSubsystem(UObject* Outer) const
 {
@@ -168,6 +169,18 @@ void UVoxStudioPreview::SetPlayback(bool bPlay)
 	}
 }
 
+AVoxStudioWindow* UVoxStudioPreview::AimedWindow() const
+{
+	if (!bFirstPerson) { return nullptr; }
+	const FVector Sight = PC->GetControlRotation().Vector();
+	const FVector Viewpoint = Lens->GetComponentLocation();
+	for (const auto& Ref : Room.Windows)
+	{
+		if (Ref.IsValid() && Ref->CanReachShade(Viewpoint, Sight)) { return Ref.Get(); }
+	}
+	return nullptr;
+}
+
 UVoxStudioPreview::EStation UVoxStudioPreview::Nearby() const
 {
 	const FVector Here = Player->GetActorLocation();
@@ -195,6 +208,11 @@ UVoxStudioPreview::EStation UVoxStudioPreview::Nearby() const
 
 void UVoxStudioPreview::Interact()
 {
+	if (auto* Window = AimedWindow())
+	{
+		Window->ToggleShade();
+		return;
+	}
 	switch (Nearby())
 	{
 	case EStation::Mic:
@@ -224,6 +242,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	if (!bStarted)
 	{
 		bChecking = FParse::Param(FCommandLine::Get(), TEXT("VoxDemoVerifica"));
+		bFilmShade = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmTenda"));
 		AVoxPlayerController* Controller = Cast<AVoxPlayerController>(GetWorld()->GetFirstPlayerController());
 		AVoxCharacter* Character = Controller ? Controller->GetPawn<AVoxCharacter>() : nullptr;
 		if (!Character || !Controller->HasActorBegunPlay())
@@ -334,22 +353,30 @@ void UVoxStudioPreview::UpdateOverlay()
 		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
 	FString Hint;
-	switch (Nearby())
+	if (const auto* Window = AimedWindow())
 	{
-	case EStation::Mic:
-		Hint = bSpeaking ? TEXT("F    Ferma la voce di prova") :
-			Voice.IsValid() ? TEXT("F    Avvia la voce di prova") : TEXT("Manca la voce di prova");
-		break;
-	case EStation::Desk:
-		Hint = FString::Printf(TEXT("F    Passa alle luci %s"), Moods[(Lighting+1)%3]);
-		break;
-	case EStation::Screen:
-		Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo");
-		break;
-	default:
-		Hint = Player->GetActorLocation().Y > Origin.Y + 400. ?
-			TEXT("R    Rientra in sala") : TEXT("Avvicinati al microfono, al computer o allo schermo e premi F");
-		break;
+		Hint = Window->IsLowering() ? TEXT("F    Alza la tenda") : TEXT("F    Abbassa la tenda");
+	}
+	else
+	{
+		switch (Nearby())
+		{
+		case EStation::Mic:
+			Hint = bSpeaking ? TEXT("F    Ferma la voce di prova") :
+				Voice.IsValid() ? TEXT("F    Avvia la voce di prova") : TEXT("Manca la voce di prova");
+			break;
+		case EStation::Desk:
+			Hint = FString::Printf(TEXT("F    Passa alle luci %s"), Moods[(Lighting+1)%3]);
+			break;
+		case EStation::Screen:
+			Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo");
+			break;
+		default:
+			Hint = Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
+				bFirstPerson ? TEXT("F    Usa il microfono, il computer o lo schermo. Guarda la finestra per la tenda.") :
+				TEXT("F    Microfono, computer o schermo     ·     V    Prima persona per la tenda");
+			break;
+		}
 	}
 	if (Prompt->GetText().ToString() != Hint) { Prompt->SetText(FText::FromString(Hint)); }
 }
@@ -373,7 +400,7 @@ void UVoxStudioPreview::CheckDemo()
 {
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > 90.)
+	if (Now - StartedAt > (bFilmShade ? 180. : 105.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;
@@ -413,6 +440,26 @@ void UVoxStudioPreview::CheckDemo()
 		Lens->SetFieldOfView(Angle);
 		Lens->SetWorldLocationAndRotation(Feet + Offset, (FVector(0, 0, Height) - Offset).Rotation());
 	};
+	if (Phase >= 57 && !TestWindow.IsValid())
+	{
+		FinishCheck(false, TEXT("finestra sparita")); return;
+	}
+	// Sequenza facoltativa della corsa reale vista dal giocatore. Il lanciatore
+	// usa un passo fisso per evitare che la scrittura delle foto alteri la cadenza.
+	if (bFilmShade && Phase == 60)
+	{
+		if (FilmFrame == 15 || FilmFrame == 80) { Tap(EKeys::F); }
+		if (FilmFrame == 70 && TestWindow->GetDrop() != 1.f) { FinishCheck(false, TEXT("discesa nel filmato")); return; }
+		if (FilmFrame < 145)
+		{
+			const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+				TEXT("Foto/Tenda") / FString::Printf(TEXT("tenda-%03d.png"), FilmFrame++));
+			if (FilmFrame == 1) { IFileManager::Get().MakeDirectory(*FPaths::GetPath(FramePath), true); }
+			FScreenshotRequest::RequestScreenshot(FramePath, true, false);
+			return;
+		}
+		if (TestWindow->GetDrop() != 0.f) { FinishCheck(false, TEXT("risalita nel filmato")); return; }
+	}
 	switch (Phase)
 	{
 	case 0:
@@ -581,7 +628,8 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 24:
 		SetFirstPerson(true);
-		Room.SetLighting(0);
+		Lighting = 0;
+		Room.SetLighting(Lighting);
 		Place(-312, 194, -32, -5);
 		Next();
 		break;
@@ -687,10 +735,93 @@ void UVoxStudioPreview::CheckDemo()
 		if (Time > 2.) { Photo(TEXT("25-corridoio.png")); }
 		break;
 	case 54:
-		if (Time > .4)
+		if (Time < .4) { return; }
+		if (Room.Windows.Num() != 8) { FinishCheck(false, TEXT("numero di finestre")); return; }
+		// Provare anche gli studi speculari e lo stato delle tende fuori dalla sala arredata.
+		for (const auto& Ref : Room.Windows)
 		{
-			FinishCheck(true, TEXT("cammino, passaggi, voce fittizia, luci, schermo, due visuali, rientro e dettagli"));
+			if (!Ref.IsValid()) { FinishCheck(false, TEXT("serramento assente")); return; }
+			const FVector Center = Ref->GetActorLocation() + FVector(0,0,50);
+			const FVector Inside = Ref->GetActorRightVector();
+			if (!Ref->CanReachShade(Center + 180.*Inside, -Inside)
+				|| Ref->CanReachShade(Center - 105.*Inside, Inside)
+				|| Ref->CanReachShade(Center + 315.*Inside, -Inside)
+				|| Ref->CanReachShade(Center + 180.*Inside, Inside)
+				|| !FMath::IsNearlyEqual(Ref->GetHemHeight(), 95., .01))
+			{
+				FinishCheck(false, TEXT("lato, distanza o quota della tenda")); return;
+			}
 		}
+		Place(213, 545, -90, 4);
+		Tap(EKeys::H);
+		Next();
+		break;
+	case 55:
+		if (Time < .35) { return; }
+		if (AimedWindow()) { FinishCheck(false, TEXT("tenda azionabile dal corridoio")); return; }
+		Place(132, 186, 69, 4);
+		Next();
+		break;
+	case 56:
+		if (Time < 1.) { return; }
+		TestWindow = AimedWindow();
+		if (!TestWindow.IsValid() || !Prompt->GetText().ToString().Contains(TEXT("Abbassa")))
+		{ FinishCheck(false, TEXT("comando tenda davanti al divano")); return; }
+		Photo(TEXT("26-tenda-aperta.png"));
+		break;
+	case 57:
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 58:
+		if (TestWindow->GetDrop() < .39f) { return; }
+		if (TestWindow->GetDrop() >= 1.f || TestWindow->GetHemHeight() >= 95. || TestWindow->GetHemHeight() <= 5.
+			|| !Prompt->GetText().ToString().Contains(TEXT("Alza")))
+		{ FinishCheck(false, TEXT("inversione tenda non disponibile")); return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 59:
+		if (TestWindow->GetDrop() > 0.f) { return; }
+		if (TestWindow->IsLowering() || TestWindow->IsActorTickEnabled())
+		{ FinishCheck(false, TEXT("arresto dopo inversione")); return; }
+		Next();
+		break;
+	case 60:
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 61:
+		if (TestWindow->GetDrop() >= .5f) { Photo(TEXT("27-tenda-corsa.png")); }
+		break;
+	case 62:
+		if (TestWindow->GetDrop() < 1.f || Time < 1.15) { return; }
+		if (TestWindow->IsActorTickEnabled() || !FMath::IsNearlyEqual(TestWindow->GetHemHeight(), 5., .01))
+		{ FinishCheck(false, TEXT("quota del bordo sul davanzale")); return; }
+		Photo(TEXT("28-tenda-chiusa.png"));
+		break;
+	case 63:
+		for (const auto& Ref : Room.Windows)
+		{
+			if (Ref != TestWindow && Ref->GetDrop() != 0.f) { FinishCheck(false, TEXT("tende collegate")); return; }
+		}
+		Tap(EKeys::H);
+		Place(109, 653, -68, -2);
+		Next();
+		break;
+	case 64:
+		if (Time > 1.5) { Photo(TEXT("29-tenda-corridoio.png")); }
+		break;
+	case 65:
+		Place(132, 186, 69, 4);
+		Tap(EKeys::F);
+		Next();
+		break;
+	case 66:
+		if (TestWindow->GetDrop() > 0.f) { return; }
+		if (TestWindow->IsActorTickEnabled() || !FMath::IsNearlyEqual(TestWindow->GetHemHeight(), 95., .01))
+		{ FinishCheck(false, TEXT("raccolta della tenda")); return; }
+		FinishCheck(true, TEXT("cammino, passaggi, voce fittizia, luci, schermo, due visuali, rientro, dettagli e tenda"));
 		break;
 	}
 }

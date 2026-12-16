@@ -12,6 +12,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "VoxShow.h"
+#include "World/VoxStudioWindow.h"
 
 namespace
 {
@@ -35,7 +36,7 @@ namespace
 				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
 				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
 				TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
-				TEXT("SM_Pianta"), TEXT("SM_Tappeto"),
+				TEXT("SM_Pianta"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
 				TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
 			{
 				const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
@@ -458,7 +459,30 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	// Dal divano si vede il corridoio vero. Attenuare le pareti bianche del prototipo
 	// solo nella prova locale, senza sostituire né coprire i vetri o le porte.
 	auto* Hall = Set.Grain(Set.Wool, {.038f,.099f,.115f}, 15, 9);
-	auto* Shade = Set.Grain(Set.Wool, {.035f,.138f,.146f}, 3, 1);
+	auto* Shade = Set.Grain(Set.Wool, {.029f,.105f,.124f}, 1.15f, 1.f);
+	auto* Selvedge = Set.Grain(Set.Wool, {.016f,.058f,.077f}, 1.15f, 1.f);
+	auto* Thread = Set.Grain(Set.Wool, {.43f,.238f,.089f}, 1, 1);
+	for (TActorIterator<AVoxStudioWindow> It(World); It; ++It)
+	{
+		if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
+		if (It->FrameModel != Set.Models.FindChecked(TEXT("SM_Finestra"))
+			|| It->FoldModel != Set.Models.FindChecked(TEXT("SM_Piega"))) { return false; }
+		Windows.Add(*It);
+		TInlineComponentArray<UStaticMeshComponent*> Parts(*It);
+		for (auto* Part : Parts)
+		{
+			SetVoxDemoSlot(Part, TEXT("MI_Noce"), DarkOak);
+			SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Brass);
+			SetVoxDemoSlot(Part, TEXT("MI_Petrolio"), Shade);
+			SetVoxDemoSlot(Part, TEXT("MI_Parete"), Selvedge);
+			SetVoxDemoSlot(Part, TEXT("MI_Ocra"), Thread);
+		}
+	}
+	if (Windows.IsEmpty())
+	{
+		UE_LOG(LogVoxShow, Error, TEXT("sala: mancano le finestre, rigenerare la mappa"));
+		return false;
+	}
 	auto* Runner = Set.Grain(Set.Wool, {.052f,.041f,.037f}, 156, 13);
 	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
 	{
@@ -466,13 +490,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		if (!It->ActorHasTag(TEXT("VoxGenerato")) || !Part) { continue; }
 		const FVector Size = Part->Bounds.BoxExtent * 2.;
 		const FVector Offset = It->GetActorLocation() - Origin;
-		if (Part->GetStaticMesh() == Set.Models.FindChecked(TEXT("SM_Finestra")))
-		{
-			SetVoxDemoSlot(Part, TEXT("MI_Noce"), DarkOak);
-			SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Brass);
-			SetVoxDemoSlot(Part, TEXT("MI_Petrolio"), Shade);
-		}
-		else if (Offset.Y > 389. && Part->GetStaticMesh() == Set.Models.FindChecked(TEXT("Cube")))
+		if (Offset.Y > 389. && Part->GetStaticMesh() == Set.Models.FindChecked(TEXT("Cube")))
 		{
 			if (FMath::IsNearlyEqual(Size.Y, 20., .1) || FMath::IsNearlyEqual(Size.X, 20., .1))
 			{

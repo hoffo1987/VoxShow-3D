@@ -1,7 +1,7 @@
 """Divano a due posti su telaio di noce. Il fronte in Blender guarda −Y."""
 
 import sys
-from math import cos, exp, radians, sin, tau
+from math import cos, exp, log, radians, sin, tau
 from pathlib import Path
 
 from mathutils import Euler, Vector
@@ -33,6 +33,13 @@ def contour(a, power):
     x, y = cos(a), sin(a)
     k = (abs(x)**power + abs(y)**power)**(-1/power)
     return x*k, y*k
+
+
+def settle(p, base):
+    """Il bordo inferiore si allarga nella zona compressa dalla seduta."""
+    if p.z < base+7:
+        p.z = base + log(1+exp(p.z-base))
+    return p
 
 
 def cushion(m, center, size, angles=(0, 0, 0), *, seat=False, throw=False):
@@ -76,7 +83,14 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False, throw=False):
             (.991,0), (.994,.05), (1,.19), (.996,.34), (.982,.53), (.956,.68), (.92,.77)]
     crown = [(r, 1.09-.32*(r/.92)**3) for r in (.88,.84,.80,.76,.72,.68,.63,.57,.51,.45,.39,.33,.28,
                                                   .23,.19,.15,.12,.09,.06,.035)]
+    offset = len(m.surface)
+    if throw:
+        crown.insert(2, (.827, 1.09-.32*(.827/.92)**3))
     m.loft(TEAL if throw else VELVET, [ring(r, h) for r, h in side+crown])
+    if throw:
+        # Piccolo impunto discontinuo, parallelo al profilo del cuscino.
+        for i in range(0,80,2):
+            m.surface[offset+80*(len(side)+1)+i] = (LINEN, True)
     piping(m, LINEN if throw else VELVET, ring(1.001, 0), .32 if throw else .37)
     if not seat:
         button = depth*1.09 - (1.55 if throw else 3.06)
@@ -85,7 +99,8 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False, throw=False):
         if throw:
             m.collar(LINEN, (0,0,button+.46), (0,0,1), 1.63, 1.39, .16, 24)
     for i in range(start, len(m.vertices)):
-        m.vertices[i] = Vector(center) + transform @ m.vertices[i]
+        p = Vector(center) + transform @ m.vertices[i]
+        m.vertices[i] = settle(p,42.1) if throw else p
 
 
 def bolster(m):
@@ -109,15 +124,49 @@ def bolster(m):
         m.rod(TEAL, (19*side, 0, 0), (19.57*side, 0, 0), 1.65, 24)
     rot = Euler((0, radians(-1.5), radians(24))).to_matrix()
     for i in range(start, len(m.vertices)):
-        m.vertices[i] = Vector((46, -9, 54)) + rot @ m.vertices[i]
+        m.vertices[i] = settle(Vector((46, -9, 52.15)) + rot @ m.vertices[i],42.1)
+
+
+def armrest(m, side):
+    """Sezioni trasversali. La calotta e il plaid condividono la curva d'appoggio."""
+    sections = []
+    for j in range(41):
+        y = -44.5 + 86*(.5-.5*cos(tau*j/80))
+        end = max(0,(abs(y+1.5)-32.2)/10.8)
+        k = (.04+.96*(1-end*end))**.5
+        lift = 14*((y+44.5)/86)**2
+        ring = []
+        for i in range(49):
+            a = tau*i/48
+            x = 11*k*cos(a)
+            if i == 24:
+                ring.append((83*side+x,y,25.5))
+                ring.append((83*side+x*1.024,y,38+.39*lift))
+            if i < 24:
+                z = 25.5 - 7.5*k*sin(a)
+            else:
+                z = 51 + lift - 11*k*sin(a)
+            ring.append((83*side+x,y,z))
+        ring.append((83*side+11*k*1.024,y,38+.39*lift))
+        sections.append(ring)
+    m.loft(VELVET, sections)
+    for row in (7,33):
+        rim = sections[row]
+        path = [Vector(p) for p in rim]
+        rings = []
+        for i, p in enumerate(path):
+            tangent = (path[(i+1)%len(path)]-path[i-1]).normalized()
+            axis = Vector((0,1,0))
+            across = tangent.cross(axis)
+            rings.append([p+.34*(cos(a)*axis+sin(a)*across) for a in (j*tau/8 for j in range(8))])
+        m.loft(VELVET, rings, closed=True)
 
 
 def blanket(m):
     """Plaid sul bracciolo. La trama si allenta alle due estremità del risvolto."""
-    guide = [(69,41.25), (69.5,44.45), (70.45,49), (71.35,53), (72,55.6),
-             (73,58), (74.7,60.2), (77.4,61.78), (80.25,62.43),
-             (83,62.67), (86.1,62.58), (88.8,62.11), (90.9,61.1), (93.2,59.15),
-             (94.51,56), (95.1,53.35), (95.26,49), (95.15,45), (95,41),
+    guide = [(69,41.25), (69.5,44.45), (70.45,49)]
+    guide += [(83-11.43*cos(i*tau/24),51+11.43*sin(i*tau/24)) for i in range(13)]
+    guide += [(94.55,49), (94.49,45), (94.55,41),
              (94.89,37.25), (95,35), (95.14,33.85), (95.36,33.11),
              (95.39,32.33), (95.26,30.73), (95.09,29.9), (95.18,29.18)]
     count = len(guide)
@@ -128,9 +177,7 @@ def blanket(m):
             normal = Vector((prev[1]-nxt[1], 0, nxt[0]-prev[0])).normalized()
             y = -34+26*t+1.63*sin(i*.27+t)-1.9*t*t
             z += 14*((y+44.5)/86)**2 + max(0, (i-17)/10)*(.65*sin(9*t)+1.9*t)
-            # La sommità del bracciolo è interpolata tra i due raccordi.
-            z += (.39+.86*t)*exp(-((i-10)/3.7)**2)
-            fold = .21 + .43*(1+sin(19*t+.25*i+sin(i*.28))) + .24*cos(35*t-.1*i)
+            fold = .33*(1+sin(19*t+.25*i+sin(i*.28))) + .117*cos(35*t-.1*i)
             p = Vector((x,y,z)) + normal*fold
             bands.append((p+normal*.42, p-normal*.42))
         return [v[0] for v in bands]+[v[1] for v in reversed(bands)]
@@ -166,20 +213,12 @@ def build(name):
     m.box(VELVET, (0, 0, 20.25), (188, 88, 12), 12, 5, 9)
     m.box(VELVET, (0, 32, 46), (184, 23, 60), 10, 8, 8)
     for side in (-1, 1):
-        start = len(m.vertices)
-        m.box(VELVET, (83*side, -1.5, 40.5), (22, 86, 45), 10.8, 9.4, 10)
-        # Il cordoncino segue l'ultimo anello prima del raccordo superiore.
-        rim = [tuple(v) for v in m.vertices[start+3*44:start+4*44]]
-        piping(m, VELVET, rim, .33)
-        for v in m.vertices[start:]:
-            t = (v.z-18)/45
-            v.z += t*(14*((v.y+44.5)/86)**2 - 1)
-            v.x += side*t*(1.9 - .014*(v.x-83*side)**2)
+        armrest(m, side)
         x = 36*side
         cushion(m, (x, -10.5, 34.8), (71.8, 68, 19.2), seat=True)
         cushion(m, (x, 19, 62), (72.1, 50, 23), (76, 0, 0))
         m.collision((83*side, 0, 53), (22, 84, 21))
-    cushion(m, (-47, -2, 62.7), (39, 38, 17), (67, -11, 14), throw=True)
+    cushion(m, (-47, -3, 60), (39, 38, 17), (67, -6, 14), throw=True)
     bolster(m)
     blanket(m)
     m.collision((0, -1, 21), (185, 85, 42))

@@ -5,7 +5,8 @@ Di: Astra · Stato: in revisione · Tappa: M1
 ## Cosa
 
 Ampliare la Stanza 1 e rifinire la sala prove del 013 per l'osservazione ravvicinata in prima persona.
-Lasciare le animazioni a un compito successivo. Conservare il percorso grafico leggero.
+Rendere interattiva la tenda. Lasciare le animazioni del personaggio a un compito successivo.
+Conservare il percorso grafico leggero.
 
 ## Criteri
 
@@ -13,6 +14,8 @@ Lasciare le animazioni a un compito successivo. Conservare il percorso grafico l
 - [x] Percorso libero sui due lati della regia. Leggio e microfono di fronte allo schermo.
 - [x] Arredi con Nanite e alternativa senza Nanite, confronto della stessa scena con e senza Lumen.
 - [x] Controllo in Unreal da vicino su copione, microfono, mixer, rack, seduta, illuminazione e vetro.
+- [x] In prima persona F aziona la tenda dal lato interno. Una seconda pressione inverte
+  il movimento anche in corsa. Le altre sette tende restano ferme.
 
 ## Contratti usati
 
@@ -33,7 +36,7 @@ locale con `-VoxDemo`. Il resto degli studi mantiene le dimensioni originali. Co
 schermo, postazione del doppiatore e banco ho usato le [foto di Studio 1 di krADR](https://www.kradr.co.uk/studios/studio1).
 I modelli e il fotogramma del porto sono originali. Il copione sul leggio racconta la scena proiettata.
 
-I 28 modelli comprendono undici revisioni e diciassette aggiunte. Nella sala si vedono 27 modelli,
+I 29 modelli comprendono undici revisioni e diciotto aggiunte. Nella sala si vedono 28 modelli,
 compresi la finestra, la porta e il telaio. Il tendaggio verticale resta disponibile nella libreria.
 Per riprodurre la verifica
 su un'altra copia, preparare la mappa e i modelli con `Tools/build.ps1 -Gioco`. I binari generati
@@ -50,8 +53,8 @@ Nella seconda passata ho rifinito l'intero insieme per la vista in prima persona
 - Il salotto ha un plaid a frange, cuscini profilati e una piantana con paralume plissettato.
   Per la sala ho rifinito tende, pannelli, diffusori, faretti e isole sospese a soffitto.
 - Ogni studio ha una sola finestra sul corridoio (brief, q27). Sopra il divano, al posto dei tre
-  pannelli, un unico vano largo 262 cm e alto 122 cm parte da quota 117 cm. La tenda a pacchetto
-  rimane raccolta in alto. Il vetro blocca il passaggio, la cornice e il tessuto sono decorativi.
+  pannelli, un unico vano largo 262 cm e alto 122 cm parte da quota 117 cm. Il vetro blocca
+  il passaggio anche quando la tenda è raccolta in alto.
   La mappa genera le otto finestre. Le finiture del corridoio visibili dal divano sono locali alla prova.
 - I materiali opachi degli arredi dichiarano l'uso con Nanite già durante la generazione
   senza renderer. La verifica intercetta nei registri l'avviso di utilizzo mancante o di
@@ -69,13 +72,44 @@ Nella seconda passata ho rifinito l'intero insieme per la vista in prima persona
   divano, ingresso, regia, rack, archivio e cabina vista attraverso il vetro.
   Le foto 19–23 mostrano asta, stampe, soffitto, tavolino e ingresso. Le foto 24 e 25 guardano
   attraverso la finestra dai due lati. Ripetere con `-Leggera` per confrontare le stesse inquadrature.
-- La voce rimane sintetica. Registrazione, rete, animazioni e opzioni permanenti sono fuori da questa prova.
+- La voce rimane sintetica. Registrazione, rete, animazioni del personaggio e opzioni permanenti
+  sono fuori da questa prova.
+
+### Tenda e arredi da vicino
+
+Nella prova locale avvicinati al divano, inquadra la finestra in prima persona e premi F.
+La distanza massima lungo la mira è di 245 cm. Si può puntare anche il vetro scoperto o il
+cordino. Il suggerimento cambia da «Abbassa la tenda» ad «Alza la tenda» appena parte la discesa.
+
+`AVoxStudioWindow` separa il telaio e il tirante fissi da quattro istanze della falda in lino.
+Le pieghe cambiano altezza e profondità in successione. La corsa dura 1,45 secondi, si inverte
+con F e a fine corsa il calcolo si ferma. Lo stato è locale a ogni finestra e si azzera al riavvio.
+La mappa genera il serramento anche in partita. Il comando è riservato a `-VoxDemo`.
+
+Le foto 26–29 mostrano la finestra aperta, in movimento, chiusa e vista dal corridoio.
+`Tools/demo.ps1 -Verifica -FilmTenda` salva 145 fotogrammi a passo fisso in
+`Saved/Foto/Tenda/`. Il percorso verifica anche la distanza, il lato del cordino, la corsa
+invertita, le quote del bordo e l'indipendenza delle otto tende.
+
+Ho rifinito altri nove arredi. In cabina il selettore rimane libero accanto al filtro,
+i cavi seguono l'asta e gli angoli dei fogli si sollevano dal leggio. In regia si distinguono
+gli strumenti, i cursori, le prese del rack e gli snodi delle cuffie. Nel salotto il plaid
+segue il bracciolo, il tavolino ha un libro con copertina in rilievo e una tazza di cappuccino.
+Le foglie hanno nervature e inclinazioni diverse.
 
 ### Verifica del 16 dicembre
 
-Build Development di gioco ed editor riuscita. Importati 28 modelli e verificati i 172 slot dei materiali.
-Il profilo alto riporta `Nanite=25/25 SM6=1` per i modelli controllati dalla prova, inclusa la finestra.
-I due percorsi automatici hanno prodotto 25 immagini
-ciascuno a 1600 × 900. Nel profilo leggero il registro conferma a zero Nanite, ombre virtuali,
-illuminazione indiretta e riflessi di Lumen. Passati 64 controlli sulla pianta e 27 test VoxShow.
-Le due prove usano lo stesso PC DX12. Prestazioni su altre GPU ancora da misurare.
+Build Development di gioco ed editor riuscita. Dopo i primi 28 modelli ho importato la falda,
+il telaio modificato e i nove arredi rifiniti. Tutti gli 11 modelli di questo passaggio hanno
+dati Nanite e materiali assegnati. Il profilo alto riporta `Nanite=26/26 SM6=1` per le mesh
+controllate all'avvio, incluse le due della finestra.
+
+Il controllo geometrico in 201 posizioni, con 183 sezioni della falda, ha dato un sormonto
+verticale minimo di 2,6 mm fra pieghe e un margine minimo di 5,6 mm sul davanzale.
+La battuta in noce dietro l'orlo intercetta la luce radente dal corridoio.
+
+Le due prove automatiche hanno prodotto 29 immagini ciascuna a 1600 × 900. Nel profilo
+leggero risultano disattivati Nanite, le ombre virtuali, la luce indiretta e i riflessi
+di Lumen. Verificati anche i 145 fotogrammi della corsa in prima persona con il profilo alto.
+Superati 64 controlli sulla pianta e 27 test VoxShow. Le prove usano lo stesso PC con DX12.
+Restano da misurare le prestazioni su altre GPU.

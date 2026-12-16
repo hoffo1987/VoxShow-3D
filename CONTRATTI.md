@@ -69,10 +69,13 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       provvisoria di `Tools/genera_mappa.py`. Sta 0,5 cm sopra il pavimento. L'origine è a terra sotto il cardine
       sinistro visto dal corridoio, sullo spigolo verso la stanza: l'anta gira intorno a Z senza spostarsi.
     - `SM_Telaio` è il telaio fisso, con l'origine a terra al centro del vano. Non si muove con l'anta.
-  - **La finestra sul corridoio** (`SM_Finestra`) comprende telaio, davanzale e tenda raccolta.
+  - **La finestra sul corridoio** (`AVoxStudioWindow`) monta il telaio con davanzale, cassonetto
+    e tirante (`SM_Finestra`) e quattro istanze della stessa falda di lino (`SM_Piega`).
     `Tools/genera_mappa.py` ricava un vano di 262 × 122 cm sopra quota 117 cm negli studi di doppiaggio.
     L'origine è al centro della soglia del vano, a metà spessore del muro. Il tessuto guarda verso
     l'interno dello studio. Solo la lastra con `M_VoxVetro` blocca il passaggio, su entrambi i lati.
+    La falda ha l'origine sul bordo inferiore. Il passo delle pieghe va da 7 a 29,5 cm.
+    Solo la sala prove locale comanda il telo. Lo stato è indipendente per finestra e resta locale.
   - **Materiali.** `Tools/materiali.py` genera `M_VoxSuperficie`, `M_VoxTessuto` e le istanze `MI_*` in
     `Content/VoxShow/Materiali/`. Lo slot ha il nome dell'istanza. Su `SK_Persona` soltanto, `MI_Ocra`, `MI_Avorio`,
     `MI_Tela` e `MI_Risvolto` prendono l'istanza col suffisso `_03` e usano UV0, tinta sRGB e normale tangente

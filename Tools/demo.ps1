@@ -1,10 +1,12 @@
 ﻿# Prova locale della sala. Prova-Sala.cmd apre il gioco e lascia i comandi al giocatore.
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
-param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite)
+param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
+      [switch]$FilmTenda)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
+    if ($FilmTenda -and -not $Verifica) { throw 'Usa -FilmTenda insieme a -Verifica.' }
     Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
 
     if (-not (Test-Path -LiteralPath $Uproject -PathType Leaf)) {
@@ -25,6 +27,7 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Piega.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona_Skeleton.uasset'
     )
@@ -58,6 +61,10 @@ try {
     if ($Leggera) { $riga += ' -VoxStudioLight' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
+        if ($FilmTenda) {
+            $riga += ' -VoxFilmTenda -UseFixedTimeStep -FPS=30'
+            $inizioRipresa = [DateTime]::UtcNow
+        }
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
         if (-not $p.WaitForExit(900000)) { throw "Controllo non concluso in 15 minuti. Registro in $log" }
         $esito = Select-String -Path $log -Pattern 'sala: (OK|ERRORE)' -Encoding UTF8 | Select-Object -Last 1
@@ -72,6 +79,15 @@ try {
         }
         if (Select-String -Path $log -Pattern '/Game/VoxShow/Materiali/.*missing usage flag Nanite|Failed to compile Material .*?/Game/VoxShow/Materiali/' -Quiet) {
             throw "Materiale di VoxShow incompatibile con il profilo grafico. Controlla $log"
+        }
+        if ($FilmTenda) {
+            foreach ($indice in 0..144) {
+                $nome = 'Foto\Tenda\tenda-{0:D3}.png' -f $indice
+                $foto = Get-Item -LiteralPath (Join-Path $Saved $nome) -ErrorAction SilentlyContinue
+                if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
+                    throw "Manca un fotogramma aggiornato della tenda in $nome"
+                }
+            }
         }
         Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
         exit 0

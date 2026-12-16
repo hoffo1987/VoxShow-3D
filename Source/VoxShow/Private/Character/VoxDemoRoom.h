@@ -6,8 +6,9 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USceneComponent;
 class UTextRenderComponent;
+class AVoxStudioWindow;
 
-/** Scenografia della sola prova locale. Le coordinate dei tre punti sono in spazio mondo. */
+/** Scenografia della sola prova locale. Le coordinate sono in spazio mondo. */
 struct FVoxDemoRoom
 {
 	bool Create(UWorld* World, const FBox& Bounds);
@@ -18,6 +19,7 @@ struct FVoxDemoRoom
 	FVector Mic = FVector::ZeroVector;
 	FVector Screen = FVector::ZeroVector;
 	FVector Desk = FVector::ZeroVector;
+	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;
 
 private:
 	TWeakObjectPtr<UMaterialInstanceDynamic> Wall;

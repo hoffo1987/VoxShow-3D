@@ -25,12 +25,15 @@ def fader(m, x, fraction, cap):
             m.box(PAPER, (x+sign*(.61+width*.5), y+.96*i, .229), (width, .101, .053))
         m.rod(STEEL, (x, y+sign*11.16, .15), (x, y+sign*11.16, .27), .16, 8)
     py = y+fraction*18.85-9.425
-    m.box(RUBBER, (x, py, .74), (2.31, 3.13, .96), .28, .17, 3)
-    m.box(cap, (x, py, 1.22), (2.19, 3.04, .69), .21, .16, 3)
-    m.box(RUBBER, (x, py, 1.57), (2.2, .26, .054))
+    # Il dito appoggia sulla concavità, il riferimento attraversa tutta la slitta.
+    m.box(RUBBER, (x, py, .72), (2.31, 3.13, .91), .28, .17, 3)
+    m.box(cap, (x, py, 1.14), (2.19, 3.04, .69), .21, .16, 3)
+    m.box(RUBBER, (x, py, 1.49), (2.18, .24, .056))
     for sign in (-1, 1):
+        m.box(cap, (x, py+sign*.94, 1.48), (2.14, 1.13, .33), .22, .13, 3, (sign*15, 0, 0))
         for i in range(3):
-            m.box(cap, (x, py+sign*(.54+i*.32), 1.58), (1.81, .09, .09))
+            m.box(cap, (x, py+sign*(.56+i*.32), 1.54+i*.086), (1.81, .093, .082),
+                  rotation=(sign*15, 0, 0))
 
 
 def knob(m, x, y, size, angle, cap):
@@ -43,7 +46,7 @@ def knob(m, x, y, size, angle, cap):
             a = i*tau/42
             u, v = x+size*sin(a), y+size*cos(a)
             m.rod(DARK, (u, v, .54), (u, v, 1.59), .097, 8)
-    m.box(DARK, (x+.43*size*sin(angle), y+.43*size*cos(angle), 2.062),
+    m.box(PAPER if cap in (TEAL, STEEL) else DARK, (x+.43*size*sin(angle), y+.43*size*cos(angle), 2.062),
           (.113, .67*size, .07), rotation=(0, 0, -degrees(angle)))
     for i in range(-4, 5):
         a = i*.58
@@ -54,6 +57,21 @@ def knob(m, x, y, size, angle, cap):
 def switch(m, x, y, tint):
     m.box(RUBBER, (x, y, .39), (1.82, 1.98, .46), .24, steps=2)
     m.box(tint, (x, y, .74), (1.51, 1.68, .55), .18, .1, 1)
+
+
+def channel_keys(m, x, i):
+    """Tasti per silenziare o ascoltare un solo canale."""
+    mute = i in (0, 9)
+    solo = i in (1, 2, 6)
+    switch(m, x-1.08, -4.81, RED if mute else DARK)
+    switch(m, x+1.08, -4.81, AMBER if solo else STEEL)
+    # La croce e l'archetto restano visibili anche a spia spenta.
+    for sign in (-1, 1):
+        m.box(DARK if mute else PAPER, (x-1.08, -4.81, 1.023), (.16, 1.16, .051),
+              rotation=(0, 0, sign*45))
+        m.box(RUBBER, (x+1.08+sign*.38, -5., 1.032), (.235, .46, .06), .071, steps=1)
+    m.tube(RUBBER, [(x+1.08+.43*cos(j*tau/16), -4.78+.45*sin(j*tau/16), 1.03, .077)
+                    for j in range(9)], 6)
 
 
 def transport(m, x):
@@ -93,6 +111,10 @@ def needle(m, x, angle):
     m.box(DARK, (x, y, .56), (9.13, 6.32, .91), .53, .24, 4)
     m.box(GOLD, (x, y, .99), (8.64, 5.84, .19), .42, steps=4)
     m.box(AMBER, (x, y, 1.12), (8.24, 5.42, .15), .26, steps=3)
+    # Tratto rosso più spesso in sovraccarico e perno metallico della lancetta.
+    for start, end, tint, radius in ((-12, 8, DARK, .036), (8, 12, RED, .115)):
+        m.tube(tint, [(x+4.62*sin(i*.066), y-2.27+4.62*cos(i*.066), 1.22, radius)
+                      for i in range(start, end+1)], 6)
     for i in range(-12, 13):
         a = i*.066
         start = 3.94 if i % 3 == 0 else 4.31
@@ -100,6 +122,10 @@ def needle(m, x, angle):
               (x+4.62*sin(a), y-2.27+4.62*cos(a), 1.22), .04, 6)
     m.rod(RUBBER, (x, y-2.27, 1.27), (x+4.2*sin(angle), y-2.27+4.2*cos(angle), 1.27), .056, 8)
     m.box(DARK, (x, y-2.19, 1.3), (2.43, .73, .31), .28)
+    m.rod(GOLD, (x, y-2.18, 1.42), (x, y-2.18, 1.51), .248, 16)
+    for side in (-1, 1):
+        for h in (-2.77, 2.77):
+            m.rod(STEEL, (x+side*4.29, y+h, .97), (x+side*4.29, y+h, 1.135), .144, 10)
 
 
 def channel_id(m, x, number):
@@ -108,7 +134,7 @@ def channel_id(m, x, number):
         mask = (0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f)[int(digit)]
         for i, (dx, dy) in enumerate(((0, 2), (1, 1), (1, -1), (0, -2), (-1, -1), (-1, 1), (0, 0))):
             if mask & (1 << i):
-                m.box(DARK, (x-.43+column*.86+dx*.244, -30.3+dy*.228, .278),
+                m.box(DARK, (x-.43+column*.86+dx*.244, -30.3+dy*.228, .266),
                       (.114, .373, .047) if dx else (.447, .114, .047))
 
 
@@ -127,16 +153,19 @@ def strip(m, i):
     m.box((TEAL, DARK, GOLD, RUBBER)[group], (x-1.55, -30.3, .26), (.53, .9, .05))
     fader(m, x, (.7, .52, .78, .41, .5, .64, .62, .59, .43, .38, .56, .34, .59, .73, .15, .12)[i],
           (PAPER, STEEL, PAPER, GOLD)[group])
-    switch(m, x-1.08, -4.81, RED if i in (0, 9) else DARK)
-    switch(m, x+1.08, -4.81, AMBER if i in (1, 2, 6) else STEEL)
+    channel_keys(m, x, i)
     for k, tint in enumerate((TEAL, STEEL, GOLD, PAPER)):
         knob(m, x, -.72+k*4.96, 1.15, sin(1.69*i+.86*k)*1.48, tint)
+    m.box(STEEL, (x, 24.14, .243), (3.5, 13.72, .214), .52, .085, 3)
     m.box(RUBBER, (x, 24.14, .26), (3.17, 13.35, .29), .36)
     # Le barre spente rimangono nel pozzetto, senza emissione luminosa.
     level = (11, 6, 8, 10, 4, 7, 8, 9, 4, 8, 5, 6, 8, 9, 2, 1)[i]
     for j in range(12):
         tint = DARK if j >= level else BLUE if j < 8 else AMBER if j < 10 else RED
         m.box(tint, (x, 18.61+j*1.01, .42), (1.96, .65, .15))
+        for side in (-1, 1):
+            m.box(PAPER if j < 10 else GOLD, (x+side*2.08, 18.61+j*1.01, .222),
+                  (.54 if j % 4 == 0 else .22, .094, .06))
 
 
 def build(name):

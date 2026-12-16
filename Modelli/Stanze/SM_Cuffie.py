@@ -69,6 +69,13 @@ def cup(m, side):
                     (5.65, 4.49)], closed=True, steps=72)
     profile(BLACK, [(6.33, 2.84), (6.51, 4.11), (6.81, 4.41), (7.18, 4.52),
                     (7.74, 4.46), (8.28, 4.23), (8.61, 3.89)])
+    # La tela interna lascia un'ombra nella cavità ovale. La griglia è sotto il labbro del cuscinetto.
+    profile(FELT, [(6.13, 2.21), (6.17, 2.42), (6.41, 2.49)], steps=40)
+    profile(BLACK, [(6.19, 2.17), (6.06, 2.19), (6.05, 2.31), (6.24, 2.4)], closed=True, steps=40)
+    for i in range(-5, 6):
+        y = i*.366
+        h = 1.156*(2.23**2-y*y)**.5
+        m.rod(BLACK, (side*6.112, y, CENTER-h), (side*6.112, y, CENTER+h), .066, 6)
     profile(BRASS, [(7.21, 4.45), (7.24, 4.55), (7.39, 4.54), (7.43, 4.44)])
     profile(WOOD, [(7.87, 4.21), (8.32, 4.31), (8.72, 4.28), (9.13, 4.17),
                    (9.49, 3.96), (9.87, 3.59), (10.13, 3.11), (10.37, 2.38)])
@@ -87,10 +94,17 @@ def cup(m, side):
     for i, size in enumerate((.47, 1.25, 2.36, 1.35, 1.97, .86, .35)):
         y = (i-3)*.38
         m.rod(BRASS, (side*10.79,y,CENTER-size/2), (side*10.79,y,CENTER+size/2), .096, 10)
-    for i in range(12):
-        y = 1.99*cos(i*tau/12)
-        z = CENTER+2.25*sin(i*tau/12)
-        m.collar(STEEL, (side*10.7, y, z), (1, 0, 0), .148, .084, .115, 10)
+    # Corone concentriche e aperture di sfogo intorno al simbolo della forma d'onda.
+    profile(BRASS, [(10.7, 1.65), (10.809, 1.63), (10.817, 1.56), (10.703, 1.53)], closed=True)
+    for i in range(16):
+        a = i*tau/16
+        u, h = 1.98*cos(a), CENTER+2.29*sin(a)
+        if i % 4:
+            m.collar(STEEL, (side*10.74, u, h), (1, 0, 0), .179, .132, .129, 10)
+            m.rod(FELT, (side*10.68, u, h), (side*10.759, u, h), .138, 10)
+        else:
+            m.rod(BRASS, (side*10.68, u, h), (side*10.84, u, h), .19, 14)
+            m.rod(BLACK, (side*10.83, u, h), (side*10.87, u, h), .09, 6)
 
     # Forcella articolata sui due fianchi, con perni a brugola.
     arc = [(side*8.46, 4.76*cos(pi*i/32), CENTER+5.73*sin(pi*i/32), .31)
@@ -105,6 +119,14 @@ def cup(m, side):
         m.collar(BLACK, spindle(5.26), (0, 1, 0), .48, .24, .16, 6)
     m.box(BLACK, (side*8.46, 0, 21.08), (1.33, 3.92, 1.53), .57, .41, 6)
     m.box(BRASS, (side*8.46, 0, 21.43), (1.38, 3.97, .19), .6, .064, 6)
+    # Ponticello di collegamento esterno con due passacavi, dal cursore alla calotta.
+    m.tube(BLACK, [(side*x, y, z, .114) for x, y, z in (
+        (8.45, 1.86, 22.44), (8.48, 2.37, 22.4), (8.51, 2.79, 22.25),
+        (8.55, 3.05, 21.96), (8.62, 3.18, 21.58), (8.78, 3.19, 21.12),
+        (9.07, 3.07, 20.62), (9.24, 2.79, 20.18), (9.29, 2.39, 19.68),
+        (9.29, 1.96, 19.12))], 10)
+    m.rod(STEEL, (side*8.46, 2.06, 22.41), (side*8.46, 2.46, 22.41), .205, 14)
+    m.rod(BLACK, (side*9.29, 1.86, 18.99), (side*9.29, 2.28, 19.54), .21, 14)
 
 
 def headband(m):
@@ -152,6 +174,9 @@ def cord(m):
         (7.16,.22), (7.72,.34), (8.42,.37), (8.63,.58), (10.69,.58))], 20)
     for i in range(3):
         m.rod(BRASS, (-8.57, 0, 8.97+i*.38), (-8.57, 0, 9.12+i*.38), .61, 20)
+    for i in range(5):
+        z = 7.48+i*.199
+        m.rod(BLACK, (-8.57, 0, z), (-8.57, 0, z+.095), .353+.021*i, 16)
     # Il cavo si adagia sul legno e segue una spirale senza tornare su se stesso.
     path = [(-8.57, 0, 7.61, .18), (-8.57, .52, 4.28, .18),
             (-8.06, 1.57, 2.35, .18), (-7.16, 2.29, 1.83, .18)]
@@ -164,9 +189,15 @@ def cord(m):
     m.tube(BLACK, path, 10)
     m.tube(STEEL, [(3.32, y, 2.11, r) for y,r in (
         (2.54,.21), (2.31,.39), (1.76,.42), (1.51,.56), (-.95,.56), (-1.17,.45))], 24)
-    m.rod(BRASS, (3.32, -1.11, 2.11), (3.32,-3.86,2.11), .26, 20)
+    # Spina tornita con puntale sagomato, due isolanti e presa scanalata antiscivolo.
+    m.tube(BRASS, [(3.32, y, 2.11, r) for y, r in (
+        (-1.11,.36), (-1.29,.36), (-1.33,.266), (-3.47,.266),
+        (-3.61,.207), (-3.84,.274), (-3.95,.274), (-4.12,.11))], 20)
     for y in (-2.44, -3.27):
-        m.rod(BLACK, (3.32,y,2.11), (3.32,y-.17,2.11), .28, 20)
+        m.rod(BLACK, (3.32,y,2.11), (3.32,y-.17,2.11), .277, 20)
+    for i in range(7):
+        y = 1.3-.26*i
+        m.rod(BLACK, (3.32, y, 2.11), (3.32, y-.081, 2.11), .575, 20)
 
 
 def build(name):

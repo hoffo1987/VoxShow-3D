@@ -1,7 +1,6 @@
 """Vano acustico 262 × 122 cm. Il vetro appartiene alla stanza, l'origine è sulla soglia."""
 
 import sys
-from math import cos, pi, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -11,7 +10,6 @@ from comune import Model, export_static
 NUT = "MI_Noce"
 GOLD = "MI_Ottone"
 DARK = "MI_Metallo"
-LINEN = "MI_Petrolio"
 HALF, HEIGHT = 131., 122.
 
 
@@ -53,6 +51,10 @@ def frame(m):
     m.box(NUT, (0, -4.32, -.7), (269.4, 33.25, 1.37), 1.73, .55, 8)
     m.box(GOLD, (0, -22.94, 1.13), (268.4, .16, .37), .069, .05, 5)
     m.box(GOLD, (0, 16.71, 1.13), (268.4, .17, .37), .07, .05, 5)
+    # Battuta arretrata per il telo. Chiude la linea di luce visibile dal
+    # corridoio senza attraversare l'orlo che si posa davanti alla battuta.
+    m.box(NUT, (0, -10.52, 4.65), (256.4, 3.6, 3.12), .71, .34, 6)
+    m.box(DARK, (0, -11.85, 6.26), (255.5, .76, .52), .27, .16, 5)
     for side in (-1, 1):
         for z in (8, 61, 114):
             x = side*132.64
@@ -61,42 +63,7 @@ def frame(m):
                 m.rod(DARK, (x, face*11.57, z), (x, face*11.68, z), .21, 6)
 
 
-def shade(m):
-    # Profilo del pacchetto in sezione. Il telo unico ricade in quattro
-    # pieghe ribattute, con il lembo inferiore leggermente più pesante.
-    profile = [(0., -14.8), (1.1, -15.36)]
-    for i, amplitude in enumerate((5.48, 6.29, 6.94, 7.41)):
-        base = 1.8+i*6.86
-        profile.extend((base+h, -14.96-amplitude*k) for h, k in (
-            (0., .14), (1.28, .31), (2.79, .64), (4.17, .88),
-            (5.23, .984), (5.85, 1.), (6.28, .96), (6.51, .87),
-            (6.55, .74), (6.26, .53), (5.88, .33), (5.9, .19)))
-    profile.extend(((28.14, -15.81), (29.22, -15.47), (29.34, -14.76),
-                    (29.1, -14.16), (28.61, -13.94), (23., -13.77),
-                    (14., -13.81), (5., -13.66), (.16, -13.73)))
-
-    def fabric(t, depth, y):
-        # Le riprese interne sostengono ogni piega. La freccia fra i cordini
-        # cambia lungo il telo.
-        k = depth/29.34
-        fold = sin(5*pi*t + .15*sin(3*tau*t))**2
-        sag = k*(.69*fold + .83*sin(pi*t)**2 + .16*sin(7*tau*t+depth*.17))
-        fullness = max(0., (-14.6-y)/8.)
-        ripple = (.41*sin(4*tau*t+.21*depth) + .21*sin(11*tau*t+.4*depth)
-                  + .17*sin(16*tau*t-.22*depth))
-        return ((t-.5)*(263.4-.54*k), y+fullness*(ripple-.35*fold),
-                123.27-depth-sag)
-
-    steps = 148
-    m.loft(LINEN, [[fabric(i/steps, h, y) for h, y in profile] for i in range(steps+1)])
-    # Il filetto riprende la costa esterna delle pieghe e segue la gravità.
-    for j in range(4):
-        h, y = profile[2+j*12+6]
-        m.tube(LINEN, [(x, v-.065, z-.066, .112)
-                       for x, v, z in (fabric(i/steps, h, y) for i in range(steps+1))], 7)
-    # Profilo di zavorra avvolto nel bordo basso in lino.
-    m.tube(LINEN, [(*fabric(i/steps, 29.03, -15.13), .51) for i in range(steps+1)], 12)
-
+def hardware(m):
     # Cassonetto, fascia in noce e terminali lavorati.
     m.box(DARK, (0, -13.28, 124.42), (270.4, 6.44, 5.2), 1.14, .68, 7)
     m.box(NUT, (0, -16.73, 124.78), (269.48, 4.76, 1.38), .94, .46, 6, (90, 0, 0))
@@ -117,12 +84,21 @@ def shade(m):
         (71.31, .75), (71.89, .64), (72.26, .37))], 24)
     for z, radius in ((66.64, 1.18), (71.42, .79)):
         m.rod(GOLD, (133.24, -15.56, z), (133.24, -15.56, z+.28), radius, 24)
+    for z in (67.5, 68.1, 68.7):
+        radius = 1.17 - .136*(z-66.6)
+        m.rod(DARK, (133.24, -15.56, z), (133.24, -15.56, z+.105), radius, 24)
+    # Passacorda e perline di arresto sul cordino che resta a lato del telo.
+    for dx in (-.68, .68):
+        for z in (117.5, 119.):
+            x = 133.24 + dx*.98
+            m.tube(GOLD, [(x, -15.47, z+h, r) for h, r in (
+                (-.49,.18), (-.38,.36), (0,.46), (.38,.36), (.49,.18))], 12)
 
 
 def build(name):
     m = Model()
     frame(m)
-    shade(m)
+    hardware(m)
     return m.finish(name, 75000)
 
 

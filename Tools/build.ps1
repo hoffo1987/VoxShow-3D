@@ -63,7 +63,7 @@ if (-not $SenzaModelli) {
 if (-not $SenzaMappa) {
     $mappa = Join-Path $Progetto 'Content\VoxShow\Mappa\L_Casa.umap'
     $fonti = @((Join-Path $Progetto 'Data\pianta.json'), (Join-Path $PSScriptRoot 'genera_mappa.py')) +
-        @('SM_Porta', 'SM_Telaio', 'SM_Finestra' | ForEach-Object { Join-Path $Progetto "Content\VoxShow\Modelli\Stanze\$_.uasset" } |
+        @('SM_Porta', 'SM_Telaio', 'SM_Finestra', 'SM_Piega' | ForEach-Object { Join-Path $Progetto "Content\VoxShow\Modelli\Stanze\$_.uasset" } |
             Where-Object { Test-Path $_ })
     $vecchia = -not (Test-Path $mappa)
     if (-not $vecchia) {

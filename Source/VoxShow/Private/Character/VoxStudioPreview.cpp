@@ -128,6 +128,8 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	PC->SetMenuOpen(false);
 	ReturnToStart();
 	CreateOverlay();
+	StartCinema();
+	if (!bChecking && FParse::Param(FCommandLine::Get(),TEXT("VoxCinema"))) { EnterCinema(); }
 	UE_LOG(LogVoxShow, Display, TEXT("sala: pronta, stanza_1, durata prova %.2f s"), Speech.GetDuration());
 	return true;
 }
@@ -274,6 +276,7 @@ void UVoxStudioPreview::StandUp()
 	if (!bSeated) { return; }
 	ReleaseGrip();
 	bSeated = false;
+	bCinemaSeat = false;
 	bOnCouch = false;
 	Room.LoadSeat(false);
 	Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
@@ -342,6 +345,12 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 void UVoxStudioPreview::Interact()
 {
 	if (Room.Arm.IsAdjusting() || Hands.IsHolding()) { ReleaseGrip(); return; }
+	if (InCinema())
+	{
+		if (bSeated) { StandUp(); }
+		else { SitInCinema(); }
+		return;
+	}
 	const auto Hit = Aim();
 	if (AimLeaf(Hit,true)) { return; }
 	if (auto* Object = Cast<AVoxStudioProp>(Hit.GetActor()))
@@ -501,10 +510,16 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	if (bOnCouch) { Lens->SetWorldLocation(Origin + FVector(208,304,121.-Room.SeatDrop())); }
 	const bool bMenu = PC->IsMenuOpen();
 	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
-	Overlay->SetVisibility(bMenu || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
+	const bool bFocus = UpdateCinema(DeltaSeconds,bMenu);
+	Overlay->SetVisibility(bMenu || bFocus || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 	if (bMenu)
 	{
 		ReleaseGrip();
+		return;
+	}
+	if (bFocus)
+	{
+		if (bChecking) { CheckSeconds += DeltaSeconds; CheckDemo(); }
 		return;
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::BackSpace))
@@ -540,6 +555,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 
 void UVoxStudioPreview::Deinitialize()
 {
+	CloseCinema();
 	if (MicSamples && GEngine) { GEngine->RemovePerformanceDataConsumer(MicSamples); }
 	if (Overlay && GetWorld() && GetWorld()->GetGameViewport())
 	{
@@ -600,6 +616,16 @@ void UVoxStudioPreview::UpdateOverlay()
 {
 	const TCHAR* Moods[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
 	if (!bShowControls) { return; }
+	if (InCinema() && !Hands.IsHolding())
+	{
+		FVector SeatLocation;
+		Status->SetText(FText::FromString(TEXT("CINEMA AURORA     ·     Proiezione di prova")));
+		FString Message = bCinemaSeat ? TEXT("F    Alzati       ") : CinemaChair(SeatLocation) ? TEXT("F    Siediti       ") : TEXT("");
+		Message += FilmPlayer && FilmMaterial ? TEXT("G    Tutto schermo / ritorno       L    Luci       H    Guida") : TEXT("Proiezione in attesa       H    Guida");
+		Prompt->SetText(FText::FromString(Message));
+		AimPoint->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
 	const FString Label = bSpeaking ? TEXT("IN ONDA     ·     Voce simulata") :
 		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
@@ -767,6 +793,7 @@ void UVoxStudioPreview::CheckDemo()
 		PendingPhoto.Reset();
 	}
 	if (!MicFolder.IsEmpty() && Phase >= 6) { CheckMicrophone(); return; }
+	if (Phase >= 160) { CheckCinema(); return; }
 	if (Phase >= 67) { CheckProps(); return; }
 	// Passare dal controller prova sia le associazioni di movimento sia i tasti della sala.
 	auto Key = [&](const FKey& Button, bool bDown)
@@ -862,6 +889,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaLuci"))) { Phase=140; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaArredi"))) { Phase=143; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmSeduta"))) { Phase=145; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxCinema"))) { Phase=160; EnterCinema(); bShowControls=false; CheckSeconds=0; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaCasa"))) { Phase=147; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }

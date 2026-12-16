@@ -19,6 +19,7 @@
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
+	bool bCinemaLighting = false;
 	TMap<FName, UStaticMesh*> Models;
 	UMaterialInterface* Surface = nullptr;
 	UMaterialInterface* Wool = nullptr;
@@ -43,8 +44,9 @@ struct FVoxRoomDresser
 			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
 			TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
 			TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
+			TEXT("SM_Notturno"), TEXT("SM_Fauteuil"), TEXT("SM_Popcorn"), TEXT("SM_Corsia"), TEXT("SM_Sipario"), TEXT("SM_Rosone"), TEXT("SM_Ventaglio"), TEXT("SM_ArcoSala"),
 			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
-			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
+			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube"), TEXT("Plane") })
 		{
 			const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
 				? TEXT("/Game/VoxShow/Modelli/Stanze") : TEXT("/Engine/BasicShapes");
@@ -177,6 +179,7 @@ struct FVoxRoomDresser
 		// Il rimbalzo dei LED non deve disegnare una sorgente circolare sulla vetrata.
 		Bulb->SetSpecularScale(.045f);
 		Bulb->SetCastShadows(false);
+		if (bCinemaLighting) { Bulb->ComponentTags.Add(TEXT("CinemaLight")); }
 		Bulb->RegisterComponent();
 		return Bulb;
 	}
@@ -205,6 +208,7 @@ struct FVoxRoomDresser
 			Panel->SetShadowBias(.35f);
 			Panel->SetIndirectLightingIntensity(1.24f);
 		}
+		if (bCinemaLighting) { Panel->ComponentTags.Add(TEXT("CinemaLight")); }
 		Panel->RegisterComponent();
 		return Panel;
 	}
@@ -267,4 +271,5 @@ inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 	return true;
 }
 
+bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth);
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);

@@ -4,13 +4,24 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
-      [switch]$ControllaCasa, [switch]$CasaPrima)
+      [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Cinema, [switch]$FilmCinema, [string]$VideoCinema)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
+    if ($FilmCinema -or $VideoCinema) { $Cinema = $true }
+    if ($FilmCinema -and -not $Verifica) { throw 'Usa -FilmCinema con -Verifica.' }
+    if ($Cinema -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or $ControllaCasa)) { throw 'Avvia la prova cinema separatamente.' }
+    if ($VideoCinema) {
+        $VideoCinema = (Get-Item -LiteralPath $VideoCinema -ErrorAction Stop).FullName
+        if ([IO.Path]::GetExtension($VideoCinema) -ne '.mp4') { throw 'Serve un MP4 locale.' }
+    } elseif ($Cinema -and -not (Test-Path -LiteralPath (Join-Path $Saved 'Cinema\StellaSette.mp4'))) {
+        Write-Output 'Preparazione del film di prova con le voci italiane di Windows.'
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\film_cinema.ps1"
+        if ($LASTEXITCODE -ne 0) { throw 'Usa -VideoCinema con il percorso di un MP4 oppure prepara Stella sette.' }
+    }
     if ($CasaPrima -and -not $ControllaCasa) { throw 'Usa -CasaPrima con -Verifica -ControllaCasa.' }
     if ($ControllaCasa -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or -not $Verifica)) { throw 'Usa -Verifica -ControllaCasa separatamente.' }
     if ($FilmSeduta -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or -not $Verifica)) { throw 'Usa -Verifica -FilmSeduta separatamente.' }
@@ -42,6 +53,14 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_Seduta.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Proiettore.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Poltrona.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Notturno.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Fauteuil.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Popcorn.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Corsia.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Sipario.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Rosone.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Ventaglio.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_ArcoSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Rullo.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Morsetto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Bilanciere.uasset'
@@ -74,6 +93,7 @@ try {
     if ($FilmSeduta) { $prova = 'seduta' }
     if ($ControllaCasa) { $prova = if ($CasaPrima) { 'casa-prima' } else { 'casa' } }
     if ($FilmCuffie) { $prova = 'cuffie' }
+    if ($Cinema) { $prova = if ($FilmCinema) { 'focus' } else { 'cinema' } }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
@@ -88,11 +108,14 @@ try {
     if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2,r.LightMaxDrawDistanceScale 0.6' }
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
-    $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or $ControllaCasa) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
+    $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or $ControllaCasa -or ($Cinema -and $Verifica)) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
     if ($Leggera) { $riga += ' -VoxStudioLight' }
+    if ($Cinema) { $riga += ' -VoxCinema' }
+    if ($VideoCinema) { $riga += " -VoxCinemaVideo=`"$VideoCinema`"" }
+    if ($FilmCinema) { $riga += ' -VoxFilmCinema -UseFixedTimeStep -FPS=30' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
         if ($SoloOggetti) { $riga += ' -VoxSoloOggetti' }
@@ -130,7 +153,7 @@ try {
         if ($nanite -and -not (Select-String -Path $log -Pattern 'studio: Nanite=([1-9][0-9]*)/\1 SM6=1' -Quiet)) {
             throw "Verifica Nanite fallita. Controlla SM6 e i dati dei modelli in $log"
         }
-        if (Select-String -Path $log -Pattern '/Game/VoxShow/Materiali/.*missing usage flag Nanite|Failed to compile Material .*?/Game/VoxShow/Materiali/' -Quiet) {
+        if (Select-String -Path $log -Pattern '/Game/VoxShow/Materiali/.*missing usage flag (Nanite|InstancedStaticMeshes)|Failed to compile Material .*?/Game/VoxShow/Materiali/' -Quiet) {
             throw "Materiale di VoxShow incompatibile con il profilo grafico. Controlla $log"
         }
         $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SalaLeggera' } else { 'Foto\Sala' })
@@ -192,6 +215,16 @@ try {
             if ($misure.Count -ne $attese) { throw "Misure della casa incomplete. Vedi $log" }
             $misure | ForEach-Object { Write-Output ($_.Line -replace '^.*Display: ', '') }
         }
+        if ($Cinema) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CinemaLeggera' } else { 'Foto\Cinema' })
+            if ($FilmCinema) { $viste = 0..132 | ForEach-Object { 'focus-{0:D3}' -f $_ } }
+            else {
+                $viste = 'platea','ingresso','schermo','palco','balconata','poltrone','popcorn','applique','volta','passatoia','retro','sipario','fila','intarsio','laterale','seduto','sfocatura','film','ritorno'
+                $misure = Select-String -Path $log -Pattern '(platea|palco): 180 campioni,'
+                if ($misure.Count -ne 2) { throw "Misure della platea incomplete. Vedi $log" }
+                $misure | ForEach-Object { Write-Output ($_.Line -replace '^.*Display: ', '') }
+            }
+        }
         foreach ($vista in $viste) {
             $foto = Get-Item -LiteralPath (Join-Path $cartella "$vista.png") -ErrorAction SilentlyContinue
             if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
@@ -232,7 +265,8 @@ try {
         Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
         exit 0
     } else {
-        Write-Output 'Apertura della Stanza 1 in Unreal. Il caricamento può richiedere un paio di minuti.'
+        if ($Cinema) { Write-Output 'Cinema Aurora. G per il film a tutto schermo e per tornare. F per sederti. H per la guida.' }
+        else { Write-Output 'Apertura della Stanza 1 in Unreal. Il caricamento può richiedere un paio di minuti.' }
         Write-Output 'Lascia aperta questa finestra. Si chiude appena la sala è pronta.'
         $avvio = [DateTime]::UtcNow
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -PassThru

@@ -1,4 +1,6 @@
 #include "VoxStudioPreview.h"
+#include "VoxAuditorium.h"
+#include "MediaPlayer.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -277,6 +279,183 @@ void UVoxStudioPreview::CheckMicrophone()
 	}
 }
 
+void UVoxStudioPreview::CheckCinema()
+{
+	using namespace VoxAuditorium;
+	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+	const bool bMovie = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmCinema"));
+	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+		(bLight ? TEXT("Foto/CinemaLeggera") : TEXT("Foto/Cinema")));
+	auto Photo = [&](const FString& File,bool UI=false)
+	{
+		PendingPhoto = Folder / (File+TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,UI,false);
+	};
+	auto Key = [&](FKey Button,bool Down)
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+	};
+	auto Tap = [&](FKey KeyCode){ Key(KeyCode,true); Key(KeyCode,false); };
+	auto Step = [&](){ ++Phase; CheckSeconds=0; CinemaFrame=0; };
+	auto Fail = [&](const TCHAR* Reason)
+	{
+		UE_LOG(LogVoxShow,Display,TEXT("cinema: fase %d, posizione %s, tempo %.3f"),Phase,*Player->GetActorLocation().ToString(),FocusTime);
+		FinishCheck(false,Reason);
+	};
+	switch (Phase)
+	{
+	case 160:
+		if (CheckSeconds>18.f) { Fail(TEXT("lettore del cinema")); return; }
+		if (!FilmMaterial || !FilmPlayer || !FilmPlayer->IsPlaying() || CheckSeconds<.8f) { return; }
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		if (bMovie)
+		{
+			// Per la ripresa campione parti con l'idrovolante già nel quadro.
+			if (FilmPlayer->GetDuration().GetTotalSeconds()>14) { FilmPlayer->Seek(FTimespan::FromSeconds(6.6)); }
+			Phase=162;
+			break;
+		}
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation=false;
+		Step();
+		break;
+	case 161:
+	{
+		struct FView { const TCHAR* File; FVector From; FVector To; float FOV; };
+		static const FView Views[]={
+			{TEXT("platea"),{4570,0,-292},{2400,0,-438},84},
+			{TEXT("ingresso"),{5196,-345,-198},{3110,89,-430},88},
+			{TEXT("schermo"),{3614,-184,-510},{2390,0,-421},81},
+			{TEXT("palco"),{2716,121,-660},{4800,0,-337},93},
+			{TEXT("balconata"),{4840,906,-192},{2980,-316,-472},86},
+			{TEXT("poltrone"),{3850,-6,-510},{4160,384,-460},68},
+			{TEXT("popcorn"),{4588,53,-337},{4676,130,-366},40},
+			{TEXT("applique"),{3766,653,-275},{3840,1011,-224},60},
+			{TEXT("volta"),{3430,136,-540},{4118,0,-52},102},
+			{TEXT("passatoia"),{3790,0,-542},{4190,10,-565},83},
+			{TEXT("retro"),{4467,-74,-315},{5220,0,-177},72},
+			{TEXT("sipario"),{2844,480,-572},{2420,701,-502},63},
+			{TEXT("fila"),{4670,103,-323},{4528,211,-390},63},
+			{TEXT("intarsio"),{3320,675,-261},{3218,1011,-224},59},
+			{TEXT("laterale"),{4968,795,-236},{2400,0,-448},75}
+		};
+		const int32 N = CinemaFrame/44;
+		if (N>=int32(UE_ARRAY_COUNT(Views))) { SetFirstPerson(true); Step(); break; }
+		const auto& Shot=Views[N];
+		Lens->SetWorldLocationAndRotation(CinemaOrigin+Shot.From,(Shot.To-Shot.From).Rotation());
+		Lens->SetFieldOfView(Shot.FOV);
+		if (CinemaFrame%44!=43) { ++CinemaFrame; return; }
+		if (N==0 || N==3)
+		{
+			if (!MicSamples)
+			{
+				MicFrame=0;
+				MicSamples=MakeShared<FVoxViewTimings>(Shot.File);
+				GEngine->AddPerformanceDataConsumer(MicSamples);
+				return;
+			}
+			if (++MicFrame<180) { return; }
+			GEngine->RemovePerformanceDataConsumer(MicSamples);
+			MicSamples.Reset();
+		}
+		Photo(Shot.File);
+		++CinemaFrame;
+		break;
+	}
+	case 162:
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		Player->SetActorLocation(CinemaOrigin+FVector(4450,0,-406),false,nullptr,ETeleportType::TeleportPhysics);
+		PC->SetControlRotation(FRotator(-25,58,0));
+		Step();
+		break;
+	case 163:
+		if (CheckSeconds>.45f) { Tap(EKeys::F); Step(); }
+		break;
+	case 164:
+	{
+		if (!bCinemaSeat && CheckSeconds>.2f) { Fail(TEXT("seduta del cinema")); return; }
+		if (!bCinemaSeat) { return; }
+		const int32 Frame=CinemaFrame++;
+		if (Frame==15) { SampledFilmTime=FilmPlayer->GetTime().GetTotalSeconds(); Tap(EKeys::G); }
+		if (Frame==15 && !bMovie) { Photo(TEXT("seduto")); }
+		if (bMovie && Frame<=132) { Photo(FString::Printf(TEXT("focus-%03d"),Frame),true); }
+		if (!bMovie && FocusTime>.53f && bWatching && PropFrame==0) { Photo(TEXT("sfocatura"),true); PropFrame=1; }
+		if ((bMovie && Frame==80) || (!bMovie && bWatching && FocusTime==1.f))
+		{
+			if (!bWatching || FocusTime<.999f || !FilmPlayer->IsPlaying()
+				|| FMath::Abs(FilmPlayer->GetTime().GetTotalSeconds()-SampledFilmTime)<.1)
+			{
+				Fail(TEXT("continuità del film durante il focus")); return;
+			}
+			if (!bMovie) { Photo(TEXT("film"),true); }
+			Tap(EKeys::G);
+		}
+		if (Frame>(bMovie ? 132 : 16) && FocusTime==0 && !bWatching)
+		{
+			if (!PC->GetControlRotation().Equals(BeforeFilm,.05) || PC->IsMoveInputIgnored())
+			{ Fail(TEXT("ritorno dalla proiezione")); return; }
+			if (bMovie) { FinishCheck(true,TEXT("cinema, 133 fotogrammi della transizione")); return; }
+			if (PropFrame!=1) { Fail(TEXT("comando di focus")); return; }
+			Photo(TEXT("ritorno"));
+			Tap(EKeys::F); Step();
+		}
+		break;
+	}
+	case 165:
+		if (bSeated) { Fail(TEXT("ritorno in piedi")); return; }
+		PC->SetControlRotation(FRotator(-10,180,0));
+		Key(EKeys::W,true); Step();
+		break;
+	case 166:
+	case 167:
+	{
+		const FVector P=Player->GetActorLocation()-CinemaOrigin;
+		if (CheckSeconds>21 || P.Z < -780)
+		{ Key(EKeys::W,false); Fail(TEXT("percorrenza corsia")); return; }
+		if (Phase==166 && P.X<2800 && P.Z< -700)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: in ribalta %s"),*P.ToString());
+			PC->SetControlRotation(FRotator(14,0,0));
+			Step();
+		}
+		else if (Phase==167 && P.X>5100 && P.Z> -303)
+		{
+			Key(EKeys::W,false);
+			Tap(EKeys::L);
+			Step();
+		}
+		break;
+	}
+	case 168:
+		if (CheckSeconds>2.2f)
+		{
+			if (!bHouseLights || CinemaFade>.01f) { Fail(TEXT("accensione sala")); return; }
+			PC->SetControlRotation(FRotator(-6,146,0));
+			Tap(EKeys::L);
+			Tap(EKeys::G);
+			Step();
+		}
+		break;
+	case 169:
+		if (FocusTime>.4f)
+		{
+			Tap(EKeys::G);
+			Step();
+		}
+		else if (CheckSeconds>2.) { Fail(TEXT("inizio focus in piedi")); }
+		break;
+	case 170:
+		if (CheckSeconds>2.2f)
+		{
+			if (bWatching || FocusTime>0.f || PC->IsMoveInputIgnored() || bHouseLights || CinemaFade<.99f ||
+				!PC->GetControlRotation().Equals(FRotator(-6,146,0),.1f))
+			{ Fail(TEXT("inversione del focus in piedi o luci")); return; }
+			FinishCheck(true,TEXT("cinema, film continuo, poltrona, platea nei due sensi, luci e inversione del focus"));
+		}
+		break;
+	}
+}
+
 // Prova nella stessa sala e con gli stessi tasti del giocatore. Tempi di simulazione
 // per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.
 void UVoxStudioPreview::CheckProps()
@@ -370,9 +549,9 @@ void UVoxStudioPreview::CheckProps()
 			{TEXT("stanza-8"), {3956,312,162}, {4249,540,131}},
 			{TEXT("cabina"), {4894,130,162}, {5203,-60,127}},
 			{TEXT("rampa"), {5341,295,159}, {5344,-89,-117}},
-			{TEXT("platea"), {5212,-214,-198}, {4856,37,-215}},
-			{TEXT("proiezione"), {5172,49,-219}, {4858,0,-184}},
-			{TEXT("poltrone"), {4885,-198,-196}, {5115,71,-291}},
+			{TEXT("platea"), {5080,-617,-185}, {2750,125,-447}},
+			{TEXT("proiezione"), {4394,0,-344}, {2400,0,-450}},
+			{TEXT("poltrone"), {2705,-574,-675}, {4664,113,-358}},
 		};
 		const bool bBefore = FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"));
 		const int32 Shot = PropFrame/48;

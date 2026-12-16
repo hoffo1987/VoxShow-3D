@@ -24,7 +24,6 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	};
 	const FColor Cream(255,221,158);
 	const FLinearColor Amber(1.f,.55f,.26f);
-	const FLinearColor Blue(.29f,.56f,1.f);
 	auto* Dark = Set.Finish({.016f,.026f,.034f});
 	auto* Edge = Set.Grain(Set.Satin,{.546f,.284f,.105f},2,2);
 	Edge->SetScalarParameterValue(TEXT("Metallic"),.68f);
@@ -35,7 +34,6 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	auto* Wine = Set.Grain(Set.Wool,{.327f,.043f,.044f},1,1);
 	auto* Lamp = Set.Finish({1.f,.654f,.327f},2.f);
 	auto* Standby = Set.Finish({.014f,.006f,.006f});
-	auto* Black = Set.Finish({.004f,.007f,.009f},0,.92f);
 	auto Slot = [](UStaticMeshComponent* Piece, FName Name, UMaterialInterface* Mat)
 	{
 		const int32 N = Piece->GetMaterialIndex(Name);
@@ -349,21 +347,10 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	Furniture(TEXT("SM_Stampe"),Booth+FVector(295,-82,151),90);
 
 	const FVector Pit = Booth-FVector(0,0,360);
-	auto* Carpet = Set.Grain(Set.Wool,{.068f,.027f,.035f},21,24);
-	Set.Block(Pit-FVector(0,0,5),{600,700,10},Carpet,true)->CanCharacterStepUpOn = ECB_Yes;
-	for (double Side : {-1.,1.})
-	{
-		Set.Block(Pit+FVector(305*Side,0,180),{10,720,360},Dark,true);
-		Set.Block(Pit+FVector(0,355*Side,180),{600,10,360},Dark,true);
-		for (int32 I=0;I<5;++I)
-		{
-			const double X = -251.+I*88.;
-			Set.Prop(TEXT("SM_Pannello"),Pit+FVector(X,Side*345,52),Side>0 ? 180 : 0,false,{1.27,1.,2.36});
-			Set.Block(Pit+FVector(X,Side*344,25),{75,7,3},Edge);
-		}
-		Set.Block(Pit+FVector(-75,347*Side,16),{430,6,2},Glow);
-		Set.Light(Pit+FVector(-67,298*Side,39),Amber,39,234);
-	}
+	auto* Carpet = Set.Grain(Set.Wool,{.068f,.027f,.035f},5,24);
+	Set.Block(Pit+FVector(228,0,-5),{144,700,10},Carpet,true)->CanCharacterStepUpOn = ECB_Yes;
+	Set.Block(Pit+FVector(305,0,180),{10,720,360},Dark,true);
+	for (double Side : {-1.,1.}) { Set.Block(Pit+FVector(228,355*Side,180),{144,10,360},Dark,true); }
 	Set.Block(Pit+FVector(148,56,175),{16,588,350},Dark,true);
 	for (int32 I=0; I<20; ++I)
 	{
@@ -385,33 +372,5 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	}
 	Set.Light(Pit+FVector(222,-289,165),Amber,168,315);
 	Text(TEXT("PLATEA"),Pit+FVector(225,-349,154),90,22,123);
-	// Parete opaca tra il palcoscenico e la rampa. Passaggio di 112 cm ai piedi.
-	Set.Block(Pit+FVector(-279,0,180),{11,557,320},Black,true);
-	auto* Screen = Furniture(TEXT("SM_Schermo"),Pit+FVector(-267,0,61),-90,false,1.8);
-	Slot(Screen,TEXT("MI_Schermo"),Set.Film);
-	for (int32 Row=0;Row<2;++Row)
-	{
-		for (int32 Chair=0;Chair<4;++Chair)
-		{
-			const FVector At = Pit+FVector(-88.+Row*134.,(Chair-1.5)*92.+Row*17,0.);
-			auto* Seat = Furniture(TEXT("SM_Poltrona"),At,90,true);
-			Slot(Seat,TEXT("MI_Petrolio"),Wine);
-		}
-	}
-	Set.Softbox(Pit+FVector(-245,0,195),Pit+FVector(38,0,105),Blue,156,502,330,160);
-	Set.Softbox(Pit+FVector(80,0,298),Pit+FVector(-100,0,73),Amber,105,446,240,98,true);
-	// Il 021 di Claude cerca questo tag, con X orientato verso il pubblico
-	// e la larghezza in metri nella scala X. Nessun lettore o flusso di rete qui.
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	auto* Anchor = World->SpawnActor<AActor>(Base+Pit+FVector(-259,0,187),FRotator::ZeroRotator,Params);
-	if (!Anchor) { return false; }
-	auto* Root = NewObject<USceneComponent>(Anchor,NAME_None,RF_Transient);
-	Anchor->SetRootComponent(Root);
-	Root->RegisterComponent();
-	Anchor->SetActorLocation(Base+Pit+FVector(-259,0,187));
-	Anchor->SetActorScale3D(FVector(4.32,1,1));
-	Anchor->Tags.Add(TEXT("VoxCinemaSchermo"));
-	UE_LOG(LogVoxShow,Display,TEXT("casa: 7 studi aggiuntivi, foyer, ristoro, cabina, 20 gradini, 8 poltrone, schermo %.2f m"),Anchor->GetActorScale3D().X);
-	return true;
+	return DressVoxCinema(Set,World,Booth);
 }

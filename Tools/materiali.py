@@ -182,6 +182,8 @@ def master(name, maps=None, tiling=False):
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
     if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
         base.set_editor_property("used_with_nanite", True)
+    if name in {"M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno"}:
+        base.set_editor_property("used_with_instanced_static_meshes", True)
 
     def expr(cls, x, y, **props):
         node = LIB.create_material_expression(base, cls, x, y)

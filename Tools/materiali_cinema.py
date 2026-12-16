@@ -1,0 +1,18 @@
+"""Aggiornamento mirato per chi ha già le finiture del 031. Non reimporta le texture."""
+
+import unreal as ue
+
+
+try:
+    for name in ("M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno"):
+        material = ue.load_asset("/Game/VoxShow/Materiali/" + name)
+        if not isinstance(material, ue.Material):
+            raise RuntimeError(f"Manca il materiale {name}")
+        setting = "used_with_instanced_static_meshes"
+        if not material.get_editor_property(setting):
+            material.set_editor_property(setting, True)
+            if not ue.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False):
+                raise RuntimeError(f"Impossibile salvare {name}")
+        ue.log(f"cinema: istanze pronte per {name}")
+finally:
+    ue.SystemLibrary.quit_editor()

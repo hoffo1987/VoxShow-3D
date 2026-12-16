@@ -1,14 +1,111 @@
 #include "Net/VoxPieces.h"
 
+#include "Async/MappedFileHandle.h"
+#include "HAL/PlatformFileManager.h"
+#include "Misc/FileHelper.h"
+
+// ---------------------------------------------------------------- i byte da mandare
+
+namespace VoxPieces
+{
+	class FOwnedBytes final : public FVoxPieceBytes
+	{
+	public:
+		explicit FOwnedBytes(TArray<uint8>&& InBytes) : Bytes(MoveTemp(InBytes)) {}
+		virtual TConstArrayView<uint8> View() const override { return Bytes; }
+
+	private:
+		TArray<uint8> Bytes;
+	};
+
+	class FMappedBytes final : public FVoxPieceBytes
+	{
+	public:
+		FMappedBytes(TUniquePtr<IMappedFileHandle>&& InHandle, TUniquePtr<IMappedFileRegion>&& InRegion)
+			: Handle(MoveTemp(InHandle))
+			, Region(MoveTemp(InRegion))
+			, Data(Region->GetMappedPtr(), static_cast<int32>(Region->GetMappedSize()))
+		{
+		}
+
+		virtual ~FMappedBytes() override
+		{
+			// Prima la regione, poi il file.
+			Region.Reset();
+			Handle.Reset();
+		}
+
+		virtual TConstArrayView<uint8> View() const override { return Data; }
+
+	private:
+		TUniquePtr<IMappedFileHandle> Handle;
+		TUniquePtr<IMappedFileRegion> Region;
+		TConstArrayView<uint8> Data;
+	};
+}
+
+FVoxPieceBytesRef FVoxPieceBytes::Own(TArray<uint8> Bytes)
+{
+	return MakeShared<VoxPieces::FOwnedBytes, ESPMode::ThreadSafe>(MoveTemp(Bytes));
+}
+
+TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> FVoxPieceBytes::Open(const FString& File)
+{
+	IPlatformFile& Platform = FPlatformFileManager::Get().GetPlatformFile();
+	const int64 Size = Platform.FileSize(*File);
+	// Un TArray arriva a 2 GB: un file di una scena non ci va neanche vicino.
+	if (Size <= 0 || Size >= MAX_int32)
+	{
+		return nullptr;
+	}
+	FOpenMappedResult Mapped = Platform.OpenMappedEx2(*File);
+	if (Mapped.HasValue())
+	{
+		TUniquePtr<IMappedFileHandle> Handle = Mapped.StealValue();
+		TUniquePtr<IMappedFileRegion> Region(Handle ? Handle->MapRegion(0, Size) : nullptr);
+		if (Region && Region->GetMappedSize() == Size)
+		{
+			return MakeShared<VoxPieces::FMappedBytes, ESPMode::ThreadSafe>(MoveTemp(Handle), MoveTemp(Region));
+		}
+	}
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *File) || Bytes.Num() == 0)
+	{
+		return nullptr;
+	}
+	return Own(MoveTemp(Bytes));
+}
+
 // ---------------------------------------------------------------- chi manda (takeupload.js, sendTakePieces)
 
 FVoxPieceSender::FVoxPieceSender(FString InUpload, FString InName, TArray<uint8> InBytes, double Now, const FVoxPieceSenderTune& InTune)
+	: FVoxPieceSender(MoveTemp(InUpload), MoveTemp(InName), FVoxPieceBytes::Own(MoveTemp(InBytes)), Now, InTune)
+{
+}
+
+FVoxPieceSender::FVoxPieceSender(FString InUpload, FString InName, FVoxPieceBytesRef InBytes, double Now, const FVoxPieceSenderTune& InTune)
 	: Upload(MoveTemp(InUpload))
 	, Name(MoveTemp(InName))
 	, Bytes(MoveTemp(InBytes))
 	, Tune(InTune)
 	, T0(Now)
 {
+}
+
+bool FVoxPieceSender::HasBytesToSend(double Now) const
+{
+	return State == EVoxSendState::Sending && bLinked && Now >= WaitUntil && !bAsk && AskSeq == 0 && SentUpTo < GetSize()
+		&& GetInAir() < Tune.Window;
+}
+
+int64 FVoxPieceSender::GetInAir() const
+{
+	int64 InAir = 0;
+	for (const TPair<int32, FFlight>& Flight : InFlight)
+	{
+		InAir += Flight.Value.Bytes;
+	}
+	return InAir;
 }
 
 void FVoxPieceSender::End(EVoxSendState NewState, double Now)
@@ -85,16 +182,12 @@ bool FVoxPieceSender::Next(double Now, int32 MaxBytes, FOut& Out)
 	{
 		return false;
 	}
-	const int64 Size = Bytes.Num();
+	const int64 Size = GetSize();
 	if (SentUpTo >= Size || MaxBytes <= 0)
 	{
 		return false;
 	}
-	int64 InAir = 0;
-	for (const TPair<int32, FFlight>& Flight : InFlight)
-	{
-		InAir += Flight.Value.Bytes;
-	}
+	const int64 InAir = GetInAir();
 	if (InAir >= Tune.Window)
 	{
 		return false;
@@ -111,21 +204,23 @@ bool FVoxPieceSender::Next(double Now, int32 MaxBytes, FOut& Out)
 
 TConstArrayView<uint8> FVoxPieceSender::Slice(const FOut& Piece) const
 {
-	if (Piece.Bytes <= 0 || Piece.Offset < 0 || Piece.Offset + Piece.Bytes > Bytes.Num())
+	const TConstArrayView<uint8> All = Bytes->View();
+	if (Piece.Bytes <= 0 || Piece.Offset < 0 || Piece.Offset + Piece.Bytes > All.Num())
 	{
 		return {};
 	}
-	return TConstArrayView<uint8>(Bytes.GetData() + Piece.Offset, Piece.Bytes);
+	return All.Slice(static_cast<int32>(Piece.Offset), Piece.Bytes);
 }
 
-void FVoxPieceSender::OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now)
+double FVoxPieceSender::OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now)
 {
 	if (State != EVoxSendState::Sending)
 	{
-		return;
+		return -1.0;
 	}
 	FFlight Flight;
 	const bool bOurs = InFlight.RemoveAndCopyValue(Seq, Flight);
+	const double Delay = bOurs && Flight.Bytes > 0 ? FMath::Max(0.0, Now - Flight.SentAt) : -1.0;
 	if (bOurs && Seq == AskSeq)
 	{
 		AskSeq = 0;
@@ -134,38 +229,39 @@ void FVoxPieceSender::OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now
 	{
 		Error = Reply.Error.IsEmpty() ? TEXT("l'host ha rifiutato il file") : Reply.Error;
 		End(EVoxSendState::Refused, Now);
-		return;
+		return Delay;
 	}
 	if (Reply.bDone)
 	{
-		Have = Bytes.Num();
+		Have = GetSize();
 		Hash = Reply.Hash;
 		End(EVoxSendState::Done, Now);
-		return;
+		return Delay;
 	}
 	if (!Reply.Error.IsEmpty())
 	{
 		Rewind(Now, Reply.Error, false, true);
-		return;
+		return -1.0;
 	}
 	if (!bOurs)
 	{
 		// Una risposta di un giro vecchio: serve solo se l'host ha più byte di quanti ne sapevamo.
 		if (Reply.Have > Have)
 		{
-			Have = FMath::Min<int64>(Reply.Have, Bytes.Num());
+			Have = FMath::Min<int64>(Reply.Have, GetSize());
 			SentUpTo = FMath::Max(SentUpTo, Have);
 		}
-		return;
+		return -1.0;
 	}
 	FailsInRow = 0;
-	Have = FMath::Clamp<int64>(Reply.Have, 0, Bytes.Num());
+	Have = FMath::Clamp<int64>(Reply.Have, 0, GetSize());
 	if (Flight.Bytes == 0 || Have < Flight.Offset + Flight.Bytes)
 	{
 		// La risposta alla domanda, o l'host che ha meno di quanto gli è arrivato di fila: ha perso l'invio (o un
 		// pezzo prima di questo). Si riparte da quello che ha.
 		Rewind(Now, FString(), false, false);
 	}
+	return Delay;
 }
 
 void FVoxPieceSender::SetLink(bool bUp, double Now)
@@ -412,4 +508,103 @@ FVoxPieceReply FVoxPieceInbox::Receive(const FVoxPieceIn& In, double Now)
 	Reply.Hash = Accepted.Hash;
 	Reply.Size = Accepted.Size;
 	return Reply;
+}
+
+// ---------------------------------------------------------------- la velocità della linea (LEDBAT, RFC 6817)
+
+FVoxLineRate::FVoxLineRate(const FTune& InTune)
+	: Tune(InTune)
+	, Rate(FMath::Clamp(InTune.Start, InTune.Min, InTune.Max))
+	, MaxNow(InTune.Max)
+{
+}
+
+void FVoxLineRate::SetMax(double Max)
+{
+	MaxNow = FMath::Clamp(Max, Tune.Min, Tune.Max);
+	Rate = FMath::Min(Rate, MaxNow);
+}
+
+double FVoxLineRate::GetBase() const
+{
+	double Base = -1.0;
+	for (const TPair<int64, double>& Min : Mins)
+	{
+		Base = Base < 0.0 ? Min.Value : FMath::Min(Base, Min.Value);
+	}
+	return Base;
+}
+
+void FVoxLineRate::OnDelay(double Delay, double Now)
+{
+	if (Delay < 0.0)
+	{
+		return;
+	}
+	// Il minimo di ogni intervallo: quelli più vecchi di un minuto escono, così una linea che cambia (un altro relay di
+	// Steam) non resta legata a un minimo di prima.
+	const int64 Bucket = static_cast<int64>(FMath::FloorToDouble(Now / Tune.BucketSeconds));
+	if (Mins.Num() > 0 && Mins.Last().Key == Bucket)
+	{
+		Mins.Last().Value = FMath::Min(Mins.Last().Value, Delay);
+	}
+	else
+	{
+		Mins.Add(TPair<int64, double>(Bucket, Delay));
+	}
+	while (Mins.Num() > 0 && Mins[0].Key <= Bucket - Tune.Buckets)
+	{
+		Mins.RemoveAt(0);
+	}
+	// Dopo un rallentamento la coda di prima deve ancora svuotarsi: fino ad allora le conferme non dicono niente di nuovo.
+	if (Now < HoldUntil)
+	{
+		return;
+	}
+	if (RoundStart < 0.0)
+	{
+		RoundStart = Now;
+		RoundMin = Delay;
+		return;
+	}
+	// Del giro si guarda il minimo: un fotogramma lento da una parte o dall'altra non è coda.
+	RoundMin = FMath::Min(RoundMin, Delay);
+	const double Base = GetBase();
+	if (Now - RoundStart < FMath::Max(Tune.Round, Base))
+	{
+		return;
+	}
+	LastQueue = FMath::Max(0.0, RoundMin - Base);
+	bool bDown = false;
+	if (LastQueue > Tune.Target)
+	{
+		Rate *= Tune.Down;
+		++Downs;
+		bDown = true;
+		bStarting = false;
+	}
+	else if (bLimited)
+	{
+		if (bStarting && LastQueue < Tune.Target * 0.5)
+		{
+			Rate *= Tune.Up;
+		}
+		else
+		{
+			// Vicino al limite della linea si sale piano: con i ritardi che arrivano un giro dopo, salire in fretta
+			// vorrebbe dire una coda che va e viene (provato: 250 ms in media invece di 50).
+			bStarting = false;
+			Rate *= 1.0 + Tune.Gain * (Tune.Target - LastQueue) / Tune.Target;
+		}
+	}
+	Rate = FMath::Clamp(Rate, Tune.Min, MaxNow);
+	bLimited = false;
+	if (bDown)
+	{
+		HoldUntil = Now + LastQueue;
+		RoundStart = -1.0;
+		return;
+	}
+	RoundStart = Now;
+	RoundMin = Delay;
 }

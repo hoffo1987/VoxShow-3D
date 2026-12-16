@@ -49,6 +49,12 @@ struct VOXSHOW_API FVoxDubPack
 	FString VideoPath;
 	int64 VideoSize = 0;
 	FDateTime VideoTime;
+	/**
+	 * Una scena ricevuta dall'host (compito 014): al posto di `dub_video.ogv` c'è `dub_video.mp4`, già convertito e muto,
+	 * che non si converte più. Il suono del video, se il pack non ha la musica, è a parte in `dub_video.m4a`.
+	 */
+	bool bVideoReady = false;
+	FString VideoSoundPath;
 	/** La musica di sottofondo (_backing_track): se c'è, il video si converte senza audio. */
 	FString BackingPath;
 	TArray<FVoxPackClip> Clips;
@@ -67,8 +73,17 @@ struct VOXSHOW_API FVoxDubPack
  */
 struct VOXSHOW_API FVoxPacks
 {
-	/** Le cartelle di sempre: i pack di VoxShow 2D e quelli del gioco originale, se ci sono. */
+	/** Le cartelle di sempre: i pack di VoxShow 2D, quelli del gioco originale e le scene ricevute, se ci sono. */
 	static TArray<FVoxPackRoot> DefaultRoots();
+
+	/**
+	 * Le scene ricevute dagli host (compito 014): Saved/Serata/Scene, una cartella per scena (la sua impronta). Per le
+	 * prove la si cambia con -VoxSceneDir=<cartella>.
+	 */
+	static FString ReceivedDir();
+
+	/** Dove si mette insieme una scena che sta arrivando: accanto a ReceivedDir, fuori dalle cartelle dei pack. */
+	static FString ArrivingDir();
 
 	/** Legge una cartella. Vuoto se non è un dub pack. Gli avvisi (in italiano) finiscono in OutLog, se c'è. */
 	static TOptional<FVoxDubPack> LoadDubPack(const FString& Dir, const FString& Source, const FString& RootDir,

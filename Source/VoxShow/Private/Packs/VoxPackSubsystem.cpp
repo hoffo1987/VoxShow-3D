@@ -226,6 +226,10 @@ TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> UVoxPackSubsystem::PrepareVideo(co
 {
 	// Muto: il suono della scena (anche l'audio del video, se il pack non ha la musica) suona a parte, sull'orologio
 	// dello schermo (compito 009).
+	if (Pack.bVideoReady)
+	{
+		return FVoxVideo::Ready(Pack.VideoPath);
+	}
 	FVoxVideoOptions Options;
 	Options.bKeepAudio = false;
 	Options.bBackground = bBackground;

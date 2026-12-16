@@ -812,6 +812,41 @@ TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> FVoxVideo::ConvertAsync(const FStr
 	return Job;
 }
 
+TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> FVoxVideo::Ready(const FString& Mp4)
+{
+	TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> Job = MakeShared<FVoxVideoJob, ESPMode::ThreadSafe>();
+	++Running;
+	Async(EAsyncExecution::ThreadPool, [Job, Mp4]()
+	{
+		const double Start = FPlatformTime::Seconds();
+		FVoxVideoResult Result;
+		Result.File = Mp4;
+		Result.bFromCache = true;
+		Result.Size = IFileManager::Get().FileSize(*Mp4);
+		if (Result.Size <= 0)
+		{
+			Result.Error = FString::Printf(TEXT("il video della scena non c'è più (%s)"), *Mp4);
+		}
+		else
+		{
+			Result.Hash = HashFile(Mp4);
+			// La durata serve allo schermo; senza ffmpeg resta 0, come per una conversione che non l'ha detta.
+			const FString Ffmpeg = FindFfmpeg();
+			Result.Duration = Ffmpeg.IsEmpty() ? 0.0 : ProbeDuration(Ffmpeg, Mp4, nullptr, 30.0);
+			Result.bOk = !Result.Hash.IsEmpty();
+			if (!Result.bOk)
+			{
+				Result.Error = FString::Printf(TEXT("il video della scena non si legge (%s)"), *Mp4);
+			}
+		}
+		Result.Seconds = FPlatformTime::Seconds() - Start;
+		Job->Progress.store(1.f);
+		Job->Finish(MoveTemp(Result));
+		--Running;
+	});
+	return Job;
+}
+
 int32 FVoxVideo::CleanCache(const FString& InCacheDir)
 {
 	const FString CacheDir = InCacheDir.IsEmpty() ? DefaultCacheDir() : InCacheDir;

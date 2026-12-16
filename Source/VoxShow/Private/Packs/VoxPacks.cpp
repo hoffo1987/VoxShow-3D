@@ -363,7 +363,25 @@ TArray<FVoxPackRoot> FVoxPacks::DefaultRoots()
 	{
 		Roots.Add({ Extra, TEXT("prova") });
 	}
+	Roots.Add({ ReceivedDir(), TEXT("serata") });
 	return Roots;
+}
+
+FString FVoxPacks::ReceivedDir()
+{
+	FString Dir;
+	if (FParse::Value(FCommandLine::Get(), TEXT("VoxSceneDir="), Dir) && !Dir.IsEmpty())
+	{
+		return Dir;
+	}
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Serata"), TEXT("Scene"));
+}
+
+FString FVoxPacks::ArrivingDir()
+{
+	FString Dir = ReceivedDir();
+	FPaths::NormalizeDirectoryName(Dir);
+	return Dir + TEXT("-in-arrivo");
 }
 
 double FVoxPacks::JsStringToNumber(const FString& Raw)
@@ -441,7 +459,14 @@ TOptional<FVoxDubPack> FVoxPacks::LoadDubPack(const FString& InDir, const FStrin
 	{
 		Lower.Add(File.ToLower(), File);
 	}
-	const FString Video = FindName(Lower, TEXT("dub_video.ogv"));
+	FString Video = FindName(Lower, TEXT("dub_video.ogv"));
+	// Una scena ricevuta dall'host: il video è già l'MP4 per Unreal, con il suono a parte.
+	bool bReady = false;
+	if (Video.IsEmpty())
+	{
+		Video = FindName(Lower, TEXT("dub_video.mp4"));
+		bReady = !Video.IsEmpty();
+	}
 	if (Video.IsEmpty())
 	{
 		return {};
@@ -636,6 +661,8 @@ TOptional<FVoxDubPack> FVoxPacks::LoadDubPack(const FString& InDir, const FStrin
 	Pack.VideoSize = FMath::Max<int64>(0, IFileManager::Get().FileSize(*Pack.VideoPath));
 	Pack.VideoTime = IFileManager::Get().GetTimeStamp(*Pack.VideoPath);
 	Pack.BackingPath = Backing ? In(*Backing) : FString();
+	Pack.bVideoReady = bReady;
+	Pack.VideoSoundPath = bReady ? In(FindName(Lower, TEXT("dub_video.m4a"))) : FString();
 	Pack.IconPath = In(IconName);
 	FString Root = RootDir;
 	FPaths::NormalizeDirectoryName(Root);

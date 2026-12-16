@@ -309,7 +309,11 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	TestNotNull(TEXT("SK_Persona ha la forma BoccaAperta"), Persona->FindMorphTarget(TEXT("BoccaAperta")));
-	TestEqual(TEXT("il doppiatore conserva le 32 forme facciali"), Persona->GetMorphTargets().Num(), 32);
+	for (const TCHAR* Name : {TEXT("HairFringe"),TEXT("HairCrest"),TEXT("HairNape"),TEXT("HairSide")})
+	{
+		TestNotNull(FString::Printf(TEXT("ciocche del 03, %s"),Name),Persona->FindMorphTarget(Name));
+	}
+	TestEqual(TEXT("32 forme facciali e 4 movimenti dei capelli"), Persona->GetMorphTargets().Num(), 36);
 	// Senza i due flag, in gioco la faccia diventa grigia appena la bocca si apre (Tools/modelli.py li accende).
 	for (const FSkeletalMaterial& Slot : Persona->GetMaterials())
 	{

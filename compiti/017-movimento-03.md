@@ -33,6 +33,86 @@ Nessuna.
 
 ## Consegna
 
+### Maniche, appoggi, ciocche e recupero dopo lo sprint
+
+Partenza dal 017 a `86c854a`. Le riprese di confronto ripetono gli input sulla stessa
+traiettoria in `L_Casa`. I due arresti hanno lo stesso comando, ma raccontano due cose diverse.
+
+- Dopo pochi passi il 03 stende un braccio più dell'altro per salvarsi, si raccoglie e
+  controlla le scarpe. Dopo una corsa lunga riprende fiato, si liscia il cardigan,
+  sbircia di lato e solo dopo accenna un sorriso. La durata sopra 260 cm/s raccorda
+  le due reazioni fra 1,2 e 1,8 secondi. Il gomito segue un arco e la mano cerca un
+  punto relativo al petto. La voce può interrompere il gesto senza comandare il labiale.
+- Il passaggio dei pesi del tessuto sotto la spalla segue l'omero. La toppa condivide
+  la flessione del gomito, più graduale verso l'esterno. Il modello conserva 56 ossa,
+  13 materiali e 32 forme per il viso. Si aggiungono quattro forme per i capelli.
+  Le radici sono fisse. Frangia, sommità, nuca e flessione laterale usano molle
+  smorzate locali con impulsi dai movimenti del corpo e della testa. I valori sono
+  registrati per fotogramma e riassunti da `misura_gesti.py --json`.
+- In frenata la scarpa libera conserva parte dello slancio. Durante la rullata,
+  fra due pose, la presa segue il punto della suola rimasto più vicino al pavimento
+  in entrambe. La direzione rimane fissa sotto carico e si libera gradualmente nella
+  rotazione sul posto. Il richiamo consente ai piedi di incrociarsi a profondità diverse.
+
+Per provare da una copia già preparata, rigenerare `SK_Persona` dallo script aggiornato
+con `Tools/modelli.ps1 -Modello SK_Persona` dopo i lock, quindi compilare. In questa
+prova è stato importato solo il nuovo FBX con `import_one` del progetto, riutilizzando
+mappa, materiali e clip di riferimento già pronti. Procedura per le riprese dopo la build
+
+```powershell
+.\Tools\passo.ps1 -Nome Nuovo03 -Viste play24,acting24,locks24,play,side
+$root = 'Saved/ProveAstra'
+python Tools/confronto_passo.py --solo-gioco24 "$root/Nuovo03" "$root/Filmati03"
+python Tools/confronto_passo.py --ciocche24 "$root/Nuovo03" "$root/Filmati03"
+python Tools/confronto_passo.py --gesti24 "$root/GestoB" "$root/Nuovo03" "$root/Filmati03"
+python Tools/confronto_passo.py --appoggi24 "$root/GestoB" "$root/Nuovo03" "$root/Filmati03"
+python Tools/misura_passo.py "$root/GestoB/play24/gait.csv" "$root/Nuovo03/play24/gait.csv"
+python Tools/misura_gesti.py "$root/GestoB/acting24/gait.csv" "$root/Nuovo03/acting24/gait.csv" --json
+```
+
+Per i confronti serve aver registrato `GestoB` con `play24` e `acting24` a `86c854a`.
+Le riprese a 24 Hz sono in gioco con input locali e passo di simulazione fisso.
+La prova `side` a 30 Hz impone la traiettoria e si misura a parte.
+
+### Confronto con `86c854a`
+
+In `play24`, 288 fotogrammi a 24 Hz, sono comuni tutti i 309 intervalli di appoggio.
+Per ogni scarpa si segue lo stesso punto fra due pose a non più di 1,5 cm dal pavimento.
+Lo scatto misura la variazione fra due rotazioni locali successive. Include anche
+accelerazioni volontarie. I massimi sui polpacci considerano entrambe le gambe.
+
+| Misura sullo stesso percorso | Prima | Adesso |
+| --- | ---: | ---: |
+| Scatto massimo dei polpacci alla prima frenata, fotogrammi 84–100 | 30,17° | 23,42° |
+| Scatto massimo dei polpacci alla seconda frenata, 230–246 | 41,07° | 22,29° |
+| Scatto del polpaccio sinistro al fotogramma 230 | 41,07° | 21,09° |
+| Scivolamento medio nelle quattro diagonali, 64 intervalli | 0,381 cm/s | < 0,001 cm/s |
+| Scivolamento medio in frenata, 34 intervalli | 1,452 cm/s | < 0,001 cm/s |
+| Scivolamento medio sull'intero percorso | 0,341 cm/s | < 0,001 cm/s |
+
+Il picco residuo sulle gambe è 31,41° sul polpaccio destro alla ripartenza, fotogramma
+184. Il gesto sul cardigan arriva a 33,0° di rotazione del polso destro dal riposo,
+contro 53,1° nella prima prova di questo gesto. La ripresa a `86c854a`
+non prevedeva il contatto col cardigan. La piega interna della maglia rimane visibile
+a gomito molto chiuso. L'animazione delle ciocche usa gruppi scolpiti senza simulare
+singoli fili. Il controllo della suola vale sui quattro punti campionati in piano.
+
+Le tre viste a 24 Hz hanno prodotto CSV identici. Nella figura intera il margine
+minimo in quadro è 44,2 px. In `play` a 30 Hz lo scivolamento sulle quattro diagonali
+passa da 1,295 a meno di 0,001 cm/s sugli stessi 91 intervalli. In `side` a traiettoria
+imposta lo scivolamento complessivo scende da 1,870 a 0,427 cm/s. Rimane all'atterraggio.
+In quella prova il perno a terra riduce lo scatto nella rotazione sul posto da 26,64°
+a 21,43°, ma all'inversione il polpaccio destro richiama più bruscamente al 207
+(35,49° contro 28,90°). Con input locali a 30 Hz il picco sulle quattro diagonali
+scende da 39,61° a 31,98°.
+
+Compilati gioco ed editor Win64 Development. Superati 27 test Unreal, 64 controlli
+della pianta e 234 combinazioni di testa, collo e lingua sull'FBX reimportato in Blender.
+Verificate sala standard e leggera con 53 immagini per profilo. Con sette corpi a
+1920 × 1080 su RX 9060 XT, mediana 22,81 ms e 95° percentile 24,88 ms per l'intero
+fotogramma su 131 intervalli. Prova locale breve. Assenti i vettori facoltativi dei
+pack reali. Resta da provare il 03 in una partita fra persone.
+
 ### Mani, braccia, cambi di direzione e mimica
 
 Per rendere più fluidi i cambi di passo e più espressivi mani e viso, ho rivisto

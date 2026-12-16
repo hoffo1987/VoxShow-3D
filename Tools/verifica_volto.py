@@ -67,6 +67,8 @@ def verify(mesh):
     rest = coordinates(keys[0])
     delta = {key.name: coordinates(key)-rest for key in list(keys)[1:]}
     sounds = ["BoccaAperta", "VisemaE", "VisemaI", "VisemaO", "VisemaU", "VisemaFV", "VisemaMBP"]
+    for channel in ("HairFringe", "HairCrest", "HairNape", "HairSide"):
+        assert np.max(np.abs(delta.pop(channel))) < .0001, f"{channel} muove anche il volto"
     assert len(delta) == 32 and set(sounds) <= delta.keys()
 
     # Il bordo di contatto è compreso fra due strisce di vermiglio. Escludere

@@ -111,6 +111,8 @@ private:
 	float Stride = 0.f;
 	float Effort = 0.f;
 	float PreviousSpeed = 0.f;
+	float SprintSeconds = 0.f;
+	float LongRun = 0.f;
 	float BrakeTime = 1.f;
 	float BrakeStrength = 0.f;
 	float StepSide = 0.f;

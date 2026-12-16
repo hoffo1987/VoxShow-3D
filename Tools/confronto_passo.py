@@ -5,6 +5,7 @@
     python Tools/confronto_passo.py --solo-gioco24 Saved/ProveAstra/Scatto24 Saved/ProveAstra/Consegna24
     python Tools/confronto_passo.py --gesti24 Saved/ProveAstra/GestiBase Saved/ProveAstra/GestiNuovi Saved/ProveAstra/ConfrontoGesti24
     python Tools/confronto_passo.py --appoggi24 Saved/ProveAstra/Slancio03 Saved/ProveAstra/GestiNuovi Saved/ProveAstra/ConfrontoGesti24
+    python Tools/confronto_passo.py --ciocche24 Saved/ProveAstra/Ciocche03 Saved/ProveAstra/Dettagli03
 """
 
 import argparse
@@ -56,6 +57,16 @@ ACTING_CHAPTERS = (
     ("acting24", 216, 256, 2, "Seconda frenata  ·  Dal gesto alla posa"),
     ("acting24", 256, 288, 2, "Primo piano  ·  Lo sguardo e le sopracciglia"),
 )
+LOCKS_CHAPTERS = (
+    ("locks24", 0, 288, 1, "Doppiatore 03  ·  La scena intera"),
+    ("locks24", 32, 56, 2, "La manica"),
+    ("locks24", 56, 84, 2, "Corsa di profilo"),
+    ("locks24", 84, 114, 2, "Il contraccolpo"),
+    ("locks24", 136, 160, 2, "In diagonale"),
+    ("locks24", 178, 230, 2, "Le ciocche"),
+    ("locks24", 230, 247, 2, "La frenata"),
+    ("locks24", 247, 288, 2, "Lo sguardo"),
+)
 TOKENS = json.loads((Path(__file__).resolve().parents[1] / "Data/ui-token.json").read_text(encoding="utf-8"))
 COLORS = {key: "0x" + value[1:] for key, value in TOKENS["colors"].items()}
 FONT = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "seguisb.ttf"
@@ -86,6 +97,19 @@ def graphics(index, chapter, total, reports, fps=FPS):
 
     def box(x, y, w, h, color):
         return f"drawbox=x={x}:y={y}:w={w}:h={h}:color={COLORS[color]}:t=fill"
+
+    if view == "locks24":
+        # La scena iniziale resta pulita. Nei dettagli si ripete ogni posa due
+        # volte e si indica la velocità senza ritagliare il fotogramma originale.
+        filters = [f"[0:v]fps={fps}", "setsar=1", "format=rgb24"]
+        if repeat == 2:
+            filters.extend([
+                box(24, 650, 248, 46, "background"),
+                box(24, 650, 4, 46, "action"),
+                label("0,5×", 43, 673, "body", "focus"),
+                label(title, 106, 673, "body"),
+            ])
+        return ",".join(filters + ["scale=out_color_matrix=bt709:out_range=tv", "format=yuv420p[out]"])
 
     stats = []
     if acting and repeat == 1:
@@ -170,18 +194,20 @@ def validate(paths, chapters):
                 if len(header) < 24 or not header.startswith(b"\x89PNG\r\n\x1a\n"):
                     raise ValueError(f"PNG non valido in {image}")
                 w, h = struct.unpack(">II", header[16:])
-                if view in ("play", "play24", "acting24") and (w, h) != (1280, 720):
+                if view in ("play", "play24", "acting24", "locks24") and (w, h) != (1280, 720):
                     raise ValueError(f"La ripresa in gioco richiede 1280 × 720 pixel in {image}")
                 if w * 9 != h * 16 or (size and size != (w, h)):
                     raise ValueError(f"Servono due riprese 16:9 della stessa dimensione per {view}")
                 size = (w, h)
 
 
-def assemble(paths, folder, braking=False, acting=False, steps=False):
+def assemble(paths, folder, braking=False, acting=False, steps=False, locks=False):
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg or not FONT.is_file():
         raise ValueError("Occorrono ffmpeg nel PATH e Segoe UI Semibold di Windows")
-    if steps:
+    if locks:
+        movie, sequence, fps = folder / "03-ciocche-24.mp4", LOCKS_CHAPTERS, 24
+    elif steps:
         movie, sequence, fps = folder / "03-appoggi-24.mp4", STEP_CHAPTERS, 24
     elif acting:
         movie, sequence, fps = folder / "03-gesti-confronto-24.mp4", ACTING_CHAPTERS, 24
@@ -191,13 +217,13 @@ def assemble(paths, folder, braking=False, acting=False, steps=False):
         movie, sequence, fps = folder / "Doppiatore-03.mp4", CHAPTERS, FPS
     if movie.exists():
         raise FileExistsError(f"Il video esiste già in {movie}")
-    validate(paths, sequence[:1] if acting else sequence)
+    validate(paths, sequence[:1] if acting or locks else sequence)
     # Verifica la traiettoria anche per gli estratti. Le medie sull'intero cammino
     # e sull'intera corsa si mostrano soltanto quando il capitolo li contiene.
     probe = sequence[0][0] if fps == 24 else "feet"
     reports = compare([path / probe / "gait.csv" for path in paths], 1.5)
     if fps == 24 and any(r["fps"] != 24 or r["fasi"]["totale"]["fotogrammi"] != 288 for r in reports):
-        raise ValueError("Il confronto richiede due serie di 288 fotogrammi a 24 Hz")
+        raise ValueError("Ogni serie deve contenere 288 fotogrammi a 24 Hz")
     folder.mkdir(exist_ok=True, parents=True)
     command = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-n", "-xerror",
                "-filter_complex_threads", "1", "-filter_threads", "1"]
@@ -221,7 +247,9 @@ def assemble(paths, folder, braking=False, acting=False, steps=False):
                 "-frames:v", str(count), "-an", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
                 "-crf", "16", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                 str(work / part)], check=True)
-            parts.append("file " + part)
+            # La durata dell'MP4 è arrotondata ai millisecondi. Indicare il
+            # tempo dei fotogrammi evita salti fra capitoli di durata frazionaria.
+            parts.extend(("file " + part, f"duration {count / fps:.9f}"))
             metadata += ["[CHAPTER]", f"TIMEBASE=1/{fps}", f"START={offset}", f"END={offset + count}",
                          f"title={title}"]
             offset += count
@@ -278,8 +306,15 @@ def main():
     parser.add_argument("--solo-gioco24", action="store_true", help="solo play24 a 24 fps in 03-in-gioco-24.mp4, senza serie iniziale")
     parser.add_argument("--gesti24", action="store_true", help="confronta due serie acting24 e salva anche la nuova a pieno schermo")
     parser.add_argument("--appoggi24", action="store_true", help="confronta i cambi di passo e i piedi in due serie play24 a metà velocità")
+    parser.add_argument("--ciocche24", "--locks24", action="store_true",
+                        help="monta una sola serie locks24 a tempo reale, poi i dettagli a metà velocità")
     args = parser.parse_args()
     try:
+        if args.ciocche24:
+            if args.prima or args.solo_gioco24 or args.scena or args.frenate or args.play or args.gesti24 or args.appoggi24:
+                parser.error("--ciocche24 richiede solo una serie e la destinazione")
+            assemble((args.dopo.resolve(),), args.destinazione.resolve(), locks=True)
+            return
         if args.appoggi24:
             if not args.prima or args.solo_gioco24 or args.scena or args.frenate or args.play or args.gesti24:
                 parser.error("--appoggi24 richiede prima, dopo e destinazione, senza altre opzioni di montaggio")

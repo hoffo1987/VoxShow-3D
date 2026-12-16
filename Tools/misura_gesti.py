@@ -22,6 +22,7 @@ from misura_passo import SIDES, angle, relative, rounded
 
 
 ARMS = ("clavicle", "upperarm", "lowerarm", "hand")
+HAIR = ("hair_fringe", "hair_crest", "hair_nape", "hair_side")
 FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 FACE = ("mouth", "blink", "gaze", "gaze_y", "smile_l", "smile_r", "brow_l", "brow_r",
         "brow_down_r", "wide_l", "wide_r", "cheek_l", "cheek_r")
@@ -37,6 +38,9 @@ def read_sequence(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         reader.fieldnames = [name.lower() for name in reader.fieldnames or []]
+        # Le riprese precedenti al movimento delle ciocche restano confrontabili.
+        if any(channel in reader.fieldnames for channel in HAIR):
+            fields += HAIR
         for i, row in enumerate(reader):
             data = {key: float(row[key]) for key in fields}
             if int(row["frame"]) != i or not row["phase"] or not all(map(math.isfinite, data.values())):
@@ -93,6 +97,7 @@ def summarize(frames, ids):
         "flessione_gomito_gradi": {s: span(frames[i][f"elbow_{s}_deg"] for i in ids) for s in SIDES},
         "falangi_gradi": {b: span(frames[i][b + "_curl_deg"] for i in ids) for b in DIGITS},
         "dita_gradi": {}, "espressioni": {key: span(frames[i][key] for i in ids) for key in FACE},
+        "pesi_ciocche": {key: span(frames[i][key] for i in ids) for key in HAIR if key in frames[0]},
     }
     for side in SIDES:
         for finger in FINGERS:

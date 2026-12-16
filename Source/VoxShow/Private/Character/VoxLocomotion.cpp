@@ -3,6 +3,7 @@
 #include "Character/VoxMouth.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "TwoBoneIK.h"
 #include "VoxShoe.h"
 #include "GameFramework/Character.h"
@@ -165,6 +166,7 @@ namespace VoxActing
 		FVector Offset = FVector::ZeroVector;
 		FVoxShoe::FPoints Contact{FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector};
 		double Hold = 0.;
+		double Heading = 0.;
 	};
 
 	// Stato della recitazione, solo locale. Non sposta il giocatore né la sua camera.
@@ -175,6 +177,8 @@ namespace VoxActing
 		double Brake = 0., Turn = 0., Pivot = 0., Twist = 0., SwingSide = 1.;
 		double RestTime = 1., Settle = 2., Side = 0., Span = 0., HalfStride = 0., StepLead = 0.;
 		double Crunch = 0., DoubleTake = 0., SwingRun = 0., Bank = 0., Drive = 0.;
+		double SprintTime = 0., LongRun = 0., Release = 1., After = 0.;
+		FVector Head = FVector::ZeroVector;
 		bool bLeftCatch = false;
 		double Phrase = 4., Silence = 1., Voice = 0., Speech = 0., Accent = 0.;
 		double Delta = 0., PreviousSpeed = 0., PreviousYaw = 0., StopPower = 0.;
@@ -210,6 +214,16 @@ namespace VoxActing
 			{
 				Stop = 0.;
 				StopPower = Ease(170.,335.,Speed);
+				LongRun = Ease(1.2,1.8,SprintTime);
+				Release = 0.;
+				After = StopPower;
+			}
+			SprintTime = Target > 260. && !bFalling ? SprintTime+Delta : 0.;
+			// Una nuova battuta o ripartenza annulla il seguito. Il polso
+			// lascia il petto in sei pose, anche se la voce dura un solo tick.
+			if (Release > 0. || Level > .2 || bFalling || (Stop > .3 && Target > 8.))
+			{
+				Release = FMath::Min(1.,Release+Delta);
 			}
 			// L'impulso finisce anche se si cambia idea e si torna a correre.
 			if (Target > PreviousSpeed + 50.*Delta || bFalling || (Stop > .3 && Target > 85.))
@@ -218,7 +232,7 @@ namespace VoxActing
 			}
 			Brake = StopPower * Beat(.00,.195,.275,.455,Stop);
 			Crunch = StopPower * Beat(.285,.465,.50,.695,Stop);
-			DoubleTake = StopPower * Beat(.49,.70,.825,1.14,Stop);
+			DoubleTake = After * (1.-Ease(0.,.25,Release)) * Beat(.48,.73,.81,1.16,Stop);
 			Push = Beat(.0,.09,.11,.29,Start);
 			StepLead = 0.;
 			if (Target > 4.)
@@ -281,6 +295,75 @@ namespace VoxActing
 			Voice = Follow(Voice, Level, Level > Voice ? 19. : 7., Delta);
 			Speech = Follow(Speech, Silence < .19 ? 1. : 0., 9., Delta);
 			Accent = Beat(0.,.14,.20,.42,Phrase);
+		}
+	};
+
+	// Quattro gradi di libertà delle ciocche. Gli impulsi dipendono dalle
+	// variazioni di velocità della capsula e del capo nella posa precedente.
+	// Il movimento rimane locale e si smorza anche a personaggio fermo.
+	struct FHair
+	{
+		struct FSpring
+		{
+			double Bend = 0., Velocity = 0., Exposed = 0.;
+			void Advance(double Target, double Omega, double Damping, double Dt)
+			{
+				Velocity += Dt*(Omega*Omega*(Target-Bend) - 2.*Damping*Omega*Velocity);
+				Bend += Dt*Velocity;
+			}
+		};
+		FSpring Fringe, Crest, Nape, Side;
+		FVector PreviousHead = FVector::ZeroVector, Speed = FVector::ZeroVector;
+		double Time = 0.;
+
+		void Update(USkeletalMeshComponent* Mesh, const FMotion& M, const FVector& LocalSpeed)
+		{
+			if (M.Delta <= 0.) { return; }
+			if (M.bReset)
+			{
+				*this = FHair();
+				Speed = LocalSpeed;
+			}
+			const FVector Travel = M.Head.IsZero() || PreviousHead.IsZero() ?
+				FVector::ZeroVector : (M.Head-PreviousHead)/M.Delta;
+			PreviousHead = M.Head;
+			const FVector NewSpeed = LocalSpeed+Travel.GetClampedToMaxSize(240.);
+			const FVector Change = (NewSpeed-Speed).GetClampedToMaxSize(490.);
+			Speed += Change;
+			// Una spinta in avanti piega le punte indietro. Frangia e nuca
+			// rispondono in tempi diversi anche quando il 03 ricade dal salto.
+			Crest.Velocity += .044*Change.Y - .030*Change.Z;
+			Fringe.Velocity -= .024*Change.Y + .035*Change.Z;
+			Nape.Velocity += .041*Change.Y - .019*Change.Z;
+			Side.Velocity -= .053*Change.X;
+			const double Wind = FMath::Clamp(LocalSpeed.Y/350.,-.45,1.);
+			const double Pressure = Wind*FMath::Abs(Wind);
+			const double Drift = FMath::Clamp(-LocalSpeed.X/340.-.21*M.Twist,-.8,.8);
+			const int32 Steps = FMath::CeilToInt(M.Delta*144.);
+			const double Dt = M.Delta/Steps;
+			for (int32 I=0; I<Steps; ++I)
+			{
+				Fringe.Advance(.30*Pressure,28.,.39,Dt);
+				Crest.Advance(.55*Pressure,23.,.37,Dt);
+				Nape.Advance(.46*Pressure,18.,.48,Dt);
+				Side.Advance(Drift,20.,.47,Dt);
+				Time += Dt;
+				if (Time >= 1./24.-1.e-7)
+				{
+					Time -= 1./24.;
+					for (FSpring* Spring : {&Fringe,&Crest,&Nape,&Side}) { Spring->Exposed = Spring->Bend; }
+				}
+			}
+			const double Live = Ease(1./48.,1./24.,M.Delta);
+			auto Apply = [&](FName Name, const FSpring& Spring, double Min)
+			{
+				const double Amount = FMath::Lerp(Spring.Exposed,Spring.Bend,Live);
+				Mesh->SetMorphTarget(Name,float(FMath::Clamp(Amount,Min,1.)));
+			};
+			Apply(TEXT("HairFringe"),Fringe,-.45);
+			Apply(TEXT("HairCrest"),Crest,-.68);
+			Apply(TEXT("HairNape"),Nape,-.28);
+			Apply(TEXT("HairSide"),Side,-1.);
 		}
 	};
 
@@ -384,27 +467,29 @@ namespace VoxActing
 		{
 			// Il raccordo fra due pose complete evita di anticipare lo stacco
 			// a metà appoggio durante il passaggio alla corsa.
-			const FStep Straight = BlendStep(StraightStep(Phase,false),StraightStep(Phase,true),M.Run);
-			FStep Step = BlendStep(Straight,SideStep(Phase,M.Run,M.HalfStride),M.Side);
 			const double Plant = Ease(.03,.135,M.Settle);
 			const double Weight = M.Move*(M.Settle < 1. ? 1.-Plant : 1.);
+			const FStep Walk = StraightStep(Phase,false), Sprint = StraightStep(Phase,true);
+			// In frenata il tallone già in volo conserva lo slancio del busto.
+			// Il raccordo finisce prima della posa, senza prolungare il volo di un appoggio.
+			const double Lift = FMath::Lerp(Walk.Lift,Sprint.Lift,M.Run)*Weight;
+			const double Coast = M.StopPower*Beat(.34,.45,.68,.81,Phase)*Ease(3.5,7.5,Lift);
+			const double Momentum = Coast*FMath::Max(0.,M.Drive-M.Run);
+			const double Run = M.Run + Momentum;
+			const FStep Straight = BlendStep(Walk,Sprint,Run);
+			FStep Step = BlendStep(Straight,SideStep(Phase,M.Run,M.HalfStride),M.Side);
+			// Il ginocchio finisce di raccogliersi sotto la coscia anche se
+			// la capsula si è già fermata. Accompagna il tallone oltre il culmine.
+			Step.Lift += 11.5*Momentum*Beat(.495,.558,.60,.685,Phase)*(1.-M.Side);
 			const double ForwardStep = Ease(-.15,.85,M.Direction.Y);
 			const double Rock = Weight * FMath::Lerp(.35*M.Direction.Y + .65*ForwardStep,1.,M.Side);
 			const double Turn = FMath::Max(0.,Left ? Shift : -Shift);
 			const bool bFirst = Left == M.bLeftCatch;
-			const double Hop = bFirst ? Beat(.085,.20,.205,.345,M.Settle) : Beat(.325,.43,.45,.585,M.Settle);
+			const double Hop = bFirst ? Beat(.085,.222,.225,.35,M.Settle) : Beat(.325,.43,.45,.585,M.Settle);
 			const double Tap = Hop*(1.-M.Turn);
 			Step.Along *= Weight;
 			Step.Lift = Step.Lift*Weight*(.74+.26*ForwardStep) + 10.*Turn +
 				Tap*(bFirst ? 10.+10.*M.StopPower : 7.);
-			// Dopo una sterzata, in accelerazione, il piede di spinta può essere
-			// già molto indietro. Staccarlo prima che la gamba arrivi a fine corsa.
-			if (!M.bReset && M.Run > .05 && Phase < .44 && M.Stop > .35)
-			{
-				const FVector Rear = World.InverseTransformPosition(M.Feet[Left ? 0 : 1].Contact.Heel);
-				const double Early = Beat(.05,.4,.8,1.,M.Run)*(1.-Ease(.32,.44,Phase));
-				Step.Lift = FMath::Max(Step.Lift,6.*Early*Ease(31.,49.,-Rear.Y));
-			}
 			// Se cambia lato alla fine del passo, la scarpa resta libera finché
 			// l'altra gamba termina la spinta.
 			if (Phase > .70 && Step.Along > 0.)
@@ -438,7 +523,10 @@ namespace VoxActing
 			const double Delay = M.Side*(1.-Out);
 			const double SideAim = FMath::Lerp(M.Direction.X,M.Bank,.66*Delay);
 			const double Lead = M.StepLead*(1.-Delay*(.42+.58*Ease(2.,8.,Step.Lift)));
-			const double Across = S*Width + SideAim*Step.Along + Lead*FMath::Max(0.,Step.Along);
+			// Accorcia l'ultimo tratto dell'apertura esterna prima dell'appoggio.
+			// L'ancoraggio a terra resta libero di superare questa ampiezza.
+			double Across = S*Width + SideAim*Step.Along + Lead*FMath::Max(0.,Step.Along);
+			Across -= S*4.*Side*Ease(22.,38.,S*Across);
 			const double Along = Step.Along * M.Direction.Y;
 			FVector Point = X*Across + Y*(S*7.*Still + Gather*(S*9.+5.) + Along);
 			double Rise = Step.Lift;
@@ -451,8 +539,17 @@ namespace VoxActing
 			Rise = FMath::Lerp(Rise, Left ? 32.*Fold : 27.*Reach, M.Air);
 			Pitch = FMath::Lerp(Pitch, Left ? -28.*Fold : -58.*Reach, M.Air);
 			Tip = FMath::Lerp(Tip, Left ? -23.*Fold : -47.*Reach, M.Air);
+			// A suola piatta tieni fermi sia tallone che punta. Correggi la
+			// direzione durante il volo. Sul posto allenta la presa angolare
+			// seguendo il peso della rotazione, prima che si stacchi la punta.
+			FFoot& State = M.Feet[Left ? 0 : 1];
+			const double Contact = (1.-Ease(1.5,3.8,Rise)) * (1.-M.Air);
+			const double Grip = Contact*State.Hold;
 			const double ToeOut = S*(8.+Still*(Left ? 6. : 15.) + 6.*Squash) + 14.*Side*M.Direction.X;
-			const FVector Forward = Rotate(Z, -ToeOut + 17.*M.Twist*LiftTurn).RotateVector(Y);
+			const double FreeYaw = -ToeOut + 17.*M.Twist*LiftTurn;
+			const double DeltaYaw = FRotator::NormalizeAxis(State.Heading-M.PreviousYaw-FreeYaw);
+			const double Yaw = FreeYaw + (1.-M.Turn)*Grip*DeltaYaw*(1.-Ease(24.,49.,FMath::Abs(DeltaYaw)));
+			const FVector Forward = Rotate(Z,Yaw).RotateVector(Y);
 			const FVector Axis = FVector::CrossProduct(Forward,Z);
 			const FQuat Aim = FQuat::FindBetweenNormals(Natural,Forward);
 			const FQuat Roll = Rotate(Axis,Pitch) * Aim;
@@ -469,19 +566,24 @@ namespace VoxActing
 			Point.Z = .16 + Rise - P.Height();
 			// Ancoraggio in coordinate del mondo. Durante la spinta il perno segue
 			// la punta. In volo la scarpa recupera il ritardo dell'appoggio.
-			FFoot& State = M.Feet[Left ? 0 : 1];
-			const double Contact = (1.-Ease(1.5,3.8,Rise)) * (1.-M.Air);
 			auto WorldPoint = [&](const FVector& Local) { return World.TransformPosition(Point + Local); };
 			FVoxShoe::FPoints Now{WorldPoint(P.Heel),WorldPoint(P.Toe),WorldPoint(P.Sole),WorldPoint(P.Rear)};
 			// Conserva il contatto dello stesso tassello fra due pose, anche quando
 			// la scarpa si flette o ruota. Il piede libero ritrova la propria traiettoria.
 			const auto& Last = State.Contact;
-			FVector Anchor = Last.Heel - Now.Heel;
-			if (P.Rear.Z < P.Heel.Z) { Anchor = Last.Rear - Now.Rear; }
-			if (P.Sole.Z < P.Heel.Z-.01) { Anchor = Last.Sole - Now.Sole; }
-			if (P.Toe.Z < P.Sole.Z) { Anchor = Last.Toe - Now.Toe; }
-			const double Grip = Contact*State.Hold;
-			const double Release = M.Settle < .6 ? 8.+22.*Ease(.135,.23,M.Settle) : 7.+10.*Ease(2.,11.,Rise);
+			// Nella rullata il nuovo punto più basso poteva essere ancora in aria.
+			// Scegli il tassello rimasto più vicino al pavimento in entrambe le pose.
+			FVector Anchor = Last.Rear - Now.Rear;
+			double Height = FMath::Max(Last.Rear.Z,Now.Rear.Z);
+			auto Consider = [&](const FVector& A, const FVector& B)
+			{
+				const double Top = FMath::Max(A.Z,B.Z);
+				if (Top < Height-.0001) { Height = Top; Anchor = A-B; }
+			};
+			Consider(Last.Heel,Now.Heel);
+			Consider(Last.Sole,Now.Sole);
+			Consider(Last.Toe,Now.Toe);
+			const double Release = M.Settle < .6 ? 3.+27.*Ease(.125,.23,M.Settle) : 7.+10.*Ease(2.,11.,Rise);
 			FVector Offset = FMath::Lerp(State.Offset*FMath::Exp(-Release*M.Delta),Anchor,Grip);
 			Offset.Z = 0.;
 			// Il limite è la portata della gamba, non la distanza dalla traiettoria
@@ -490,7 +592,9 @@ namespace VoxActing
 			FVector Local = Point + World.InverseTransformVectorNoScale(Offset);
 			// Nell'inversione il piede avanzato può passare davanti all'altro,
 			// con tanto più spazio quanto più il tallone è lontano dal bacino.
-			const double Cross = 14.*Side*Ease(12.,35.,Local.Y);
+			const double Behind = Ease(9.,17.,-Local.Y);
+			const double Cross = Side*(14.*Ease(12.,35.,Local.Y) + Grip*
+				(3.*Ease(9.,17.,Local.Y) + 2.*Ease(27.,39.,Local.Y) + 6.*Behind));
 			Local.X = S*FMath::Max(3.-Cross,S*Local.X);
 			if (Rise < 2.7)
 			{
@@ -502,6 +606,7 @@ namespace VoxActing
 				State.Offset = Offset;
 				State.Contact = {Now.Heel+Offset,Now.Toe+Offset,Now.Sole+Offset,Now.Rear+Offset};
 				State.Hold = Contact;
+				State.Heading = M.PreviousYaw+Yaw;
 			}
 			else { Offset = State.Offset; }
 			Point += World.InverseTransformVectorNoScale(Offset);
@@ -591,25 +696,37 @@ namespace VoxActing
 			Open = FMath::Lerp(Open,55.-26.*Lead+7.*SwingOut,Skate);
 			Cross = FMath::Lerp(Cross,-21.+34.*Lead,Skate);
 			Palm += Skate*(18.-38.*Lead);
-			// Prima le mani si aprono sfalsate, poi finiscono dietro la schiena
-			// nel contraccolpo. Il polso destro rimane sospeso un istante.
-			const double Brace = M.StopPower*(Left ? Beat(.025,.19,.26,.49,M.Stop) : Beat(.04,.25,.30,.51,M.Stop));
-			const double SwingBack = M.StopPower*Beat(.32,.505,.54,.75,M.Stop);
-			UpperAngle = FMath::Lerp(UpperAngle,Left ? 108. : 59.,Brace);
-			Elbow = FMath::Lerp(Elbow,Left ? 31. : 28.,Brace);
-			Open = FMath::Lerp(Open,Left ? 26. : 42.,Brace);
-			Cross = FMath::Lerp(Cross,-16.,Brace);
-			Roll = FMath::Lerp(Roll,-48.,Brace);
-			UpperAngle = FMath::Lerp(UpperAngle,Left ? -53. : -66.,SwingBack);
-			Elbow = FMath::Lerp(Elbow,Left ? 34. : 14.,SwingBack);
-			Open = FMath::Lerp(Open,Left ? 42. : 34.,SwingBack);
-			UpperAngle = FMath::Lerp(UpperAngle,Left ? -22. : 16.,M.DoubleTake);
-			Elbow = FMath::Lerp(Elbow,Left ? 38. : 108.,M.DoubleTake);
-			Open = FMath::Lerp(Open,Left ? 38. : 26.,M.DoubleTake);
-			Cross = FMath::Lerp(Cross,Left ? 9. : -24.,M.DoubleTake);
-			Palm -= 23.*SwingBack + (Left ? 0. : 29.)*M.DoubleTake;
-			Roll -= (Left ? 0. : 71.)*M.DoubleTake;
-			Curl *= 1.-.77*FMath::Max(Skate,M.DoubleTake);
+			// La sinistra prova a fermarlo, l'altra disegna una mezzaluna più
+			// bassa. A fine corsa il gomito riparte prima delle dita.
+			const double Time = M.Stop;
+			const double Brace = M.StopPower*(Left ? Beat(.01,.17,.22,.46,Time) : Beat(.065,.245,.28,.52,Time));
+			const double SwingBack = M.StopPower*(Left ? Beat(.30,.46,.54,.80,Time) : Beat(.355,.51,.54,.735,Time));
+			const double FanOut = M.StopPower*(Left ? Beat(.17,.30,.36,.53,Time) : Beat(.22,.38,.43,.61,Time));
+			UpperAngle = FMath::Lerp(UpperAngle,Left ? 77.-18.*M.LongRun : 34.+29.*M.LongRun,Brace);
+			Elbow = FMath::Lerp(Elbow,Left ? 28. : 46.,Brace);
+			Open = FMath::Lerp(Open,Left ? 14. : 38.,Brace)+22.*FanOut;
+			Cross = FMath::Lerp(Cross,Left ? 9. : -18.,Brace);
+			Roll = FMath::Lerp(Roll,Left ? 21. : -14.,Brace);
+			UpperAngle = FMath::Lerp(UpperAngle,Left ? -54. : -41.,SwingBack);
+			Elbow = FMath::Lerp(Elbow,Left ? 18. : 36.,SwingBack);
+			Open = FMath::Lerp(Open,Left ? 31. : 19.,SwingBack);
+			const double Check = M.DoubleTake*(1.-M.LongRun);
+			UpperAngle = FMath::Lerp(UpperAngle,Left ? -16. : 12.,Check);
+			Elbow = FMath::Lerp(Elbow,Left ? 30. : 49.,Check);
+			Open = FMath::Lerp(Open,Left ? 44. : 33.,Check);
+			Palm -= 18.*SwingBack + 16.*Check;
+			Roll += 41.*Check;
+			const double Recover = M.LongRun*M.After*(1.-Ease(0.,.25,M.Release));
+			const double Lapel = Left ? 0. : Recover*Beat(.50,.795,1.235,1.675,Time);
+			const double Brush = Beat(.89,1.04,1.07,1.29,Time);
+			const double Drop = Recover*Beat(.55,.78,1.03,1.55,Time);
+			if (Left)
+			{
+				UpperAngle -= 14.*Drop;
+				Elbow -= 34.*Drop;
+				Open += 8.*Drop;
+			}
+			Curl *= 1.-.67*FMath::Max(Skate,Check);
 			const double Reach = 1.-Ease(.35,.76,M.Flight);
 			UpperAngle = FMath::Lerp(UpperAngle,Left ? 46.+57.*Reach : -39.-19.*Reach,M.Air);
 			Elbow = FMath::Lerp(Elbow,Left ? 29. : 42.,M.Air);
@@ -628,9 +745,34 @@ namespace VoxActing
 			const FQuat Neutral = Rotate(Z,-FMath::RadiansToDegrees(FMath::Atan2(Axis.Y,Axis.X))) * Down;
 			// La spalla orienta anche il piano di flessione. L'avambraccio
 			// eredita quel piano, senza imporre un secondo angolo al gomito.
-			const double Bend = FMath::Clamp(Elbow,10.,114.);
+			double Bend = FMath::Clamp(Elbow,10.,114.);
 			const double TurnIn = FMath::Clamp(Cross+Open*.24,-26.,32.)*Ease(6.,48.,Bend);
-			const FQuat Frame = Rotate(Z,.54*SwingYaw)*Rotate(X,UpperAngle)*Rotate(Y,-S*Open)*Rotate(Z,S*TurnIn);
+			FQuat Frame = Rotate(Z,.54*SwingYaw)*Rotate(X,UpperAngle)*Rotate(Y,-S*Open)*Rotate(Z,S*TurnIn);
+			FVector FingersAim = X;
+			if (Lapel > 0.)
+			{
+				// Il 03 si prende un respiro e si liscia il cardigan. Il punto
+				// di contatto è relativo al petto anche durante l'inchino.
+				const auto Chest = Bone(TEXT("spine_05"));
+				const FQuat ChestTurn = At(Chest).GetRotation()*Rest(Chest).GetRotation().Inverse();
+				const double Pull = Ease(1.055,1.35,Time);
+				const FVector Cloth(-10.+3.*Brush-6.*Pull,18.5+4.*(1.-Lapel),-6.+5.5*Brush-8.*Pull);
+				const FVector Goal = At(Chest).GetLocation()+ChestTurn.RotateVector(Cloth)-Attach(Upper).GetLocation();
+				const FVector ToGoal = Goal.GetSafeNormal();
+				const double A = FVector::Dist(Rest(Upper).GetLocation(),Rest(Lower).GetLocation());
+				const double B = FVector::Dist(Rest(Lower).GetLocation(),Rest(Hand).GetLocation());
+				const double D = FMath::Clamp(Goal.Size(),FMath::Abs(A-B)+.1,A+B-.1);
+				const double Along = (D*D+A*A-B*B)/(2.*D);
+				const FVector Pole = ChestTurn.RotateVector(FVector(-27.,9.,-21.));
+				const FVector Side = FVector::VectorPlaneProject(Pole,ToGoal).GetSafeNormal();
+				const FVector JointPos = ToGoal*Along+Side*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
+				const FVector HingeAxis = FVector::CrossProduct(JointPos,Goal).GetSafeNormal();
+				const FQuat Target = FRotationMatrix::MakeFromXZ(HingeAxis,-JointPos).ToQuat();
+				Frame = FQuat::Slerp(Frame,Target,Lapel);
+				Bend = FMath::Lerp(Bend,FMath::RadiansToDegrees(FMath::Acos((D*D-A*A-B*B)/(2.*A*B))),Lapel);
+				FingersAim = ChestTurn.RotateVector(FVector(1.,-.24,.54+.29*Brush-.36*Pull).GetSafeNormal());
+				Roll = FMath::Lerp(Roll,-57.+12.*Pull,Lapel);
+			}
 			const FQuat Humerus = Frame*Neutral;
 			const FQuat Forearm = Frame*Rotate(X,Bend-RestBend)*Neutral;
 			// Il 03 non ha un osso di torsione dedicato. Distribuiamo la pronazione
@@ -638,9 +780,18 @@ namespace VoxActing
 			const double Pronation = -S*FMath::Clamp(Roll,-68.,60.);
 			Orient(Upper,Humerus);
 			Orient(Lower,Forearm*Rotate(WristAxis,.79*Pronation));
-			Orient(Hand,Forearm*Rotate(WristAxis,Pronation));
-			Finger(Hand,FVector(.46556,0.,-.88501*S),FMath::Clamp(Palm,-28.,27.));
-			Finger(Hand,FVector(.88501*S,0.,.46556),S*FMath::Clamp(Flick,-15.,15.));
+			FQuat Wrist = Forearm*Rotate(WristAxis,Pronation);
+			if (Lapel > 0.)
+			{
+				// Nel rientro la direzione delle dita si libera prima del polso.
+				const FQuat Align = FQuat::FindBetweenNormals(Forearm.RotateVector(WristAxis),FingersAim);
+				const double Limit = FMath::DegreesToRadians(31.)/FMath::Max(.001,Align.GetAngle());
+				const double Aim = FMath::Min(Lapel,Limit) * Ease(.08,.72,Lapel);
+				Wrist = FQuat::Slerp(FQuat::Identity,Align,Aim)*Wrist;
+			}
+			Orient(Hand,Wrist);
+			Finger(Hand,FVector(.46556,0.,-.88501*S),(1.-Lapel)*FMath::Clamp(Palm,-28.,27.));
+			Finger(Hand,FVector(.88501*S,0.,.46556),(1.-Lapel)*S*FMath::Clamp(Flick,-15.,15.));
 			static const FName Fingers[2][15] = {
 				{TEXT("index_01_l"),TEXT("index_02_l"),TEXT("index_03_l"),TEXT("middle_01_l"),TEXT("middle_02_l"),TEXT("middle_03_l"),
 				 TEXT("ring_01_l"),TEXT("ring_02_l"),TEXT("ring_03_l"),TEXT("pinky_01_l"),TEXT("pinky_02_l"),TEXT("pinky_03_l"),
@@ -654,7 +805,6 @@ namespace VoxActing
 			static constexpr double Knuckle[] = {39.,56.,24.,44.,59.,26.,45.,56.,25.,46.,53.,24.,23.,21.,17.};
 			static constexpr double Fan[] = {-1.08,-.24,.42,1.22,0.};
 			const double OpenHand = FMath::Max3(Panic,Flourish,M.Air);
-			const double Question = Left ? 0. : M.DoubleTake;
 			for (int32 I=0; I<15; ++I)
 			{
 				const int32 Digit = I/3, Segment = I%3;
@@ -665,12 +815,13 @@ namespace VoxActing
 				double Grip = Curl + Wind*(.38*Wave + .055*(Digit-1.5))*(1.-OpenHand);
 				if (Digit == 0) { Grip -= .18*Wind + .70*Cue; }
 				if (Digit == 4) { Grip = .50*Grip+.23*Wind+.18*Gather; }
-				Grip = FMath::Lerp(Grip,Digit==0 ? -.07 : .12+.13*Digit,Question);
+				const double Pinch = Beat(.92,1.065,1.15,1.34,Time-.018*Digit);
+				Grip = FMath::Lerp(Grip,Digit==4 ? .33 : .04+.04*Digit+.30*Pinch,Lapel);
 				Grip = FMath::Lerp(Grip,Digit==4 ? .17 : -.09+.04*Digit,OpenHand);
 				const double Amount = FMath::Clamp(Grip,-.13,1.);
 				if (Segment == 0)
 				{
-					const double Spread = 1.+(1.-FMath::Max(0.,Amount))*(3.+6.*OpenHand+4.*Question+2.5*Gather);
+					const double Spread = 1.+(1.-FMath::Max(0.,Amount))*(3.+6.*OpenHand+3.*Check+2.5*Gather);
 					Finger(JointId,Z,S*Fan[Digit]*Spread);
 				}
 				Finger(JointId,X,-Amount*Knuckle[I]);
@@ -744,13 +895,22 @@ namespace VoxActing
 			// sovrappongono sotto il ginocchio e il tallone ricade troppo presto.
 			// Sposta il culmine in avanti solo sulla scarpa già libera.
 			const double Accel = FMath::Max(0.,M.Run-M.Drive)*(1.-M.Side);
-			auto Carry = [Accel](FStep& Step, double Phase)
+			auto Carry = [&](FStep& Step, double Phase, int32 FootIndex)
 			{
+				// Dopo una sterzata il piede di spinta può essere molto indietro.
+				// Rilasciarlo dopo aver calcolato l'appoggio comune, altrimenti
+				// si abbassa di colpo anche l'altra scarpa a metà volo.
+				if (!M.bReset && M.Run > .05 && Phase < .44 && M.Stop > .35)
+				{
+					const FVector Rear = World.InverseTransformPosition(M.Feet[FootIndex].Contact.Heel);
+					const double Early = Beat(.05,.4,.8,1.,M.Run)*(1.-Ease(.32,.44,Phase));
+					Step.Lift = FMath::Max(Step.Lift,6.*M.Run*Early*Ease(31.,49.,-Rear.Y));
+				}
 				const double ArcShift = Beat(.56,.68,.80,.92,Phase)*(2.*Ease(.62,.85,Phase)-1.);
 				Step.Lift += 18.*Accel*ArcShift*Ease(5.,11.,Step.Lift);
 			};
-			Carry(L,T);
-			Carry(R,Opposite);
+			Carry(L,T,0);
+			Carry(R,Opposite,1);
 			const FTarget Goals[] = {Foot(true,L,Swivel,Land),Foot(false,R,Swivel,Land)};
 			// L'estensione massima delle due gambe limita la quota del bacino prima della cinematica inversa.
 			for (int32 Side=0; Side<2; ++Side)
@@ -770,14 +930,18 @@ namespace VoxActing
 
 			const double Quip = Beat(.13,.25,.285,.53,M.Phrase)*Talk;
 			const double Glance = FMath::Sin(1.37*M.Clock + .3);
+			const double Recover = M.LongRun*M.After*(1.-Ease(0.,.25,M.Release))*(1.-M.Turn);
+			const double Pant = Recover*Beat(.57,.74,.84,1.04,M.Stop);
+			const double Smooth = Recover*Beat(.89,1.055,1.15,1.42,M.Stop);
+			const double Pride = Recover*Beat(1.28,1.52,1.79,2.1,M.Stop);
 			const double Lean = FMath::Lerp(FMath::Lerp(3.5,Arc.Chest,Move),
 				6.+11.*M.Direction.Y+4.*Skip,Skate)*(1.-M.Brake)
-				+ 15.*Sneak - 38.*M.Brake + 40.*M.Crunch - 8.*M.DoubleTake
+				+ 15.*Sneak - 32.*M.Brake + 38.*M.Crunch + 8.*M.DoubleTake + 10.*Pant - 7.*Smooth - 8.*Pride
 				+ 29.*Land + 12.*M.Air + 11.*Quip - 2.5*Breathe;
 			const double ChestRoll = -5.*Pause + 6.*Move*Weight + 5.*Straight*FMath::Sin(Cycle-.52) + 4.*Swivel + 10.*M.Air + 7.*Talk*M.SwingSide
-				+ 23.*Drive - 9.*M.Brake + 12.*M.Crunch - 9.*M.DoubleTake;
+				+ 23.*Drive - 13.*M.Brake + 10.*M.Crunch - 8.*M.DoubleTake + 6.*Smooth;
 			const double Yaw = -12.*Pause - (21.*Move+8.*Run)*(1.-.76*Skate)*FMath::Cos(Cycle-.51) + 10.*M.Twist
-				+ 24.*M.Air + 12.*Talk*M.SwingSide + 21.*M.Brake - 12.*M.Crunch + 22.*M.DoubleTake - 32.*Drive;
+				+ 24.*M.Air + 12.*Talk*M.SwingSide + 18.*M.Brake - 9.*M.Crunch + 15.*M.DoubleTake - 32.*Drive + 9.*Pride;
 			static const FName Spine[] = {TEXT("spine_01"),TEXT("spine_02"),TEXT("spine_03"),TEXT("spine_04"),TEXT("spine_05")};
 			for (int32 I=0; I<5; ++I)
 			{
@@ -787,19 +951,18 @@ namespace VoxActing
 				const FQuat Bow = Stance(Arc.Bend*Curve,-5.*Weight*Curve,0.);
 				Orient(Bone(Spine[I]),Bow*FQuat::Slerp(HipSpin,Stance(Lean,ChestRoll,Yaw),W));
 			}
-			const double Regain = Pause*M.StopPower*(1.-M.Speech);
-			const double Nod = Regain*Beat(1.03,1.18,1.20,1.42,M.Stop);
-			const double Cock = Regain*Beat(1.23,1.48,1.69,2.13,M.Stop);
-			const double Chin = -4.*Pause + Arc.Chin*Straight - 5.*Skate + 11.*Nod - 4.*Cock
-				+ 10.*M.Push - 19.*M.Brake + 36.*M.Crunch - 6.*M.DoubleTake - 16.*M.Air + 25.*Land + Talk*(21.*M.Accent-15.*Quip+4.*M.Voice);
+			const double Check = M.DoubleTake*(1.-M.LongRun);
+			const double Chin = -4.*Pause + Arc.Chin*Straight - 5.*Skate + 20.*Smooth - 6.*Pride
+				+ 10.*M.Push + 7.*M.Brake + 35.*M.Crunch + 34.*Check + 7.*Pant - 16.*M.Air + 25.*Land + Talk*(21.*M.Accent-15.*Quip+4.*M.Voice);
 			const double Look = 38.*M.Twist + Pause*(9.+7.*Glance) + (5.*Move+6.*Straight)*FMath::Cos(Cycle-.91) + 17.*Talk*M.SwingSide
-				- 51.*Drive - 35.*M.DoubleTake + 7.*M.Brake + 12.*Cock;
+				- 51.*Drive - 29.*Check + 9.*M.Brake - 20.*Smooth + 19.*Pride;
 			const double Tilt = -9.*Pause + 2.8*Breathe + (5.*Move+4.*Straight)*FMath::Sin(Cycle-1.2) + 9.*M.Air + 15.*Quip
-				- 11.*Drive + 14.*M.DoubleTake + 15.*Cock;
+				- 11.*Drive + 16.*Check + 6.*Pant + 12.*Pride;
 			const FQuat Face = Stance(Chin,Tilt,Look);
 			Orient(Bone(TEXT("neck_01")),FQuat::Slerp(Stance(Lean,ChestRoll,Yaw),Face,.36));
 			Orient(Bone(TEXT("neck_02")),FQuat::Slerp(Stance(Lean,ChestRoll,Yaw),Face,.73));
 			Orient(Bone(TEXT("head")),Face);
+			M.Head = At(Bone(TEXT("head"))).GetLocation();
 			FCompactPoseBoneIndex UpperBody[FExposure::Count];
 			for (int32 I=0; I<FExposure::Torso; ++I) { UpperBody[I] = Bone(Required[I+1]); }
 			Arm(true,Recoil,RestWeight,Breathe,Yaw,UpperBody+FExposure::Torso);
@@ -822,6 +985,7 @@ struct FVoxLocomotionProxy final : public FAnimInstanceProxy
 		const auto* Mouth = Player->FindComponentByClass<UVoxMouthComponent>();
 		Motion.Advance(DeltaSeconds,Player->GetActorTransform(),FVector(-Velocity.Y,Velocity.X,0.),
 			Player->GetCharacterMovement()->IsFalling(),Mouth ? Mouth->GetOpening() : 0.);
+		Hair.Update(InInstance->GetSkelMeshComponent(),Motion,FVector(-Velocity.Y,Velocity.X,Velocity.Z));
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
@@ -835,6 +999,7 @@ struct FVoxLocomotionProxy final : public FAnimInstanceProxy
 private:
 	VoxActing::FMotion Motion;
 	VoxActing::FExposure Exposure;
+	VoxActing::FHair Hair;
 	TArray<FTransform> Reference, Current;
 };
 

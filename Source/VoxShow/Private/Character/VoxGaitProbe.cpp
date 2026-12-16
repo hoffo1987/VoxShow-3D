@@ -47,6 +47,7 @@ namespace VoxGaitProbe
 		bool bPortrait = false;
 		bool bPlay = false;
 		bool bActing = false;
+		bool bLocks = false;
 		bool bFinished = false;
 		bool bWarm = false;
 		const TCHAR* Phase = TEXT("idle");
@@ -68,13 +69,14 @@ namespace VoxGaitProbe
 			FParse::Value(Args, TEXT("VoxView="), View);
 			bPortrait = View == TEXT("face") || View == TEXT("cloth") || View == TEXT("stage");
 			bActing = View == TEXT("acting24");
-			Hz = View == TEXT("play24") || bActing ? 24 : 30;
+			bLocks = View == TEXT("locks24");
+			Hz = View == TEXT("play24") || bActing || bLocks ? 24 : 30;
 			bPlay = View == TEXT("play") || Hz == 24;
 			Frame = -2 * Hz;
 			if (Name.IsEmpty() || (!bPortrait && !bPlay && View != TEXT("side") && View != TEXT("feet")
 				&& View != TEXT("front") && View != TEXT("back") && View != TEXT("track")))
 			{
-				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track|play|play24|acting24"));
+				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track|play|play24|acting24|locks24"));
 			}
 			for (TCHAR C : Name)
 			{
@@ -187,7 +189,8 @@ namespace VoxGaitProbe
 			{
 				if (J.Index == INDEX_NONE) { return Finish(World, TEXT("catena del braccio o delle dita incompleta")); }
 			}
-			Csv += TEXT(",elbow_l_deg,elbow_r_deg,mouth,blink,gaze,smile_l,brow_l,smile_r,brow_r,brow_down_r,gaze_y,wide_l,wide_r,cheek_l,cheek_r\n");
+			Csv += TEXT(",elbow_l_deg,elbow_r_deg,mouth,blink,gaze,smile_l,brow_l,smile_r,brow_r,brow_down_r,gaze_y,wide_l,wide_r,cheek_l,cheek_r");
+			Csv += TEXT(",hair_fringe,hair_crest,hair_nape,hair_side\n");
 		}
 
 		// Camera solidale alla capsula. Cambiano solo gli obiettivi e il lato di osservazione.
@@ -205,7 +208,21 @@ namespace VoxGaitProbe
 				{230, FVector( 0,0,40), FVector(208,151,-7), 138.}, // seconda frenata, tre quarti
 				{256, FVector( 2,0,63), FVector(142,-44, 8),  62.}  // primo piano, reazione
 			};
-			for (const FShot& Shot : Shots)
+			// Il dettaglio resta ancorato alla capsula, così non assorbe il movimento
+			// della testa. Nella seconda corsa guardiamo le ciocche anche dall'alto.
+			static const FShot HairShots[] = {
+				{  0, FVector( 5,0,50), FVector(103,114,14),  91.}, // cammino, tre quarti
+				{ 32, FVector( 2,0,10), FVector( 20,136, 8),  78.}, // manica e polsino
+				{ 56, FVector(17,0,56), FVector( 21,134,12),  68.}, // corsa, profilo
+				{ 84, FVector( 0,0,46), FVector(154, 71,32),  91.}, // primo contraccolpo
+				{114, FVector( 3,0,34), FVector(192, 69,12), 127.}, // mani e maniche in diagonale
+				{178, FVector(15,0,60), FVector( 46,142,82),  54.}, // corsa, dettaglio alto
+				{230, FVector( 0,0,41), FVector(179,113, 9), 128.}, // seconda frenata
+				{247, FVector( 2,0,48), FVector(157, 26, 6),  84.}, // mano e cardigan
+				{264, FVector( 2,0,60), FVector(149,  8, 1),  53.}  // sosta, sguardo
+			};
+			const auto Cuts = bLocks ? MakeArrayView(HairShots) : MakeArrayView(Shots);
+			for (const FShot& Shot : Cuts)
 			{
 				if (N != Shot.First) { continue; }
 				Camera->GetCameraComponent()->SetFieldOfView(float(FMath::RadiansToDegrees(
@@ -247,7 +264,7 @@ namespace VoxGaitProbe
 				Subject->AddMovementInput(FVector::ForwardVector, 1.f, true);
 			}
 
-			if (bActing) { Acting(N); return; }
+			if (bActing || bLocks) { Acting(N); return; }
 			// Si allarga il campo per le falcate e i gesti, poi si stringe sulle due pose.
 			// Fino alla prima frenata la camera passa fra le piante e il doppiatore.
 			auto Ramp = [N](int32 A, int32 B) { return FMath::SmoothStep(double(A), double(B), double(N)); };
@@ -422,7 +439,7 @@ namespace VoxGaitProbe
 				const double Cosine = FVector::DotProduct((Elbow-Shoulder).GetSafeNormal(), (Wrist-Elbow).GetSafeNormal());
 				Csv += FString::Printf(TEXT(",%.4f"), FMath::RadiansToDegrees(FMath::Acos(Cosine)));
 			}
-			Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n"),
+			Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f"),
 				Mesh->GetMorphTarget(TEXT("BoccaAperta")), Mesh->GetMorphTarget(TEXT("OcchiChiusi")),
 				Mesh->GetMorphTarget(TEXT("Sguardo_L")) - Mesh->GetMorphTarget(TEXT("Sguardo_R")),
 				Mesh->GetMorphTarget(TEXT("Sorriso_L")), Mesh->GetMorphTarget(TEXT("SopracciglioAlto_L")),
@@ -431,6 +448,9 @@ namespace VoxGaitProbe
 				Mesh->GetMorphTarget(TEXT("SguardoSu")) - Mesh->GetMorphTarget(TEXT("SguardoGiu")),
 				Mesh->GetMorphTarget(TEXT("OcchioSpalancato_L")), Mesh->GetMorphTarget(TEXT("OcchioSpalancato_R")),
 				Mesh->GetMorphTarget(TEXT("Zigomo_L")), Mesh->GetMorphTarget(TEXT("Zigomo_R")));
+			Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f,%.5f\n"),
+				Mesh->GetMorphTarget(TEXT("HairFringe")), Mesh->GetMorphTarget(TEXT("HairCrest")),
+				Mesh->GetMorphTarget(TEXT("HairNape")), Mesh->GetMorphTarget(TEXT("HairSide")));
 		}
 
 		FString Image(int32 Index) const { return Folder / FString::Printf(TEXT("frame-%03d.png"), Index); }

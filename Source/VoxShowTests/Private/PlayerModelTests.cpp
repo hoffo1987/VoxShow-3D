@@ -191,19 +191,48 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 			const float Braking = React(0., 3);
 			TestTrue(TEXT("lo sguardo reagisce alla frenata"), Running > .25f && Braking > Running + .15f);
 			TestTrue(TEXT("la frenata lascia la bocca chiusa"), Runner->GetMesh()->GetMorphTarget(TEXT("BoccaAperta")) < .001f);
-			React(0.,10);
+			// Il primo fotogramma a zero è l'inizio della frenata.
+			React(0., 5);
+			TestTrue(TEXT("nell'allarme spalanca gli occhi sui piedi"),
+				Shape(TEXT("OcchioSpalancato_L")) > .8f && Shape(TEXT("SguardoGiu")) > .8f);
+			React(0., 5);
 			TestTrue(TEXT("il contraccolpo stringe occhi e naso"),
 				Shape(TEXT("OcchiChiusi")) > .85f && Shape(TEXT("NasoArricciato")) > .25f);
-			React(0.,10);
-			TestTrue(TEXT("il sorriso torna dalla parte opposta dopo il contraccolpo"),
-				Shape(TEXT("Sorriso_L")) > .5f && Shape(TEXT("Sorriso_L")) > Shape(TEXT("Sorriso_R")));
-			TestTrue(TEXT("il sopracciglio sinistro torna a riposo"), React(0., 16) < .02f);
-			React(0.,10);
-			TestTrue(TEXT("dopo lo spavento alza il sopracciglio destro e sorride"),
-				Shape(TEXT("SopracciglioAlto_R")) > .8f && Shape(TEXT("Sorriso_R")) > .7f);
-			React(0.,24);
-			TestTrue(TEXT("rientro dalla posa finale"),
-				Shape(TEXT("SopracciglioAlto_R")) < .02f && Shape(TEXT("Sorriso_R")) < .02f);
+			React(0., 10);
+			TestTrue(TEXT("dopo lo scatto breve ricontrolla i piedi senza sorridere"),
+				Shape(TEXT("SguardoGiu")) > .65f && Shape(TEXT("GuanceGonfie")) < .05f &&
+				Shape(TEXT("Sorriso_L")) < .02f && Shape(TEXT("Sorriso_R")) < .02f);
+			auto AtRest = [&]()
+			{
+				return Shape(TEXT("SopracciglioAlto_L")) < .02f && Shape(TEXT("SopracciglioAlto_R")) < .02f &&
+					Shape(TEXT("Sorriso_L")) < .02f && Shape(TEXT("Sorriso_R")) < .02f &&
+					Shape(TEXT("GuanceGonfie")) < .02f && Shape(TEXT("BoccaAperta")) < .001f;
+			};
+			React(0., 10);
+			TestTrue(TEXT("dopo un secondo è pronto a ripartire"), AtRest() && Shape(TEXT("SguardoGiu")) < .05f);
+			React(0., 21);
+			TestTrue(TEXT("lo scatto breve non ha un sorriso tardivo"), AtRest());
+
+			React(350., 60);
+			React(0., 23);
+			TestTrue(TEXT("alla stessa fase dopo due secondi di corsa riprende fiato"),
+				Shape(TEXT("GuanceGonfie")) > .35f && Shape(TEXT("OcchiChiusi")) < .35f &&
+				Shape(TEXT("SguardoGiu")) < .35f && Shape(TEXT("BoccaAperta")) < .001f);
+			React(0., 4);
+			TestTrue(TEXT("chiude gli occhi mentre butta fuori il fiato"), Shape(TEXT("OcchiChiusi")) > .88f);
+			React(0., 9);
+			TestTrue(TEXT("segue la mano destra sul cardigan"),
+				Shape(TEXT("Sguardo_R")) > .45f && Shape(TEXT("SguardoGiu")) > .6f);
+			React(0., 9);
+			TestTrue(TEXT("prima controlla se qualcuno lo guarda"),
+				Shape(TEXT("Sguardo_L")) > .65f && Shape(TEXT("SopracciglioAlto_R")) > .6f &&
+				Shape(TEXT("Sorriso_R")) < .02f);
+			React(0., 9);
+			TestTrue(TEXT("solo ora accenna un sorriso asimmetrico"),
+				Shape(TEXT("Sorriso_R")) > .38f && Shape(TEXT("Sorriso_R")) > Shape(TEXT("Sorriso_L")) &&
+				Shape(TEXT("OcchiChiusi")) < .02f && Shape(TEXT("BoccaAperta")) < .001f);
+			React(0., 12);
+			TestTrue(TEXT("il viso si rilassa dopo il recupero lungo"), AtRest());
 		}
 
 		auto* Jumper = Players[0];
@@ -418,12 +447,17 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		for (double Speed : {155.,350.})
 		{
 			double Low = 180., High = 0., Spread = 0., Wrist = 0.;
+			double MinCrest = 1., MaxCrest = -1., Separation = 0.;
 			for (int32 Frame = 0; Frame < 56; ++Frame)
 			{
 				Move(Jumper,FVector(Speed,0.,0.));
 				Evaluate(Body);
 				if (Frame < 12) { continue; }
 				const double Pinky = Angle(TEXT("pinky_02_r"));
+				const double Crest = Body->GetMorphTarget(TEXT("HairCrest"));
+				MinCrest = FMath::Min(MinCrest,Crest);
+				MaxCrest = FMath::Max(MaxCrest,Crest);
+				Separation = FMath::Max(Separation,FMath::Abs(Crest-Body->GetMorphTarget(TEXT("HairFringe"))));
 				Low = FMath::Min(Low,Pinky);
 				High = FMath::Max(High,Pinky);
 				Spread = FMath::Max(Spread,FMath::Abs(Pinky-Angle(TEXT("index_02_r"))));
@@ -432,6 +466,29 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%.0f cm/s, escursione mignolo %.1f°, differenza indice %.1f°"),Speed,High-Low,Spread),
 				High-Low > 17. && Spread > 12.);
 			TestTrue(FString::Printf(TEXT("%.0f cm/s, polsi entro 38° dalla posa di riferimento, picco %.1f°"),Speed,Wrist), Wrist < 38.);
+			if (Speed > 300.)
+			{
+				TestTrue(FString::Printf(TEXT("ciuffo in corsa da %.2f a %.2f, scarto dalla frangia %.2f"),MinCrest,MaxCrest,Separation),
+					MaxCrest-MinCrest > .04 && Separation > .1 && MaxCrest <= 1. && MinCrest >= -.681);
+			}
+		}
+		double Reach = -100., WristPeak = 0.;
+		for (int32 Frame = 0; Frame < 100; ++Frame)
+		{
+			Move(Jumper,FVector::ZeroVector);
+			Evaluate(Body);
+			if (Frame >= 18 && Frame <= 50)
+			{
+				const FVector Palm = Body->GetBoneLocation(TEXT("hand_r"));
+				Reach = FMath::Max(Reach,Palm.Z-Body->GetBoneLocation(TEXT("spine_05")).Z);
+				WristPeak = FMath::Max(WristPeak,Angle(TEXT("hand_r")));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("dopo lo sprint la mano sale al bavero (%.1f cm, polso %.1f°)"),Reach,WristPeak),
+			Reach > -8. && WristPeak < 39.);
+		for (FName Name : {FName(TEXT("HairCrest")),FName(TEXT("HairFringe")),FName(TEXT("HairNape")),FName(TEXT("HairSide"))})
+		{
+			TestTrue(FString::Printf(TEXT("%s torna a riposo"),*Name.ToString()), FMath::Abs(Body->GetMorphTarget(Name)) < .09f);
 		}
 	}
 	GEngine->DestroyWorldContext(World);

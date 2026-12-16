@@ -29,7 +29,7 @@ Nessuna.
 Ramo `astra/034-integrazione`. Le dodici consegne della casa arrivano fino a `253fd68`.
 Il movimento del 03 arriva fino a `ebe6766`. La base dei sistemi di gioco è `012f703`.
 Le PR #28, #29 e #30 erano prive di una revisione registrata al momento della richiesta.
-Il cinema 032 e i corridoi 033 sono lavori distinti ancora in corso.
+Il cinema 035 e i corridoi 036 sono lavori distinti ancora in corso.
 
 - [007](007-modelli-in-unreal.md) e [011](011-personaggio-in-gioco.md). Chiusura della bocca allo stop,
   visibilità del giocatore anche senza modello, scheletro a 56 ossa documentato.

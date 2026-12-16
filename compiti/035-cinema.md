@@ -1,4 +1,4 @@
-# 032 Il cinema nella prova locale
+# 035 Il cinema nella prova locale
 
 Di: Astra · Stato: in revisione · Tappa: M1
 
@@ -22,7 +22,7 @@ Nessuna.
 
 ## Consegna
 
-Ramo `astra/032-cinema`.
+Ramo locale `astra/035-cinema`, [bozza #34](https://github.com/hoffo1987/VoxShow-3D/pull/34).
 
 Rifacimento su richiesta dell’utente. Prototipo locale.
 
@@ -136,17 +136,17 @@ prova hanno una mediana dell'intervallo di 16,67 ms in entrambi i profili.
 
 ### Raccordo con la [prova dei corridoi](https://github.com/hoffo1987/VoxShow-3D/pull/33)
 
-Il 032 usa la cabina del 031 in `L_Casa`. Il 033 usa `L_Bivio`. Le due prove
+Il 035 usa la cabina del 031 in `L_Casa`. Il 036 usa `L_Bivio`. Le due prove
 restano distinte. All’integrazione servono entrambi gli avvii di
 `Tools/demo.ps1` e i comandi e le verifiche di entrambi i rami in
-`VoxStudioPreview.cpp` e `.h`. Conservare l'ingresso dal foyer del 033 e
-l’avvio diretto del cinema del 032.
+`VoxStudioPreview.cpp` e `.h`. Conservare l'ingresso dal foyer del 036 e
+l’avvio diretto del cinema del 035.
 
 Per la geometria, il parametro `Booth` di `DressVoxCinema` è il centro della
 cabina nel riferimento locale della scena. Lo scarto rispetto a
 `VoxAuditorium::PlanBooth` trasla anche gradoni, luci e poltrone.
 Dopo i venti scalini il varco ai piedi misura 112 cm. Per adattare il volume
-del riverbero del 033, il fondo della nuova platea è a −3,60 m e la ribalta
+del riverbero del 036, il fondo della nuova platea è a −3,60 m e la ribalta
 scende a quota pavimento −8,36 m. Verificare anche la zona della rampa,
 la corrispondenza fra schermo e cabina e il cammino dal nuovo foyer alla
-ribalta e ritorno. Il 032 non modifica le regole della voce.
+ribalta e ritorno. Il 035 non modifica le regole della voce.

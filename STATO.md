@@ -37,20 +37,26 @@ la serata su invito è stata provata con un amico su due PC.
 | 029 Le visite e la lampada ON AIR | Claude | da fare |
 | 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
-| 032 Cinema e visione a tutto schermo | Astra | in revisione su `astra/032-cinema`. Platea da 280 posti e film locale con focus reversibile. Verificati in entrambe le rese il percorso, la seduta e la continuità del video. |
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
+| 035 Cinema e visione a tutto schermo | Astra | in revisione nella [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Platea da 280 posti e film locale a tutto schermo. Verificati in entrambe le rese il percorso, la seduta e la continuità del video. |
+| 036 Ingresso e due corridoi | Astra | in revisione nella [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Bivio, otto studi e cammino fino alla platea nella prova locale. Verificati i due profili sulla base 034. La pianta condivisa rimane quella del 031. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
 I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
 [La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
-Il [cinema locale del 032](compiti/032-cinema.md) e i [due corridoi del 033](https://github.com/hoffo1987/VoxShow-3D/pull/33) sono in revisione su rami separati. Il livello della voce
-nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) è un compito distinto di Claude.
+Il 032 di Claude riguarda il livello della voce per la bocca ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)).
+La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnala un picco che può
+restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
+
+Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
+Si prende il primo numero libero. Dopo il 035 e il 036 si riparte dal 037.
 
 ## Aspetta l'utente
 
-- Nella stessa sessione con un amico controllare la bocca del personaggio remoto a volume normale e a zero (011).
+- Su due PC con microfono, controllare che la bocca remota segua le sillabe anche a volume basso e si chiuda
+  a porta chiusa, con l'ascoltatore ON AIR e a volume zero (011).
 - La prova della voce con un amico (compito 004, «Da provare con le persone»): direzione in cuffia, ritardo tra due
   PC, eco con le casse, bussare e chiave.
 - Steam Audio 4.8.1 di Valve (proposta 22): per ora la voce usa Resonance Audio, che c'è già nel motore.

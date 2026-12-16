@@ -296,7 +296,7 @@ scendi fino al varco della platea. **R** ti riporta allo studio.
 
 Il 031 è una visita in `-VoxDemo`. Le altre sette postazioni e il proiettore
 sono allestimenti statici. La prova della voce sintetica, le regolazioni e i
-19 oggetti mobili restano nella Stanza 1. Il cinema del 032 si raggiunge dalla
+19 oggetti mobili restano nella Stanza 1. Il cinema del 035 si raggiunge dalla
 stessa scala dopo aver aggiornato modelli e codice.
 
 Con mappa e modelli aggiornati, questi comandi confrontano 15 viste, aggiungono

@@ -16,6 +16,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 011 Il personaggio dei giocatori in gioco | Astra | in revisione su `astra/011-personaggio-in-gioco` dopo il 007. In LAN sono presenti corpo, nome e animazioni. Da provare il sincronismo con due voci vere e il costo sul PC più debole |
 | 013 Sala prove locale | Astra | in revisione nella [#15](https://github.com/hoffo1987/VoxShow-3D/pull/15), dopo il 011. `Prova-Sala.cmd` apre la Stanza 1 in prima persona. V mostra il personaggio. Voce simulata, tre ambienti luminosi e schermo interattivo |
 | 014 Studio di doppiaggio | Astra | in revisione nella [#17](https://github.com/hoffo1987/VoxShow-3D/pull/17), dopo il 013. Stanza 1 di 79,2 m² con regia vetrata. Una finestra per ciascuno degli otto studi. In prima persona la prova locale offre tenda, sedute, comandi di regia e 19 oggetti da prendere e lanciare con Chaos. La presa deforma le fodere e la prova misura la compressione e il recupero del cuscino dopo una caduta di piatto. `Prova-Sala.cmd` con Lumen e Nanite, `Prova-Sala-Leggera.cmd` per il confronto |
+| 017 Movimento e mimica del doppiatore 03 | Astra | in corso su `astra/017-movimento-03` dal 014. Riprese ripetibili in Unreal e misure dei contatti |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

@@ -1,0 +1,325 @@
+// Ripresa locale del doppiatore 03 in L_Casa. Un campione della posa per ogni fotogramma disegnato.
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Character/VoxLocomotion.h"
+#include "Character/VoxMouth.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/VoxCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "ShaderCompiler.h"
+#include "Sound/SoundWave.h"
+#include "UnrealClient.h"
+#include "VoxShow.h"
+#include "World/VoxRoom.h"
+
+namespace VoxGaitProbe
+{
+	const FName Bones[] = { TEXT("pelvis"), TEXT("thigh_l"), TEXT("thigh_r"), TEXT("calf_l"),
+		TEXT("calf_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("ball_l"), TEXT("ball_r") };
+
+	struct FSession
+	{
+		TWeakObjectPtr<AVoxCharacter> Subject;
+		TWeakObjectPtr<ACameraActor> Camera;
+		FVoxMouthTrack Speech;
+		FString View, Folder, Csv;
+		FVector Base = FVector::ZeroVector;
+		int32 Frame = -60;
+		bool bPortrait = false;
+		bool bFinished = false;
+		bool bWarm = false;
+		const TCHAR* Phase = TEXT("idle");
+		FDelegateHandle Before, After;
+
+		void Finish(UWorld* World, const TCHAR* Reason = nullptr)
+		{
+			if (Reason) { UE_LOG(LogVoxShow, Error, TEXT("passo: ERRORE, %s (%s)"), Reason, *Folder); }
+			else { UE_LOG(LogVoxShow, Display, TEXT("passo: OK, %d fotogrammi in %s"), Frame, *Folder); }
+			bFinished = true;
+			UKismetSystemLibrary::QuitGame(World, nullptr, EQuitPreference::Quit, false);
+		}
+
+		void Start(UWorld* World, APlayerController* PC)
+		{
+			FString Name;
+			const TCHAR* Args = FCommandLine::Get();
+			FParse::Value(Args, TEXT("VoxGait="), Name);
+			FParse::Value(Args, TEXT("VoxView="), View);
+			bPortrait = View == TEXT("face") || View == TEXT("cloth");
+			if (Name.IsEmpty() || (!bPortrait && View != TEXT("side") && View != TEXT("feet")
+				&& View != TEXT("front") && View != TEXT("back")))
+			{
+				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth"));
+			}
+			for (TCHAR C : Name)
+			{
+				if (!FChar::IsAlnum(C) && C != '-' && C != '_') { return Finish(World, TEXT("nome non valido")); }
+			}
+			Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("ProveAstra") / Name / View);
+			if (IFileManager::Get().DirectoryExists(*Folder) || !IFileManager::Get().MakeDirectory(*Folder, true))
+			{
+				return Finish(World, TEXT("cartella già esistente o non scrivibile"));
+			}
+
+			// Il corridoio misura 360 cm. Il percorso evita le piante sul lato opposto agli studi.
+			Base = FVector(355, -114, 0);
+			if (bPortrait)
+			{
+				FBox Bounds(ForceInit);
+				for (TActorIterator<AVoxRoom> It(World); It; ++It)
+				{
+					if (It->RoomId == TEXT("stanza_1")) { Bounds = It->GetSpaceBounds(); break; }
+				}
+				if (!Bounds.IsValid) { return Finish(World, TEXT("manca lo studio")); }
+				Base = Bounds.GetCenter() + FVector(-38, 60, 0);
+				Base.Z = Bounds.Min.Z + .9;
+				Speech.BuildFromWave(LoadObject<USoundWave>(nullptr, TEXT("/Game/VoxShow/Modelli/Prova/S_ProvaVoce.S_ProvaVoce")));
+				if (Speech.GetDuration() <= 0.) { return Finish(World, TEXT("manca la voce di prova")); }
+			}
+
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Subject = World->SpawnActor<AVoxCharacter>(Base + FVector(0,0,90), FRotator::ZeroRotator, Params);
+			Camera = World->SpawnActor<ACameraActor>();
+			auto* Mesh = Subject.IsValid() ? Subject->GetMesh() : nullptr;
+			auto* Anim = Mesh ? Cast<UVoxLocomotion>(Mesh->GetAnimInstance()) : nullptr;
+			if (!Camera.IsValid() || !Anim || !Anim->HasClips()) { return Finish(World, TEXT("personaggio incompleto")); }
+			for (FName Bone : Bones)
+			{
+				if (Mesh->GetBoneIndex(Bone) == INDEX_NONE) { return Finish(World, TEXT("scheletro incompleto")); }
+			}
+			Subject->SetActorEnableCollision(false);
+			Subject->SetNameLabel(FText::GetEmpty());
+			if (auto* HUD = PC->GetHUD()) { HUD->bShowHUD = false; }
+			Subject->GetCharacterMovement()->SetComponentTickEnabled(false);
+			Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			PC->GetPawn()->SetActorHiddenInGame(true);
+			auto* Lens = Camera->GetCameraComponent();
+			Lens->SetConstraintAspectRatio(false);
+			if (bPortrait)
+			{
+				if (const auto* Studio = PC->GetPawn()->FindComponentByClass<UCameraComponent>())
+				{
+					Lens->PostProcessSettings = Studio->PostProcessSettings;
+				}
+			}
+			Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
+			Lens->PostProcessSettings.MotionBlurAmount = 0.f;
+			PC->SetViewTarget(Camera.Get());
+
+			Csv = TEXT("frame,time,phase,speed,yaw,root_x,root_y,root_z");
+			for (const TCHAR* Label : { TEXT("pelvis"), TEXT("foot_l"), TEXT("foot_r"), TEXT("ball_l"), TEXT("ball_r"),
+				TEXT("heel_l"), TEXT("heel_r"), TEXT("toe_l"), TEXT("toe_r"), TEXT("sole_l"), TEXT("sole_r"), TEXT("rear_l"), TEXT("rear_r") })
+			{
+				Csv += FString::Printf(TEXT(",%s_x,%s_y,%s_z"), Label, Label, Label);
+			}
+			for (FName Bone : Bones)
+			{
+				const FString Label = Bone.ToString();
+				Csv += FString::Printf(TEXT(",%s_qx,%s_qy,%s_qz,%s_qw"), *Label, *Label, *Label, *Label);
+			}
+			Csv += TEXT(",mouth,blink,gaze,smile_l,brow_l\n");
+		}
+
+		void Pose()
+		{
+			const int32 N = FMath::Max(0, Frame);
+			auto Ramp = [N](int32 A, int32 B) { return FMath::SmoothStep(double(A), double(B), double(N)); };
+			double Yaw = 0.;
+			double Height = 0.;
+			FVector Velocity = FVector::ZeroVector;
+			if (!bPortrait)
+			{
+				Phase = N < 24 ? TEXT("idle") : N < 33 ? TEXT("start") : N < 85 ? TEXT("walk") :
+					N < 98 ? TEXT("accelerate") : N < 132 ? TEXT("run") : N < 145 ? TEXT("brake") :
+					N < 180 ? TEXT("turn") : N < 198 ? TEXT("diagonal") : N < 216 ? TEXT("reverse") :
+					N < 240 ? TEXT("jump") : TEXT("land");
+				Velocity.X = (155.*Ramp(23,33) + 195.*Ramp(84,98)) * (1.-Ramp(131,144));
+				Yaw = 180.*Ramp(150,176);
+				const double Diagonal = Ramp(179,185) - 2.*Ramp(194,202) + Ramp(211,217);
+				Velocity += FVector(-108.,108.,0.) * Diagonal;
+				Base += Velocity / 30.;
+				const bool bAir = N >= 216 && N < 240;
+				if (bAir)
+				{
+					const double Time = (N-216)/30.;
+					Height = 490.*Time*(.8-Time);
+					Velocity.Z = 392.-980.*Time;
+				}
+				Subject->GetCharacterMovement()->SetMovementMode(bAir ? MOVE_Falling : MOVE_Walking);
+			}
+			else
+			{
+				auto* Mouth = Subject->FindComponentByClass<UVoxMouthComponent>();
+				if (Frame == 0) { Mouth->SetFace(Subject->GetMesh()); }
+				Mouth->SetLevel(Frame < 0 ? 0.f : Speech.LevelAt(N/30., true));
+			}
+			const FVector Ground = Base + FVector(0,0,Height);
+			Subject->SetActorLocationAndRotation(Ground - Subject->GetMesh()->GetRelativeLocation(), FRotator(0,Yaw,0));
+			Subject->GetCharacterMovement()->Velocity = Velocity;
+			FVector Aim = Ground + FVector(0,0,89);
+			FVector Offset(0,196,18);
+			float Fov = 92.f;
+			if (View == TEXT("front") || View == TEXT("back"))
+			{
+				Offset = FVector(View == TEXT("front") ? 315. : -315., 0, 16);
+				Fov = 65.f;
+			}
+			else if (View == TEXT("feet"))
+			{
+				Aim.Z = Ground.Z + 25.;
+				Offset = FVector(0,176,3);
+				Fov = 48.f;
+			}
+			else if (bPortrait)
+			{
+				const bool bFace = View == TEXT("face");
+				const double Angle = FMath::DegreesToRadians(-8. - 80.*Ramp(20,73));
+				Aim.Z = Ground.Z + (bFace ? 157. : 108.);
+				Offset = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.) * (bFace ? 92. : 121.);
+				Fov = bFace ? 52.f : 69.f;
+			}
+			Camera->GetCameraComponent()->SetFieldOfView(Fov);
+			Camera->SetActorLocationAndRotation(Aim + Offset, (-Offset).Rotation());
+		}
+
+		void Sample()
+		{
+			auto* Mesh = Subject->GetMesh();
+			const FVector Root = Mesh->GetComponentLocation();
+			Csv += FString::Printf(TEXT("%d,%.7f,%s,%.5f,%.5f,%.5f,%.5f,%.5f"), Frame, Frame/30., Phase,
+				Subject->GetVelocity().Size2D(), Subject->GetActorRotation().Yaw, Root.X, Root.Y, Root.Z);
+			auto Point = [this](const FVector& P) { Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f"), P.X, P.Y, P.Z); };
+			for (int32 Index : { 0, 5, 6, 7, 8 }) { Point(Mesh->GetBoneLocation(Bones[Index])); }
+
+			// Ricalca i tasselli di shoe_parts da SK_Persona.py (cm) nella posa di riferimento.
+			// La punta segue il metatarso. A metà della piega pesano entrambi gli ossi.
+			const auto& Rig = Mesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+			auto Reference = [&](FName Bone)
+			{
+				FTransform T = FTransform::Identity;
+				for (int32 I = Rig.FindBoneIndex(Bone); I != INDEX_NONE; I = Rig.GetParentIndex(I))
+				{
+					T = T * Rig.GetRefBonePose()[I];
+				}
+				return T;
+			};
+			FVector Samples[4][2];
+			for (int32 Side : {0, 1})
+			{
+				const FName Foot = Bones[5+Side], Ball = Bones[7+Side];
+				const FTransform Ankle = Reference(Foot), Joint = Reference(Ball);
+				const FVector O = Ankle.GetLocation();
+				const FVector D = (Joint.GetLocation()-O).GetSafeNormal2D();
+				const FVector Out = FVector(D.Y,-D.X,0.) * FMath::Sign(O.X);
+				auto Skin = [&](double Distance, double Rise, double Inset, double Weight)
+				{
+					const FVector P = O + Distance * D - Inset * Out + FVector(0,0,Rise-O.Z);
+					return FMath::Lerp(Mesh->GetBoneTransform(Foot).TransformPosition(Ankle.InverseTransformPosition(P)),
+						Mesh->GetBoneTransform(Ball).TransformPosition(Joint.InverseTransformPosition(P)), Weight);
+				};
+				Samples[0][Side] = Skin(-3.96, 0., 0., 0.);
+				Samples[1][Side] = Skin(20.52, .603, .27, 1.);
+				Samples[2][Side] = Skin(12., 0., .4, .5);
+				Samples[3][Side] = Skin(-7.9, .242, 0., 0.);
+			}
+			for (const auto& Pair : Samples) { Point(Pair[0]); Point(Pair[1]); }
+			const auto Local = Mesh->GetBoneSpaceTransformsView();
+			for (FName Bone : Bones)
+			{
+				const FQuat Q = Local[Mesh->GetBoneIndex(Bone)].GetRotation();
+				Csv += FString::Printf(TEXT(",%.8f,%.8f,%.8f,%.8f"), Q.X, Q.Y, Q.Z, Q.W);
+			}
+			Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f,%.5f,%.5f\n"),
+				Mesh->GetMorphTarget(TEXT("BoccaAperta")), Mesh->GetMorphTarget(TEXT("OcchiChiusi")),
+				Mesh->GetMorphTarget(TEXT("Sguardo_L")) - Mesh->GetMorphTarget(TEXT("Sguardo_R")),
+				Mesh->GetMorphTarget(TEXT("Sorriso_L")), Mesh->GetMorphTarget(TEXT("SopracciglioAlto_L")));
+		}
+
+		FString Image(int32 Index) const { return Folder / FString::Printf(TEXT("frame-%03d.png"), Index); }
+
+		void Prepare(UWorld* World, ELevelTick, float DeltaSeconds)
+		{
+			if (bFinished || World->WorldType != EWorldType::Game || !World->HasBegunPlay() ||
+				World->GetNetMode() != NM_Standalone || World->GetTimeSeconds() < .5f) { return; }
+			if (Folder.IsEmpty())
+			{
+				auto* PC = World->GetFirstPlayerController();
+				if (!PC || !PC->GetPawn()) { return; }
+				Start(World, PC);
+				if (bFinished) { return; }
+			}
+			if (!Subject.IsValid() || !Camera.IsValid()) { return Finish(World, TEXT("soggetto o camera assente")); }
+			if (!FMath::IsNearlyEqual(DeltaSeconds, 1.f/30.f, .0001f))
+			{
+				return Finish(World, TEXT("usare -UseFixedTimeStep -FPS=30"));
+			}
+			if (Frame == (bPortrait ? 90 : 255))
+			{
+				for (int32 Index = 0; Index < Frame; ++Index)
+				{
+					if (IFileManager::Get().FileSize(*Image(Index)) <= 0) { return Finish(World, TEXT("fotogramma mancante")); }
+				}
+				const bool bSaved = FFileHelper::SaveStringToFile(Csv, *(Folder / TEXT("gait.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+				return Finish(World, bSaved ? nullptr : TEXT("scrittura CSV fallita"));
+			}
+			Pose();
+			if (!bWarm && Frame == -60 && (!GShaderCompilingManager || !GShaderCompilingManager->GetNumRemainingJobs())
+				&& !FAssetCompilingManager::Get().GetNumRemainingAssets())
+			{
+				Subject->GetMesh()->InitAnim(true);
+				bWarm = true;
+			}
+		}
+
+		void Capture(UWorld* World, ELevelTick, float)
+		{
+			if (!bWarm || bFinished || !Subject.IsValid() || Subject->GetWorld() != World) { return; }
+			if (Frame < 0 && ((GShaderCompilingManager && GShaderCompilingManager->GetNumRemainingJobs())
+				|| FAssetCompilingManager::Get().GetNumRemainingAssets()))
+			{
+				bWarm = false;
+				Frame = -60;
+				return;
+			}
+			if (Frame >= 0)
+			{
+				Sample();
+				FScreenshotRequest::RequestScreenshot(Image(Frame), false, false);
+			}
+			++Frame;
+		}
+
+		FSession()
+		{
+			if (FCommandLine::IsInitialized() && FParse::Param(FCommandLine::Get(), TEXT("VoxDemo"))
+				&& FParse::Value(FCommandLine::Get(), TEXT("VoxGait="), Folder))
+			{
+				Folder.Reset();
+				Before = FWorldDelegates::OnWorldPreActorTick.AddRaw(this, &FSession::Prepare);
+				After = FWorldDelegates::OnWorldPostActorTick.AddRaw(this, &FSession::Capture);
+			}
+		}
+
+		~FSession()
+		{
+			if (Before.IsValid()) { FWorldDelegates::OnWorldPreActorTick.Remove(Before); }
+			if (After.IsValid()) { FWorldDelegates::OnWorldPostActorTick.Remove(After); }
+		}
+	};
+
+	static FSession Session;
+}
+#endif

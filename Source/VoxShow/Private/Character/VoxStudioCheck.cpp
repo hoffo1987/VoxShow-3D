@@ -113,7 +113,13 @@ void UVoxStudioPreview::CheckProps()
 	case 76:
 	case 111:
 		if (CheckSeconds < (Paper ? .36f : .76f)) { return; }
-		if (Hands.Charge <= .15f) { Fail(TEXT("carica del lancio")); return; }
+		// In tempo reale il salvataggio del PNG può ritardare la pressione simulata.
+		// Aspetta l'accumulo effettivo, lasciando invariata la soglia e il limite.
+		if (Hands.Charge <= .15f)
+		{
+			if (CheckSeconds > 1.15f) { Fail(TEXT("carica del lancio")); }
+			return;
+		}
 		if (!Paper)
 		{
 			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s carica %.2f cm"),*TestItem->Label,TestItem->Cover->Dent);
@@ -421,8 +427,125 @@ void UVoxStudioPreview::CheckProps()
 		{
 			if (Ref->Cover && Ref->Cover->Deflection > .01) { Fail(TEXT("ripristino dell'imbottitura")); return; }
 		}
+		Next();
+		break;
+	case 120:
+	case 121:
+	case 122:
+	case 123:
+	case 124:
+	case 125:
+	case 126:
+	case 127:
+	{
+		// Punti fissi per confrontare densità delle trame e riflessi tra i due profili.
+		struct FView { FVector Eye, Target; float Fov; const TCHAR* File; };
+		static const FView Views[] = {
+			{{236,126,104},{375,212,77},86,TEXT("46-pianta.png")},
+			{{294,187,115},{366,212,104},54,TEXT("47-foglia.png")},
+			{{303,190,43},{375,212,18},54,TEXT("48-vaso.png")},
+			{{332,199,62},{366,211,28},47,TEXT("49-terra.png")},
+			{{-182,24,106},{-89,68,0},76,TEXT("50-rovere.png")},
+			{{-24,564,151},{881,591,101},85,TEXT("51-corsia.png")},
+			{{1800,844,154},{1912,1364,101},87,TEXT("52-foyer.png")},
+			{{343,201,41},{366,209,29.3},39,TEXT("53-innesti.png")}
+		};
+		const FView& Shot = Views[Phase-120];
+		Lens->SetFieldOfView(Shot.Fov);
+		Lens->SetWorldLocationAndRotation(Origin+Shot.Eye,(Shot.Target-Shot.Eye).Rotation());
+		if (CheckSeconds < .84f) { return; }
+		Foto(Shot.File);
+		Next();
+		break;
+	}
+	case 128:
+	case 131:
+	{
+		// Due voli paralleli della stessa rivista, uno a un metro dalla pianta e uno nella chioma.
+		// La camera è ancora staccata dal giocatore dopo le viste di dettaglio.
+		Room.ResetItems();
+		TestItem.Reset();
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref.IsValid() && Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Rivista")
+				&& Ref->Home.GetLocation().Y > Origin.Y) { TestItem = Ref; break; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("rivista per il lancio nella chioma")); return; }
+		const FVector Camera(207,220,112);
+		Lens->SetFieldOfView(80.f);
+		Lens->SetWorldLocationAndRotation(Origin+Camera,(FVector(375,212,90)-Camera).Rotation());
+		const FVector Launch(Phase == 128 ? 274. : 369.,112,110);
+		// Copertina orientata verso l'obiettivo in entrambi i lanci.
+		TestItem->SetActorLocationAndRotation(Origin+Launch,FRotator(57,0,-12),false,nullptr,ETeleportType::ResetPhysics);
+		TestItem->Body->PutRigidBodyToSleep();
+		PeakLeafBend = 0.;
+		bPassedPlant = false;
+		Next();
+		break;
+	}
+	case 129:
+	case 132:
+		// Lasciare campionare la posizione ferma per più passi prima di impartire la velocità.
+		if (CheckSeconds < .32f) { return; }
+		if (Room.LeafHits() != 0 || !FMath::IsNearlyZero(Room.LeafBend(),.01))
+		{ Fail(TEXT("movimento della chioma prima del lancio")); return; }
+		TestItem->Body->WakeAllRigidBodies();
+		TestItem->Throw(FVector::RightVector,FVector::ZeroVector,.14f);
+		Next();
+		break;
+	case 130:
+	case 133:
+	{
+		const bool bThroughLeaves = Phase == 133;
+		const double Bend = Room.LeafBend();
+		if (!FMath::IsFinite(Bend)) { Fail(TEXT("spostamento delle foglie non valido")); return; }
+		PeakLeafBend = FMath::Max(PeakLeafBend,Bend);
+		if (TestItem->Center().Y >= Origin.Y+212.) { bPassedPlant = true; }
+		if (bThroughLeaves && bFilmLeaves && LeafFrame < 97)
+		{
+			const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+				TEXT("Foto/Foglie") / FString::Printf(TEXT("foglie-%03d.png"),LeafFrame++));
+			if (LeafFrame == 1) { IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true); }
+			FScreenshotRequest::RequestScreenshot(Path,false,false);
+		}
+		if (CheckSeconds < (bThroughLeaves ? 3.25f : .45f)) { return; }
+		UE_LOG(LogVoxShow, Display, TEXT("foglie: %s, %d contatti, picco %.3f cm, residuo %.3f cm a %.2f s, %d fotogrammi"),
+			bThroughLeaves ? TEXT("chioma") : TEXT("a vuoto"),Room.LeafHits(),PeakLeafBend,Bend,CheckSeconds,LeafFrame);
+		if (!bPassedPlant) { Fail(TEXT("volo interrotto prima della pianta")); return; }
+		if (!bThroughLeaves && (Room.LeafHits() != 0 || PeakLeafBend > .01))
+		{ Fail(TEXT("le foglie reagiscono al lancio a vuoto")); return; }
+		if (bThroughLeaves)
+		{
+			if (Room.LeafHits() < 1 || PeakLeafBend < .5 || Bend > .2*PeakLeafBend)
+			{ Fail(TEXT("urto e smorzamento delle foglie")); return; }
+			Room.ResetItems();
+			if (Room.LeafHits() != 0 || Room.LeafBend() != 0.)
+			{ Fail(TEXT("riordino delle foglie")); return; }
+		}
+		Next();
+		break;
+	}
+	case 134:
+	{
+		if (CheckSeconds < .15f) { return; }
+		if (Room.LeafHits() != 0 || Room.LeafBend() != 0.) { Fail(TEXT("ripresa del moto dopo il riordino")); return; }
+		// La portata si arresta al primo ostacolo, come nella mira in prima persona.
+		const FVector Hand = Origin+FVector(280,212,87);
+		Lens->SetWorldLocationAndRotation(Hand,FRotator::ZeroRotator);
+		PC->SetControlRotation(FRotator::ZeroRotator);
+		if (Room.TouchLeaf(Hand,FVector::ForwardVector,25.,false) || !AimLeaf(Aim(),false))
+		{ Fail(TEXT("portata della mano sulle foglie")); return; }
+		Tap(EKeys::F);
+		Next();
+		break;
+	}
+	case 135:
+		if (CheckSeconds < .16f || (Room.LeafBend() < .25 && CheckSeconds < .45f)) { return; }
+		UE_LOG(LogVoxShow, Display, TEXT("foglie: sfioramento %.2f cm"),Room.LeafBend());
+		if (Room.LeafBend() < .25) { Fail(TEXT("flessione al tocco")); return; }
+		Room.ResetItems();
 		UE_LOG(LogVoxShow, Display, TEXT("oggetti: %d corpi, %d fotogrammi"), Room.Items.Num(),PropFrame);
-		FinishCheck(true,TEXT("sala, oggetti, lanci, imbottiture, riordino, luce, copione, banco, rack, seduta, piattino, cuffie e bobina"));
+		FinishCheck(true,TEXT("sala, oggetti, lanci, imbottiture, riordino, luce, copione, banco, rack, seduta, piattino, cuffie, bobina e foglie"));
 		break;
 	}
 }

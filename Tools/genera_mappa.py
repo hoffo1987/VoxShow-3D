@@ -378,6 +378,16 @@ def _spawn_in_editor(pieces):
     cube = unreal.load_asset("/Engine/BasicShapes/Cube.Cube")
     materials = {key: unreal.load_asset(path) for key, path in MATERIALS.items()}
     warnings = []
+    materials["runner"] = materials["floor"]
+    for kind, asset in (("floor", "MI_Parquet"), ("runner", "MI_Passatoia"),
+                        ("wall", "MI_Fono"), ("ceiling", "MI_Cielo")):
+        path = "/Game/VoxShow/Materiali/" + asset
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            materials[kind] = unreal.load_asset(path)
+            if not materials[kind]:
+                raise RuntimeError(f"materiale illeggibile {path}")
+        else:
+            warnings.append(f"manca {asset}, finitura provvisoria per {kind}")
     window_model = fold_model = None
     if any(p["type"] == "window" for p in pieces):
         if unreal.EditorAssetLibrary.does_asset_exist(WINDOW_MODEL):
@@ -412,8 +422,11 @@ def _spawn_in_editor(pieces):
             actor = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*p["center"]))
             comp = actor.static_mesh_component
             comp.set_static_mesh(cube)
-            if materials.get(p["material"]):
-                comp.set_material(0, materials[p["material"]])
+            kind = "runner" if p["material"] == "floor" and p["folder"] == "Generato/Corridoio" else p["material"]
+            if materials.get(kind):
+                comp.set_material(0, materials[kind])
+                if comp.get_material(0) != materials[kind]:
+                    raise RuntimeError(f"finitura mancante su {p['name']}")
             actor.set_actor_scale3d(unreal.Vector(*(s / 100 for s in p["size"])))
             if p["material"] == "glass":
                 comp.set_cast_shadow(False)

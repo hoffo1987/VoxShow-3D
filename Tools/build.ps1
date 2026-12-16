@@ -65,6 +65,10 @@ if (-not $SenzaMappa) {
     $fonti = @((Join-Path $Progetto 'Data\pianta.json'), (Join-Path $PSScriptRoot 'genera_mappa.py')) +
         @('SM_Porta', 'SM_Telaio', 'SM_Finestra', 'SM_Piega' | ForEach-Object { Join-Path $Progetto "Content\VoxShow\Modelli\Stanze\$_.uasset" } |
             Where-Object { Test-Path $_ })
+    foreach ($finitura in 'MI_Parquet','MI_Passatoia','MI_Fono','MI_Cielo') {
+        $file = Join-Path $Progetto "Content\VoxShow\Materiali\$finitura.uasset"
+        if (Test-Path -LiteralPath $file) { $fonti += $file }
+    }
     $vecchia = -not (Test-Path $mappa)
     if (-not $vecchia) {
         $quando = (Get-Item $mappa).LastWriteTime

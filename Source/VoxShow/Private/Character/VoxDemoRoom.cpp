@@ -26,6 +26,8 @@ namespace
 		UMaterialInterface* Wool = nullptr;
 		UMaterialInterface* CoverCloth = nullptr;
 		UMaterialInterface* Timber = nullptr;
+		UMaterialInterface* PanelFabric = nullptr;
+		UMaterialInterface* Ceiling = nullptr;
 		UMaterialInterface* Glass = nullptr;
 		UMaterialInterface* Film = nullptr;
 		UMaterialInterface* ScreenUI = nullptr;
@@ -75,7 +77,9 @@ namespace
 			ScreenUI = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxRegia.M_VoxRegia"));
 			Print = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxStampa.M_VoxStampa"));
 			Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
-			if (!Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
+			PanelFabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFono.M_VoxFono"));
+			Ceiling = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Cielo.MI_Cielo"));
+			if (!PanelFabric || !Ceiling || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 			{
 				return false;
 			}
@@ -236,7 +240,8 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	const FLinearColor Warm(1.f, .53f, .246f);
 	const FLinearColor Cream(.88f, .73f, .51f);
-	auto* Panels = Set.Grain(Set.Wool, FLinearColor::White, 21.f, 13.f);
+	auto* Panels = Set.Grain(Set.PanelFabric, FLinearColor::White, 1.f, 1.f);
+	Panels->SetScalarParameterValue(TEXT("Roughness"), .87f);
 	auto* Led = Set.Finish(FLinearColor::White, 2.1f);
 	Wall = Panels;
 	Accent = Led;
@@ -307,24 +312,29 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	};
 	auto Plant = [&](FVector At, float Yaw, double Scale)
 	{
+		// La strelitzia ha finiture proprie anche nel modello importato.
 		auto* Pot = Furnish(TEXT("SM_Pianta"), At, Yaw, true, FVector(Scale));
-		SetVoxDemoSlot(Pot, TEXT("MI_Petrolio"), Set.Finish({.042f,.194f,.077f}, 0, .55f));
-		SetVoxDemoSlot(Pot, TEXT("MI_Parete"), Set.Finish({.019f,.102f,.06f}, 0, .48f));
-		SetVoxDemoSlot(Pot, TEXT("MI_Ocra"), Set.Finish({.158f,.314f,.074f}, 0, .56f));
+		if (!Pot || !Foliage.Add(*Pot)) { bReady = false; }
 	};
 	Solid(Set.Block({0, -60, .10}, {878, 898, .18}, Ink));
 	for (int32 Row = 0; Row < 39; ++Row)
 	{
-		auto* Plank = Set.Grain(Set.Timber, FLinearColor(.161f,.073f,.041f)*(.77f+.052f*((Row*7)%6)),
-			1.8f + .08f * (Row%4), .23f + .03f * (Row%3));
+		int32 Board = 0;
 		for (double Edge = -438. - (Row*73)%199; Edge < 438.; Edge += 199.)
 		{
 			const double Start = FMath::Max(-438., Edge);
 			const double End = FMath::Min(438., Edge + 199.);
+			// Una doga tagliata mantiene la densità della fibra. La venatura
+			// cambia per ogni tavola e non scorre quando il giocatore si muove.
+			const int32 Seed = Row*17 + Board++*73;
+			auto* Plank = Set.Grain(Set.Timber, FLinearColor(.184f,.083f,.043f)*(.84f+.04f*((Seed*7)%8)),
+				(End-Start)/212.f, .253f);
+			Plank->SetVectorParameterValue(TEXT("OffsetUV"), FLinearColor((Seed*31%97)/97.f, (Seed*13%89)/89.f, 0.f));
+			Plank->SetScalarParameterValue(TEXT("Roughness"), .46f+.016f*(Seed%4));
 			Set.Block({(Start+End)/2., -497. + Row*23., .23}, {End-Start-.11, 22.88, .11}, Plank);
 		}
 	}
-	Solid(Set.Block({0, -60, 318}, {878, 898, 3}, Ink));
+	Solid(Set.Block({0, -60, 318}, {878, 898, 3}, Set.Ceiling));
 	for (double Side : {-1., 1.})
 	{
 		Set.Block({439*Side, -60, 160}, {2, 900, 320}, Panels);
@@ -523,9 +533,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	Set.Softbox({210,315,271}, {210,386,156}, Warm, 56, 278, 226, 31);
 
-	// Dal divano si vede il corridoio vero. Attenuare le pareti bianche del prototipo
-	// solo nella prova locale, senza sostituire né coprire i vetri o le porte.
-	auto* Hall = Set.Grain(Set.Wool, {.038f,.099f,.115f}, 15, 9);
+	// Tessuto della tenda nella sala, indipendente dalle finiture della casa.
 	auto* Shade = Set.Grain(Set.Wool, {.029f,.105f,.124f}, 1.15f, 1.f);
 	auto* Selvedge = Set.Grain(Set.Wool, {.016f,.058f,.077f}, 1.15f, 1.f);
 	auto* Thread = Set.Grain(Set.Wool, {.43f,.238f,.089f}, 1, 1);
@@ -550,22 +558,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		UE_LOG(LogVoxShow, Error, TEXT("sala: mancano le finestre, rigenerare la mappa"));
 		return false;
 	}
-	auto* Runner = Set.Grain(Set.Wool, {.052f,.041f,.037f}, 156, 13);
-	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
-	{
-		auto* Part = It->GetStaticMeshComponent();
-		if (!It->ActorHasTag(TEXT("VoxGenerato")) || !Part) { continue; }
-		const FVector Size = Part->Bounds.BoxExtent * 2.;
-		const FVector Offset = It->GetActorLocation() - Origin;
-		if (Offset.Y > 389. && Part->GetStaticMesh() == Set.Models.FindChecked(TEXT("Cube")))
-		{
-			if (FMath::IsNearlyEqual(Size.Y, 20., .1) || FMath::IsNearlyEqual(Size.X, 20., .1))
-			{
-				Part->SetMaterial(0, Hall);
-			}
-			else if (Size.X > 4000.) { Part->SetMaterial(0, Offset.Z < 0. ? Runner : Ink); }
-		}
-	}
+	// Le superfici continue di tutta la casa provengono da genera_mappa.py.
 	// Al di là della vetrata, le finiture del tratto di corridoio di fronte allo studio.
 	for (double Y : {411.,769.})
 	{
@@ -666,7 +659,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetLighting(0);
 	SetScreen(true);
 	SetOnAir(false);
-	return true;
+	return bReady;
 }
 
 void FVoxDemoRoom::SetLighting(int32 Mode)
@@ -782,6 +775,7 @@ void FVoxDemoRoom::SetFilter(bool bRadio)
 
 void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 {
+	Foliage.Step(Delta, Items);
 	if (Delta == 0.f || MixPosition != Master*.25f)
 	{
 		MixPosition = FMath::FInterpConstantTo(MixPosition,Master*.25f,Delta,3.f);
@@ -807,6 +801,7 @@ void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 
 void FVoxDemoRoom::ResetItems()
 {
+	Foliage.Restore();
 	for (const auto& Ref : Items)
 	{
 		if (Ref.IsValid()) { Ref->PutBack(); }

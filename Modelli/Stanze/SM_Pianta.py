@@ -1,203 +1,462 @@
-"""Strelitzia in ceramica. Ogni foglia ha lamina a due facce, costa e venature."""
+"""Strelitzia in ceramica. Misure in cm, dal rizoma alle due infiorescenze."""
 
 import sys
-from math import cos, exp, pi, radians, sin, tau
+from array import array
+from math import atan2, cos, exp, pi, radians, sin, tau
 from pathlib import Path
-from random import Random
 
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
+from vaso import pot, pot_uv
 
 
-GREEN = ("MI_Petrolio", "MI_Parete", "MI_Ocra")
-POT = "MI_Avorio"
-SOIL = "MI_Noce"
-RIM = "MI_Camoscio"
+UP = Vector((0, 0, 1))
+LEAVES = ("MI_Foglia", "MI_Lamina", "MI_Germoglio")
+STEM, RIB = "MI_Stelo", "MI_Costa"
 
 
-def pot(m):
-    def turn(slot, profile, closed=False):
-        m.loft(slot, [[(r*cos(a), r*sin(a), z) for a in (i*tau/96 for i in range(96))]
-                      for z, r in profile], closed=closed)
-
-    # La battuta interna del sottovaso è a 1,9 cm dal pavimento.
-    turn(RIM, [(0, 15.1), (.23, 16.4), (.64, 16.9), (2.9, 18.6), (3.4, 18.64), (3.67, 18.4),
-               (3.73, 18.04), (3.48, 17.58), (2.1, 16.5), (1.9, 15.93)])
-    # Le scanalature nella terracotta si arrestano sotto il labbro smaltato.
-    rings = []
-    for z, base, flute in ((1.89,14.45,0), (3.48,15.1,0), (4.78,15.46,0), (5.7,15.9,.35),
-                           (7.7,16.56,.81), (10.4,17.22,1), (19,18.3,1), (24,18.58,1),
-                           (28.2,18.82,.82), (29.4,18.94,.37), (30.4,19,0), (31,19.04,0),
-                           (33.56,19.14,0), (34.15,19.4,0), (35.1,19.44,0), (35.65,19.23,0),
-                           (35.95,18.58,0), (35.75,17.93,0), (35.38,17.65,0), (29,17.1,0)):
-        ring = []
-        for i in range(224):
-            a = tau*i/224
-            r = base - .65*flute*(.5+.5*cos(32*a+.20*sin(3*a)))**3
-            r += .103*sin(a*3+z*.13) + .061*cos(a*8-z*.06)
-            # La linea di immersione dello smalto segue le gole del vaso.
-            glaze = .49*sin(2*a+.63)+.21*cos(5*a) if z == 7.7 else 0
-            ring.append((r*cos(a), r*sin(a), z+.11*sin(4*a+z*.15)+glaze))
-        rings.append(ring)
-    start = len(m.faces)
-    m.loft(POT, rings)
-    # Il piede smaltato riprende il filo verde appena sotto il labbro.
-    n = len(rings[0])
-    for i in range(start+n, start+4*n):
-        m.surface[i] = (GREEN[1], True)
-    turn(RIM, [(30.96,18.8), (31.22,19.31), (32.94,19.38), (33.15,18.82)], True)
-    turn(GREEN[1], [(31.65,19.2), (31.73,19.42), (32.31,19.46), (32.4,19.2)], True)
-    turn(SOIL, [(30.13, 16.93), (31.77, 17.45), (32, 16.22), (32.57, 8.6), (32.61, 6.05)])
-    rng = Random(23)
-    for i in range(79):
-        a = i*2.39996
-        d = 7.7+8.08*(i/79)**.61
-        x, y = d*cos(a), d*sin(a)
-        h = 32.32-.065*(d-8.6)
-        rx, ry, rz = rng.uniform(.72, 1.53), rng.uniform(.65, 1.13), rng.uniform(.44, .99)
-        m.loft(rng.choice((RIM, RIM, SOIL, "MI_Toppa", POT)),
-               [[(x+rx*k*cos(b), y+ry*k*sin(b), h+rz*z) for b in (j*tau/9 for j in range(9))]
-                for z, k in ((-.62,.74),(.14,1),(.72,.76),(.99,.31))])
-    m.collision((0, 0, 17.5), (31, 31, 35))
-
-
-def leaf(m, index, angle, reach, start, end, lift, width, tint):
-    """Il centro della lamina si incurva sotto il proprio peso. Gli orli seguono il vento."""
+def direction(angle):
     a = radians(angle)
-    radial = Vector((cos(a), sin(a), 0))
-    side = Vector((-sin(a), cos(a), 0))
-    up = Vector((0, 0, 1))
-    base = 6.35+.32*(reach-10)
-    sway = 3.83*sin(index*3.4+.98)
-    slot = GREEN[tint]
+    return Vector((cos(a), sin(a), 0))
 
-    def mid(t):
-        return (radial * (base+(reach-base)*(.42*t+.58*t*t)) + side * (sway*t*t)
-                + up * (start+(end-start)*t+4*lift*t*(1-t)))
 
-    # Il picciolo si assottiglia e si apre leggermente all'innesto della foglia.
-    stalk = []
-    for k in range(11):
-        t = k/10
-        p = radial * ((5.13-index*.28)*(1-t*t)+base*t*t) + up * (30.4+(start-30.4)*t)
-        stalk.append((*p, 1.1-.58*t+.21*cos(t*pi*2)**6))
-    m.tube(GREEN[0], stalk, 14)
-    # Guaina della base. Il lembo muore sul fusto a un'altezza diversa per ciascun getto.
-    sheath = []
-    for j in range(6):
-        x,y,z,r = stalk[j]
-        t = j/5
-        sheath.append((x, y, z, r*(1.39-.57*t)))
-    m.tube(GREEN[1 if index%3 else 2], sheath, 10)
+def flex_uv(data, flex):
+    """Unreal ribalta V. UV1 identifica il getto e il peso, UV2 la posizione sulla lamina.
+    Gli indici del modello sono per vertice, quelli delle UV per angolo di faccia.
+    """
+    vertices = array("i", [0])*len(data.loops)
+    data.loops.foreach_get("vertex_index", vertices)
+    fixed = (0., 0., 0., 0.)
+    for channel, name in ((0, "Fusto"), (2, "Lembo")):
+        layer = data.uv_layers.new(name=name, do_init=False)
+        values = array("f")
+        for i in vertices:
+            record = flex[i] if i < len(flex) else fixed
+            values.append(record[channel])
+            values.append(1-record[channel+1])
+        layer.data.foreach_set("uv", values)
+    data.uv_layers.active_index = 0
 
-    rings = []
-    vein = []
-    # Gli spacchi a V delle foglie adulte sono sezioni della stessa lamina.
-    split = .49 + .045*(index % 4)
-    rows = sorted([k/38 for k in range(39) if abs(k/38-split) > .027]
-                  + [split-.022, split-.008, split, split+.009, split+.021])
-    for t in rows:
-        center = mid(t)
-        along = (mid(t+.001) - mid(t-.001)).normalized()
-        normal = along.cross(side).normalized()
-        roll = .52*sin(index*1.29) + (.66*t-.33)*cos(3.21*index)
-        roll += .49*t**4*sin(2.07*index+.7) + .083*sin(8*t+index)
-        across = normal.cross(along)*cos(roll) + normal*sin(roll)
-        normal = along.cross(across)
-        radius = .21 + (width-.21)*sin(pi*t)**.66*(1.16-.29*t)
-        spine = .33*(1-t)+.058
-        vein.append((*(center+normal*.037), spine))
+
+def blade(m, slot, rows, uv_faces, flex, group):
+    """Due pagine con le stesse UV, connesse da un orlo sottile a normali separate.
+    Ogni riga contiene la quota V e le coppie di vertici superiore/inferiore.
+    Gli orli campionano una striscia di tessuto prossima al taglio.
+    """
+    base = len(m.vertices)
+    n = len(rows[0][1])
+    for t, pairs in rows:
+        for j, (top, bottom) in enumerate(pairs):
+            m.vertices.extend((top, bottom))
+            flex.extend([(group, .55+.45*t, t, 2*j/(n-1)-1)]*2)
+
+    def page(u):
+        # UV0 ha due campi, lamina a sinistra e picciolo a destra, con margini.
+        return (12+872*u)/1024
+
+    def rim(a, b, c, d, x, y, w, h):
+        x, w = page(x), page(w)
+        uv_faces[len(m.faces)] = ((x, y), (x, h), (w, h), (w, y))
+        m.face((a, b, c, d), slot)
+
+    for i, (v, _) in enumerate(rows):
+        start = base + 2*n*i
+        for j in range(n-1):
+            u, end = page(j/(n-1)), page((j+1)/(n-1))
+            a = start + 2*j
+            if i:
+                b = a - 2*n
+                prev = rows[i-1][0]
+                # La stessa diagonale su entrambe le pagine. Lasciando triangolare
+                # le due facce in modo indipendente, le pieghe fini si attraversano.
+                for tri, coords in (
+                    ((b, a, a+2), ((u, prev), (u, v), (end, v))),
+                    ((b, a+2, b+2), ((u, prev), (end, v), (end, prev))),
+                ):
+                    uv_faces[len(m.faces)] = coords
+                    m.face(tri, slot, True)
+                    uv_faces[len(m.faces)] = coords[::-1]
+                    m.face((k+1 for k in reversed(tri)), slot, True)
+            if i == 0:
+                rim(a+1, a, a+2, a+3, j/(n-1), .004, (j+1)/(n-1), 0)
+            elif i == len(rows)-1:
+                rim(a, a+1, a+3, a+2, j/(n-1), 1, (j+1)/(n-1), .996)
+        if i:
+            a = start
+            b = a - 2*n
+            rim(a, b, b+1, a+1, 0, v, .004, prev)
+            a, b = a + 2*n-2, b + 2*n-2
+            rim(b, a, a+1, b+1, 1, prev, .996, v)
+
+
+def petiole(m, roots, uv_faces, flex, angle, root, elbow, height, slope, rib=()):
+    """Le guaine avvolgono il piede dei piccioli e si aprono sul lato interno."""
+    radial = direction(angle)
+    side = UP.cross(radial)
+    phase = angle*1.78 + root*.61
+    scale = (.85 if root < 4 else 1) * (1+.075*sin(phase))
+    rise = height-30
+    reach = min(.38*rise, .88*(elbow-root)/slope) if slope else rise/3
+
+    def center(t):
+        # Curva cubica con la stessa tangente della costa all'innesto.
+        r = root+(elbow-root)*t*t*(3-2*t)-3*reach*slope*t*t*(1-t)
+        z = 30+rise*t + (rise-3*reach)*t*t*(1-t)
+        return radial*r + UP*z
+
+    def frame(t):
+        p = center(t)
+        normal = (center(t+.001)-center(t-.001)).normalized().cross(side)
+        # L'attacco al rizoma è largo e schiacciato, la parte alta si arrotonda.
+        foot = exp(-((p.z-30)/7.8)**2)
+        size = (1.01-.54*t+.16*exp(-((t-.97)/.05)**2))*(1+(scale-1)*(1-t))
+        return p, normal, size*(1+.29*foot), .89-.17*foot
+
+    def level(z):
+        low, high = 0., 1.
+        for _ in range(14):
+            t = (low+high)*.5
+            if center(t).z < z:
+                low = t
+            else:
+                high = t
+        return (low+high)*.5
+
+    # Il terreno segue il centro effettivo della sezione, anche sui gambi inclinati.
+    p, _, size, _ = frame(level(32.5))
+    roots.append((p[0], p[1], size+.21*scale))
+
+    def pleated(slot, sections, distances=None):
+        # La striscia di 128 texel sul lato destro di T_Lamina è periodica
+        # intorno al picciolo. La costa e il gambo conservano le stesse fibre.
+        n = len(sections[0])
+        first = len(m.faces)
+        m.loft(slot, sections)
+
+        def uv(row, col):
+            length = distances[row] if distances is not None else (sections[row][col % n].z-30)/rise
+            # Le guaine hanno una porzione di filamenti propri, lontano dall'innesto.
+            if distances is None:
+                return .078+.27*length, .45+.17*sin(phase)+.084*col/n
+            return (912+96*col/n)/1024, length
+
+        for k in range(len(sections)-1):
+            for i in range(n):
+                uv_faces[first+k*n+i] = (uv(k,i), uv(k,i+1), uv(k+1,i+1), uv(k+1,i))
+
+    # Il picciolo e la nervatura centrale sono un unico profilo. Il ginocchio
+    # si gonfia sul dorso e si orienta gradualmente sul piano della lamina.
+    sides = 24
+    stalk, distances, stations = [], [], []
+    joint = center(1)
+    turn = atan2(rib[0][2].dot(frame(1)[1]), rib[0][2].dot(side)) if rib else 0
+
+    def section(p, across, normal, size, flat, d, tip):
+        shoulder = exp(-((d+1.6)/1.14)**2) if rib else 0
+        socket = exp(-(d/1.26)**2) if rib else 0
+        width = size+.105*shoulder+.254*socket
+        depth = size*flat+.125*shoulder+.064*socket
+        groove = .23*(1-min(1, max(0, d+2)/2)) if rib else .23
         ring = []
-        for face in (1, -1):
-            for j in range(13):
-                u = face*(1-j/6)
-                if reach > 32 and u*(-1)**index > 0:
-                    u *= 1-(.34+.1*(index%4))*exp(-((t-split)/.0058)**2)
-                # Nervature diagonali sottili e un'onda più evidente sul bordo.
-                bend = radius*(.45*abs(u) - .38*u**4 + .035*abs(u)*sin(2*pi*(9*t-abs(u)*.73))
-                               + .104*u**4*sin(20*t+index+u) + .16*t*t*u*u*cos(index+u))
-                ring.append(center+across*(radius*u)+normal*(bend+face*.066))
-        rings.append(ring)
-    m.loft(slot, rings)
-    m.tube(GREEN[2] if tint != 2 else GREEN[0], vein, 8)
-    # Costole secondarie dello stesso verde della foglia. Seguono i vertici
-    # della superficie lungo le diagonali senza scavalcare gli spacchi.
-    for sign in (-1, 1):
-        for root in (5,11,17,25,31):
-            row = root + (1 if sign == 1 else 0)
-            path = []
-            for k in range(6):
-                j = 6+sign*k
-                p = rings[row+k][j]
-                normal = (p-rings[row+k][25-j]).normalized()
-                path.append((*(p+normal*.008), (.087-.012*k)*width/10))
-            m.tube(slot, path, 5)
+        for j in range(sides):
+            a = j*tau/sides
+            # Le nervature seguono la torsione del fusto fino alla lamina.
+            ridge = .032*cos(7*a+.5*sin(phase+2*d/rise))+.038*cos(3*a+phase)
+            ridge += .031*cos(10*a)*exp(-((d+3)/6)**2)
+            keel = (.08+.13*shoulder)*max(0, -sin(a))**10
+            y = depth*(sin(a)-keel)-size*groove*max(0, sin(a))**8
+            ring.append(p+(across*(width*cos(a))+normal*y)*(1+ridge*(1-tip)))
+        stalk.append(ring)
+        stations.append(d)
 
+    levels = [-1/rise]+[(i/23)**1.35 for i in range(24)]
+    if rib:
+        levels = [t for t in levels if center(t).z < height-5.3]
+        levels += [level(height-d) for d in (4.9, 3.8, 3, 2.4, 1.8, 1.35, 1, .6, .35, .17)]
+        levels.append(1.)
+    for t in levels:
+        p, normal, size, flat = frame(t)
+        d = -(joint-p).length_squared**.5
+        tilt = turn*.5*(1+cos(pi*min(1, -d/7)))
+        across = side*cos(tilt)+normal*sin(tilt)
+        normal = normal*cos(tilt)-side*sin(tilt)
+        if rib:
+            blend = exp(-(d/1.55)**2)
+            size += (.474-size)*blend
+            flat += (1-flat)*blend
+        section(p, across, normal, size, flat, d, 0)
+        # Lascia 160 texel agli ultimi 5 cm, anche sui getti più alti.
+        if rib and d > -5:
+            distances.append(.621+.0156*d)
+        else:
+            distances.append(.024+.519*min(1., (p.z-29)/(rise-4) if rib else (p.z-29)/(rise+1)))
 
-def bloom(m):
-    """Un'infiorescenza laterale con la spata verde e tre sepali color miele."""
-    m.tube(GREEN[0], [(-3,-4,31,1.36), (-4,-6,50,1.13), (-7,-11,75,.9),
-                      (-10,-16,93,.83), (-12,-19,109,.75), (-14,-21,115,1.13)], 12)
-    # La sezione della spata si apre a barca. Il becco si assottiglia
-    # ben prima del profilo esterno delle foglie.
-    rings = []
-    for x,z,w,h in ((-12.5,114,.43,.72), (-14.4,115,1.75,2.1),
-                    (-17,115.5,2.67,2.92), (-21,116.3,2.46,2.7),
-                    (-27,118.5,1.47,1.68), (-34.3,122,.14,.23)):
-        rings.append([(x, -21+w*cos(a), z-h*sin(a)) for a in (j*tau/12 for j in range(12))])
-    m.loft(GREEN[1], rings)
-    for i, (dx, height) in enumerate(((5,14), (-2,18), (-10,12))):
+    length = 0
+    for i, (t, p, across, normal) in enumerate(rib[1:]):
+        length += (p-rib[i][1]).length_squared**.5
+        size = .044+.43*(1-t)**1.28
+        section(p-normal*(.037*(1-t**4)), across, normal, size, 1, length, t)
+        distances.append(.621+.357*t)
+
+    pleated(RIB, stalk, distances)
+
+    group = len(roots)
+    def weight_at(z):
+        return .55*min(1., max(0., (z-36)/(height-36)))**1.45
+
+    for i, ring in enumerate(stalk):
+        if i >= len(levels):
+            tip = rib[i-len(levels)+1][0]
+            flex.extend([(group, .55+.45*tip, tip, 0)]*sides)
+        else:
+            for point in ring:
+                weight = weight_at(point.z)
+                if rib and stations[i] > -1:
+                    weight = .55+(.55-weight)*stations[i]
+                flex.append((group, weight, 0, 0))
+
+    def sheath(slot, tip, turn, span, layer, dry=False):
+        # La guaina abbraccia il gambo in basso. Il margine sale obliquo,
+        # le fibre secche si separano e si arricciano sul fianco del getto.
+        length = level(tip)
         rings = []
-        for t, w in ((0,.45), (.24,1.44), (.53,1.88), (.72,1.37), (.91,.66), (1,.08)):
-            x = -16-2*i+dx*t
-            y = -21+1.6*sin(t*pi+i)
-            rings.append([(x+w*cos(a), y+.43*w*sin(a), 116+t*height)
-                          for a in (j*tau/10 for j in range(10))])
-        m.loft(RIM, rings)
+        steps = 8 if dry else 12
+        count = 10 if dry else 16
+        for k in range(steps+1):
+            t = k/steps
+            p, normal, size, flat = frame(length*t)
+            ring = []
+            for j in range(count+1):
+                u = 2*j/count-1
+                a = turn+span*u*(1-(.63 if dry else .95)*t**1.8)+(.64*sin(phase)+.35*layer)*t
+                distance = side*sin(a)-normal*flat*cos(a)
+                pleat = .028*sin(15*u+phase+t)+.019*cos(7*u+phase)
+                if not dry:
+                    relief = .026*cos(27*u+.45*sin(phase+2*t))+.048*exp(-(u/.13)**2)
+                    pleat += relief*sin(pi*t)*min(1., max(0., p.z-33.5))
+                # Mantieni il lembo chiaro esterno alla guaina verde sottostante.
+                # Rientra al margine, senza attraversare la faccia a metà altezza.
+                flare = .12*(1-t**1.8)+pleat*(1-t)
+                if layer:
+                    flare = .36+.046*layer-.093*t+.51*pleat-.088*u**6
+                offset = 0
+                if dry:
+                    flare += t**3*(1.12+.35*sin(phase)+.08*cos(4*u))
+                    offset = t**5*(.081*sin(9*u+phase)-.21*u)
+                width = .056 if dry else .074
+                point = p + distance*(size+scale*flare) + UP*offset
+                inner = point-width*distance
+                if layer == 1 or (dry and k <= 1):
+                    inner = p + distance*(size-.01)
+                ring.append((point+width*distance, inner))
+            rings.append([x for x, _ in ring] + [y for _, y in reversed(ring)])
+        if dry:
+            m.loft(slot, rings)
+        else:
+            pleated(slot, rings)
+        for point in m.vertices[len(flex):]:
+            flex.append((group, weight_at(point.z), 0, 0))
+
+    sheath(STEM, 47+4*sin(phase), .14*sin(phase), 2.71, 0)
+    if root >= 5:
+        sheath(RIB, 40+2.6*cos(phase), -.84*cos(phase), 1.55, 1)
+    if root >= 8 or angle in (159, 96):
+        sheath("MI_FibraSecca", 36.3+1.6*sin(phase), .85*sin(phase), .82, 2, True)
+        if cos(phase) > 0:
+            sheath("MI_FibraSecca", 35.6, -.95, .41, 2, True)
+
+
+def leaf(m, roots, uv_faces, flex, index, angle, root, elbow, reach, start, end, lift, width, tint, roll, twist, cuts=()):
+    radial = direction(angle)
+    side = UP.cross(radial)
+    phase = index*2.39
+    sway = 4.1*sin(phase+.82)
+
+    def center(t):
+        r = elbow+(reach-elbow)*(.46*t+.54*t*t)
+        z = start+(end-start)*t+4*lift*t*(1-t)
+        return radial*r + UP*z + side*(sway*t*t)
+
+    # La V degli spacchi segue l'inclinazione delle nervature. Linee ravvicinate
+    # ai due lati consentono piccoli risvolti senza suddividere tutta la foglia.
+    levels = [i/48 for i in range(49) if all(abs(i/48-pos) > .022 for pos, _ in cuts)]
+    levels += [pos+d for pos, _ in cuts for d in (-.018, -.006, 0, .006, .018)]
+    rows, rib = [], []
+    for t in sorted(levels):
+        p = center(t)
+        axis = (center(t+.001)-center(t-.001)).normalized()
+        n = axis.cross(side).normalized()
+        turn = radians(roll+twist*t) + .11*sin(7*t+phase) + .39*t**5*cos(phase)
+        across = n.cross(axis)*cos(turn) + n*sin(turn)
+        normal = axis.cross(across)
+        radius = .14+.38*(1-t) + width*sin(pi*t)**.54*(1.09-.14*t)*(1-.43*t**7)
+        rib.append((t, p, across, normal))
+        pairs = []
+        for j in range(-9, 10):
+            u = j/9
+            curl = 0
+            for pos, depth in cuts:
+                if depth*u > 0:
+                    d = (t-pos)/.007
+                    u *= 1-abs(depth)*exp(-d*d)
+                    curl += .18*d*exp(-.46*d*d)
+            x = abs(u)
+            # I due lembi hanno larghezze leggermente diverse.
+            span = radius*u*(1+.07*u*sin(phase+3*t)+.024*x*sin(25*t+u+phase))
+            fold = .42*x-.51*x**2.5+.09*u*u*sin(6*t+phase)
+            fold += x**3*(curl + .1*sin(19*t+phase+u*2.6)+.042*sin(35*t+u+phase))
+            fold += .014*x*sin(tau*(12*t-.28*x)+phase)
+            point = p + across*span + normal*(radius*fold) + axis*(.29*abs(span))
+            half = normal*(.056+.035*(1-x)**3)
+            pairs.append((point+half, point-half))
+        rows.append((t, pairs))
+    petiole(m, roots, uv_faces, flex, angle, root, elbow, start, .46*(reach-elbow)/(end-start+4*lift), rib)
+    blade(m, LEAVES[tint], rows, uv_faces, flex, len(roots))
+
+
+def shoot(m, roots, uv_faces, flex):
+    """Al centro del cespo il germoglio si srotola a partire dalla cima."""
+    petiole(m, roots, uv_faces, flex, 28, 0, 0, 96, 0)
+    rows = []
+    for k in range(35):
+        t = k/34
+        radius = .57+1.79*sin(pi*t)**.63
+        pairs = []
+        for i in range(37):
+            u = i/36
+            angle = 2.67*pi*u + 1.74*t
+            normal = Vector((cos(angle), sin(angle), 0))
+            r = radius*(.48+.52*u) + 2.5*t**3*u**4
+            p = Vector((5*t*t, -3*t, 95+57*t-5*t**3*u*u))+normal*r
+            pairs.append((p-normal*.05, p+normal*.05))
+        rows.append((t, pairs))
+    blade(m, LEAVES[2], rows, uv_faces, flex, len(roots))
+
+
+def flower(m, roots, uv_faces, flex, angle, heading, height, size):
+    """Spata a barca con chiglia, labbro, sepali a ventaglio e petali blu accoppiati."""
+    radial, along = direction(angle), direction(heading)
+    side = UP.cross(along)
+    base = radial*23+UP*height
+
+    def local(x, y, z):
+        return base+size*(x*along+y*side+z*UP)
+
+    petiole(m, roots, uv_faces, flex, angle, 6, 23, height, .38)
+    def bloom_surface(slot, sections):
+        # Le striature seguono la lunghezza dei petali e della spata.
+        first = len(m.faces)
+        m.loft(slot, sections)
+        n = len(sections[0])
+        for k in range(len(sections)-1):
+            u, end = .078+.31*k/(len(sections)-1), .078+.31*(k+1)/(len(sections)-1)
+            for i in range(n):
+                y, top = .37+.10*i/n, .37+.10*(i+1)/n
+                uv_faces[first+k*n+i] = ((u,y), (u,top), (end,top), (end,y))
+
+    rings = []
+    for i in range(25):
+        t = i/24
+        x = -1.7+21*t
+        z = .6+4.9*t*t
+        w = .1 + 3.2*sin(pi*t**.68)**.76*(1-.45*t)
+        ring = []
+        for j in range(24):
+            a = j*tau/24
+            ridge = 1.11*sin(a)-.45*max(0, sin(a))**6
+            ring.append(local(x, w*cos(a), z+w*ridge))
+        rings.append(ring)
+    first = len(m.faces)
+    bloom_surface(STEM, rings)
+    for i in range(24):
+        for j in (3, 8):
+            m.surface[first+24*i+j] = (RIB, True)
+
+    def petal(slot, start, tip, arch, width, twist):
+        # Sezione a losanga bombata, piegata lungo la nervatura mediana.
+        root, end = local(*start), local(*tip)
+        bulge = local(*arch)-base
+        rings = []
+        for k in range(20):
+            t = k/19
+            center = root + (end-root)*t + bulge*(4*t*(1-t))
+            axis = (end-root + bulge*(4-8*t)).normalized()
+            u = side.cross(axis).normalized()
+            v = axis.cross(u)
+            a = twist*(.23+.77*t)
+            across = u*cos(a)+v*sin(a)
+            normal = axis.cross(across)
+            w = size*(.067+width*sin(pi*t)**.68*(1.21-.56*t))
+            ring = []
+            for j in range(16):
+                a = j*tau/16
+                ridge = .23*sin(a)+.46*cos(a)**2
+                ring.append(center+w*(across*cos(a)+normal*ridge))
+            rings.append(ring)
+        bloom_surface(slot, rings)
+
+    petal("MI_Sepalo", (2.1, 0, 1.4), (-3.9, -1.2, 15.4), (1.7, -.5, .4), 1.61, -.52)
+    petal("MI_Sepalo", (3, .4, 1.8), (3.3, 1.8, 19.7), (1.04, .94, 1.3), 1.84, .93)
+    petal("MI_Sepalo", (4.8, -.3, 1.8), (12, -1, 15.8), (-.86, -.9, 1.4), 1.62, -.64)
+    petal("MI_Sepalo", (7.2, .4, 2.5), (15.8, 1.6, 12.4), (-1.6, .28, 1.1), 1.17, .81)
+    for sign in (-1, 1):
+        petal("MI_Indaco", (6, sign*.39, 2), (21.9, sign*.29, 9.5),
+              (-.5, sign*.69, .76), 1.08, sign*.78)
+    petal("MI_Indaco", (4.4, -.45, 1.8), (7.8, -2.91, 10.6), (-.81, -.93, 1), .94, -.69)
+    bloom = m.vertices[len(flex):]
+    span = max(p.z for p in bloom)-height
+    for point in bloom:
+        flex.append((len(roots), .55+.45*max(0., (point.z-height)/span), 0, 0))
 
 
 def build(name):
     m = Model()
-    pot(m)
-    # Azimut, distanza radiale, altezza del picciolo e della punta, freccia, semilarghezza e tinta.
-    for index, parameters in enumerate((
-        (8, 41, 59, 52, 16, 9.8, 1), (148, 40, 61, 68, 13, 9, 0),
-        (254, 41, 65, 59, 15, 9, 0), (81, 41, 79, 94, 10, 10, 1),
-        (317, 40, 87, 98, 13, 10.1, 1), (198, 40, 88, 110, 10, 10.5, 2),
-        (27, 38, 101, 125, 12, 10.9, 0), (124, 36, 98, 136, 8, 11.6, 0),
-        (267, 32, 111, 137, 11, 10, 1), (342, 25, 115, 156, 7, 9.5, 2),
-        (181, 24, 114, 152, 8, 11, 0), (72, 14, 122, 170, 4, 7.2, 1),
-        (74, 30, 54, 53, 9.4, 7.3, 0), (203, 32, 54, 48, 10.1, 7.4, 1),
-        (303, 30, 58, 61, 8.5, 6.8, 2),
+    roots = []
+    uv_faces = {}
+    flex = []
+    # Azimut, raggio al suolo e all'innesto, raggio della punta, quota di innesto e punta,
+    # freccia, semilarghezza, colore, inclinazione, torsione e spacchi (quota V, profondità con lato).
+    for i, spec in enumerate((
+        (  1, 8, 17, 41, 58, 51, 15,  9.6, 1,  13, -38, ((.43, .52), (.7, -.23))),
+        ( 63, 8, 15, 37, 54, 53, 12,  8.5, 0, -21,  44, ((.57, -.46),)),
+        (124, 8, 17, 42, 62, 69, 13, 10.3, 1, -22,  14, ((.39, .31), (.68, .47))),
+        (179, 8, 16, 40, 56, 49, 13,  8.8, 0,  21, -32),
+        (241, 8, 18, 42, 64, 62, 16, 10.4, 1,  19, -36, ((.49, -.48), (.61, .22))),
+        (308, 8, 16, 38, 55, 52, 12,  8.6, 0, -16,  48, ((.64, .29),)),
+        ( 20, 5, 18, 40, 86, 109, 12, 11.1, 0,  19, -33, ((.58, .38),)),
+        ( 96, 5, 16, 42, 81,  98, 14, 11.6, 0, -13, -19, ((.47, -.29),)),
+        (159, 5, 18, 40, 89, 117, 11, 11.8, 1, -11,  34),
+        (246, 5, 16, 40, 88, 106, 13, 10.4, 0,   9,  22, ((.68, -.42),)),
+        (307, 5, 18, 42, 83,  93, 13, 10.8, 1,  28, -41, ((.4, .44),)),
+        (355, 2.6, 11, 29, 112, 153, 10,  9.9, 0, -23, -10),
+        ( 93, 2.6,  9, 17, 120, 170,  6,  8.8, 2,  31, -42),
+        (167, 2.6, 11, 28, 117, 156,  9, 11.5, 0, -22,  53, ((.57, .33),)),
+        (276, 2.6, 12, 28, 108, 143, 11, 10.4, 1,  23, -34),
     )):
-        leaf(m, index, *parameters)
-    # Germoglio ancora arrotolato nel cuore della strelitzia. Lo spessore
-    # del lembo è reale, così dal lato alto si legge il risvolto a spirale.
-    m.tube(GREEN[0], [(0,0,31,1.14), (-.8,-1.3,59,.98),
-                      (-1.6,-2.1,83,.76), (-2,-2.4,95,.61)], 12)
-    rings = []
-    for j in range(16):
-        t = j/15
-        radius = .61+1.66*sin(pi*t)**.67
-        edge = []
-        for k in range(29):
-            u = k/28
-            a = 1.37*tau*u+1.81*t
-            r = radius*(.42+.58*u)
-            edge.append((-2+11*t*t+r*cos(a), -2.4-6*t+r*sin(a),
-                         93.8+51*t-13*t**4*u*u, a))
-        rings.append([(x, y, z) for x,y,z,a in edge] +
-                     [(x-.093*cos(a), y-.093*sin(a), z) for x,y,z,a in reversed(edge)])
-    m.loft(GREEN[1], rings)
-    bloom(m)
-    # L'altezza comprende la costa e il risvolto della foglia più alta.
+        leaf(m, roots, uv_faces, flex, i, *spec)
+    shoot(m, roots, uv_faces, flex)
+    flower(m, roots, uv_faces, flex, 212, 161, 125, 1)
+    flower(m, roots, uv_faces, flex,  53,  10, 112, .85)
+    if len(flex) != len(m.vertices) or len(roots) != 18:
+        raise ValueError("Pesi incompleti sui 18 getti della strelitzia")
+    pot_rings = pot(m, roots)
+
     factor = (170 - 36) / (max(v.z for v in m.vertices) - 36)
     for v in m.vertices:
         if v.z > 36:
             v.z = 36 + (v.z - 36)*factor
-    return m.finish(name, 80000)
+    obj = m.finish(name, 310000)
+    data = obj.data
+    uv = data.uv_layers.active.data
+    for face, coords in uv_faces.items():
+        for i, point in zip(data.polygons[face].loop_indices, coords):
+            uv[i].uv = point
+    pot_uv(data, pot_rings)
+    flex_uv(data, flex)
+    data.update()
+    return obj
 
 
 if __name__ == "__main__":

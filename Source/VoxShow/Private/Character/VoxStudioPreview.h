@@ -38,6 +38,7 @@ private:
 	AVoxStudioWindow* AimedWindow() const;
 	void Interact();
 	FHitResult Aim() const;
+	bool AimLeaf(const FHitResult& Hit, bool bPush);
 	void Seat(EVoxControl SeatType);
 	void StandUp();
 	void AdjustMaster(int32 Step);
@@ -88,5 +89,9 @@ private:
 	double MinThickness = 0.;
 	bool bFilmProps = false;
 	int32 PropFrame = 0;
+	bool bFilmLeaves = false;
+	int32 LeafFrame = 0;
+	double PeakLeafBend = 0.;
+	bool bPassedPlant = false;
 	float CheckSeconds = 0.f;
 };

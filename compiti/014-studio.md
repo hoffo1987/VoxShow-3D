@@ -237,3 +237,60 @@ Ho verificato la sequenza completa di 568 fotogrammi, la presa e la caduta in te
 Il percorso leggero ha prodotto 45 foto e ha superato la prova di caduta con uno spessore
 minimo di 14,64 cm e 17,09 cm in appoggio. Gli stessi valori sono stati misurati nella prova
 breve in tempo reale con Lumen. I 27 test VoxShow sono passati.
+
+### Strelitzie e finiture della casa
+
+Ho ricostruito la strelitzia in Blender. Ogni picciolo si allarga nella guaina,
+emerge dalla propria conca nel terriccio e curva nella nervatura della foglia.
+Sopra e sotto la lamina le venature seguono i lembi, anche dove si aprono i tagli.
+Il germoglio è ancora avvolto. Le due infiorescenze hanno una brattea a barca.
+Il vaso tornito ha un piede, un sottovaso, smalto e fregio in rilievo.
+Le zolle al piede di ciascun gambo dipendono dalla sua posizione e dal suo diametro.
+Fibre, perlite e corteccia spezzano la superficie anche viste di taglio.
+
+La prova locale usa sei esemplari. F a mani libere sfiora un getto visibile
+entro 160 cm. I 19 oggetti della stanza possono spostare la vegetazione.
+Il vaso è rigido, con un volume UCX. La chioma lascia passare l'oggetto e ne
+frena il moto al contatto. La forza dipende da massa, velocità e punto colpito.
+Ogni stelo ha una risposta elastica smorzata. Il piede rimane ancorato e la
+torsione aumenta verso i bordi della foglia. Backspace azzera anche queste oscillazioni.
+
+Il controllo usa la traiettoria del centro dell'oggetto con un ingombro ellissoidale
+orientato. Le sonde seguono la stessa deformazione dei vertici di `M_VoxLamina`.
+È un'approssimazione locale, senza urti tra foglie, simulazione dei singoli
+triangoli o replica in rete. Il materiale fornisce al motore anche lo spostamento
+del fotogramma precedente.
+
+Le dieci serie di tinta, normale e ruvidità includono i materiali di foglie, terra
+e ceramica. Ho rivisto anche la venatura delle doghe, i tessuti, il metallo satinato
+e i raccordi delle finiture in `L_Casa`, inclusi il foyer e la passatoia del corridoio.
+Per aggiornare una copia precedente, seguire la sezione «Modelli, materiali e foto»
+del README. La verifica con `-FilmFoglie` conserva la vista di gioco durante il lancio.
+
+Durante un'esportazione da Blender è partito un altro editor a riga di comando.
+Il nostro importatore si è avviato mentre l'altro era ancora aperto. L'avvio del listener MCP ha segnalato la porta 8000
+occupata. Lo script ora ricontrolla la disponibilità di Unreal subito prima di importare.
+L'ultima importazione della pianta e delle tre mappe è riuscita senza l'errore di porta.
+Ho riservato 128 texel su 1.024 della texture alle fibre che proseguono dal gambo nella
+costa. Così la sfumatura all'innesto resta continua anche a distanza ravvicinata.
+
+La strelitzia ha 291.350 triangoli alla fonte, 180.636 sul modello di riserva,
+15 materiali, una collisione rigida e 4.993 sonde condivise. Questo livello di dettaglio
+è destinato alla prova in prima persona. Rimane da misurarne il costo sul PC meno potente.
+
+Ho ricompilato i due target Development. Con Lumen e Nanite la rivista inclinata
+ha prodotto 0 contatti a vuoto, 8 nella chioma e un picco di 15,459 cm.
+Dopo 3,27 s lo scarto era nullo. La pressione simulata di F ha prodotto 8,76 cm.
+Ho conservato 53 inquadrature e 97 fotogrammi del lancio a 30 fps.
+La prima sequenza con la rivista orizzontale è passata anche in modalità leggera
+con 8 contatti, un picco di 16,151 cm e ritorno a zero dopo 3,25 s.
+Dopo il ritocco alle fibre una prova leggera si è fermata sulla verifica
+del comando della tenda davanti al divano, prima dei lanci. Lo stesso controllo è
+passato alla ripetizione senza modifiche. La causa intermittente resta da isolare.
+Con la rivista inclinata nel profilo leggero in tempo reale si sono registrati
+0 contatti a vuoto, 7 nella chioma, 20,779 cm di picco e scarto nullo dopo 3,25 s.
+La pressione di F ha prodotto 7,77 cm. Anche qui sono state verificate tutte le 53 foto.
+La risposta dipende dal passo di Chaos e dall'orientamento dell'oggetto nel singolo
+fotogramma. Il test richiede un urto e il ritorno a riposo, senza imporre un conteggio fisso.
+Sono passati i 64 controlli della pianta e i 27 test VoxShow. All’avvio di Unreal
+restano le 14 righe «Condition failed» già segnalate.

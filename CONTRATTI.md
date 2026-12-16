@@ -80,10 +80,24 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `Content/VoxShow/Materiali/`. Lo slot ha il nome dell'istanza. Su `SK_Persona` soltanto, `MI_Ocra`, `MI_Avorio`,
     `MI_Tela` e `MI_Risvolto` prendono l'istanza col suffisso `_03` e usano UV0, tinta sRGB e normale tangente
     DirectX. I due materiali di base abilitano `Used with Skeletal Mesh` e `Used with Morph Targets`.
-    Gli arredi usano `M_VoxLegno` per `MI_Legno` e `M_VoxPanno` per `MI_Petrolio`, `MI_Parete` e `MI_Ocra`.
-    `Modelli/finiture.py` genera tinta e rilievo di legno, tessuto e metallo satinato oltre a fotogramma,
-    stampe e monitor di regia. `RepeatUV` regola le ripetizioni su UV0 delle finiture. I materiali opachi
-    degli arredi si salvano con `Used with Nanite` per l'uso in gioco.
+    Gli arredi usano `M_VoxLegno` per `MI_Legno`, `MI_Noce` e `M_VoxPanno` per
+    `MI_Petrolio`, `MI_Parete`, `MI_Ocra`, `MI_Tela`. `Modelli/finiture.py` e `Modelli/superfici.py`
+    generano dieci serie `T_<nome>_Tinta` (sRGB), `_Rilievo` (normale DirectX) e `_Ruvido`
+    (maschera lineare, 128 neutro). `RepeatUV` regola le ripetizioni, `OffsetUV` sceglie la porzione
+    del legno. I materiali opachi degli arredi si salvano con `Used with Nanite`.
+  - **Casa e piante.** `Tools/genera_mappa.py` usa le posizioni in cm per raccordare le finiture
+    sulle pareti assiali (`MI_Fono`, modulo da 160 cm), sui soffitti (`MI_Cielo`, 120 cm),
+    sui pavimenti (`MI_Parquet`, 320 cm) e nel corridoio (`MI_Passatoia`, 400 cm, centro su Y=0).
+    In assenza dei modelli resta disponibile la mappa provvisoria. In `SM_Pianta`, UV0 segue le
+    due pagine di ogni foglia e il profilo tornito del vaso. `Modelli/vaso.py` riceve i centri e
+    i raggi dei piccioli a 32,5 cm dalla base per modellare il suolo intorno a ciascuno.
+    Con il verso V di Unreal, UV1 è la coppia (getto, peso). Getto 0 fisso, 1–15 foglie,
+    16 germoglio, 17–18 infiorescenze. UV2 conserva progressione verso la punta e distanza
+    con segno dalla costa, da −1 a 1. Disattivare la generazione delle UV di illuminazione su
+    `SM_Pianta` e mantenere l’accesso CPU. `FVoxFoliage` campiona una volta le superfici del LOD
+    di riserva. `M_VoxLamina` legge `Leaf01`…`Leaf18` e `PrevLeaf01`…`PrevLeaf18` in cm mondo.
+    Il peso e la torsione sono gli stessi nel materiale e nel controllo degli urti.
+    Il vaso conserva la collisione rigida UCX. La risposta flessibile è locale a `-VoxDemo`.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
     Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi

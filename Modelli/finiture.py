@@ -6,64 +6,156 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent / "Personaggi"))
-from tessuto import png, srgb
+from tessuto import blur, png, srgb
+from superfici import generate as generate_surfaces
+
+
+def _noise(rng, n, rows, columns, v=None):
+    """Campo periodico. La coordinata v opzionale segue le fibre anche attorno ai nodi."""
+    field = rng.standard_normal((rows, columns), dtype=np.float32)
+    x = np.arange(n, dtype="f") / n
+    u = x * columns
+    i = u.astype(np.int32)
+    t = u - i.astype("f")
+    t = t*t*(3-2*t)
+    strips = (1-t)*field[:, i] + t*field[:, (i+1) % columns]
+    if v is None:
+        v = x[:, None]
+    result = np.empty((n, n), dtype="f")
+    # Calcolo per fasce per limitare il picco di memoria nell'esportazione da Blender.
+    samples = np.arange(n)
+    for band in range(0, n, 128):
+        area = slice(band, band+128)
+        coord = v[area] * rows
+        j = np.floor(coord)
+        t = coord - j
+        t = t*t*(3-2*t)
+        j = j.astype(np.int32) % rows
+        lower, upper = strips[j, samples], strips[(j+1) % rows, samples]
+        result[area] = lower + (upper-lower)*t
+    return result
+
+
+def _save_finish(folder, name, value, height, warmth, roughness):
+    """La tinta moltiplica il colore del materiale. Il rosso lineare modula la ruvidità."""
+    shade = warmth*(1-value)
+    pixels = np.empty((*value.shape, 3), dtype="u1")
+    for channel, scale in enumerate((0., 1., 1.6)):
+        pixels[:, :, channel] = srgb(value-scale*shade)
+    png(folder / (name+"_Tinta.png"), pixels)
+    # Normale tangente DirectX. Le coordinate dei PNG scritti da Blender partono in basso.
+    u = (np.roll(height, 1, 1)-np.roll(height, -1, 1))*.5
+    v = (np.roll(height, -1, 0)-np.roll(height, 1, 0))*.5
+    scale = 127.5 / np.sqrt(1+u*u+v*v)
+    for channel, component in enumerate((u, v, 1)):
+        pixels[:, :, channel] = np.rint(127.5+scale*component)
+    png(folder / (name+"_Rilievo.png"), pixels)
+    rough = np.clip(np.rint(128+roughness-roughness.mean()), 0, 255).astype("u1")
+    png(folder / (name+"_Ruvido.png"), np.broadcast_to(rough[:, :, None], pixels.shape))
+
+
+def _oak(folder):
+    """Rovere oliato, campione di circa un metro. La fibra corre lungo U."""
+    n = 2048
+    rng = np.random.default_rng(1321)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+
+    def noise(rows, columns, v=None):
+        return _noise(rng, n, rows, columns, v)
+
+    # La vena si apre a fiamma sulle facce tangenziali e si serra su quelle radiali.
+    flow = y + .009*noise(8, 3) + .0023*noise(25, 6) + .00054*noise(88, 14)
+    for cx, cy, width, rise in ((.22, .095, .041, .073), (.65, .42, .056, -.086),
+                                (.94, .71, .031, .046)):
+        cross = np.sin(np.pi*(flow-cy))/(np.pi*width)
+        along = np.sin(np.pi*(x-cx))/.63
+        flow += rise*np.exp(-cross*cross-along*along)*(1+.45*np.sin(2*np.pi*(x-cx)))
+
+    # L'inserzione dei piccoli rami devia la fibra. Il cuore è più scuro e duro.
+    knots = np.zeros_like(flow)
+    burl = noise(140, 72)
+    for cx, cy, length, radius in ((.74, .174, .022, .010), (.145, .55, .013, .008),
+                                    (.46, .842, .028, .013)):
+        dx = np.sin(np.pi*(x-cx))/(np.pi*length)
+        dy = np.sin(np.pi*(y-cy))/(np.pi*radius)
+        flow -= radius*dy*np.exp(-.044*dx**2-.15*dy**2)
+        dist = np.sqrt(dx*dx+(dy+.3*dx)**2)*(.95+.092*burl)
+        knots += np.exp(-dist*dist)*(.85+.15*np.cos(19*dist+1.6*burl))
+
+    # Anelli irregolari, pori più aperti lungo la fascia di accrescimento primaverile.
+    phase = 2*np.pi*(77*flow + .81*noise(37, 2, flow) + .087*noise(154, 18, flow))
+    early = (.5+.5*np.cos(phase))**5
+    lines = noise(610, 22, flow)
+    fibres = noise(1540, 234, flow) + .41*noise(1422, 464)
+    pores = np.clip((fibres+.24*lines-.555)*(.34+.68*early), 0, 1)
+    rays = np.clip(noise(320, 52, flow)-1.46, 0, 1)
+    satin = noise(42, 4, flow)
+    colour = (.778 + .055*noise(12, 3, flow) + .043*satin + .037*lines + .032*fibres
+              + .018*np.sin(phase) - .095*early*(1+.31*satin) - .215*pores
+              + .108*rays - .323*knots)
+    relief = .063*lines + .046*fibres - .31*pores - .16*early + .074*rays - .26*knots
+    rough = 24*early + 76*pores - 25*rays - 14*satin - 9*lines - 25*knots + 9*noise(16, 11)
+    _save_finish(folder, "T_Vena", np.maximum(colour, .29), relief, .22, rough)
+
+
+def _cloth(folder):
+    """Chenille fiammata. 144 fili di ordito e 136 passate su 24 cm."""
+    n = 2048
+    rng = np.random.default_rng(2483)
+    x = np.arange(n, dtype="f")[None, :] * (2*np.pi/n)
+    y = x.T
+
+    def noise(rows, columns):
+        return _noise(rng, n, rows, columns)
+
+    # La torsione dei fili e le variazioni di passo e di spessore interrompono
+    # la regolarità della tela anche sotto la luce radente.
+    a = 144*x + .84*noise(9, 23) + .33*noise(27, 128)
+    b = 136*y + .83*noise(24, 8) + .31*noise(117, 31)
+    warp = noise(13, 144)
+    weft = noise(136, 12)
+    over = np.cos(.5*a)*np.cos(.5*b)
+    vertical = np.cos(a) + .85*over + .23*warp
+    horizontal = np.cos(b) - .85*over + .23*weft
+    weave = blur(np.maximum(vertical, horizontal))
+    twist = np.where(vertical > horizontal, np.cos(2*a-b+warp), np.cos(a+2*b+weft))
+    yarn = np.where(vertical > horizontal, warp, weft)
+    nap = .66*noise(430, 890) + .66*noise(932, 443)
+    dye = noise(34, 36) + .52*noise(9, 11)
+    colour = .735 + .102*weave + .024*twist + .051*yarn + .064*nap + .04*dye
+    relief = .49*weave + .069*twist + .127*nap + .046*yarn
+    rough = -17*weave + 12*yarn + 13*nap + 11*dye
+    _save_finish(folder, "T_Fibra", colour, relief, .054, rough)
+
+
+def _satin(folder):
+    """Satinatura dei comandi e dei metalli della regia."""
+    n = 1024
+    rng = np.random.default_rng(630)
+
+    def noise(rows, columns):
+        return _noise(rng, n, rows, columns)
+
+    # Segni direzionali di diversa lunghezza sotto la finitura a polvere.
+    brushing = .73*noise(914, 13) + .6*noise(554, 52)
+    polish = .68*noise(47, 7) + .53*noise(11, 9)
+    grain = noise(742, 789)
+    pits = np.clip(.84*grain+noise(358, 329)-1.41, 0, 1)
+    colour = .898 + .026*brushing + .019*polish + .027*grain - .108*pits
+    relief = .081*brushing + .057*grain - .126*pits
+    rough = 17*brushing - 21*polish + 13*grain + 32*pits
+    _save_finish(folder, "T_Studio_Satinato", colour, relief, .025, rough)
 
 
 def generate(folder):
-    # Le frequenze intere e le derivate circolari conservano il raccordo fra le copie.
-    rng = np.random.default_rng(1321)
-    n = 1024
-    y, x = np.indices((n, n), dtype=np.float32) * (2*np.pi/n)
-    sin, cos = np.sin, np.cos
-
-    def noise(h, w):
-        # Valori smussati fra campioni periodici. Frequenze diverse lungo trama e ordito.
-        field = rng.standard_normal((h, w), dtype=np.float32)
-        for axis, count in enumerate((h, w)):
-            f = np.arange(n, dtype=np.float32)*count/n
-            k = f.astype(int)
-            t = (f-k).astype(np.float32)
-            t = (t*t*(3-2*t)).reshape((-1, 1) if axis == 0 else (1, -1))
-            field = (1-t)*field.take(k, axis=axis) + t*field.take((k+1)%count, axis=axis)
-        return field
-
-    def save(name, value, height, warmth):
-        shade = 1-value
-        tint = np.stack((value, value-warmth*shade, value-1.6*warmth*shade), axis=-1)
-        png(folder / (name+"_Tinta.png"), srgb(tint))
-        # Normale tangente DirectX. Le coordinate dei PNG scritti da Blender partono in basso.
-        u = (np.roll(height, 1, 1)-np.roll(height, -1, 1))*.5
-        v = (np.roll(height, -1, 0)-np.roll(height, 1, 0))*.5
-        unit = np.stack((u, v, np.ones_like(v)), axis=-1) / np.sqrt(1+u*u+v*v)[:, :, None]
-        png(folder / (name+"_Rilievo.png"), np.rint(127.5+127.5*unit).astype('u1'))
-
-    # Rovere oliato. Gli anelli deviano sui nodi, con pori allungati e raggi midollari corti.
-    warp = .046*sin(x+sin(2*y)) + .014*sin(3*x-5*y) + .008*noise(13, 4)
-    for cx, cy in ((1.24, 2.03), (4.72, 4.65)):
-        warp += .16*sin(y-cy)*np.exp(2.4*(cos(x-cx)-1)+10*(cos(y-cy)-1))
-    v = y + warp + .002*noise(124, 9)
-    phase = 32*v + 2.9*sin(7*v+x) + .84*sin(13*v)
-    ring = (.5+.5*cos(phase))**6
-    pores = noise(350, 50)
-    grain = .04*noise(80, 5) + .024*pores + .023*noise(450, 180)
-    shade = .777 + grain + .05*sin(phase) - .16*ring + .042*noise(7, 3)
-    save("T_Vena", shade, -.12*ring+.028*pores+.35*grain, .24)
-
-    # La chenille è più larga sulle creste dei fili. Su un quadrato di 24 cm si incrociano 144 fili.
-    a = 144*x+.27*noise(6, 90)+.12*sin(16*y)
-    b = 144*y+.27*noise(90, 6)+.12*sin(13*x)
-    over = cos(.5*a)*cos(.5*b)
-    weave = np.maximum(cos(a)+over, cos(b)-over)
-    flecks = noise(900, 900)
-    slub = .036*noise(9, 144)+.036*noise(144, 9)+.032*noise(24, 24)
-    save("T_Fibra", .727+.105*weave+.084*flecks+slub, .24*weave+.12*flecks+slub, .04)
-    # Spazzolatura lunga e porosità irregolare della vernice a polvere.
-    streaks = noise(700, 9)
-    bead = .03*noise(n, n)+.019*streaks+.011*noise(135, 120)
-    save("T_Studio_Satinato", .893+bead, 1.15*bead+.025*streaks, .025)
+    _oak(folder)
+    _cloth(folder)
+    _satin(folder)
     harbour(folder)
     prints(folder)
     console(folder)
+    generate_surfaces(folder)
 
 
 def harbour(folder):

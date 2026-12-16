@@ -211,23 +211,32 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     rete:
     - `FVoxPieceSender` manda: al massimo 64 KB in viaggio senza conferma; una conferma che non arriva entro 5 s più
       la misura del pezzo a 16 KB/s fa chiedere a che punto si è; dopo 4 minuti l'invio è fallito. Dopo una caduta
-      della linea la prima cosa è la domanda (un pezzo vuoto), poi si riprende dai byte che l'host ha di fila;
+      della linea la prima cosa è la domanda (un pezzo vuoto), e finché non ha risposta (o non scade) non parte
+      nessun byte; poi si riprende dai byte che l'host ha di fila;
     - `FVoxPieceInbox` è l'host: file da 44 byte a 30 MB, pezzi fino a 64 KB, al massimo 4 invii aperti per
-      giocatore, un invio fermo da 15 minuti si dimentica. Un pezzo ripetuto non fa danni; a file completo la
+      giocatore, un invio fermo da 15 minuti si dimentica. Le conferme degli invii finiti stanno a parte (le ultime
+      64 per giocatore) e non tolgono il posto a quelli aperti. Un pezzo ripetuto non fa danni; a file completo la
       risposta (`FVoxPieceReply`: byte di fila, fatto, rifiuto, errore, impronta, misura) è sempre la stessa.
   - `AVoxFileLink` è la via: un attore per giocatore, che riceve solo il suo PC, creato da `AVoxGameMode::PostLogin`.
-    I pezzi viaggiano lì e non sul PlayerController: `ServerTakePiece(Upload, Clip, Size, Seq, Offset, Data)` e
-    `ClientTakeReply(Upload, Seq, Reply)`.
+    Porta l'id della serata (`GetEvening`, un GUID dell'host, replicato una volta all'inizio); senza id la via non
+    si apre. I pezzi viaggiano lì e non sul PlayerController: `ServerTakePiece(Upload, Clip, Size, Seq, Offset,
+    Data)` e `ClientTakeReply(Upload, Seq, Reply)`.
   - `UVoxTakeMail` (sottosistema della GameInstance) è chi usa tutto questo:
     - sul PC di chi doppia, `Send(battuta, WAV)` e `OnSent`. Una take nuova della stessa battuta prende il posto di
-      quella ancora in viaggio. Se la linea cade la take aspetta, e quando si rientra riprende;
+      quella ancora in viaggio. Una take va solo alla serata in cui parte (`GetSendEvening`: quella della via, o
+      l'ultima se la via è appena caduta): se la linea cade aspetta, e quando si rientra in quella serata riprende;
+      in un'altra serata, anche allo stesso indirizzo, non manda un byte. Senza nessuna serata alle spalle fallisce
+      subito;
     - sulla linea i pezzi usano al massimo metà di `CurrentNetSpeed` e mai tanto da saturare la connessione: con la
       connessione satura il motore butta i pacchetti della voce. Un pezzo va da 512 byte a 16 KB, secondo lo spazio
       che la connessione ha in quel giro;
-    - sull'host, `Policy` decide chi può mandare cosa (vuoto: va bene; per ora tutto). Una take arrivata va in
+    - sull'host, `Policy` decide chi può mandare cosa (vuoto: va bene; per ora tutto), e `FVoxTake::CheckWav` che sia
+      un WAV vero (RIFF/WAVE con le misure giuste, PCM a 16 bit, mono o stereo, 8–192 kHz, almeno 10 ms di campioni
+      tutti presenti): se no «WAV non valido (motivo)», e non si salva niente. Una take arrivata va in
       `Saved/Serata/Take/<impronta BLAKE3, 40 cifre>.wav` e in `AVoxPlayerState::GetTakes()` (`FVoxTakeArrived`:
       battuta, impronta, byte; una per battuta), replicato a tutti; poi `OnArrived`. L'host se le ricorda per
-      `PlayerKey` (l'id unico del giocatore) e le rimette nello stato di chi rientra. Una serata nuova le dimentica
-      (`NewEvening`, chiamato da `AVoxGameMode::StartPlay`).
+      `PlayerKey` (l'id unico del giocatore) e le rimette nello stato di chi rientra. Una serata nuova le dimentica e
+      ha un id nuovo (`NewEvening`, chiamato da `AVoxGameMode::InitGame`, prima che entri chiunque: anche il
+      giocatore dell'host). `SimulateLinkLost` è solo per le prove.
   - Le righe del registro cominciano con `take-rete:` e `take-rete-prova:`. Comando della console:
     `Vox.ProvaTakeRete [host] [esci]`; lo lancia `Tools/rete.ps1 -SoloTake`.

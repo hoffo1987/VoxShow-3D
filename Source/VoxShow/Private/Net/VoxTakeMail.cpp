@@ -11,6 +11,7 @@
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "Net/VoxFileLink.h"
+#include "Take/VoxTake.h"
 #include "VoxShow.h"
 
 // Tutte le righe del registro cominciano con «take-rete:».
@@ -30,9 +31,9 @@ namespace VoxTakeMail
 		return Bytes >= 10240 ? FString::Printf(TEXT("%.0f KB"), Bytes / 1024.0) : FString::Printf(TEXT("%.1f KB"), Bytes / 1024.0);
 	}
 
-	bool LooksLikeWav(TConstArrayView<uint8> Bytes)
+	FString Short(const FString& Evening)
 	{
-		return Bytes.Num() >= 44 && FMemory::Memcmp(Bytes.GetData(), "RIFF", 4) == 0 && FMemory::Memcmp(Bytes.GetData() + 8, "WAVE", 4) == 0;
+		return Evening.IsEmpty() ? FString(TEXT("nessuna")) : Evening.Left(8);
 	}
 
 	FString NameOf(const APlayerState* Player)
@@ -119,16 +120,25 @@ void UVoxTakeMail::Send(const FString& Clip, TArray<uint8> Wav)
 		}
 	}
 	const int64 Bytes = Wav.Num();
-	TSharedRef<FVoxPieceSender> Sender = MakeShared<FVoxPieceSender>(FGuid::NewGuid().ToString(EGuidFormats::Digits), Clip, MoveTemp(Wav), Now);
-	const FString Host = GetLinkHost();
-	Sender->SetLink(!Host.IsEmpty(), Now);
-	Outbox.Add(FOutgoing{ Sender, Host });
 	FVoxTakeSent& Entry = Sent.FindOrAdd(Clip);
 	Entry = FVoxTakeSent();
 	Entry.Clip = Clip;
 	Entry.Bytes = Bytes;
-	UE_LOG(LogVoxShow, Display, TEXT("take-rete: mando la battuta %s all'host (%s)%s"), *Clip, *VoxTakeMail::Kb(Bytes),
-		HasLink() ? TEXT("") : TEXT(", appena c'è la via"));
+	// La take appartiene alla serata in cui si è, anche se la via è appena caduta: lì andrà, e solo lì.
+	const FString Evening = LastEvening;
+	if (Evening.IsEmpty())
+	{
+		Entry.State = EVoxSendState::Failed;
+		Entry.Error = TEXT("nessuna serata: la take resta su questo PC");
+		UE_LOG(LogVoxShow, Warning, TEXT("take-rete: la battuta %s non parte, non si è mai stati in una serata"), *Clip);
+		OnSent.Broadcast(Entry);
+		return;
+	}
+	TSharedRef<FVoxPieceSender> Sender = MakeShared<FVoxPieceSender>(FGuid::NewGuid().ToString(EGuidFormats::Digits), Clip, MoveTemp(Wav), Now);
+	Sender->SetLink(Link.IsValid() && LinkEvening == Evening, Now);
+	Outbox.Add(FOutgoing{ Sender, Evening });
+	UE_LOG(LogVoxShow, Display, TEXT("take-rete: mando la battuta %s all'host (%s, serata %s)%s"), *Clip, *VoxTakeMail::Kb(Bytes),
+		*VoxTakeMail::Short(Evening), HasLink() ? TEXT("") : TEXT(", appena si rientra"));
 	Pump(Now);
 }
 
@@ -149,15 +159,26 @@ const FVoxTakeSent* UVoxTakeMail::FindSent(const FString& Clip) const
 	return Sent.Find(Clip);
 }
 
+void UVoxTakeMail::SimulateLinkLost()
+{
+	if (AVoxFileLink* Via = Link.Get())
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("take-rete: prova, faccio come se la via fosse caduta"));
+		LinkDown(Via);
+	}
+}
+
 void UVoxTakeMail::LinkUp(AVoxFileLink* InLink)
 {
 	Link = InLink;
+	LinkEvening = InLink ? InLink->GetEvening() : FString();
+	LastEvening = LinkEvening;
 	const FString Host = GetLinkHost();
 	int32 Resuming = 0;
 	int32 Waiting = 0;
 	for (const FOutgoing& Out : Outbox)
 	{
-		(Out.Host.IsEmpty() || Out.Host == Host ? Resuming : Waiting) += 1;
+		(Out.Evening == LinkEvening ? Resuming : Waiting) += 1;
 	}
 	FString Extra;
 	if (Resuming > 0)
@@ -166,9 +187,10 @@ void UVoxTakeMail::LinkUp(AVoxFileLink* InLink)
 	}
 	if (Waiting > 0)
 	{
-		Extra += FString::Printf(TEXT(", %d take aspettano il loro host"), Waiting);
+		Extra += FString::Printf(TEXT(", %d take aspettano la loro serata"), Waiting);
 	}
-	UE_LOG(LogVoxShow, Display, TEXT("take-rete: via con l'host pronta (%s)%s"), Host == TEXT("locale") ? TEXT("questo PC") : TEXT("in rete"), *Extra);
+	UE_LOG(LogVoxShow, Display, TEXT("take-rete: via con l'host pronta (%s, serata %s)%s"), Host == TEXT("locale") ? TEXT("questo PC") : TEXT("in rete"),
+		*VoxTakeMail::Short(LinkEvening), *Extra);
 }
 
 void UVoxTakeMail::LinkDown(AVoxFileLink* InLink)
@@ -177,7 +199,9 @@ void UVoxTakeMail::LinkDown(AVoxFileLink* InLink)
 	{
 		return;
 	}
+	// LastEvening resta: una take che parte adesso è di questa serata.
 	Link = nullptr;
+	LinkEvening.Reset();
 	const double Now = FPlatformTime::Seconds();
 	for (const FOutgoing& Out : Outbox)
 	{
@@ -202,7 +226,6 @@ void UVoxTakeMail::Pump(double Now)
 	AVoxFileLink* Via = Link.Get();
 	UNetConnection* Connection = Via ? Via->GetNetConnection() : nullptr;
 	const bool bRemote = Via && Connection && Via->GetNetMode() == NM_Client;
-	const FString Host = GetLinkHost();
 	if (bRemote)
 	{
 		// Metà della linea ai pezzi, il resto alla voce e alla serata.
@@ -213,12 +236,8 @@ void UVoxTakeMail::Pump(double Now)
 	{
 		FOutgoing& Out = Outbox[Index];
 		const TSharedRef<FVoxPieceSender> Sender = Out.Sender;
-		if (Out.Host.IsEmpty() && !Host.IsEmpty())
-		{
-			Out.Host = Host;
-		}
-		// Solo verso il suo host: dopo essere usciti, da soli, la take aspetta di rientrare.
-		const bool bOurs = Via && Out.Host == Host;
+		// Solo verso la sua serata: da un'altra (da soli, o un'altra serata allo stesso indirizzo) aspetta di rientrare.
+		const bool bOurs = Via && Out.Evening == LinkEvening;
 		Sender->SetLink(bOurs, Now);
 		while (bOurs && Sender->IsSending())
 		{
@@ -345,11 +364,13 @@ FVoxPieceAccepted UVoxTakeMail::Keep(const FString& PlayerId, const FString& Cli
 {
 	FVoxPieceAccepted Result;
 	APlayerState* Player = Receiving.Get();
-	if (!VoxTakeMail::LooksLikeWav(Bytes))
+	// Prima di salvare e di confermare: un WAV vero, con i campioni che dice di avere.
+	FString Why;
+	if (!FVoxTake::CheckWav(Bytes, Why))
 	{
 		Result.bRefused = true;
-		Result.Error = TEXT("WAV non valido");
-		UE_LOG(LogVoxShow, Display, TEXT("take-rete: rifiutata la battuta %s di %s: non è un WAV"), *Clip, *VoxTakeMail::NameOf(Player));
+		Result.Error = FString::Printf(TEXT("WAV non valido (%s)"), *Why);
+		UE_LOG(LogVoxShow, Display, TEXT("take-rete: rifiutata la battuta %s di %s: %s"), *Clip, *VoxTakeMail::NameOf(Player), *Result.Error);
 		return Result;
 	}
 	const FString Hash = LexToString(FBlake3::HashBuffer(Bytes.GetData(), Bytes.Num())).Left(40);
@@ -393,10 +414,9 @@ void UVoxTakeMail::NewEvening()
 	{
 		Count += Player.Value.Num();
 	}
-	if (Count > 0)
-	{
-		UE_LOG(LogVoxShow, Display, TEXT("take-rete: serata nuova, l'host dimentica le %d take di quella di prima (i file restano in %s)"), Count, *TakeDir());
-	}
+	EveningId = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	UE_LOG(LogVoxShow, Display, TEXT("take-rete: serata nuova %s%s"), *VoxTakeMail::Short(EveningId), Count > 0
+		? *FString::Printf(TEXT(", l'host dimentica le %d take di quella di prima (i file restano in %s)"), Count, *TakeDir()) : TEXT(""));
 	Arrived.Empty();
 	Inbox.Clear();
 }

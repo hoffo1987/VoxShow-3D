@@ -329,3 +329,57 @@ bool FVoxTakeFinishTest::RunTest(const FString& Parameters)
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxTakeWavCheckTest, "VoxShow.Take.ControlloWav",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxTakeWavCheckTest::RunTest(const FString& Parameters)
+{
+	// Quello che l'host guarda prima di tenere una take (compito 012): un WAV vero, con i campioni che dice.
+	TArray<float> Pcm;
+	Pcm.Init(0.1f, FVoxTake::Rate / 2);
+	const TArray<uint8> Good = FVoxTake::EncodeWav(Pcm);
+	FString Why;
+	TestTrue(FString::Printf(TEXT("take vera («%s»)"), *Why), FVoxTake::CheckWav(Good, Why));
+	auto SetU32 = [](TArray<uint8>& Bytes, int32 At, uint32 Value)
+	{
+		for (int32 I = 0; I < 4; ++I)
+		{
+			Bytes[At + I] = static_cast<uint8>(Value >> (8 * I));
+		}
+	};
+	auto Bad = [this](const TCHAR* Name, const TArray<uint8>& Bytes, const TCHAR* Want)
+	{
+		FString Reason;
+		const bool bOk = FVoxTake::CheckWav(Bytes, Reason);
+		TestTrue(FString::Printf(TEXT("%s: rifiutato («%s»)"), Name, *Reason), !bOk && Reason.Contains(Want));
+	};
+	Bad(TEXT("vuoto (solo l'intestazione)"), FVoxTake::EncodeWav({}), TEXT("vuoto"));
+	TArray<uint8> Cut = Good;
+	Cut.SetNum(Good.Num() / 2);
+	Bad(TEXT("troncato"), Cut, TEXT("troncato"));
+	TArray<uint8> CutFixed = Cut;
+	SetU32(CutFixed, 4, CutFixed.Num() - 8);
+	Bad(TEXT("troncato con la misura del RIFF rifatta"), CutFixed, TEXT("troncato"));
+	TArray<uint8> Odd = Good;
+	Odd.SetNum(Good.Num() - 1);
+	SetU32(Odd, 4, Odd.Num() - 8);
+	SetU32(Odd, 40, Odd.Num() - 44);
+	Bad(TEXT("mezzo campione"), Odd, TEXT("metà di un campione"));
+	TArray<uint8> Float = Good;
+	Float[20] = 3;
+	Bad(TEXT("non PCM"), Float, TEXT("PCM"));
+	TArray<uint8> Signatures;
+	Signatures.SetNumZeroed(44);
+	FMemory::Memcpy(Signatures.GetData(), "RIFF", 4);
+	FMemory::Memcpy(Signatures.GetData() + 8, "WAVE", 4);
+	SetU32(Signatures, 4, 36);
+	Bad(TEXT("44 byte con le due firme"), Signatures, TEXT("senza formato"));
+	TArray<uint8> Text;
+	Text.Append(reinterpret_cast<const uint8*>("ciao, non sono un WAV"), 21);
+	Bad(TEXT("testo"), Text, TEXT("non è un WAV"));
+	TArray<float> Blip;
+	Blip.Init(0.1f, 100);
+	Bad(TEXT("2 ms"), FVoxTake::EncodeWav(Blip), TEXT("10 ms"));
+	return true;
+}

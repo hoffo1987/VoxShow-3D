@@ -16,6 +16,8 @@ class VOXSHOW_API AVoxGameMode : public AGameModeBase
 public:
 	AVoxGameMode();
 
+	/** Prima di qualunque ingresso: una partita nuova è una serata nuova (UVoxTakeMail::NewEvening). */
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;

@@ -16,12 +16,14 @@ void FVoxPieceSender::End(EVoxSendState NewState, double Now)
 	State = NewState;
 	T1 = Now;
 	InFlight.Empty();
+	AskSeq = 0;
 }
 
 void FVoxPieceSender::Rewind(double Now, const FString& Why, bool bInAsk, bool bCount)
 {
-	// Quello che era in viaggio non conta più: si riparte dai byte che l'host ha confermato.
+	// Quello che era in viaggio non conta più (anche la domanda): si riparte dai byte che l'host ha confermato.
 	InFlight.Empty();
+	AskSeq = 0;
 	SentUpTo = Have;
 	bAsk = bAsk || bInAsk;
 	if (bCount)
@@ -75,7 +77,13 @@ bool FVoxPieceSender::Next(double Now, int32 MaxBytes, FOut& Out)
 		++Asks;
 		Out = FOut{ NextSeq++, Have, 0 };
 		InFlight.Add(Out.Seq, FFlight{ Out.Offset, 0, Now });
+		AskSeq = Out.Seq;
 		return true;
+	}
+	// Finché la domanda non ha risposta (o non scade, in Update) non si sa da dove ripartire: niente byte.
+	if (AskSeq != 0)
+	{
+		return false;
 	}
 	const int64 Size = Bytes.Num();
 	if (SentUpTo >= Size || MaxBytes <= 0)
@@ -118,6 +126,10 @@ void FVoxPieceSender::OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now
 	}
 	FFlight Flight;
 	const bool bOurs = InFlight.RemoveAndCopyValue(Seq, Flight);
+	if (bOurs && Seq == AskSeq)
+	{
+		AskSeq = 0;
+	}
 	if (Reply.bRefused)
 	{
 		Error = Reply.Error.IsEmpty() ? TEXT("l'host ha rifiutato il file") : Reply.Error;
@@ -184,6 +196,7 @@ void FVoxPieceSender::Cancel()
 		Error = TEXT("annullato");
 		State = EVoxSendState::Cancelled;
 		InFlight.Empty();
+		AskSeq = 0;
 	}
 }
 
@@ -241,10 +254,41 @@ FVoxPieceReply FVoxPieceInbox::Refuse(const FString& Error)
 	return Reply;
 }
 
+int32 FVoxPieceInbox::Count(const TMap<FString, FUpload>& Ups, bool bDone)
+{
+	int32 Result = 0;
+	for (const TPair<FString, FUpload>& Up : Ups)
+	{
+		Result += Up.Value.bDone == bDone ? 1 : 0;
+	}
+	return Result;
+}
+
+void FVoxPieceInbox::DropOldest(TMap<FString, FUpload>& Ups, bool bDone)
+{
+	FString Oldest;
+	uint64 OldestOrder = TNumericLimits<uint64>::Max();
+	for (const TPair<FString, FUpload>& Other : Ups)
+	{
+		if (Other.Value.bDone == bDone && Other.Value.Order < OldestOrder)
+		{
+			OldestOrder = Other.Value.Order;
+			Oldest = Other.Key;
+		}
+	}
+	Ups.Remove(Oldest);
+}
+
 int32 FVoxPieceInbox::NumOpen(const FString& Player) const
 {
 	const TMap<FString, FUpload>* Ups = Players.Find(Player);
-	return Ups ? Ups->Num() : 0;
+	return Ups ? Count(*Ups, false) : 0;
+}
+
+int32 FVoxPieceInbox::NumDone(const FString& Player) const
+{
+	const TMap<FString, FUpload>* Ups = Players.Find(Player);
+	return Ups ? Count(*Ups, true) : 0;
 }
 
 FVoxPieceReply FVoxPieceInbox::Receive(const FVoxPieceIn& In, double Now)
@@ -283,20 +327,10 @@ FVoxPieceReply FVoxPieceInbox::Receive(const FVoxPieceIn& In, double Now)
 		{
 			return Refuse(No);
 		}
-		while (Ups.Num() >= OpenPerPlayer)
+		// Si lascia andare il più vecchio tra gli aperti: le conferme di quelli finiti non contano qui.
+		while (Count(Ups, false) >= OpenPerPlayer)
 		{
-			// Si lascia andare il più vecchio.
-			FString Oldest;
-			uint64 OldestOrder = TNumericLimits<uint64>::Max();
-			for (const TPair<FString, FUpload>& Other : Ups)
-			{
-				if (Other.Value.Order < OldestOrder)
-				{
-					OldestOrder = Other.Value.Order;
-					Oldest = Other.Key;
-				}
-			}
-			Ups.Remove(Oldest);
+			DropOldest(Ups, false);
 		}
 		Up = &Ups.Add(In.Upload);
 		Up->Name = In.Name;
@@ -357,13 +391,20 @@ FVoxPieceReply FVoxPieceInbox::Receive(const FVoxPieceIn& In, double Now)
 	if (Up)
 	{
 		Up->bDone = true;
+		Up->Order = ++Counter;
 		Up->Buf.Empty();
 		Up->Ranges.Empty();
 		Up->Done.bDone = true;
 		Up->Done.Have = Up->Size;
 		Up->Done.Hash = Accepted.Hash;
 		Up->Done.Size = Accepted.Size;
-		return Up->Done;
+		const FVoxPieceReply Done = Up->Done;
+		TMap<FString, FUpload>& Mine = Players.FindOrAdd(In.Player);
+		while (Count(Mine, true) > DonePerPlayer)
+		{
+			DropOldest(Mine, true);
+		}
+		return Done;
 	}
 	FVoxPieceReply Reply;
 	Reply.bDone = true;

@@ -108,4 +108,11 @@ struct VOXSHOW_API FVoxTake
 
 	/** Lo stesso WAV in memoria: è quello che va all'host (compito 012). */
 	static TArray<uint8> EncodeWav(TConstArrayView<float> Pcm);
+
+	/**
+	 * Se dei byte sono una take che si può suonare: RIFF/WAVE con le misure giuste, PCM a 16 bit, mono o stereo, da
+	 * 8 a 192 kHz, e almeno 10 ms di campioni tutti presenti. Falso con il motivo, per esempio per un WAV vuoto o
+	 * troncato. L'host lo guarda prima di salvare e confermare una take.
+	 */
+	static bool CheckWav(TConstArrayView<uint8> Bytes, FString& OutWhy);
 };

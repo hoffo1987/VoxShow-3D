@@ -33,14 +33,20 @@ AVoxGameMode::AVoxGameMode()
 	PlayerStateClass = AVoxPlayerState::StaticClass();
 }
 
-void AVoxGameMode::StartPlay()
+void AVoxGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
-	Super::StartPlay();
-	// Una partita nuova è una serata nuova: le take di prima non tornano a chi entra.
+	Super::InitGame(MapName, Options, ErrorMessage);
+	// Una partita nuova è una serata nuova: le take di prima non tornano a chi entra. Va fatto qui e non in StartPlay:
+	// caricando la mappa il giocatore di questo PC entra (PostLogin) prima che la partita cominci.
 	if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
 	{
 		Mail->NewEvening();
 	}
+}
+
+void AVoxGameMode::StartPlay()
+{
+	Super::StartPlay();
 }
 
 void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
@@ -49,10 +55,14 @@ void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
 	if (NewPlayer)
 	{
 		// La via dei file di questo giocatore (compito 012), e le sue take se era già passato di qui.
-		FActorSpawnParameters Params;
-		Params.Owner = NewPlayer;
-		GetWorld()->SpawnActor<AVoxFileLink>(Params);
-		if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
+		// La via porta la serata: chi manda una take la lega a questa, e non la manda a un'altra.
+		UVoxTakeMail* Mail = UVoxTakeMail::Get(this);
+		if (AVoxFileLink* Link = GetWorld()->SpawnActorDeferred<AVoxFileLink>(AVoxFileLink::StaticClass(), FTransform::Identity, NewPlayer))
+		{
+			Link->SetEvening(Mail ? Mail->GetEveningId() : FString());
+			Link->FinishSpawning(FTransform::Identity);
+		}
+		if (Mail)
 		{
 			Mail->RestoreTakes(NewPlayer->PlayerState);
 		}

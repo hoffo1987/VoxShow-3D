@@ -9,8 +9,9 @@
 //
 // Le regole:
 //  - ogni pezzo ha la sua conferma, e l'host risponde quanti byte ha di fila dall'inizio (Have);
-//  - se la linea cade, chi rientra chiede a che punto si è (un pezzo vuoto) e riprende da lì; l'host tiene l'invio
-//    per 15 minuti, al massimo 4 aperti per giocatore;
+//  - se la linea cade, chi rientra chiede a che punto si è (un pezzo vuoto) e aspetta la risposta (o la scadenza)
+//    prima di mandare altri byte, poi riprende da lì; l'host tiene l'invio per 15 minuti, al massimo 4 aperti per
+//    giocatore, e a parte le conferme di quelli finiti (le ultime 64): un invio finito non toglie il posto a uno aperto;
 //  - un pezzo ripetuto non fa danni; a file completo la risposta è sempre la stessa (fatto, impronta, misura);
 //  - un rifiuto dell'host ferma subito; il resto si riprova da solo fino a 4 minuti.
 // Diverso dal 2D: la via è una sola (la connessione del gioco), già affidabile e in ordine. La misura dei pezzi la
@@ -101,6 +102,9 @@ public:
 	/** Scadenze (conferme che non arrivano, 4 minuti): Next lo fa già. */
 	void Update(double Now);
 
+	/** C'è una domanda «a che punto sei?» senza risposta: intanto non partono byte. */
+	bool IsAsking() const { return AskSeq != 0; }
+
 	EVoxSendState GetState() const { return State; }
 	bool IsSending() const { return State == EVoxSendState::Sending; }
 	const FString& GetUpload() const { return Upload; }
@@ -139,6 +143,8 @@ private:
 	int64 Have = 0;
 	int64 SentUpTo = 0;
 	int32 NextSeq = 1;
+	/** Il numero della domanda in viaggio, o 0. */
+	int32 AskSeq = 0;
 	bool bLinked = false;
 	bool bEverLinked = false;
 	bool bAsk = false;
@@ -188,6 +194,8 @@ public:
 	static constexpr int64 PieceMax = 64 * 1024;
 	static constexpr double KeepSeconds = 15.0 * 60.0;
 	static constexpr int32 OpenPerPlayer = 4;
+	/** Le conferme degli invii finiti che si tengono per giocatore (una scena ha di rado più battute a testa). */
+	static constexpr int32 DonePerPlayer = 64;
 
 	/** Al primo pezzo di un invio: vuoto se va bene, altrimenti il motivo del rifiuto. */
 	TFunction<FString(const FString& Player, const FString& Name)> Refusal;
@@ -197,7 +205,9 @@ public:
 
 	FVoxPieceReply Receive(const FVoxPieceIn& In, double Now);
 
+	/** Gli invii ancora aperti (a metà) e quelli finiti di cui si tiene la conferma. */
 	int32 NumOpen(const FString& Player) const;
+	int32 NumDone(const FString& Player) const;
 
 	/** Dimentica tutti gli invii (serata nuova). */
 	void Clear() { Players.Empty(); }
@@ -221,6 +231,9 @@ private:
 
 	static int64 HaveOf(const FUpload& Up);
 	static FVoxPieceReply Refuse(const FString& Error);
+	/** Toglie il più vecchio tra gli invii aperti (bDone falso) o tra quelli finiti. */
+	static void DropOldest(TMap<FString, FUpload>& Ups, bool bDone);
+	static int32 Count(const TMap<FString, FUpload>& Ups, bool bDone);
 
 	TMap<FString, TMap<FString, FUpload>> Players;
 	uint64 Counter = 0;

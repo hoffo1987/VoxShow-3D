@@ -104,3 +104,47 @@ L'errore l'ha trovato la prova, ed è corretto: ogni take ricorda il suo host.
 - I file in `Saved/Serata/Take/` restano su disco: si puliscono con lo stato della serata (ripresa dell'host, M2).
 - Le take dall'host agli altri PC arrivano con il rullo e il cinema. La logica dei pezzi va bene anche in quella
   direzione.
+
+**Dopo la revisione di Astra (dc540e0)**
+
+1. *Una serata nuova poteva ereditare le take dell'host* (`PostLogin` arriva prima di `StartPlay`). Giusto: il
+   giocatore dell'host entra prima di `StartPlay`, e `RestoreTakes` gli ridava le take della serata di prima.
+   `NewEvening` ora è in `AVoxGameMode::InitGame`, prima che entri chiunque, e dà alla serata un id nuovo (un GUID).
+2. *Una take in coda poteva andare alla serata sbagliata.* Giusto: la take si legava all'host al primo invio, e una
+   take finita a via caduta si legava al primo host che trovava, anche un altro allo stesso indirizzo. Ora la via
+   (`AVoxFileLink`) porta l'id della serata, mandato una volta sola all'inizio, e senza id non si apre. Una take
+   appartiene alla serata in cui parte: quella della via, o l'ultima se la via è appena caduta (`GetSendEvening`).
+   Manda pezzi solo a quella serata; senza nessuna serata alle spalle fallisce subito.
+3. *Le conferme degli invii finiti occupavano i 4 posti, e `Pump` mandava dati prima della risposta alla domanda.*
+   Giusto tutte e due. L'host tiene a parte le conferme (le ultime 64 per giocatore): un invio finito non toglie più
+   il posto a uno aperto. Chi manda, dopo la domanda, non manda byte finché non ha la risposta o finché la domanda
+   non scade (allora la rifà).
+4. *Le due firme RIFF/WAVE non bastano.* Giusto. `FVoxTake::CheckWav` legge il file come chi lo suonerà: misura del
+   RIFF, i blocchi uno per uno, formato PCM a 16 bit mono o stereo da 8 a 192 kHz, campioni tutti presenti, almeno
+   10 ms. Se qualcosa non va l'host risponde «WAV non valido (vuoto)», «(troncato)» e così via, e non salva niente.
+
+Le prove chieste, e qualcuna in più:
+- `VoxShow.Rete.Pezzi.Invio`: la risposta alla domanda arriva in ritardo, e intanto non parte nessun byte; se non
+  arriva mai si rifà la domanda dopo il suo tempo; con la risposta si riparte dai byte dell'host, senza rimandare
+  niente.
+- `VoxShow.Rete.Pezzi.Host`: A a metà, B, C e D finiti, poi E. A c'è ancora con i suoi byte, e B risponde ancora
+  «finito». Delle conferme se ne tengono 64.
+- `VoxShow.Take.ControlloWav`: una take vera passa; un WAV vuoto, uno troncato (anche con la misura del RIFF
+  rifatta), uno a metà di un campione, uno non PCM, 44 byte con le due firme, del testo e 2 ms vengono rifiutati.
+- `Tools/rete.ps1 -SoloTake`, 9 passi nuovi:
+  - a un terzo della seconda take la via cade e proprio allora finisce un'altra take: è della serata A;
+  - da soli (un'altra serata) le due take non mandano un byte; rientrando in A la seconda riprende (1 domanda,
+    0 KB rimandati su 250 KB) e quella finita a via caduta arriva;
+  - l'host rifiuta un WAV vuoto e uno troncato;
+  - l'host manda una take a sé stesso;
+  - poi chiude la serata e ne apre un'altra allo stesso indirizzo, mentre l'ospite ha una take della serata di prima
+    finita a via caduta. L'host non eredita le take (0 da solo, 0 nella serata nuova). Nella serata nuova la take di
+    prima resta ferma (0 byte mandati), e lo stato dell'ospite è vuoto. Una take nuova arriva identica.
+- La linea dell'ospite non si è mai saturata (0 giri) in tutta la prova.
+
+La prova ha trovato un errore suo, non del gioco. Mentre ci si collega, il mondo dice già «client» ma la via è ancora
+quella di quando si era da soli, e la prova prendeva quella serata per la serata A. Ora la prova conta solo una via
+in rete.
+
+Provato dopo la revisione: `Tools/test.ps1` 29 su 29; `Tools/rete.ps1` 39 su 39 (21 passi delle take);
+`Tools/build.ps1 -Gioco`: editor e gioco compilano.

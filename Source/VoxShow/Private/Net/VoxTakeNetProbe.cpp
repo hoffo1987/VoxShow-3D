@@ -359,6 +359,13 @@ namespace VoxTakeNetProbe
 				{
 					Fail(TEXT("nella serata nuova lo stato ha le take di prima"));
 				}
+				// «Ho finito» nella serata nuova conta solo le sue take: quella ferma della serata A non lo blocca.
+				Report(FString::Printf(TEXT("take in viaggio: %s in tutto, %s verso la serata nuova"), Mail->IsSending() ? TEXT("sì") : TEXT("no"),
+					Mail->IsSendingTo(EveningB) ? TEXT("sì") : TEXT("no")));
+				if (!Mail->IsSending() || Mail->IsSendingTo(EveningB) || !Mail->IsSendingTo(EveningA))
+				{
+					Fail(TEXT("la take ferma della serata A conta per la serata nuova"));
+				}
 				TakeInB = MakeTake(1.0, 10);
 				Mail->Send(InBClip, TakeInB);
 				Next(Now, DuringA);
@@ -371,6 +378,10 @@ namespace VoxTakeNetProbe
 				});
 			default:
 			{
+				if (Mail->IsSendingTo(EveningB))
+				{
+					Fail(TEXT("arrivata la take della serata nuova, risulta ancora in viaggio"));
+				}
 				const bool bLineOk = DuringA.Saturated == 0 && DuringB.Saturated == 0 && DuringA.PingAvg() < Quiet.PingAvg() + 50.f;
 				if (!bLineOk)
 				{
@@ -619,12 +630,14 @@ namespace VoxTakeNetProbe
 		double Start = FPlatformTime::Seconds();
 
 	private:
+		/** La serata (compito 015) mette la sua Policy quando la partita in rete comincia: questa prova la sostituisce dopo. */
 		void SetPolicy(UVoxTakeMail* Mail)
 		{
 			Mail->Policy = [](const APlayerState*, const FString& Clip)
 			{
 				return Clip == RefusedClip ? FString(RefusedWhy) : FString();
 			};
+			Mail->PolicyOwner = nullptr;
 		}
 
 		void Listen(UVoxTakeMail* Mail)

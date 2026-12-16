@@ -38,7 +38,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVoxTakeArrived, APlayerState*, const FVo
  * manda un byte, anche se l'host ha lo stesso indirizzo. Da soli (anche dopo essere usciti) si è host di sé stessi, in
  * una serata a parte: una take partita lì resta lì.
  *
- * Sull'host: Policy decide chi può mandare cosa (il cast, la fase della serata: per ora tutto). Una take arrivata
+ * Sull'host: Policy decide chi può mandare cosa (il cast e la fase della serata: la mette AVoxGameMode, compito 015). Una take arrivata
  * finisce in Saved/Serata/Take/<impronta>.wav e nello stato del giocatore (AVoxPlayerState::GetTakes), che lo fa vedere
  * a tutti; l'host se le ricorda anche se il giocatore esce e rientra.
  */
@@ -67,6 +67,12 @@ public:
 	/** Se c'è la via con un host (da soli: sé stessi). */
 	bool HasLink() const;
 
+	/** Se ci sono take ancora in viaggio (anche in attesa di rientrare). */
+	bool IsSending() const { return Outbox.Num() > 0; }
+
+	/** Se ci sono take in viaggio verso questa serata: quelle rimaste a metà in un'altra non contano. */
+	bool IsSendingTo(const FString& Evening) const;
+
 	/** Chi è l'host della via di adesso: il suo indirizzo, o «locale» se è questo PC. Vuoto se non c'è la via. */
 	FString GetLinkHost() const;
 
@@ -86,6 +92,9 @@ public:
 	/** Chi può mandare cosa: vuoto se va bene, altrimenti il motivo («questa battuta non è tua»). */
 	TFunction<FString(const APlayerState* Player, const FString& Clip)> Policy;
 
+	/** Chi ha messo la Policy: chi la toglie, la toglie solo se è ancora sua. */
+	TWeakObjectPtr<const UObject> PolicyOwner;
+
 	FOnVoxTakeArrived OnArrived;
 
 	/** La cartella delle take sull'host. */
@@ -102,6 +111,12 @@ public:
 	 * nuovo, e via le take e gli invii della serata di prima.
 	 */
 	void NewEvening();
+
+	/**
+	 * Sull'host, a un giro nuovo della stessa serata (compito 015): via le take e gli invii di prima, ma la serata resta
+	 * quella (chi è dentro ha già la sua via).
+	 */
+	void ForgetTakes();
 
 	/** La serata di questo PC come host (un GUID); le vie la portano a chi entra. */
 	const FString& GetEveningId() const { return EveningId; }

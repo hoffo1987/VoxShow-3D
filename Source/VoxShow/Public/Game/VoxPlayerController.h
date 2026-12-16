@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/VoxEvening.h"
 #include "GameFramework/PlayerController.h"
 #include "World/VoxDoor.h"
 #include "VoxPlayerController.generated.h"
@@ -41,6 +42,14 @@ public:
 
 	/** L'host abilita la voce a chi entra: con «premi per parlare» il microfono resta chiuso finché non si preme T. */
 	virtual void ClientEnableNetworkVoice_Implementation(bool bEnable) override;
+
+	/** Una richiesta alla serata (compito 015). La decide l'host (AVoxGameMode::HandleEvening). */
+	UFUNCTION(Server, Reliable)
+	void ServerEvening(EVoxEveningAsk Ask, const FString& A, const FString& B, int32 N);
+
+	/** L'host risponde di no: il perché, da far leggere al giocatore. */
+	UFUNCTION(Client, Reliable)
+	void ClientEveningNotice(const FString& Text);
 
 protected:
 	/** Usa una porta (E) o la sua chiave (L). Door nullo: la porta della stanza in cui si è. */

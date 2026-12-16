@@ -107,6 +107,11 @@ FString UVoxTakeMail::GetLinkHost() const
 	return Via->GetNetMode() == NM_Client && Connection ? Connection->LowLevelGetRemoteAddress(true) : FString(TEXT("locale"));
 }
 
+bool UVoxTakeMail::IsSendingTo(const FString& Evening) const
+{
+	return !Evening.IsEmpty() && Outbox.ContainsByPredicate([&Evening](const FOutgoing& Out) { return Out.Evening == Evening; });
+}
+
 void UVoxTakeMail::Send(const FString& Clip, TArray<uint8> Wav)
 {
 	const double Now = FPlatformTime::Seconds();
@@ -417,6 +422,21 @@ void UVoxTakeMail::NewEvening()
 	EveningId = FGuid::NewGuid().ToString(EGuidFormats::Digits);
 	UE_LOG(LogVoxShow, Display, TEXT("take-rete: serata nuova %s%s"), *VoxTakeMail::Short(EveningId), Count > 0
 		? *FString::Printf(TEXT(", l'host dimentica le %d take di quella di prima (i file restano in %s)"), Count, *TakeDir()) : TEXT(""));
+	Arrived.Empty();
+	Inbox.Clear();
+}
+
+void UVoxTakeMail::ForgetTakes()
+{
+	int32 Count = 0;
+	for (const TPair<FString, TMap<FString, FVoxTakeArrived>>& Player : Arrived)
+	{
+		Count += Player.Value.Num();
+	}
+	if (Count > 0)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("take-rete: si ricomincia, l'host dimentica le %d take di prima (i file restano in %s)"), Count, *TakeDir());
+	}
 	Arrived.Empty();
 	Inbox.Clear();
 }

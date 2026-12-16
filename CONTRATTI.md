@@ -240,3 +240,28 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       giocatore dell'host). `SimulateLinkLost` è solo per le prove.
   - Le righe del registro cominciano con `take-rete:` e `take-rete-prova:`. Comando della console:
     `Vox.ProvaTakeRete [host] [esci]`; lo lancia `Tools/rete.ps1 -SoloTake`.
+- **Serata** (compito 015).
+  - Le regole sono quelle della sala di VoxShow 2D 0.9.6 (`server.js`: `selectPack`, `claim`, `startDubbing`, `done`,
+    `maybeAllDone`, `toLobby`), con una differenza: si doppia tutti insieme e non a turni. Stanno in `FVoxEvening`
+    (`Game/VoxEvening.h`), senza rete, e le tiene l'host (`AVoxGameMode`). Ogni richiesta risponde vuoto se va bene,
+    altrimenti il perché in italiano.
+  - Le fasi (`EVoxEveningPhase`): **Attesa** (scena e cast), **Doppiaggio** (ognuno le sue battute), **Montaggio**
+    (si aspettano le take in viaggio, al massimo 90 s, e chi è uscito, 60 s), **Rullo** (l'host ha tutte le take che
+    arriveranno).
+  - La scena è `FVoxEveningScene::FromPack`. La sua impronta viene da battute, tempi al millesimo e personaggi, non da
+    titolo o cartella; ogni PC dice se ce l'ha (`HoLaScena`). Al via ogni battuta va a chi ha il primo dei suoi
+    personaggi (`FVoxEveningView::Assign`, `LinesOf`); chi entra durante il doppiaggio guarda.
+  - Lo stato che vedono tutti è `FVoxEveningView`, replicato da `AVoxGameState::GetEvening()`: fase, scena, giocatori
+    (chiave `UVoxTakeMail::PlayerKey`, se c'è, se ha la scena, battute, take arrivate, finito), cast, battute, rullo
+    (battuta → impronta della take, vuota se resta l'originale), fine del timer, giro, `Rev`.
+  - Le richieste vanno all'host con `AVoxPlayerController::ServerEvening(EVoxEveningAsk, A, B, N)`; un errore torna con
+    `ClientEveningNotice`. Sul PC di chi gioca le manda `UVoxEveningClient` (`Ask`, `RequestDone`, `GetMyLines`,
+    `FindScenePack`), che dice anche all'host se la scena c'è e manda «ho finito» solo quando le take di questo PC
+    sono tutte all'host. L'interfaccia del computer della stanza userà queste funzioni.
+  - Le take: la `Policy` di `UVoxTakeMail` è `FVoxEvening::TakeRefusal` («il doppiaggio non è cominciato», «questa
+    battuta non è tua», «il doppiaggio è terminato»). Un giro nuovo dimentica le take (`UVoxTakeMail::ForgetTakes`),
+    ma la serata resta la stessa.
+  - Le righe del registro cominciano con `serata:` (sull'host) e `serata: qui:` (su ogni PC). Comandi della console:
+    `Vox.Serata`, `Vox.Scena`, `Vox.Prendo`, `Vox.Lascio`, `Vox.Assegna`, `Vox.Via [minuti]`, `Vox.Finito [no]`,
+    `Vox.Chiudi`, `Vox.InAttesa`. La prova è `Vox.ProvaSerata [host] [esci]` con `-VoxPacks=<cartella>`; la lancia
+    `Tools/rete.ps1 -SoloSerata`.

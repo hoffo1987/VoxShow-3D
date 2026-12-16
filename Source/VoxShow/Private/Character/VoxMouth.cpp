@@ -414,15 +414,21 @@ void UVoxMouthComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (const UAudioComponent* Audio = Voice.Get())
 	{
-		// In secondo piano o con -nosound possono mancare gli aggiornamenti del mixer.
-		// Continua col tempo della scena, mantenendo invece le pause esplicite.
-		const bool bPaused = Audio->GetPlayState() == EAudioComponentPlayState::Paused;
-		if (!bPaused && !bPositionUpdated)
+		// Il mixer in secondo piano può non inviare la posizione. Avanziamo
+		// soltanto durante la riproduzione, anche per una traccia in ciclo.
+		const auto State = Audio->GetPlayState();
+		const bool bPlaying = State != EAudioComponentPlayState::Stopped && State != EAudioComponentPlayState::Paused;
+		if (State == EAudioComponentPlayState::Stopped)
+		{
+			Position = 0.;
+			LastPercent = -1.f;
+		}
+		else if (bPlaying && !bPositionUpdated)
 		{
 			Position += double(DeltaTime) * Audio->PitchMultiplier;
 		}
 		bPositionUpdated = false;
-		SetLevel(bPaused ? 0.f : Playback.LevelAt(Position, bLoop));
+		SetLevel(bPlaying ? Playback.LevelAt(Position, bLoop) : 0.f);
 	}
 	const bool bFresh = LevelTime >= 0.0 && FPlatformTime::Seconds() - LevelTime <= MouthLevelHold;
 	Follower.Update(bFresh ? Level : 0.f, DeltaTime);

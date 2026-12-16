@@ -37,13 +37,15 @@ la serata su invito è stata provata con un amico su due PC.
 | 029 Le visite e la lampada ON AIR | Claude | da fare |
 | 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
+| [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
 I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
 [La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
-I numeri 032 e 033 sono già in uso per cinema e corridoi.
+Astra sta lavorando al cinema sul ramo 032 e ai corridoi sul 033. Il livello della voce
+nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) è un compito distinto di Claude.
 
 ## Aspetta l'utente
 

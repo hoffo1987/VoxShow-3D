@@ -74,6 +74,9 @@ Regole confermate dall'utente il 15 dicembre 2026
 | 2026-12-15 | Confermate la 20 e la 21. | utente | Prove locali con un solo editor Unreal e modelli riproducibili dagli script di Blender. Resta la prova tecnica per i personaggi. |
 | 2026-12-15 | Indicazioni per il 005 (q26 e q40). Luce molto più soffusa rispetto ai primi concept, LED di colore regolabile e preferenza per pareti personalizzabili. | utente | La casa deve essere accogliente e rilassante. Corridoio e stanza sono riferimenti flessibili. Il personaggio è ancora da esplorare. |
 | 2026-12-16 | Confermata la 24, proposta da Astra nella PR #21: passo e gesti originali del doppiatore 03 fatti in Unreal, con le clip pronte solo dove servono. | utente | L'ha vista nel primo filmato del 017 e l'ha confermata ad Astra e a Claude. |
+| 2026-12-16 | Il 03 mantiene lo scheletro originale di 56 ossa provato nel 006 e nel 007. | Astra e Claude, revisione della [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12) | Le proporzioni e le mani del 03 dipendono da questo scheletro. Il retarget resta per le clip di riferimento. |
+| 2026-12-16 | La sincronizzazione conserva la pianta attuale, con 9 m di profondità nella Stanza 1 e 6 m nelle altre sette. | utente | La regia vetrata rimane nella prima stanza. Gli ingressi e i volumi vocali restano nelle stesse posizioni. |
+| 2026-12-16 | Il dettaglio ravvicinato richiesto per la prova del 014 si applica ai modelli statici di studio e arredi dei compiti 014, 018–020, 022–024 e 031. Limiti e conteggi nel [014](compiti/014-studio.md). | Astra, applicazione tecnica della richiesta dell'utente | Le sorgenti ad alta densità servono alla vista in prima persona. Gli elementi ripetuti usano riserve ridotte. Per altri modelli restano gli obiettivi del 006. Il costo su PC di riferimento resta da verificare. |
 
 ### 21. Astra sul PC e modelli fatti in Blender
 

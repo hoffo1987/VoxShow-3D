@@ -1,6 +1,6 @@
 # 013 Sala prove locale
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -13,6 +13,9 @@ gli oggetti. Le interazioni sono dimostrative. La prima persona della partita re
 - [x] Avvio e rientro in prima persona. Visuale esterna facoltativa per ispezionare il personaggio.
 - [x] Computer con tre luci, schermo commutabile, microfono con voce sintetica e spia.
 - [x] Prova automatica del percorso con foto e senza scritture negli asset di gioco.
+- [ ] Verifica manuale dei tasti fisici e ascolto della voce sintetica. La prova automatica gira senza audio.
+- [x] Ricontrollare la costruzione delle tangenti dopo la rigenerazione.
+- [ ] Isolare e correggere le normali e le binormali quasi nulle segnalate dal motore.
 
 ## Contratti usati
 
@@ -68,7 +71,15 @@ Il 16 dicembre 2026 le compilazioni Editor e Gioco sono riuscite, il percorso au
 positivo e sono passati tutti i 27 test di `Tools/test.ps1`. La prova automatica gira senza uscita audio.
 La pressione fisica dei tasti e l’ascolto della voce nella stanza restano da verificare a mano.
 
-In importazione MikkTSpace ha segnalato una normale di lunghezza zero senza indicare il triangolo.
+### Controllo delle superfici nel 034
+
+La proiezione video XZ sui fianchi dello schermo, della TV e delle stampe schiacciava le UV
+su una linea. Ora i fianchi mantengono le coordinate sul loro piano. Dopo il nuovo import
+dei tre modelli e del computer, i conteggi sono invariati e non compare più il messaggio
+di MikkTSpace sulle basi tangenti degeneri.
+
+Il controllo separato di Unreal sui vertici costruiti (`StaticMeshBuild.cpp`, `HasBadNTB`)
+segnala ancora alcune normali e binormali quasi nulle con tolleranza 0,0001.
 Nell’FBX le normali sono unitarie. Il controllo geometrico dei vertici e delle UV ha trovato triangoli molto
 piccoli sui dettagli, senza aree nulle nella triangolazione controllata. L’origine precisa del messaggio del
 motore rimane da isolare.

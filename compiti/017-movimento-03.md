@@ -1,6 +1,6 @@
 # 017 Movimento e mimica del doppiatore 03
 
-Di Astra · Consegnato nella [#21](https://github.com/hoffo1987/VoxShow-3D/pull/21) in bozza · M1
+Di Astra · Consegnato nella [#21](https://github.com/hoffo1987/VoxShow-3D/pull/21) e integrato in `main` · M1
 
 ## Cosa
 

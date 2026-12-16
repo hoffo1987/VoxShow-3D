@@ -1,6 +1,6 @@
 # 019 Braccio regolabile del microfono
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -27,6 +27,16 @@ Regolazione limitata alla sala prove locale.
 Nessuna.
 
 ## Consegna
+
+### Integrazione con `main`
+
+Il test `VoxShow.Studio.Braccio` controlla la posa di riposo e 357 combinazioni
+di quota ed estensione, comprese le estremità. Verifica lunghezza delle bielle e
+del cavo con tolleranza di 0,01 cm sul percorso da 133,33 cm.
+`VoxShow.Studio.LeggioEBraccio` prova anche i quattro finecorsa attraverso
+i componenti che si muovono in gioco. Per il 025 usare `FVoxBoom::VoiceTarget()`.
+
+### Prova sul ramo di sviluppo
 
 Ramo `astra/019-braccio-microfono`, sopra la [PR 22](https://github.com/hoffo1987/VoxShow-3D/pull/22).
 

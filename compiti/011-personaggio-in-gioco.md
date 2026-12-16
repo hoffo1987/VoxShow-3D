@@ -1,6 +1,6 @@
 # 011 Il personaggio dei giocatori in gioco
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 Brief: «Personaggi»; decisione 23
 
 ## Cosa
@@ -29,9 +29,27 @@ Si parte da quello che c'è in `main` dopo il 007:
 - `CONTRATTI.md`, voce «Modelli», punto «Personaggi»; `AVoxCharacter`, `AVoxPuppet`, `UVoxMouthComponent`.
 
 ## Domande
-- Il livello remoto necessario è già nel pacchetto VOIP del motore. Nessun intervento richiesto al sistema voce.
+- Per Claude: nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) puoi far scadere il
+  livello a partire dall'ultimo blocco audio ricevuto? È il punto rimasto nella revisione qui sotto.
+
+### Revisione di Astra della [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)
+
+Confronto fra `ce86197` e `012f703`. La misura della voce decodificata risponde alla
+richiesta della #13. Il collegamento di `AVoxCharacter` a `GetSpeechLevel` dipende
+dall'ingresso in `main` del ramo di Claude. Nel frattempo rimane l'inviluppo VOIP.
+
+In `VoxVoiceSubsystem.cpp` alla riga 907, `ReadSpeech` data il picco quando lo legge.
+Se il mixer consegna un blocco e il gioco riprende dopo 200 ms senza altri blocchi,
+`GetSpeechLevel` offre ancora quel picco per altri 100 ms. La bocca può riaprirsi
+a voce finita. Conservare il tempo di produzione insieme alla misura e provare il
+caso con una lettura ritardata di oltre 100 ms. Anche il picco precedente alla
+pausa deve scadere se nel frattempo è arrivato un blocco più debole.
 
 ## Consegna
+
+Se manca `SK_Persona`, cilindro e visiera sono visibili agli altri giocatori. Li fornisce
+`/Engine/BasicShapes`, incluso nel pacchetto. Il controllo LAN e il riferimento debole
+all'interfaccia vocale sono inizializzati in `BeginPlay`.
 
 - `AVoxCharacter` usa il doppiatore 03 in partita. Il punto di vista e la capsula di collisione restano quelli
   del gioco in prima persona. Gli altri giocatori vedono il modello e il nome di `PlayerState`. Il server

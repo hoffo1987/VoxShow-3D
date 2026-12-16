@@ -174,7 +174,12 @@ void UVoxStudioPreview::SetPlayback(bool bPlay)
 	bSpeaking = bPlay && Voice.IsValid();
 	Room.SetOnAir(bSpeaking);
 	VoiceTime = 0.f;
-	if (bSpeaking)
+	if (bSpeaking && bChecking)
+	{
+		// La verifica automatica gira con -nosound e usa il proprio orologio.
+		Mouth->ListenTo(nullptr, {});
+	}
+	else if (bSpeaking)
 	{
 		Mouth->ListenTo(Voice.Get(), Speech);
 		Voice->Play();
@@ -481,6 +486,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	if (bSpeaking)
 	{
 		VoiceTime += DeltaSeconds;
+		if (bChecking) { Mouth->SetLevel(Speech.LevelAt(VoiceTime,false)); }
 		if (VoiceTime >= Speech.GetDuration())
 		{
 			SetPlayback(false);

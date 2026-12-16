@@ -6,6 +6,7 @@
 #include "VoxCharacter.generated.h"
 
 class UCameraComponent;
+class IOnlineVoice;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 class UVoxMouthComponent;
@@ -61,5 +62,6 @@ private:
 	FString ShownName;
 	FUniqueNetIdRepl Speaker;
 	FVoxRemoteLipSync Lips;
-	bool bReportedRemote = false;
+	TWeakPtr<IOnlineVoice, ESPMode::ThreadSafe> RemoteVoice;
+	bool bReportRemote = false;
 };

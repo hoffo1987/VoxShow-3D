@@ -1,6 +1,6 @@
 # 031 Una visita della casa nella prova locale
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 

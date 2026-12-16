@@ -5,9 +5,8 @@
 #      di /Game/VoxShow/Materiali generati da materiali.py e agganciati per nome di slot.
 # Per i personaggi (SK_*) copia prima dal motore il manichino di UE5 in Content\Characters\Mannequins (non si
 # versiona): l'editor ne riporta le animazioni sul personaggio e fa il livello di prova (Tools\modelli.py).
-# Un modello si rifà solo se in Unreal manca o se è cambiato qualcosa da cui dipende: il suo script,
-# Modelli\comune.py, Data\pianta.json, modelli.py, materiali.py, la versione di Blender o il filato del personaggio. Le impronte stanno in
-# Saved\Modelli\impronte.json.
+# I modelli e le finiture comuni hanno impronte separate in Saved\Modelli\impronte.json.
+# Il filato serve alle mappe comuni e al doppiatore, le superfici solo alle mappe.
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1                         quelli cambiati
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Tutti                  tutti
@@ -45,14 +44,17 @@ if (-not $versione) { $versione = (Get-Item -LiteralPath $blender).LastWriteTime
 # Gli script dei modelli, con l'area (la cartella: Stanze, Personaggi) e l'impronta di tutto quello da cui dipendono.
 $comuni = @(
     (Join-Path $Progetto 'Modelli\comune.py'),
-    (Join-Path $Progetto 'Modelli\finiture.py'),
-    (Join-Path $Progetto 'Modelli\superfici.py'),
-    (Join-Path $Progetto 'Modelli\Personaggi\tessuto.py'),
     (Join-Path $Progetto 'Data\pianta.json'),
     (Join-Path $PSScriptRoot 'modelli.py'),
     (Join-Path $PSScriptRoot 'materiali.py')
 ) | Where-Object { Test-Path $_ }
 $base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ''
+$tessuto = (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\Personaggi\tessuto.py') -Algorithm SHA256).Hash
+$improntaFiniture = $versione + $tessuto
+foreach ($parte in 'Modelli\finiture.py', 'Modelli\superfici.py', 'Tools\materiali.py') {
+    $improntaFiniture += (Get-FileHash -LiteralPath (Join-Path $Progetto $parte) -Algorithm SHA256).Hash
+}
+$materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
@@ -69,6 +71,7 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
             $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\vaso.py') -Algorithm SHA256).Hash
         }
         if ($_.BaseName -eq 'SK_Persona') {
+            $impronta += $tessuto
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'punti.py') -Algorithm SHA256).Hash
         }
         $sha = [Security.Cryptography.SHA256]::Create()
@@ -91,10 +94,6 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
                 $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\Animazioni\$nome\${nome}_$clip.uasset"
             }
         }
-        $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
-        foreach ($parte in (@('M_VoxSuperficie','M_VoxVetro','M_VoxFotogramma','T_Studio_Porto') + @(Get-VoxStudioFinishes))) {
-            $asset += Join-Path $materiali "$parte.uasset"
-        }
         if ($nome -eq 'SK_Persona') {
             $asset += Join-Path $Progetto 'Content\VoxShow\Modelli\Prova\L_ProvaPersonaggio.umap'
             $asset += Join-Path $Progetto 'Content\VoxShow\Modelli\Prova\S_ProvaVoce.uasset'
@@ -116,7 +115,7 @@ $impronte = @{}
 if (Test-Path $fileImpronte) {
     try { (Get-Content $fileImpronte -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $impronte[$_.Name] = $_.Value } } catch { }
 }
-# Quando manca un'istanza condivisa, basta una delle mesh che la usa per rigenerarla.
+# Le istanze condivise si rigenerano senza riesportare le mesh che le usano.
 $fileSlot = Join-Path $cartella 'slot.json'
 $slot = @{}
 if (Test-Path $fileSlot) {
@@ -124,10 +123,14 @@ if (Test-Path $fileSlot) {
 }
 $daFare = @($modelli | Where-Object {
     if ($Modello.Count -gt 0) { return $Modello -contains $_.Nome }
-    $manca = @($slot[$_.Nome] | Where-Object { $_ -and -not (Test-Path (Join-Path $Progetto "Content\VoxShow\Materiali\$_.uasset")) })
-    $Tutti -or $manca.Count -gt 0 -or @($_.Asset | Where-Object { -not (Test-Path $_) }).Count -gt 0 -or $impronte[$_.Nome] -ne $_.Impronta
+    $Tutti -or @($_.Asset | Where-Object { -not (Test-Path $_) }).Count -gt 0 -or $impronte[$_.Nome] -ne $_.Impronta
 })
-if ($daFare.Count -eq 0) { Write-Output "modelli: OK, niente da rifare ($($modelli.Count) modelli)"; exit 0 }
+$condivisi = @('M_VoxSuperficie','M_VoxVetro','M_VoxFotogramma','T_Studio_Porto') + @(Get-VoxStudioFinishes)
+foreach ($nome in $nomi) { $condivisi += @($slot[$nome]) }
+$mancanti = @($condivisi | Sort-Object -Unique | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $materiali "$_.uasset")) })
+$finiture = -not $RiusaMateriali -and ($Tutti -or $Modello.Count -gt 0 -or $mancanti.Count -gt 0 -or
+    $impronte['Finiture'] -ne $improntaFiniture -or @($daFare | Where-Object { $_.Nome -like 'SK_*' }).Count -gt 0)
+if ($daFare.Count -eq 0 -and -not $finiture) { Write-Output "modelli: OK, niente da rifare ($($modelli.Count) modelli)"; exit 0 }
 
 # L'editor importa e salva: con un altro editor aperto sullo stesso progetto si pestano i piedi.
 Stop-VoxSeEditorAperto 'modelli'
@@ -148,6 +151,20 @@ if (@($daFare | Where-Object { $_.Nome -like 'SK_*' }).Count -gt 0) {
     }
 }
 
+# Le mappe sono comuni. Si verificano prima della coda, anche se il primo FBX fallirà.
+$script = (Join-Path $PSScriptRoot 'modelli.py') -replace '\\', '/'
+if ($finiture) {
+    $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$script`" -- --finiture `"$fbx`""
+    $p = Start-Process -FilePath $blender -ArgumentList $argomenti -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $registri 'finiture.log') -RedirectStandardError (Join-Path $registri 'finiture.err')
+    $null = $p.Handle
+    $p.WaitForExit()
+    if ($p.ExitCode -ne 0) {
+        Write-Output "modelli: ERRORE, generazione delle finiture comuni (registro in $registri\finiture.err)"
+        exit 1
+    }
+}
+
 # 1. Blender, quattro modelli alla volta: ognuno è un processo a sé, come vuole lo script (comune.py).
 $errori = @()
 $esportati = @()
@@ -158,10 +175,8 @@ while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
         $m = $coda.Dequeue()
         $file = Join-Path $fbx "$($m.Nome).fbx"
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
-        $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$($m.Script)`" -- --esporta `"$fbx`""
-        # Le finiture sono comuni. Basta generarle nel primo processo della coda.
-        if (-not $RiusaMateriali -and $m.Nome -eq $daFare[0].Nome) { $argomenti += ' --finiture' }
-        $p = Start-Process -FilePath $blender -ArgumentList $argomenti -NoNewWindow -PassThru `
+        $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$($m.Script)`" --python `"$script`" -- --esporta `"$fbx`""
+        $p = Start-Process -FilePath $blender -ArgumentList $argomenti -WindowStyle Hidden -PassThru `
             -RedirectStandardOutput (Join-Path $registri "$($m.Nome).log") -RedirectStandardError (Join-Path $registri "$($m.Nome).err")
         $null = $p.Handle  # senza, in PowerShell 5.1 ExitCode resta vuoto
         $inCorso += [pscustomobject]@{ Modello = $m; Processo = $p; File = $file }
@@ -171,7 +186,16 @@ while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
     foreach ($f in $finiti) {
         $f.Processo.WaitForExit()
         if ($f.Processo.ExitCode -eq 0 -and (Test-Path -LiteralPath $f.File)) {
-            $esportati += [pscustomobject]@{ nome = $f.Modello.Nome; area = $f.Modello.Area; fbx = ($f.File -replace '\\', '/') }
+            $conteggio = Select-String -LiteralPath (Join-Path $registri "$($f.Modello.Nome).log") -Pattern 'VOX_TRIANGOLI=(\d+)' |
+                Select-Object -Last 1
+            if (-not $conteggio) {
+                $errori += "$($f.Modello.Nome): manca il conteggio dei triangoli esportati"
+                continue
+            }
+            $esportati += [pscustomobject]@{
+                nome = $f.Modello.Nome; area = $f.Modello.Area; fbx = ($f.File -replace '\\', '/')
+                triangoli_fonte = [int]$conteggio.Matches[0].Groups[1].Value
+            }
         } else {
             $errori += "$($f.Modello.Nome): Blender è uscito con codice $($f.Processo.ExitCode) (registro in $(Join-Path $registri "$($f.Modello.Nome).err"))"
         }
@@ -184,17 +208,23 @@ if ($esportati.Count + $errori.Count -ne @($daFare).Count) {
     exit 1
 }
 
-# Se manca il primo export, le mappe rimaste da una vecchia esecuzione non sono attendibili.
-if ($daFare[0].Nome -notin $esportati.nome) {
-    $errori | ForEach-Object { Write-Output "modelli: ERRORE, $_" }
-    Write-Output 'modelli: importazione sospesa, manca la verifica delle finiture comuni'
-    exit 1
-}
-
 # 2. L'editor importa tutti gli FBX in un giro solo: aprirlo costa più di importare.
 $importati = @()
-if ($esportati.Count -gt 0) {
+if ($esportati.Count -gt 0 -or $finiture) {
     # Durante l'esportazione da Blender l'altro turno può aver aperto Unreal.
+    # Lascia finire una prova automatica breve per non ricostruire tutta la coda.
+    # Con un editor interattivo resta lo stop immediato.
+    $limite = (Get-Date).AddMinutes(3)
+    while ((Get-Date) -lt $limite) {
+        $aperti = @(Get-VoxEditorAperti)
+        if ($aperti.Count -eq 0) { break }
+        $interattivi = @($aperti | Where-Object {
+            $processo = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.Id)" -ErrorAction SilentlyContinue
+            $processo.CommandLine -notmatch '(?:^|\s)-unattended\b'
+        })
+        if ($interattivi.Count -gt 0) { break }
+        Start-Sleep -Seconds 2
+    }
     Stop-VoxSeEditorAperto 'modelli' 'prima di importare gli FBX'
     if (Get-Process -Name 'VoxShow*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Binaries\Win64\VoxShow*.exe' }) {
         throw 'Il gioco 3D è aperto, importazione sospesa.'
@@ -204,12 +234,18 @@ if ($esportati.Count -gt 0) {
     [IO.File]::WriteAllText($lista, (ConvertTo-Json @($esportati) -Depth 3), [Text.UTF8Encoding]::new($false))
     Remove-Item $esito -ErrorAction SilentlyContinue
     $log = Join-Path $Logs 'modelli.log'
-    $script = (Join-Path $PSScriptRoot 'modelli.py') -replace '\\', '/'
-    $opzioni = if ($RiusaMateriali) { '--riusa-materiali ' } else { '' }
+    $opzioni = if ($finiture) { '' } else { '--riusa-materiali ' }
     $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script $opzioni--lista $($lista -replace '\\', '/') " +
             "--esito $($esito -replace '\\', '/') --esci`" `"-abslog=$log`" -unattended -nullrhi -nosplash -nosound -NoP4"
     $codice = Invoke-VoxComando $riga (Join-Path $Logs 'modelli-console.log')
     $risultati = if (Test-Path $esito) { @(Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json) } else { @() }
+    if ($finiture) {
+        if ($codice -eq 0 -and @($risultati | Where-Object { $_.ok }).Count -gt 0) {
+            $impronte['Finiture'] = $improntaFiniture
+        } else {
+            $errori += "finiture comuni non confermate (codice $codice, registro in $log)"
+        }
+    }
     foreach ($e in $esportati) {
         $r = $risultati | Where-Object { $_.nome -eq $e.nome } | Select-Object -First 1
         if ($r -and $r.ok) {
@@ -231,6 +267,7 @@ if ($esportati.Count -gt 0) {
 $secondi = [int]((Get-Date) - $inizio).TotalSeconds
 $personaggi = @($importati | Where-Object { $_.nome -like 'SK_*' }).Count
 $conti = "$($importati.Count) rifatti ($($importati.Count - $personaggi) oggetti, $personaggi personaggi)"
+if ($finiture -and $impronte['Finiture'] -eq $improntaFiniture) { $conti += ', finiture comuni aggiornate' }
 if ($errori.Count -gt 0) {
     Write-Output "modelli: ERRORE, $conti, $($errori.Count) non riusciti in $secondi s: $($errori -join '; ')"
     exit 1

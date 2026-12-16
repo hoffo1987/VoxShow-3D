@@ -1,6 +1,6 @@
 # 022 Cuffie con cavo staccabile
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -23,6 +23,15 @@ Modelli e importazione 006 e 007. Oggetti mobili e Chaos del 014, braccio 019 e 
 Nessuna.
 
 ## Consegna
+
+### Integrazione con `main`
+
+L'archetto attiva la deformazione sulla GPU alla presa o all'urto.
+Dopo il rilascio, spegne il World Position Offset quando la velocità della molla
+e le aperture corrente e precedente sono tutte nulle. Il riordino spegne subito
+l'effetto. I materiali con suffisso `_Cuffie` restano specifici dell'oggetto.
+
+### Prova sul ramo di sviluppo
 
 Ramo `astra/022-cuffie`.
 

@@ -1,6 +1,6 @@
 # 030 Seduta e contatti in sala
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 

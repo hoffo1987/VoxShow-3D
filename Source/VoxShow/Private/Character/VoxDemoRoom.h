@@ -49,7 +49,11 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioProp>> Items;
 
 	FVoxBoom Arm;
-	FVoxLectern Lectern;
+	struct FDemoLectern : FVoxLectern
+	{
+		TArray<FText> Scenes[2];
+		bool IsSecondPrinted() const { return IsPrinted(Scenes[1]); }
+	} Lectern;
 	FVoxHeadphoneCable Cable;
 	FVector Screen = FVector::ZeroVector;
 	FVector Desk = FVector::ZeroVector;

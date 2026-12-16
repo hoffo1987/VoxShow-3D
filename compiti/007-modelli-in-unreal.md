@@ -1,6 +1,6 @@
 # 007 Modelli da Blender a Unreal
 
-Di: Claude, poi Astra (decisione 23) · Stato: in revisione · Tappa: M1
+Di: Claude, poi Astra (decisione 23) · Stato: integrato in `main` · Tappa: M1
 Brief: «Personaggi»; decisione 21 e 23
 
 ## Cosa
@@ -41,6 +41,25 @@ comando mette un modello nella casa e lo fotografa da punti fissi, per Astra.
   telaio in `astra/006-modelli` (PR #5).
 
 ## Consegna
+
+### Integrazione con `main`
+
+Il 03 conserva le 56 ossa del modello originale. Il test `VoxShow.Modelli.LetturaVoce`
+simula lo stato del componente audio senza dispositivo e verifica pausa, ripresa, fine,
+notifica tardiva e arresto con una traccia in ciclo. La prova del mixer e della voce
+con un secondo giocatore resta separata.
+
+Le finiture comuni hanno un processo Blender dedicato prima della coda. Un FBX
+fallito lascia importare gli altri e produce comunque un errore nel rapporto.
+Il cambio di `superfici.py` aggiorna le finiture. Il cambio di `tessuto.py` aggiorna
+anche il 03. Il conteggio della sorgente esclude le collisioni UCX.
+
+Anche gli errori nelle finiture dedicate a cuffie e microfono restano circoscritti
+al modello interessato. `python Tools/prova_modelli.py` verifica il caso di un primo
+FBX danneggiato e di due materiali in sola lettura nella stessa coda, l'aggiornamento
+delle sole finiture e i rapporti di riduzione delle geometrie ripetute.
+
+### Prova sul ramo di sviluppo
 
 **Passato ad Astra il 15 dicembre 2026**, su decisione di Michele: l'integrazione di modelli e personaggio in Unreal la
 continua lei. Questo ramo è il punto di partenza. Build, `test.ps1` (24 su 24) e `build.ps1 -Gioco` passano.

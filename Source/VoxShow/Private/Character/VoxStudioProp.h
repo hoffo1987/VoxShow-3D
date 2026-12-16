@@ -48,6 +48,7 @@ private:
 	double LastSeatContact = -1.;
 	double LastSpread = 0.;
 	double FlexSpeed = 0.;
+	bool bHeadbandActive = false;
 };
 
 /** Presa elastica e lancio in prima persona. */

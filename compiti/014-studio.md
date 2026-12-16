@@ -1,6 +1,6 @@
 # 014 Studio di doppiaggio
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -14,6 +14,7 @@ Conservare il percorso grafico leggero.
 - [x] Stanza 1 profonda 9 m, con porta e corridoio alle coordinate precedenti.
 - [x] Percorso libero sui due lati della regia. Leggio e microfono di fronte allo schermo.
 - [x] Arredi con Nanite e alternativa senza Nanite, confronto della stessa scena con e senza Lumen.
+- [ ] Verificare il profilo leggero a 1080p sulla scheda di riferimento con otto giocatori.
 - [x] Controllo in Unreal da vicino su copione, microfono, mixer, rack, seduta, illuminazione e vetro.
 - [x] In prima persona F aziona la tenda dal lato interno. Una seconda pressione inverte
   il movimento anche in corsa. Le altre sette tende restano ferme.
@@ -32,6 +33,85 @@ estende il dettaglio degli statici della prova. Le geometrie fini superano il bu
 Nessuna.
 
 ## Consegna
+
+### Integrazione con `main`
+
+Con la pianta del 031, la Stanza 1 rimane profonda 9 m e le altre sette 6 m.
+La casa generata contiene 12 luoghi, 11 passaggi e 8 finestre. Se manca il materiale
+del vetro, il pannello che blocca il passaggio resta visibile.
+
+**Geometrie di riserva del profilo leggero.** Una copia di ognuno dei 54 statici
+richiede il 62,6% di triangoli in meno rispetto alle sorgenti. Le 32 pieghe delle
+otto tende scendono da 416.896 a 112.000 triangoli, le sei strelitzie da 1.748.100
+a 262.212. Il banco e il rack insieme passano da 220.276 a 48.000.
+
+Conteggio della sorgente alla fine dell'esportazione da Blender senza i corpi di
+collisione UCX. La colonna «Obiettivo» usa la frazione di riduzione di `Tools/modelli.py`.
+La riserva riporta i triangoli effettivi al livello 0 rilevati con `get_num_triangles(0)`
+dopo la costruzione in Unreal 5.9. I tre valori si leggono per ogni modello in
+`Saved/Modelli/esito.json` dopo la rigenerazione. Il totale somma un esemplare per tipo.
+Il carico in gioco dipende anche dalle istanze visibili, dalle ombre e dai materiali.
+Le misure dei tempi sono nel [023](023-luci-studio.md).
+
+| Modello | Sorgente | Obiettivo | Riserva in Unreal |
+|---|---:|---:|---:|
+| `SM_Archivio` | 38.972 | 12.000 | 12.000 |
+| `SM_Asta` | 18.832 | 5.000 | 5.000 |
+| `SM_Avambraccio` | 10.088 | 5.000 | 5.000 |
+| `SM_Banco` | 107.408 | 24.000 | 24.000 |
+| `SM_BaseLeggio` | 5.420 | 3.500 | 3.500 |
+| `SM_Bilanciere` | 11.632 | 5.000 | 5.000 |
+| `SM_Bobina` | 17.068 | 17.068 | 17.068 |
+| `SM_Computer` | 21.024 | 9.000 | 9.000 |
+| `SM_Cuffie` | 65.530 | 32.000 | 32.000 |
+| `SM_Cursore` | 852 | 852 | 852 |
+| `SM_Cuscino` | 19.740 | 19.740 | 19.740 |
+| `SM_Diffrazione` | 23.504 | 5.000 | 5.000 |
+| `SM_Diffusore` | 25.476 | 15.795 | 15.794 |
+| `SM_Divano` | 53.332 | 16.000 | 16.000 |
+| `SM_Faro` | 8.644 | 8.644 | 8.644 |
+| `SM_Finestra` | 9.168 | 5.000 | 5.000 |
+| `SM_Fogli` | 9.148 | 5.000 | 5.000 |
+| `SM_Frollino` | 2.736 | 1.696 | 1.696 |
+| `SM_Guanciale` | 13.584 | 13.584 | 13.584 |
+| `SM_Lampada` | 984 | 610 | 610 |
+| `SM_Leggio` | 19.736 | 5.000 | 5.000 |
+| `SM_Lettura` | 61.296 | 12.000 | 12.000 |
+| `SM_Libro` | 18.076 | 18.076 | 18.076 |
+| `SM_Listelli` | 3.344 | 3.344 | 3.344 |
+| `SM_Microfono` | 87.392 | 65.544 | 65.544 |
+| `SM_Morsetto` | 7.164 | 4.000 | 4.000 |
+| `SM_Mouse` | 9.104 | 5.644 | 5.644 |
+| `SM_Nuvola` | 11.752 | 5.000 | 5.000 |
+| `SM_Occhiali` | 8.424 | 8.424 | 8.424 |
+| `SM_OnAir` | 8.332 | 4.800 | 4.800 |
+| `SM_Pannello` | 13.394 | 5.000 | 5.000 |
+| `SM_Pianta` | 291.350 | 43.702 | 43.702 |
+| `SM_Piattino` | 7.980 | 4.948 | 4.946 |
+| `SM_Piega` | 13.028 | 3.500 | 3.500 |
+| `SM_Poltrona` | 4.892 | 3.033 | 3.032 |
+| `SM_Porta` | 5.368 | 5.000 | 5.000 |
+| `SM_Proiettore` | 4.964 | 3.078 | 3.076 |
+| `SM_Rack` | 112.868 | 24.000 | 24.000 |
+| `SM_Rivista` | 14.476 | 14.476 | 14.476 |
+| `SM_Rullo` | 996 | 618 | 616 |
+| `SM_Schermo` | 13.760 | 5.000 | 5.000 |
+| `SM_Scrivania` | 51.300 | 9.000 | 9.000 |
+| `SM_Sedia` | 34.372 | 9.000 | 9.000 |
+| `SM_Seduta` | 12.476 | 12.476 | 12.476 |
+| `SM_Stampe` | 1.160 | 1.160 | 1.160 |
+| `SM_SteloLeggio` | 2.460 | 2.460 | 2.460 |
+| `SM_Tappeto` | 70.386 | 8.000 | 8.000 |
+| `SM_Targhetta` | 992 | 615 | 614 |
+| `SM_Tastiera` | 18.324 | 18.324 | 18.324 |
+| `SM_Tavolino` | 21.016 | 5.000 | 5.000 |
+| `SM_Tazza` | 17.968 | 4.500 | 4.500 |
+| `SM_Telaio` | 1.556 | 1.556 | 1.556 |
+| `SM_Tenda` | 28.816 | 17.866 | 17.864 |
+| `SM_TV` | 4.240 | 2.629 | 2.628 |
+| **Totale** | **1.445.904** | **541.262** | **541.250** |
+
+### Prove precedenti sul ramo di sviluppo
 
 Ramo `astra/014-studio` sopra `astra/013-prova-sala`, [richiesta di merge 17](https://github.com/hoffo1987/VoxShow-3D/pull/17).
 

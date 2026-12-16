@@ -17,6 +17,11 @@
 #   7. La serata (compito 015): un host e un ospite (Vox.ProvaSerata) con un pack finto in Saved\Temp\serata-pack.
 #      L'host sceglie la scena, ognuno prende un personaggio, l'host dà il via; una battuta dell'host mandata
 #      dall'ospite è rifiutata; ognuno manda le sue take e finisce; tutti e due vedono lo stesso rullo con 4 take.
+#   8. La scena a chi non ce l'ha (compito 014, Vox.ProvaScenaRete): l'host scrive un pack vero (video Theora fatto con
+#      ffmpeg, una battuta lunga da 10 MB) e lo sceglie; ognuno ha le sue cartelle. Un ospite che non ce l'ha la riceve
+#      dall'host, esce a un terzo, rientra e riprende da dove era; rientra di nuovo e la trova già lì; con un pack quasi
+#      uguale (un tempo cambiato) prende quasi tutto dal suo PC e converte il video da sé. Ogni file con la sua
+#      impronta; la linea non deve saturarsi.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -29,9 +34,10 @@
 #   ... -SoloVoce                                                         solo la 5 (due istanze invece di tre)
 #   ... -SoloTake                                                         solo la 6 (due istanze)
 #   ... -SoloSerata                                                       solo la 7 (due istanze)
+#   ... -SoloScena                                                        solo la 8 (due istanze)
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -60,7 +66,7 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$solo1 = @($SoloVoce, $SoloTake, $SoloSerata | Where-Object { $_ }).Count
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena | Where-Object { $_ }).Count
 $dueSole = $solo1 -gt 0
 $ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
@@ -261,6 +267,53 @@ try {
         $impO = if ($rulloO -match 'impronta del rullo (\w+)') { $Matches[1] }
         $stesso = if ($impH -and $impH -eq $impO) { "stesso rullo su tutti e due: $impH" }
         $null = Test-Passo 'serata: host e ospite vedono lo stesso rullo' $stesso $ospiteS.Log
+    }
+    Stop-VoxIstanze
+    }
+
+    # 8. La scena a chi non ce l'ha.
+    if (-not $dueSole -or $SoloScena) {
+    $provaScena = Join-Path $Saved 'Temp\scena-prova'
+    Remove-Item $provaScena -Recurse -Force -ErrorAction SilentlyContinue
+    $packHost = Join-Path $provaScena 'pack-host'
+    $packOspite = Join-Path $provaScena 'pack-ospite'
+    $sceneHost = Join-Path $provaScena 'scene-host'
+    $sceneOspite = Join-Path $provaScena 'scene-ospite'
+    $null = New-Item -ItemType Directory -Force -Path $packHost, $packOspite
+    $hostC = Start-VoxIstanza 'scena-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packHost`" `"-VoxSceneDir=$sceneHost`" `"-ExecCmds=Vox.Ospita, Vox.ProvaScenaRete host`""
+    $pronta = Wait-VoxRiga $hostC 'scena-rete-prova: (scena pronta per gli ospiti|FALLITO)'
+    $pronta = if ($pronta -match 'scena pronta per gli ospiti: .+ video sì, suono a parte sì, impronta del video di partenza sì') { $pronta }
+    if (Test-Passo "scena: l'host prepara la scena per chi non ce l'ha (video convertito, suono a parte)" $pronta $hostC.Log) {
+        $modi = @(
+            @('cade', "chi non ce l'ha la riceve dall'host, esce a un terzo, rientra e riprende da dove era"),
+            @('gia', 'chi rientra con la scena già arrivata non scarica niente'),
+            @('simile', 'con un pack quasi uguale prende quasi tutto dal suo PC e converte il video da sé')
+        )
+        foreach ($m in $modi) {
+            $modo = $m[0]
+            if ($modo -eq 'simile') {
+                # Lo stesso pack con un tempo cambiato: un'altra scena, con quasi tutti i file uguali.
+                Remove-Item $sceneOspite -Recurse -Force -ErrorAction SilentlyContinue
+                $simile = Join-Path $packOspite 'prova-scena-simile'
+                Copy-Item (Join-Path $packHost 'prova-scena') $simile -Recurse
+                $txt = Join-Path $simile '01_Uno.txt'
+                $testo = (Get-Content $txt -Raw -Encoding UTF8) -replace 'dub_timestamps=\[[\d.]+\]', 'dub_timestamps=[0.5]'
+                [IO.File]::WriteAllText($txt, $testo)
+            }
+            $ospiteC = Start-VoxIstanza "scena-ospite-$modo" "-nosteam -VoxLan `"-VoxPacks=$packOspite`" `"-VoxSceneDir=$sceneOspite`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaScenaRete $modo esci`""
+            $fineC = Wait-VoxRiga $ospiteC 'scena-rete-prova: (FATTO|FALLITO)' $Attesa
+            $null = Test-Passo "scena: $($m[1])" ($(if ($fineC -match 'FATTO') { $fineC })) $ospiteC.Log
+            $null = $ospiteC.Processo.WaitForExit(30000)
+        }
+        $passiC = @(
+            @($hostC, 'scena-rete: a .+ mancano \d+ file della scena, .+ \(\d+ riprendono\)', "al rientro l'host riprende i file a metà"),
+            @($hostC, 'scena-rete: a .+ è arrivata tutta la scena: ', "l'host misura la linea verso l'ospite"),
+            @($hostC, 'scena-rete-prova: un ospite ha la scena \(1 volte\); .+ linea satura in 0 giri', "la linea verso l'ospite non si satura mai")
+        )
+        foreach ($passo in $passiC) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "scena: $($passo[2])" $trovata $passo[0].Log
+        }
     }
     Stop-VoxIstanze
     }

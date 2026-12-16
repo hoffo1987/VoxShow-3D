@@ -45,4 +45,6 @@ private:
 	int32 SpawnCount = 0;
 	FVoxEvening Evening;
 	FDelegateHandle ArrivedHandle;
+	/** La scena che UVoxSceneMail prepara per gli ospiti. */
+	FString SharedPrint;
 };

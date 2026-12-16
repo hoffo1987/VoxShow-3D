@@ -8,6 +8,7 @@
 #include "Hash/Blake3.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxPackSubsystem.h"
 #include "VoxShow.h"
@@ -135,15 +136,31 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	{
 		return true;
 	}
-	// Dice all'host se la scena c'è su questo PC (di nuovo ogni volta che lui la pensa diversamente).
+	// Dice all'host se la scena c'è su questo PC (di nuovo ogni volta che lui la pensa diversamente). Se non c'è, la
+	// prende dall'host (compito 014) e gli dice a che punto è.
+	UVoxSceneMail* Scenes = UVoxSceneMail::Get(this);
 	if (View->Scene.IsSet() && Me->bHere)
 	{
 		const bool bHave = !LocalPrint(View->Scene.Print).IsEmpty();
-		if (bHave != Me->bHasScene && Now - LastHaveSent > 2.0)
+		int32 Load = -1;
+		const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>();
+		if (Scenes && !bHave && Packs && !Packs->IsScanning() && GetWorld() && GetWorld()->GetNetMode() == NM_Client)
+		{
+			Scenes->Want(View->Scene.Print, View->Scene.Title);
+			const float Progress = Scenes->GetFetchPrint() == View->Scene.Print ? Scenes->GetFetchProgress() : -1.f;
+			// A passi di 5: la serata non si rimanda per ogni pezzo.
+			Load = Progress < 0.f ? -1 : FMath::Clamp(FMath::FloorToInt32(Progress * 20.f) * 5, 0, 100);
+		}
+		if ((bHave != Me->bHasScene || (!bHave && Load != Me->SceneLoad)) && Now - LastHaveSent > 2.0)
 		{
 			LastHaveSent = Now;
-			Ask(EVoxEveningAsk::HoLaScena, bHave ? View->Scene.Print : FString());
+			Ask(EVoxEveningAsk::HoLaScena, bHave ? View->Scene.Print : FString(), FString(), bHave ? -1 : Load);
 		}
+	}
+	else if (Scenes && !Scenes->GetFetchPrint().IsEmpty() && !View->Scene.IsSet() && GetWorld() && GetWorld()->GetNetMode() == NM_Client)
+	{
+		// Solo se è l'host a non averla più: da soli (usciti, magari per rientrare) quello che arriva resta a metà.
+		Scenes->NotNeeded(Scenes->GetFetchPrint());
 	}
 	LastRound = View->Round;
 	const bool bOpen = View->Phase == EVoxEveningPhase::Doppiaggio || View->Phase == EVoxEveningPhase::Montaggio;

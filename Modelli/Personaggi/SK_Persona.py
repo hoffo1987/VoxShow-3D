@@ -6,7 +6,7 @@ from math import cos, exp, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_model
@@ -592,6 +592,29 @@ def eye(m, s, blink):
 
 
 def hair(m):
+    shapes = {name: {} for name in ("HairFringe", "HairCrest", "HairNape", "HairSide")}
+
+    def bend(indices, centers, name, direction, degrees):
+        # La prima sezione resta cucita. Ruota la tangente e trasporta
+        # l'anello lungo l'arco per conservare lunghezza e volume in punta.
+        axis = (centers[-1]-centers[0]).cross(Vector(direction))
+        if axis.length < .001:
+            return
+        angle = math.radians(degrees)
+        lengths = [(b-a).length for a, b in zip(centers, centers[1:])]
+        total, arc = sum(lengths), 0.
+        pos = centers[0].copy()
+        for j, length in enumerate(lengths, 1):
+            arc += length
+            swing = Quaternion(axis, angle*ease((arc-.5*length)/total))
+            pos += swing @ (centers[j]-centers[j-1])
+            roll = Quaternion(axis, angle*ease(arc/total))
+            for k in indices[j]:
+                vertex = m.vertices[k]
+                offset = pos + (roll @ (vertex-centers[j])) - vertex
+                offset.x *= 1.052  # come fit sulla testa
+                shapes[name][k] = offset
+
     # La massa di base segue il cranio. Le ciocche sono schiacciate radialmente,
     # larghe sulle tempie e corte alla nuca, con punte sollevate alla sommità.
     rows = []
@@ -657,15 +680,32 @@ def hair(m):
         scale = .75-.5*slope*reach/end.w
         sections.append([middle+(v-end.xyz)*scale for v in sections[-1]])
         previous = ring(m, sections[0])
+        indices = [previous]
         m.face(reversed(previous), HAIR)
         for row in sections[1:]:
             current = ring(m, row)
+            indices.append(current)
             band(m, HAIR, previous, current)
             previous = current
         tip = len(m.vertices)
         m.vertices.append(pole)
         for j, index in enumerate(previous):
             m.face((index, previous[(j+1) % len(previous)], tip), HAIR, True)
+        if m.portrait:
+            return
+        indices.append([tip])
+        centers = [p.xyz.copy() for p in points] + [middle, pole]
+        # Separare la frangia dalle punte alte e dalla nuca lascia intatta
+        # la calotta. I piccoli ciuffi in cima piegano di più al vento.
+        if pole.z > 175:
+            bend(indices, centers, "HairCrest", (.25, 1, .32), 46 if not broad else 32)
+        elif pole.y < 0 and pole.z > 160:
+            bend(indices, centers, "HairFringe", (.08, -.34, 1), 32+4*sin(phase))
+        elif pole.y > 0 and pole.z < 164:
+            bend(indices, centers, "HairNape", (0, 1, .6), 24+5*sin(phase))
+        else:
+            bend(indices, centers, "HairCrest", (0, 1, .92), 26+6*cos(phase))
+        bend(indices, centers, "HairSide", (1, 0, 0), 16 if pole.z > 164 else 10)
 
     for s in (-1, 1):
         def side(*path):
@@ -732,6 +772,7 @@ def hair(m):
          (-4.2, -11.55, 167.94, 1.84), (-5.05, -11.43, 167.2, .61), thickness=.82)
     lock((2.1, -9.07, 171.52, .9), (3.25, -11.34, 171.61, 2.53), (5.12, -11.3, 169.53, 2.07),
          (6.3, -10.83, 166.84, 1.36), (6.95, -10.42, 166.04, .52))
+    return shapes
 
 
 # Il secondo elemento di ogni quota è la semilarghezza. L'ultimo misura
@@ -2201,7 +2242,11 @@ def bind_preview(obj, sections, digits, buttons):
                 x -= ARM_SHIFT
                 z -= 1.91
                 if z > 95:
-                    assign(i, "upperarm"+suffix, "lowerarm"+suffix, (x-34+107-z+8)/16)
+                    # Anche il camoscio usa la bisettrice del gomito. Sul
+                    # dorso la transizione è più larga per tenere la toppa tesa.
+                    along = .60*(x-34) + .15*(-y) + .79*(107-z)
+                    width = 8.6+1.6*ease((y+1)/6)
+                    assign(i, "upperarm"+suffix, "lowerarm"+suffix, ease(.5+.5*along/width))
                 else:
                     assign(i, "lowerarm"+suffix, "hand"+suffix, (x-50.5+84.9-z+4)/8)
             elif part == "hand":
@@ -2236,10 +2281,15 @@ def bind_preview(obj, sections, digits, buttons):
             point = anchors[i] if i in anchors else obj.data.vertices[i].co*100
             x, z = abs(point.x), point.z
             side = "_l" if point.x > 0 else "_r"
-            blend = 1-ease((x-24)/2) if part == "arm" else ease((z-102)/19)*ease((x-5)/6)
+            # Sfumare in X lasciava uno spigolo obliquo sulla manica nella
+            # spinta all'indietro. Usa la distanza lungo l'omero e conserva
+            # il campo della cucitura nei primi centimetri sotto la spalla.
+            along = .616*(x-16-ARM_SHIFT)+.788*(131.91-z)
+            blend = 1-ease((along-11)/8) if part == "arm" else ease((z-102)/19)*ease((x-5)/6)
             if not blend:
                 continue
-            upper = ease((x-13-.18*(z-121))/16)*ease((z-107)/10)
+            origin, reach = (11.5, 20.5) if part == "arm" else (13, 16)
+            upper = ease((x-origin-.18*(z-121))/reach)*ease((z-107)/10)
             clavicle = ease((x-6)/10)*ease((z-99)/18)
             mix = {"spine_04": (1-upper)*(1-clavicle), "clavicle"+side: (1-upper)*clavicle,
                    "upperarm"+side: upper}
@@ -2537,7 +2587,7 @@ def build(name, panels=None, *, fabric_folder=None):
         sections.append((part, suffix, start, len(m.vertices)))
 
     head(m, delta, blink)
-    hair(m)
+    hair_shapes = hair(m)
     section("head")
     neck(m, delta)
     section("neck")
@@ -2560,6 +2610,8 @@ def build(name, panels=None, *, fabric_folder=None):
     obj.shape_key_add(name="Basis")
     shapes = [("BoccaAperta", delta), ("OcchiChiusi", blink)]
     shapes.extend(m.expressions.items())
+    if not m.portrait:
+        shapes.extend(hair_shapes.items())
     if m.gesture:
         shapes.append(("Saluto", m.gesture))
     for label, offsets in shapes:

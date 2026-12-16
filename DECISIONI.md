@@ -35,6 +35,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 21 | Astra lavora sul PC dell'utente con Blender MCP. Modella stanze e oggetti da subito, i personaggi dopo una prova. Le animazioni restano pronte (per il doppiatore 03 vale la 24). | utente e Claude | confermata dall'utente il 15 dicembre 2026 |
 | 22 | La voce con Resonance Audio, che c'è nel motore, al posto di Steam Audio; si riparla di Steam Audio 4.8.1 dopo la prima serata (vedi sotto). | Claude, compito 004 | da confermare |
 | 23 | Ad Astra (GPT) tutti i compiti più complessi su modelli, animazioni, personaggi e grafica, anche dentro Unreal; Claude resta sul codice dei sistemi (vedi sotto). | utente | decisa dall'utente il 15 dicembre 2026 |
+| 24 | Movimento originale del doppiatore 03 in Unreal, con commedia fisica e clip pronte soltanto dove servono. | utente e Astra | confermata dall’utente il 16 dicembre 2026 |
 
 ### 20. Come usare Unreal MCP
 
@@ -156,3 +157,11 @@ che toccano il codice.
 stanza, take, rullo, proiettore, cinema, visite), le interfacce costruite dal codice, i test e gli script di build.
 Quando ad Astra serve un pezzo di questi sistemi (un evento, un dato, una classe), lo chiede nelle «Domande» del suo
 compito con «Per Claude:».
+
+### 24. Gesti e passo originali del doppiatore 03
+
+Il 16 dicembre, dopo aver visto il primo filmato del 017, l’utente ha approvato una deroga al punto 3
+della decisione 21 per il doppiatore 03. Astra costruisce in Unreal pose e passi originali. Le clip
+esistenti restano disponibili per gli usi in cui servono. La direzione scelta è «Commedia fisica più
+spinta, con anticipi, slanci e pose esagerate». Il gesto del personaggio visibile agli altri lascia
+invariati la prima persona, il movimento della capsula e il segnale della voce.

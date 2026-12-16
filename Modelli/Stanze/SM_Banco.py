@@ -1,0 +1,161 @@
+"""Console analogica a sedici canali con banco inclinato e sezione di ascolto."""
+
+import sys
+from math import cos, degrees, radians, sin, tau
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from comune import Model, export_static
+
+
+STEEL, DARK, RUBBER = "MI_Alluminio", "MI_Metallo", "MI_Tela"
+WOOD, GOLD, PAPER = "MI_Legno", "MI_Ottone", "MI_Avorio"
+TEAL, AMBER, BLUE, RED = "MI_Petrolio", "MI_Opale", "MI_LED", "MI_InOnda"
+
+
+def fader(m, x, fraction, cap):
+    y = -18.3
+    m.box(RUBBER, (x, y, .21), (.58, 21.3, .15), .26, steps=3)
+    m.box(DARK, (x, y, .29), (.25, 20.86, .06), .11)
+    for sign in (-1, 1):
+        for i in range(-10, 11):
+            major = i % 5 == 0
+            width = .91 if major else .45
+            m.box(PAPER, (x+sign*(.49+width*.5), y+.96*i, .215), (width, .076, .038))
+        m.rod(STEEL, (x, y+sign*11.16, .15), (x, y+sign*11.16, .27), .16, 8)
+    py = y+fraction*18.85-9.425
+    m.box(RUBBER, (x, py, .74), (2.31, 3.13, .96), .28, .17, 3)
+    m.box(cap, (x, py, 1.22), (2.19, 3.04, .69), .21, .16, 3)
+    m.box(DARK, (x, py, 1.57), (2.2, .22, .054))
+    for sign in (-1, 1):
+        for i in range(3):
+            m.box(cap, (x, py+sign*(.54+i*.32), 1.58), (1.81, .09, .09))
+
+
+def knob(m, x, y, size, angle, cap):
+    m.tube(DARK, [(x, y, h, size*r) for h, r in (
+        (.17, 1.18), (.32, 1.18), (.47, 1.02), (1.65, .93), (1.83, .84))], 18)
+    m.tube(cap, [(x, y, h, size*r) for h, r in (
+        (1.78, .81), (1.95, .82), (2.04, .74))], 18)
+    if size > 2:
+        for i in range(42):
+            a = i*tau/42
+            u, v = x+size*sin(a), y+size*cos(a)
+            m.rod(DARK, (u, v, .54), (u, v, 1.59), .097, 8)
+    m.box(DARK, (x+.43*size*sin(angle), y+.43*size*cos(angle), 2.062),
+          (.113, .67*size, .07), rotation=(0, 0, -degrees(angle)))
+    for i in range(-4, 5):
+        a = i*.58
+        m.box(PAPER, (x+size*1.52*sin(a), y+size*1.52*cos(a), .213),
+              (.074, .36 if i % 2 == 0 else .19, .035), rotation=(0, 0, -i*33.23))
+
+
+def switch(m, x, y, tint):
+    m.box(RUBBER, (x, y, .39), (1.82, 1.98, .46), .24, steps=2)
+    m.box(tint, (x, y, .74), (1.51, 1.68, .55), .18, .1, 1)
+
+
+def needle(m, x, angle):
+    y = 26.57
+    m.box(DARK, (x, y, .56), (9.13, 6.32, .91), .53, .24, 4)
+    m.box(GOLD, (x, y, .99), (8.64, 5.84, .19), .42, steps=4)
+    m.box(AMBER, (x, y, 1.12), (8.24, 5.42, .15), .26, steps=3)
+    for i in range(-12, 13):
+        a = i*.066
+        start = 3.94 if i % 3 == 0 else 4.31
+        m.rod(DARK if i < 8 else RED, (x+start*sin(a), y-2.27+start*cos(a), 1.22),
+              (x+4.62*sin(a), y-2.27+4.62*cos(a), 1.22), .04, 6)
+    m.rod(RUBBER, (x, y-2.27, 1.27), (x+4.2*sin(angle), y-2.27+4.2*cos(angle), 1.27), .056, 8)
+    m.box(DARK, (x, y-2.19, 1.3), (2.43, .73, .31), .28)
+
+
+def channel_id(m, x, number):
+    """Numero di canale serigrafato a sette segmenti sul nastro avorio."""
+    for column, digit in enumerate(f"{number:02}"):
+        mask = (0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f)[int(digit)]
+        for i, (dx, dy) in enumerate(((0, 2), (1, 1), (1, -1), (0, -2), (-1, -1), (-1, 1), (0, 0))):
+            if mask & (1 << i):
+                m.box(DARK, (x-.43+column*.86+dx*.244, -30.3+dy*.228, .278),
+                      (.114, .373, .047) if dx else (.447, .114, .047))
+
+
+def strip(m, i):
+    x = -50.2+i*5.25
+    group = i//4
+    m.box(DARK if group % 2 == 0 else TEAL, (x, 0, .05), (5.16, 63.1, .31), .36, steps=3)
+    m.box(PAPER, (x, -30.3, .223), (4.11, 1.34, .058), .17, steps=2)
+    channel_id(m, x, i+1)
+    m.box((TEAL, DARK, GOLD, RUBBER)[group], (x-1.55, -30.3, .26), (.53, .9, .05))
+    fader(m, x, (.7, .52, .78, .41, .5, .64, .62, .59, .43, .38, .56, .34, .59, .73, .15, .12)[i],
+          (PAPER, STEEL, PAPER, GOLD)[group])
+    switch(m, x-1.08, -4.81, RED if i in (0, 9) else DARK)
+    switch(m, x+1.08, -4.81, AMBER if i in (1, 2, 6) else STEEL)
+    for k, tint in enumerate((TEAL, STEEL, GOLD, PAPER)):
+        knob(m, x, -.72+k*4.96, 1.15, sin(1.69*i+.86*k)*1.48, tint)
+    m.box(RUBBER, (x, 24.14, .26), (3.17, 13.35, .29), .36)
+    # Le barre spente rimangono nel pozzetto, senza emissione luminosa.
+    level = (11, 6, 8, 10, 4, 7, 8, 9, 4, 8, 5, 6, 8, 9, 2, 1)[i]
+    for j in range(12):
+        tint = DARK if j >= level else BLUE if j < 8 else AMBER if j < 10 else RED
+        m.box(tint, (x, 18.61+j*1.01, .42), (1.96, .65, .15))
+
+
+def build(name):
+    m = Model()
+    # Piantane con tappi in gomma e traversa posteriore.
+    for side in (-1, 1):
+        x = side*48
+        m.box(DARK, (x, 0, 3.67), (9.2, 65.5, 4.6), 2.54, .74, 5)
+        m.box(WOOD, (x, 5, 34.8), (6.6, 40, 59), 1.82, .58, 5)
+        for sign in (-1, 1):
+            m.rod(RUBBER, (x, sign*27, 0), (x, sign*27, 1.63), 3.41, 28)
+            y = 5+sign*20
+            m.box(DARK, (x, y, 34.81), (7.18, 5.8, 59.4), 1.28, .48, 4)
+            m.box(GOLD, (x, y, 8.53), (7.28, 5.99, .66), 1.32, .23, 4)
+    m.box(DARK, (0, 19, 53), (95, 4, 17), .84, .38)
+    m.box(WOOD, (0, 19, 54), (94, 4.22, 8.76), .7)
+    m.box(DARK, (0, 0, 64.8), (110.44, 66, 6.8), 3, .82, 5)
+    m.collision((0, 0, 31.5), (102, 52, 63))
+    m.collision((0, -18.5, 72.5), (116, 37, 22))
+    m.collision((0, 18.5, 76), (116, 37, 29))
+
+    # Profili laterali a cuneo. Piano locale inclinato di dieci gradi.
+    angle = radians(10)
+    c, s = cos(angle), sin(angle)
+    for x, width, slot in ((0, 109, DARK), (-56.11, 3.78, WOOD), (56.11, 3.78, WOOD)):
+        first = len(m.vertices)
+        m.box(slot, (x, .11, 75.14), (width, 71.19, 22.8), 1.34, .58, 5)
+        for v in m.vertices[first:]:
+            if v.z > 75:
+                v.z += v.y*s/c - (3.45 if x == 0 else 2.07)
+    m.box(RUBBER, (0, -33.85, 76.34), (108.5, 6.2, 5.49), 2.85, 2.31, 6)
+    for i in range(129):
+        x = (i-64)*.81
+        m.rod("MI_Camoscio", (x-.21, -34.51, 79.08), (x+.21, -34.51, 79.08), .056, 6)
+    m.box(GOLD, (0, -35.55, 71.34), (107.56, .35, .41), .16)
+    first = len(m.vertices)
+    m.box(RUBBER, (0, 0, -.26), (108.64, 66, .64), 1.05, .25, 4)
+    for i in range(16):
+        strip(m, i)
+
+    # Sezione stereo con mix finale, due strumenti ad ago e ascolto in cuffia.
+    m.box(TEAL, (42.68, 0, .05), (22, 63.1, .31), .51)
+    for sign in (-1, 1):
+        x = 42.68+sign*4.98
+        needle(m, x, .37 if sign < 0 else -.24)
+        fader(m, x, .71, GOLD)
+        for j in range(4):
+            switch(m, x, -4.51+2.67*j, BLUE if j == 0 else STEEL)
+        knob(m, x, 16, 2.29, .62*sign, GOLD)
+    knob(m, 42.68, 8.55, 2.66, -.36, STEEL)
+    for i in range(17):
+        x = -51.6+6.46*i
+        m.rod(STEEL, (x, 32.16, -.07), (x, 32.16, .17), .255, 12)
+        m.rod(DARK, (x, 32.16, .14), (x, 32.16, .2), .121, 6)
+    for v in m.vertices[first:]:
+        v.y, v.z = c*v.y-s*v.z, 83.16+s*v.y+c*v.z
+    return m.finish(name, 130000)
+
+
+if __name__ == "__main__":
+    export_static(__file__, build)

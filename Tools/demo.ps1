@@ -1,6 +1,6 @@
 ﻿# Prova locale della sala. Prova-Sala.cmd apre il gioco e lascia i comandi al giocatore.
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
-param([switch]$Verifica)
+param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite)
 
 $ErrorActionPreference = 'Stop'
 try {
@@ -19,6 +19,9 @@ try {
         'Content\VoxShow\Mappa\L_Casa.umap'
         'Content\VoxShow\Modelli\Prova\S_ProvaVoce.uasset'
         'Content\VoxShow\Materiali\M_VoxTessuto.uasset'
+        'Content\VoxShow\Materiali\M_VoxFotogramma.uasset'
+        'Content\VoxShow\Materiali\M_VoxVetro.uasset'
+        'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
@@ -31,24 +34,40 @@ try {
     foreach ($materiale in 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo') {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
+    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Tenda','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello') {
+        $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
+    }
     foreach ($file in $necessari) {
         if (-not (Test-Path -LiteralPath (Join-Path $Progetto $file) -PathType Leaf)) {
-            throw "Manca $file. Prepara il progetto con Tools\build.ps1 prima di aprire la sala."
+            throw "Manca $file. Verifica Blender e i modelli di progetto UE con il manichino, poi esegui Tools\build.ps1 -Gioco."
         }
     }
 
-    $log = Join-Path $Logs 'demo.log'
+    $log = Join-Path $Logs $(if ($Leggera) { 'demo-leggera.log' } else { 'demo.log' })
+    # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
+    $lumen = [int](-not ($Leggera -or $SenzaLumen))
+    $nanite = [int](-not ($Leggera -or $SenzaNanite))
+    $qualita = "t.MaxFPS 60,r.Nanite $nanite,r.Shadow.Virtual.Enable $nanite,r.Lumen.DiffuseIndirect.Allow $lumen,r.Lumen.Reflections.Allow $lumen"
+    if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2' }
+    else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed -ResX=1600 -ResY=900 " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
-        "`"-ExecCmds=t.MaxFPS 60`" `"-abslog=$log`""
+        "`"-ExecCmds=$qualita`" `"-abslog=$log`""
+    if ($Leggera) { $riga += ' -VoxStudioLight' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
-        if (-not $p.WaitForExit(180000)) { throw "Controllo non concluso in 180 s. Registro in $log" }
+        if (-not $p.WaitForExit(900000)) { throw "Controllo non concluso in 15 minuti. Registro in $log" }
         $esito = Select-String -Path $log -Pattern 'sala: (OK|ERRORE)' -Encoding UTF8 | Select-Object -Last 1
         if ($p.ExitCode -ne 0 -or -not $esito -or $esito.Line -notmatch 'sala: OK') {
             throw "Verifica fallita (codice $($p.ExitCode)). $($esito.Line) Registro in $log"
+        }
+        foreach ($coppia in "r.Nanite=$nanite", "r.Shadow.Virtual.Enable=$nanite", "r.Lumen.DiffuseIndirect.Allow=$lumen", "r.Lumen.Reflections.Allow=$lumen") {
+            if (-not (Select-String -Path $log -SimpleMatch "studio: $coppia" -Quiet)) { throw "Opzione grafica inattesa. Atteso $coppia. Registro in $log" }
+        }
+        if ($nanite -and -not (Select-String -Path $log -Pattern 'studio: Nanite=([1-9][0-9]*)/\1 SM6=1' -Quiet)) {
+            throw "Verifica Nanite fallita. Controlla SM6 e i dati dei modelli in $log"
         }
         Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
         exit 0
@@ -57,7 +76,7 @@ try {
         Write-Output 'Lascia aperta questa finestra. Si chiude appena la sala è pronta.'
         $avvio = [DateTime]::UtcNow
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -PassThru
-        while (([DateTime]::UtcNow - $avvio).TotalSeconds -lt 180) {
+        while (([DateTime]::UtcNow - $avvio).TotalSeconds -lt 900) {
             if ($p.WaitForExit(750)) { throw "Unreal si è chiuso all'avvio. Registro in $log" }
             $fileLog = Get-Item -LiteralPath $log -ErrorAction SilentlyContinue
             if ($fileLog -and $fileLog.LastWriteTimeUtc -ge $avvio) {

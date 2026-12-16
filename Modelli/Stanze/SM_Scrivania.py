@@ -1,7 +1,7 @@
 """Banco da 150 cm in legno, spalle rientrate, passacavi e luce indiretta sotto il piano."""
 
 import sys
-from math import cos, sin, tau
+from math import cos, sin, tau, pi
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -22,6 +22,96 @@ def inlay(m, slot, x, y, width, depth, radius, stroke):
     m.loft(slot, rings, False, closed=True)
 
 
+def interface(m, wood, dark, brass):
+    """Interfaccia da banco con due strumenti a lancetta e una manopola graduata."""
+    face = (90, 0, 0)
+    steel, rubber = "MI_Alluminio", "MI_Tela"
+    for x in (39, 61):
+        for y in (-18, -5):
+            m.rod(rubber, (x, y, 75), (x, y, 75.69), 1.15, 24)
+    m.box(dark, (50, -11.5, 80), (27, 8.8, 18.8), 1.07, .29, 6, face)
+    for x in (36.67, 63.33):
+        m.box(wood, (x, -11.5, 80), (1.63, 19.5, 9.19), .52, .31, 5)
+        for y in (-18, -5):
+            m.rod(brass, (x, y, 84.54), (x, y, 84.65), .32, 16)
+            m.rod(dark, (x, y, 84.63), (x, y, 84.68), .13, 6)
+    m.box(steel, (50, -20.98, 80), (25.1, 8, .36), .7, .12, 4, face)
+    for i in range(19):
+        m.box(rubber, (41+.98*i, -6.9, 84.4), (.53, 5.86, .09), .25, steps=4)
+    for index, x in enumerate((41.65, 49.5)):
+        m.box(dark, (x, -21.31, 81.11), (7.5, 4.99, .61), .49, .15, 6, face)
+        m.box("MI_Opale", (x, -21.63, 81.11), (6.88, 4.23, .15), .36, steps=5, rotation=face)
+        for i in range(-10, 11):
+            a = i*.076
+            length = .62 if i % 5 == 0 else .28
+            def point(r):
+                return (x+sin(a)*r, -21.74, 78.72+cos(a)*r)
+            m.rod("MI_InOnda" if i > 6 else dark, point(4.05-length), point(4.05), .046, 6)
+        a = (-.19, .32)[index]
+        m.rod(rubber, (x, -21.84, 79.05), (x+3.32*sin(a), -21.84, 79.05+3.32*cos(a)), .056, 8)
+        m.box(dark, (x, -21.83, 79.19), (1.96, .55, .28), .26, steps=4, rotation=face)
+    for i in range(7):
+        x = 43.3+i*1.52
+        m.box(dark, (x, -21.24, 77.29), (1.22, 1.21, .3), .16, .08, 3, face)
+        m.box("MI_Opale" if i in (0, 2, 6) else rubber, (x, -21.43, 77.32), (.88, .78, .35),
+              .13, .07, 3, (87 if i in (0, 2, 6) else 98, 0, 0))
+    for i in range(-12, 13):
+        a = i*.192
+        def mark(r):
+            return (57.78+r*sin(a), -21.19, 80+r*cos(a))
+        m.rod(rubber, mark(3.43 if i % 3 else 3.19), mark(3.68), .05, 6)
+    m.tube(dark, [(57.78, y, 80, r) for y, r in (
+        (-21.1, 3), (-21.34, 3.06), (-21.46, 2.98), (-21.51, 2.79))], 64)
+    m.tube(brass, [(57.78, y, 80, r) for y, r in (
+        (-21.4, 2.58), (-21.68, 2.76), (-22.94, 2.76), (-23.09, 2.62))], 64)
+    for i in range(52):
+        a = i*tau/52
+        x, z = 57.78+2.76*sin(a), 80+2.76*cos(a)
+        m.rod(brass, (x, -21.73, z), (x, -22.9, z), .062, 6)
+    m.rod(rubber, (56.1, -23.11, 81.77), (56.87, -23.11, 80.97), .094, 8)
+    # Cavo di segnale tra interfaccia e passacavi. Il tratto finale si infila nel tappo.
+    m.tube(rubber, [(x, y, z, .29) for x, y, z in
+                    ((42, -2.35, 78), (41, .5, 77.5), (37, 3, 76), (35.8, 7, 75.34),
+                     (36, 16, 75.31), (36.5, 23, 75.36), (38, 27, 76.34), (40, 28, 76.77),
+                     (41.7, 29, 76.16), (42, 29.1, 75.1))], 12)
+
+
+def headphones(m, dark, brass):
+    # Gancio fissato al montante. Archetto con imbottitura e molle esterne.
+    rubber, teal = "MI_Tela", "MI_Petrolio"
+    m.box(dark, (74, -9, 62.7), (15.8, 3, 1.7), 1.2, .38, 5)
+    m.rod(brass, (81.35, -9, 62.2), (81.35, -9, 64.5), .68, 24)
+    for x, radius, depth, slot in ((78, 10.1, 1.2, teal), (76.8, 11.27, .23, brass),
+                                   (79.2, 11.27, .23, brass)):
+        start = len(m.vertices)
+        m.tube(slot, [(x, -9+radius*cos(i*pi/40), 54.59+radius*sin(i*pi/40), depth)
+                      for i in range(41)], 16)
+        if slot == teal:
+            for v in m.vertices[start:]:
+                v.x = x+(v.x-x)*1.43
+    for side in (-1, 1):
+        y = -9+10.1*side
+        m.box(dark, (78, y, 54.5), (3.4, 2.83, 3.8), .71, .37, 5)
+        m.rod(brass, (78, y, 52.75), (78, y, 48.51), .57, 16)
+        m.tube(dark, [(78, -9+d*side, 48, r) for d, r in
+                      ((6.1, 4.36), (7.9, 4.62), (9.63, 4.51), (10.46, 4.09), (10.89, 3.8))], 48)
+        m.collar(brass, (78, -9+side*9.39, 48), (0, 1, 0), 4.65, 4.31, .49, 48)
+        m.rod(teal, (78, -9+side*10.83, 48), (78, -9+side*10.99, 48), 3.51, 40)
+        m.loft(rubber, [[(78+r*cos(i*tau/48), -9+d*side, 48+r*sin(i*tau/48)*1.14)
+                         for i in range(48)] for r, d in
+                        ((4.11, 6.9), (4.59, 6.11), (4.57, 4.81), (4.02, 4.16),
+                         (2.99, 4.09), (2.37, 4.71), (2.36, 6.71))][::side], closed=True)
+    # Cavo con lasco, dal jack frontale alla coppa anteriore.
+    m.rod(brass, (40.24, -21, 77.27), (40.24, -23.8, 77.27), .62, 18)
+    m.tube(rubber, [(x, y, z, .23) for x, y, z in
+                    ((40.24, -23.74, 77.27), (40.5, -26, 76.8), (42, -28, 75.6),
+                     (45, -29, 75.25), (55, -29.8, 75.27), (68, -28, 75.32),
+                     (73, -27, 75.59), (75, -26.6, 75.23), (76, -26, 74),
+                     (76.8, -25, 68), (77, -25, 46), (77, -24.4, 39),
+                     (77, -23, 36), (77, -21, 35.5), (77, -19, 36.3),
+                     (77.8, -17.5, 38.6), (78, -17.5, 44))], 12)
+
+
 def build(name):
     m = Model()
     wood, dark, brass = "MI_Legno", "MI_Metallo", "MI_Ottone"
@@ -33,7 +123,14 @@ def build(name):
     m.box(wood, (-41.5, -12, 65.6), (39, 43, 9.84), 1.25, .55)
     m.box(dark, (-41.5, -33.58, 65.6), (38.72, 9.44, .68), 1.2, rotation=(90, 0, 0))
     m.box(wood, (-41.5, -34, 65.6), (38, 8.82, .76), .96, rotation=(90, 0, 0))
-    m.box(brass, (-41.5, -34.83, 66.8), (14, 1.46, 1.16), .64)
+    for x in (-48, -35):
+        m.rod(brass, (x, -34.2, 66.3), (x, -36.74, 66.3), .55, 24)
+        m.rod(dark, (x, -34.25, 66.3), (x, -34.6, 66.3), .92, 24)
+    m.tube(brass, [(x, -36.39, 66.3, r) for x, r in
+                   ((-49, .54), (-48.85, .68), (-34.15, .68), (-34, .54))], 32)
+    for i in range(36):
+        x = -46.75+.3*i
+        m.collar(dark, (x, -36.39, 66.3), (1, 0, 0), .699, .64, .074, 20)
     m.box(dark, (0, 0, 70.7), (134, 65, .68), 2.26, .21, 3)
     # Canalina a labbro aperto verso l'alto, coperta verso la seduta.
     m.box(dark, (0, 29.5, 62.4), (123, 8, 1.15), 1.4)
@@ -45,7 +142,9 @@ def build(name):
         x = side*64
         # Piedini sotto le spalle, montanti con un sottile filetto in ottone.
         m.box(dark, (x, 0, 2.43), (6.2, 64, 3.34), 1.85, .62)
-        m.box(wood, (x, 0, 37.4), (4.72, 56, 67), 1.2, .5)
+        m.box(dark, (x, 0, 37.4), (2.9, 56, 67), 1.2, .5)
+        for i in range(16):
+            m.box(wood, (x, (i-7.5)*3.2, 37.4), (4.72, 2.86, 66.5), .86, .34, 4)
         for y in (-29, 29):
             m.box(dark, (x, y, .49), (5.52, 5.7, .98), 2)
             m.box(dark, (x, y, 37.1), (6, 6, 66.9), 1.54, .63)
@@ -61,7 +160,9 @@ def build(name):
         m.box(brass, (gx, 28, 75.18), (4.6, .76, .13), .34)
         m.collision((x, 0, 35.5), (6, 64, 71))
     m.collision((0, 0, 73), (150, 74, 4))
-    return m.finish(name, 5000)
+    interface(m, wood, dark, brass)
+    headphones(m, dark, brass)
+    return m.finish(name, 65000)
 
 
 if __name__ == "__main__":

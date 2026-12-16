@@ -157,15 +157,34 @@ def import_one(item):
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
     path = f"{ROOT}/{area}/{name}"
+    if not skeletal and area == "Stanze":
+        paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
+        if path not in paths:
+            raise RuntimeError(f"Nessun nuovo oggetto importato per {name}")
     mesh = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
     wanted = unreal.SkeletalMesh if skeletal else unreal.StaticMesh
     if not isinstance(mesh, wanted):
         return {"nome": name, "ok": False, "errore": f"l'importazione non ha fatto {path}"}
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked}
+    if not skeletal and area == "Stanze":
+        # La modalità Auto taglia anche il 99% delle facce su una maglia sottile.
+        # Conserva i dettagli ravvicinati e le sagome usate dai riflessi.
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("enabled", True)
+        settings.set_editor_property("explicit_tangents", True)
+        settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
+                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio"}
+        settings.set_editor_property("fallback_percent_triangles", 1.0 if full else .62)
+        mesh.set_editor_property("nanite_settings", settings)
+        result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
+        if not result["nanite"]:
+            raise RuntimeError(f"Nanite non attivato per {name}")
     result.update(_measure(mesh, skeletal))
     # Si salva tutto quello che l'importazione ha toccato: il modello e lo scheletro.
-    unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True)
+    if not unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True):
+        raise RuntimeError(f"Salvataggio non riuscito dopo l'importazione di {name}")
     return result
 
 

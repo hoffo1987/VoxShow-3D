@@ -98,7 +98,18 @@ def master(name, maps=None, tiling=False):
     prop = ue.MaterialProperty
     tint = expr(ue.MaterialExpressionVectorParameter, -820, -450, parameter_name="Tint",
                 default_value=ue.LinearColor(1, 1, 1, 1))
-    if maps:
+    if name == "M_VoxFotogramma":
+        color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
+                     sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        link(multiply(tint, color, -160), prop.MP_EMISSIVE_COLOR)
+        link(expr(ue.MaterialExpressionConstant, -520, -420, r=.009), prop.MP_BASE_COLOR)
+    elif name == "M_VoxVetro":
+        base.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+        base.set_editor_property("translucency_lighting_mode", ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        link(tint, prop.MP_BASE_COLOR)
+        edge = expr(ue.MaterialExpressionFresnel, -775, -190, exponent=3., base_reflect_fraction=.094)
+        link(edge, prop.MP_OPACITY)
+    elif maps:
         color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
                      sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
         relief = expr(ue.MaterialExpressionTextureSample, -340, 580, texture=maps[1],
@@ -132,6 +143,8 @@ def master(name, maps=None, tiling=False):
 def prepare(items):
     plain = master("M_VoxSuperficie")
     folder = Path(items[0]["fbx"]).parent
+    master("M_VoxVetro")
+    master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
     finishes = {}
     for kind, prefix, slots in (("Legno", "Vena", ("MI_Legno",)),
                                 ("Panno", "Fibra", ("MI_Ocra", "MI_Petrolio", "MI_Parete"))):

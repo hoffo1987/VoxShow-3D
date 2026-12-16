@@ -51,7 +51,6 @@ private:
 	TSharedPtr<SWidget> Overlay;
 	TSharedPtr<STextBlock> Status;
 	TSharedPtr<STextBlock> Prompt;
-	TSharedPtr<SWidget> Controls;
 	FVector Eye;
 	float Fov = 90.f;
 	float VoiceTime = 0.f;

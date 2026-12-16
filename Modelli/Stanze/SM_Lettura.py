@@ -1,0 +1,83 @@
+"""Piantana da lettura, con noce tornito e paralume plissettato."""
+
+import sys
+from math import cos, sin, tau
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from comune import Model, export_static
+
+
+BRASS = "MI_Ottone"
+WOOD = "MI_Legno"
+INK = "MI_Metallo"
+SILK = "MI_Opale"
+
+
+def build(name):
+    m = Model()
+
+    def turn(slot, profile, n=64):
+        m.tube(slot, [(0, 0, z, r) for z, r in profile], n)
+
+    # Zoccolo zavorrato e piede di noce tornito con due filetti a contrasto.
+    turn(INK, [(0, 16), (.16, 16.4), (.68, 16.4), (.93, 16)], 96)
+    turn(WOOD, [(.81, 17.1), (1.05, 17.7), (1.32, 18), (2.43, 18), (2.8, 17.8),
+                (3.15, 17.3), (3.45, 16.5), (3.84, 11), (4.38, 6), (4.55, 4.65)], 96)
+    m.collar(BRASS, (0, 0, 1.77), (0, 0, 1), 18.06, 17.8, .32, 96)
+    turn(BRASS, [(4.35, 5.2), (4.65, 5.2), (4.8, 4.95), (4.88, 3.64), (5.14, 3.42),
+                 (7.85, 3.42), (8, 3.25)])
+    turn(WOOD, [(7.86, 3.25), (10, 3.06), (39, 2.67), (68, 2), (81, 1.78), (83, 1.68)])
+    turn(BRASS, [(82.9, 1.84), (83.22, 1.96), (85.6, 1.96), (85.82, 1.78),
+                 (85.88, 1.18), (86.1, 1.04), (124.6, 1.04)])
+    for z in (83.78, 84.28, 84.78):
+        m.collar(INK, (0, 0, z), (0, 0, 1), 1.98, 1.85, .12, 48)
+    turn(INK, [(124, 1.28), (124.26, 1.58), (125.85, 1.58), (126.6, 2.53), (132, 2.53)])
+    turn(BRASS, [(131.3, 2.6), (131.58, 2.74), (132.22, 2.74), (132.43, 2.54)])
+    turn(SILK, [(132.3, 1.76), (134.5, 2.14), (137.9, 4.64), (139.66, 4.85),
+                (141.54, 4.65), (143, 3.97), (144.1, 2.83), (144.8, 1.01)])
+
+    # Ogni piega ha cresta e valle arrotondate. Il retro ha la propria superficie.
+    def ring(z, base, pleat):
+        points = []
+        for i in range(72*8):
+            a = tau*i/(72*8)
+            r = base + pleat*(.44*cos(72*a)+.026*cos(216*a))
+            points.append((r*cos(a), r*sin(a), z))
+        return points
+
+    m.loft(SILK, [ring(z, r, fold) for z, r, fold in (
+        (121, 24.7, 0), (121.45, 24.98, .23), (122.53, 24.83, .91), (123.8, 24.63, 1),
+        (159, 18.2, 1), (160.28, 18, .86), (161.5, 17.8, .16), (161.9, 17.6, 0),
+        (161.9, 17.36, 0), (161.3, 17.34, .10), (160, 17.62, .7), (159, 17.82, 1),
+        (123.8, 24.25, 1), (122.6, 24.42, .77), (121.38, 24.44, 0), (121, 24.38, 0))], closed=True)
+    for z, radius in ((121.26, 24.89), (161.55, 17.72)):
+        m.collar(BRASS, (0, 0, z), (0, 0, 1), radius+.34, radius-.68, .87, 128)
+        m.collar(WOOD, (0, 0, z), (0, 0, 1), radius+.38, radius+.25, .48, 128)
+
+    # Archetto portalampada e raggiera di sostegno, visibili anche da sotto.
+    for sign in (-1, 1):
+        m.tube(BRASS, [(x*sign, 0, z, .24) for x, z in (
+            (1, 127.5), (6.6, 127.5), (8, 128.1), (8.75, 130.3), (8.75, 153.5),
+            (8.1, 156.7), (6.44, 159.05), (3.3, 160.7), (0, 161))], 12)
+    for i in range(3):
+        a = i*tau/3 + .44
+        m.rod(BRASS, (0, 0, 161), (17.52*cos(a), 17.52*sin(a), 161.56), .21)
+    turn(BRASS, [(160.46, 1.84), (161.3, 2), (161.5, 1.96), (161.8, 1.27),
+                 (162.24, 1.12), (163, 1.54), (164.13, 1.45), (164.78, .92), (165, .48)])
+
+    # Tirante in metallo con impugnatura lignea.
+    m.rod(BRASS, (1.4, 0, 129), (6.5, -2, 129), .39)
+    m.rod(INK, (6.5, -2, 129), (6.5, -2, 106), .10)
+    for j in range(28):
+        z = 107.3+j*.78
+        m.tube(BRASS, [(6.5, -2, z+d, r) for d, r in ((-.23,.14),(0,.24),(.23,.14))], 8)
+    m.tube(WOOD, [(6.5, -2, z, r) for z, r in (
+        (102.5,.23), (102.68,.74), (103.1,.94), (103.7,.98), (106.8,.49), (107,.32))], 24)
+    m.collision((0, 0, 62), (27, 27, 124))
+    m.collision((0, 0, 141), (40, 40, 39))
+    return m.finish(name, 80000)
+
+
+if __name__ == "__main__":
+    export_static(__file__, build)

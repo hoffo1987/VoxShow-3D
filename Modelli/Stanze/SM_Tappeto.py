@@ -1,0 +1,105 @@
+"""Tappeto da studio con un'onda a due lobi che gira attorno a un sole di lana."""
+
+import sys
+from math import cos, pi, sin, tau
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from comune import Model, export_static
+
+
+TEAL = "MI_Petrolio"
+RUST = "MI_Parete"
+OCHRE = "MI_Ocra"
+CREAM = "MI_Avorio"
+
+
+def border(m, slot, inset, width, height):
+    """Segue gli angoli stondati, con la stessa distanza dall'orlo sui due lati."""
+    section = ((0, .34), (0, height-.04), (.06, height),
+               (width-.06, height), (width, height-.04), (width, .34))
+    rings = []
+    for side, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for k in range(25):
+            a = (side + k/24)*pi/2
+            rings.append([(sx*145 + (15-inset-d)*cos(a), sy*115 + (15-inset-d)*sin(a), h)
+                          for d, h in section])
+    # La tangente lungo il perimetro punta in senso antiorario.
+    m.loft(slot, [list(reversed(ring)) for ring in rings], False, closed=True)
+
+
+def stitch(m):
+    """Impuntura a cavallo dei due fili del bordo. Un punto ogni due centimetri."""
+    for side, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for k in range(11):
+            a = (side + (k+.5)/11)*pi/2
+            b = a+.034
+            m.rod(OCHRE, (145*sx + 14.29*cos(a), 115*sy + 14.29*sin(a), .497),
+                  (145*sx + 13.05*cos(b), 115*sy + 13.05*sin(b), .497), .089, 7)
+        if side % 2:
+            for k in range(115):
+                y = -114+k*2
+                m.rod(OCHRE, (159.29*sx, y, .497), (158.05*sx, y+.42*sx, .497), .089, 7)
+        else:
+            for k in range(145):
+                x = -144+k*2
+                m.rod(OCHRE, (x, 129.29*sy, .497), (x-.42*sy, 128.05*sy, .497), .089, 7)
+
+
+def wave(m, slot, offset, width, height, tail):
+    """Due archi di verso opposto, raccordati con la stessa tangente al flesso."""
+    radius = 62
+    # A ogni aumento del raggio a sinistra corrisponde la stessa riduzione a destra.
+    half = width/2
+    cross = ((-half, .32), (half, .32), (half, height-.05), (half-.08, height),
+             (-half+.08, height), (-half, height-.05))
+    rings = [[(-2*radius-offset-d, -tail, z) for d, z in cross]]
+    for sign in (1, -1):
+        for i in range(0 if sign > 0 else 1, 97):
+            a = pi-sign*i*pi/96
+            rings.append([(-sign*radius + (radius+sign*(offset+d))*cos(a),
+                           (radius+sign*(offset+d))*sin(a), z) for d, z in cross])
+    rings.append([(2*radius-offset-d, tail, z) for d, z in cross])
+    m.loft(slot, rings, False)
+
+
+def sun(m):
+    def disc(x, y, r, slot):
+        m.loft(slot, [[(x+radius*cos(a), y+radius*sin(a), z) for a in (i*tau/96 for i in range(96))]
+                      for radius, z in ((r,.32), (r,.5), (r-.08,.58))], False)
+
+    disc(62, 55, 33, RUST)
+    for k in range(4):
+        # Echi concentrici intorno al sole.
+        r = 37.5+4.1*k
+        rings = []
+        for j in range(65):
+            a = pi*(.13+j*.74/64)
+            rings.append([(62+(r-d)*cos(a), 55+(r-d)*sin(a), z)
+                          for d, z in ((0,.34), (0,.485), (.066,.555), (1.32,.555), (1.386,.485), (1.386,.34))])
+        m.loft(CREAM, [list(reversed(ring)) for ring in rings], False)
+    for k, r in enumerate((2.1, 3.35, 5.18, 8.6)):
+        disc(-86 + 15*k, -54, r, CREAM if k < 3 else OCHRE)
+
+
+def build(name):
+    m = Model()
+    # Da pavimento a cresta della lana sono 6 mm, inclusa la ricamatura.
+    m.box(TEAL, (0, 0, .205), (320, 260, .41), 15, .16, 24)
+    border(m, TEAL, .21, 2.67, .5)
+    border(m, RUST, 3.12, 1.74, .55)
+    border(m, CREAM, 5.71, .58, .55)
+    stitch(m)
+
+    # Il campo resta libero per poter appoggiare i piedi del leggio e del microfono.
+    wave(m, CREAM, 18.3, 1.56, .55, 16)
+    wave(m, OCHRE, 12.5, 6.1, .56, 20)
+    wave(m, RUST, .6, 14.4, .6, 25.5)
+    wave(m, CREAM, -10.8, 3.08, .58, 31)
+    wave(m, OCHRE, -15.75, 1.45, .55, 35)
+    sun(m)
+    return m.finish(name, 80000)
+
+
+if __name__ == "__main__":
+    export_static(__file__, build)

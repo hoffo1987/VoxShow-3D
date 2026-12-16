@@ -19,7 +19,7 @@ def seat(m, slot, piping):
                 (43.15, 24.92, 24.49), (43.32, 25.07, 24.63), (43.64, 25.07, 24.63),
                 (43.83, 24.94, 24.5), (45.15, 24.8, 24.15), (47.3, 23.8, 23.1),
                 (48.72, 21.1, 20.4), (48.58, 16, 15.1), (48, 9.7, 9.2))
-    steps = 32
+    steps = 80
     rings = []
     for z, w, d in profiles:
         ring = []
@@ -32,6 +32,14 @@ def seat(m, slot, piping):
     m.loft(slot, rings)
     for i in range(start+4*steps, start+5*steps):
         m.surface[i] = (piping, True)
+    # Impuntura sul risvolto alto e piccole pieghe sulla seduta.
+    for i in range(120):
+        points = []
+        for offset in (0, .56):
+            a = (i+offset)*tau/120
+            x, y = 23.88*rounded(cos(a)), 23.18*rounded(sin(a))
+            points.append((x*(1-.09*max(y/24, 0)), y, 47.26-.82*max(-y/24, 0)**4))
+        m.rod("MI_Camoscio", *points, .084, 6)
 
 
 def back(m, slot, frame):
@@ -41,7 +49,7 @@ def back(m, slot, frame):
                 (76, 24.2, 4.6, 24.8), (82, 24.5, 4.55, 26.35),
                 (86, 23.1, 4, 27.1), (89.1, 19.4, 3.05, 27.5),
                 (90.2, 14.8, 1.6, 27.8), (90.6, 10.1, .6, 27.9))
-    steps = 32
+    steps = 96
     rings = []
     for z, w, d, center in profiles:
         ring = []
@@ -55,6 +63,22 @@ def back(m, slot, frame):
     for j in range(len(rings)-1):
         for i in range(steps//2):
             m.surface[start+j*steps+i] = (frame, True)
+    # Bordino a contrasto e inserti di legno curvati sul retro della scocca.
+    for side in (-1, 1):
+        m.tube("MI_Camoscio", [(side*(w+.026), center-.009*w*w, z, .185)
+                               for z, w, d, center in profiles], 10)
+    for i in range(-5, 6):
+        x = i*3.16
+        rings = []
+        for z, w, d, center in profiles[1:-2]:
+            section = []
+            for dx, depth in ((1.38, -.46), (1.38, .11), (1.22, .33), (-1.22, .33),
+                              (-1.38, .11), (-1.38, -.46)):
+                u = x+dx
+                y = center + d*(1-abs(u/w)**(2/.58))**.29 - .009*u*u
+                section.append((u, y+depth, z))
+            rings.append(section)
+        m.loft("MI_Legno", rings)
 
 
 def build(name):
@@ -66,7 +90,7 @@ def build(name):
         # Cinque razze rastremate a sezione schiacciata. Ogni rotella ha due battistrada.
         start = len(m.vertices)
         m.tube(dark, [(0, 0, 12, 3.81), (.44*x, .44*y, 11.6, 3.1),
-                      (.86*x, .86*y, 9.3, 2.45), (x, y, 8.3, 2.25)], 8)
+                      (.86*x, .86*y, 9.3, 2.45), (x, y, 8.3, 2.25)], 24)
         for v in m.vertices[start:]:
             offset = -v.x*sin(a)+v.y*cos(a)
             v.x -= .25*offset*sin(a)
@@ -75,15 +99,20 @@ def build(name):
         for side in (-1, 1):
             def axle(d):
                 return (x-d*side*sin(a), y+d*side*cos(a), 3.35)
-            m.tube(dark, [(*axle(d), r) for d, r in ((.5, 3.35), (2.59, 3.35), (3, 2.88))], 12)
-            m.rod(steel, axle(2.94), axle(3.26), 1.48, 10)
+            m.tube("MI_Tela", [(*axle(d), r) for d, r in ((.5, 3.16), (.68, 3.35),
+                   (2.59, 3.35), (2.81, 3.23), (3, 2.88))], 32)
+            m.rod(dark, axle(2.94), axle(3.26), 2.35, 32)
+            m.collar("MI_Ottone", axle(3.23), (-sin(a), cos(a), 0), 2.24, 1.98, .17, 32)
+            m.rod(steel, axle(3.21), axle(3.35), .86, 24)
     m.tube(dark, [(0, 0, h, r) for h, r in ((7, 5.1), (14.7, 5.1),
                                             (16.4, 4), (25.5, 4), (26.1, 3.5))], 16)
-    m.rod(steel, (0, 0, 26), (0, 0, 38), 2.8, 16)
+    m.rod(steel, (0, 0, 26), (0, 0, 38), 2.8, 40)
+    for z, r in ((16.6, 4.12), (25.1, 4.1), (35.21, 3.33)):
+        m.collar("MI_Ottone", (0, 0, z), (0, 0, 1), r, 2.74, .55, 40)
     m.box(dark, (0, 2, 38), (39, 38, 6), 8, 1.8, 3)
     m.rod(steel, (17, -4, 36.3), (25, -5, 34.2), .64, 8)
     m.box(dark, (24.5, -7, 34.3), (3.4, 8, 1.8), 1.52, .66)
-    seat(m, teal, dark)
+    seat(m, teal, "MI_Camoscio")
     m.box(dark, (0, 22, 53), (12, 5, 38), 2, 1.5, 3, (-11, 0, 0))
     back(m, teal, dark)
     for side in (-1, 1):
@@ -96,12 +125,14 @@ def build(name):
             (28, 9, 63.53, 1.62), (27, 16, 61.95, 1.52), (25, 19.2, 59, 1.47),
             (22.5, 20, 54, 1.45), (19, 20, 50.8, 1.42), (5, 20, 50, 1.4))], 10)
         start = len(m.vertices)
-        m.box(dark, (side*28, 1, 64), (6.5, 29, 4), 3, 1.5, 4)
+        m.box("MI_Legno", (side*28, 1, 63.18), (6.5, 29, 2.3), 3, .71, 7)
+        m.box(teal, (side*28, 1, 65.2), (6.14, 28.5, 2.12), 2.97, .97, 7)
+        m.box("MI_Ottone", (side*28, 1, 64.19), (6.32, 28.65, .25), 2.95, .09, 7)
         for v in m.vertices[start:]:
             v.z -= .006*(v.y-4)**2
     m.collision((0, 0, 24), (50, 49, 48))
     m.collision((0, 21, 69), (48, 9, 42))
-    return m.finish(name, 5000)
+    return m.finish(name, 65000)
 
 
 if __name__ == "__main__":

@@ -57,3 +57,80 @@ def generate(folder):
     flecks = noise(900, 900)
     slub = .036*noise(9, 144)+.036*noise(144, 9)+.032*noise(24, 24)
     save("T_Fibra", .727+.105*weave+.084*flecks+slub, .24*weave+.12*flecks+slub, .04)
+    harbour(folder)
+
+
+def harbour(folder):
+    """Fotogramma di 'Il traghetto'. Fondali a strati e riflessi spezzati disegnati in coordinate UV."""
+    rng = np.random.default_rng(42)
+    w, h = 2048, 1152
+    y, x = np.ogrid[:h, :w]
+    x, y = x.astype('f') / w, y.astype('f') / h
+    img = np.empty((h, w, 3), 'f')
+    for c, colors in enumerate(((250, 230, 69, 12), (153, 114, 55, 24), (93, 88, 104, 57))):
+        img[:, :, c] = np.interp(y, [.33, .48, .79, 1], colors)
+
+    def paint(mask, rgb):
+        img[np.broadcast_to(mask, (h, w))] = rgb
+
+    def rect(l, b, r, t, rgb):
+        img[round(b*h):round(t*h), round(l*w):round(r*w)] = rgb
+
+    glow = (255, 228, 163)
+    ink = (14, 25, 50)
+    for i in range(220):
+        a, b = rng.integers(0,w), rng.integers(int(.7*h), h-2)
+        img[b:b+2, a:a+2] += rng.uniform(16, 95)
+    paint(((x-.712)*16/9)**2 + (y-.583)**2 < .147**2, glow)
+    for i in range(19):
+        a, b = rng.uniform(.04,.96), rng.uniform(.48,.84)
+        dx = rng.uniform(.03,.13)
+        rect(max(0,a-dx), b, min(1,a+dx), b+rng.uniform(.001,.006), (190,107,117))
+    for i, rgb in enumerate(((155,84,108),(87,62,99),(44,46,79),(19,35,61))):
+        n = 29 + i*11
+        edge = np.interp(x, np.linspace(0,1,n), rng.uniform(-.041,.039,n))
+        ridge = .435-i*.038 + (.27+.032*i)*abs(x-.65) + edge + .032*np.sin(21*x+i)
+        paint(y < ridge, rgb)
+    for i in range(135):
+        a = rng.uniform(0,1)
+        if .47 < a < .82:
+            continue
+        t = rng.uniform(.375, .428)+.115*abs(a-.7)
+        rect(a, .34, a+.018, t, (23,33,59))
+        for z in np.arange(.36,t-.01,.016):
+            if rng.random() < .32:
+                rect(a+.003, z, a+.005, z+.004, glow)
+    sea = .353
+    tide = rng.normal(0,.042,(round(sea*h),1)).astype('f')
+    water = y[:len(tide)]/sea
+    for c, k in enumerate((154,77,64)):
+        img[:len(tide), :, c] = (16,32,55)[c] + (k*water**2 + 84*tide)*np.exp(-7*(x-.64)**2)
+    for i in range(2500):
+        a, b = rng.random(), rng.uniform(0,sea)
+        dx = rng.uniform(.002,.047)*(.45+sea-b)
+        light = abs(a-.712)<rng.uniform(.01, .06+.28*(sea-b))
+        rect(a, b, a+dx, b+rng.uniform(.0006,.0032), (251,162,94) if light else (35,46,75))
+    # Faro con balconata, pontile e traghetto a due ponti.
+    paint((abs(x-.19) < .01+.041*(.67-y)) & (y>.36) & (y<.67), ink)
+    for b in (.63,.666):
+        rect(.173,b,.207,b+.008,ink)
+    rect(.182,.642,.198,.661,glow)
+    rect(.189,.67,.191,.716,ink)
+    rect(0,.273,.307,.291,ink)
+    for a in np.arange(.01,.31,.037):
+        rect(a,.11,a+.009,.314,ink)
+    paint((y>.239) & (y<.292) & (x>.444+.14*(.292-y)) & (x<.608-.41*(.292-y)), ink)
+    for i in range(2):
+        b, l, r = .292+i*.034, .451+.028*i, .586-.012*i
+        rect(l,b,r,b+.034,ink)
+        rect(l-.005,b+.031,r+.004,b+.038,ink)
+        for a in np.arange(l+.004,r-.005,.009):
+            rect(a,b+.009,a+.006,b+.023,glow)
+    rect(.49,.36,.509,.402,ink)
+    rect(.549,.36,.551,.438,ink)
+    rect(.54,.399,.56,.403,ink)
+    for a,b in ((.42,.74),(.45,.69),(.49,.729),(.464,.76)):
+        d = abs(x-a)
+        paint((d<.014)&(abs(y-b-1.6*d+54*d*d)<.003-.14*d),ink)
+    img += rng.normal(0, 3, (h, w, 1)).astype('f')
+    png(folder / "T_Studio_Porto.png", np.clip(img, 0, 255).astype('u1'))

@@ -65,12 +65,13 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
         if ($nome -like 'SK_*') {
+            $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\${nome}_Skeleton.uasset"
             foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
                 $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\Animazioni\$nome\${nome}_$clip.uasset"
             }
         }
         $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
-        foreach ($parte in 'M_VoxSuperficie', 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo') {
+        foreach ($parte in 'M_VoxSuperficie', 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo', 'M_VoxVetro', 'M_VoxFotogramma', 'T_Studio_Porto') {
             $asset += Join-Path $materiali "$parte.uasset"
         }
         if ($nome -eq 'SK_Persona') {

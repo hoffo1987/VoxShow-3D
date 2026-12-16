@@ -1,7 +1,9 @@
 #include "VoxStudioPreview.h"
+#include "HAL/IConsoleManager.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -64,7 +66,7 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	{
 		return false;
 	}
-	Origin = Bounds.GetCenter();
+	Origin = Bounds.GetCenter() + FVector(0, 60, 0);
 	Origin.Z = Bounds.Min.Z;
 	Eye = Lens->GetRelativeLocation();
 	Fov = Lens->FieldOfView;
@@ -79,15 +81,23 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
 	Lens->PostProcessSettings.MotionBlurAmount = 0.f;
 	Lens->PostProcessSettings.bOverride_AutoExposureBias = true;
-	Lens->PostProcessSettings.AutoExposureBias = -1.75f;
+	Lens->PostProcessSettings.AutoExposureBias = -1.46f;
+	Lens->PostProcessSettings.bOverride_AutoExposureSpeedUp = true;
+	Lens->PostProcessSettings.AutoExposureSpeedUp = 3.2f;
+	Lens->PostProcessSettings.bOverride_AutoExposureSpeedDown = true;
+	Lens->PostProcessSettings.AutoExposureSpeedDown = 2.2f;
 	Lens->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
 	Lens->PostProcessSettings.LocalExposureShadowContrastScale = .84f;
 	Lens->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
 	Lens->PostProcessSettings.LocalExposureHighlightContrastScale = .83f;
 	Lens->PostProcessSettings.bOverride_VignetteIntensity = true;
-	Lens->PostProcessSettings.VignetteIntensity = .33f;
+	Lens->PostProcessSettings.VignetteIntensity = .26f;
 	Lens->PostProcessSettings.bOverride_BloomIntensity = true;
-	Lens->PostProcessSettings.BloomIntensity = .3f;
+	Lens->PostProcessSettings.BloomIntensity = .34f;
+	Lens->PostProcessSettings.bOverride_LumenFinalGatherQuality = true;
+	Lens->PostProcessSettings.LumenFinalGatherQuality = 2.f;
+	Lens->PostProcessSettings.bOverride_LumenReflectionQuality = true;
+	Lens->PostProcessSettings.LumenReflectionQuality = 2.f;
 #if WITH_EDITOR
 	// Stessa voce sintetica del 007. Nessun ingresso, acquisizione o file di take.
 	USoundWave* Sample = LoadObject<USoundWave>(nullptr, TEXT("/Game/VoxShow/Modelli/Prova/S_ProvaVoce.S_ProvaVoce"));
@@ -112,8 +122,8 @@ void UVoxStudioPreview::ReturnToStart()
 {
 	SetPlayback(false);
 	Player->GetCharacterMovement()->StopMovementImmediately();
-	Player->SetActorLocationAndRotation(Origin + FVector(-115, -54, 90), FRotator(0, 8, 0), false, nullptr, ETeleportType::TeleportPhysics);
-	PC->SetControlRotation(FRotator(-9, 8, 0));
+	Player->SetActorLocationAndRotation(Origin + FVector(-227, -118, 90), FRotator(0, 16, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	PC->SetControlRotation(FRotator(-6, 16, 0));
 	SetFirstPerson(true);
 }
 
@@ -246,7 +256,8 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 		}
 	}
 	const bool bMenu = PC->IsMenuOpen();
-	Overlay->SetVisibility(bMenu || (bChecking && Phase >= 12) ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
+	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
+	Overlay->SetVisibility(bMenu || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 	if (bMenu)
 	{
 		return;
@@ -254,7 +265,6 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	if (PC->WasInputKeyJustPressed(EKeys::R)) { ReturnToStart(); }
 	if (PC->WasInputKeyJustPressed(EKeys::V)) { SetFirstPerson(!bFirstPerson); }
 	if (PC->WasInputKeyJustPressed(EKeys::F)) { Interact(); }
-	if (PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
 	Player->GetCharacterMovement()->MaxWalkSpeed = PC->IsInputKeyDown(EKeys::LeftShift) ? 350.f : 155.f;
 	const bool bTooClose = FVector::Dist2D(Lens->GetComponentLocation(), Player->GetActorLocation()) < 50.;
 	Player->GetMesh()->SetOwnerNoSee(bFirstPerson || bTooClose);
@@ -302,7 +312,7 @@ void UVoxStudioPreview::CreateOverlay()
 	]
 	+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24)
 	[
-		SAssignNew(Controls, SBorder).BorderImage(White).BorderBackgroundColor(Ink).Padding(FMargin(16, 11))
+		SNew(SBorder).BorderImage(White).BorderBackgroundColor(Ink).Padding(FMargin(16, 11))
 		[
 			SNew(STextBlock).Text(FText::FromString(TEXT("WASD   Muoviti     ·     Maiusc   Corri     ·     Mouse   Guarda\nV    Cambia vista    ·    R    Torna qui    ·    H    Nascondi")))
 			.Font(Small).LineHeightPercentage(1.35f).ColorAndOpacity(Paper)
@@ -319,7 +329,7 @@ void UVoxStudioPreview::CreateOverlay()
 void UVoxStudioPreview::UpdateOverlay()
 {
 	const TCHAR* Moods[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
-	Controls->SetVisibility(bShowControls ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+	if (!bShowControls) { return; }
 	const FString Label = bSpeaking ? TEXT("IN ONDA     ·     Voce simulata") :
 		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
@@ -337,7 +347,7 @@ void UVoxStudioPreview::UpdateOverlay()
 		Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo");
 		break;
 	default:
-		Hint = FVector::Dist2D(Player->GetActorLocation(), Origin) > 500. ?
+		Hint = Player->GetActorLocation().Y > Origin.Y + 400. ?
 			TEXT("R    Rientra in sala") : TEXT("Avvicinati al microfono, al computer o allo schermo e premi F");
 		break;
 	}
@@ -382,7 +392,9 @@ void UVoxStudioPreview::CheckDemo()
 	auto Next = [&]() { ++Phase; Since = Now; };
 	auto Photo = [&](const TCHAR* Name)
 	{
-		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Foto/Sala"));
+		const bool bLight = FParse::Param(FCommandLine::Get(), TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/SalaLeggera") : TEXT("Foto/Sala")));
 		IFileManager::Get().MakeDirectory(*Folder, true);
 		PendingPhoto = Folder / Name;
 		FScreenshotRequest::RequestScreenshot(PendingPhoto, true, false);
@@ -404,13 +416,36 @@ void UVoxStudioPreview::CheckDemo()
 	switch (Phase)
 	{
 	case 0:
-		if (Time < 4.) { return; }
+	{
+		if (Time < 6.) { return; }
+		// Provare i varchi con l'ingombro reale del giocatore, senza spostarlo per la foto.
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxStudioWalk), false, Player.Get());
+		const FCollisionShape Capsule = Player->GetCapsuleComponent()->GetCollisionShape();
+		auto IsBlocked = [&](double X)
+		{
+			return GetWorld()->SweepTestByChannel(Origin + FVector(X, -146, 90), Origin + FVector(X, -315, 90),
+				FQuat::Identity, ECC_Pawn, Capsule, Query);
+		};
+		if (IsBlocked(-271.) || IsBlocked(271.) || !IsBlocked(0.))
+		{
+			FinishCheck(false, TEXT("passaggi laterali o divisorio della regia"));
+			return;
+		}
+		for (const TCHAR* Name : {TEXT("r.Nanite"), TEXT("r.Shadow.Virtual.Enable"), TEXT("r.DynamicGlobalIlluminationMethod"),
+			TEXT("r.ReflectionMethod"), TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow")})
+		{
+			if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+			{
+				UE_LOG(LogVoxShow, Display, TEXT("studio: %s=%d"), Name, CVar->GetInt());
+			}
+		}
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
 		Photo(TEXT("1-ingresso.png"));
 		break;
+	}
 	case 1:
 		Tap(EKeys::V);
-		PC->SetControlRotation(FRotator(-9, 14, 0));
+		PC->SetControlRotation(FRotator(-9, 19, 0));
 		Key(EKeys::W, true);
 		Next();
 		break;
@@ -439,8 +474,8 @@ void UVoxStudioPreview::CheckDemo()
 	case 5:
 		if (Time < .2) { return; }
 		if (bSpeaking) { FinishCheck(false, TEXT("arresto voce")); return; }
-		// In questo punto i raggi di microfono e computer si sovrappongono.
-		Place(26, -100, -96, -19);
+		// Davanti al banco, oltre il vetro e fuori dalla collisione della sedia.
+		Place(42, -303, -104, -21);
 		Tap(EKeys::V);
 		Tap(EKeys::F);
 		Next();
@@ -475,8 +510,9 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 11:
 		if (Time < 1.) { return; }
-		if (!bScreen || bShowControls || !bFirstPerson || !Player->GetMesh()->bOwnerNoSee ||
-			FVector::Dist2D(Player->GetActorLocation(), Origin + FVector(-115, -54, 0)) > 2.)
+		if (!bScreen || bShowControls || Overlay->GetVisibility() != EVisibility::Collapsed ||
+			!bFirstPerson || !Player->GetMesh()->bOwnerNoSee ||
+			FVector::Dist2D(Player->GetActorLocation(), Origin + FVector(-227, -118, 0)) > 2.)
 		{
 			FinishCheck(false, TEXT("riaccensione schermo, guida o rientro"));
 			return;
@@ -485,7 +521,6 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 12:
 		Place(75, -46, 0, -39);
-		Overlay->SetVisibility(EVisibility::Collapsed);
 		Next();
 		break;
 	case 13:
@@ -499,7 +534,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (Time > 1.) { Photo(TEXT("6-microfono.png")); }
 		break;
 	case 16:
-		Place(-115, -54, 0);
+		Place(-227, -118, 0);
 		SetFirstPerson(false);
 		Player->SetActorRotation(FRotator::ZeroRotator);
 		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
@@ -531,9 +566,67 @@ void UVoxStudioPreview::CheckDemo()
 		if (Time > 1.) { Photo(TEXT("10-retro.png")); }
 		break;
 	case 24:
+		SetFirstPerson(true);
+		Room.SetLighting(0);
+		Place(-312, 194, -32, -5);
+		Next();
+		break;
+	case 25:
+		if (Time > 2.) { Photo(TEXT("11-studio.png")); }
+		break;
+	case 26:
+		Place(-127, -342, -90, -36);
+		Next();
+		break;
+	case 27:
+		if (Time > 2.) { Photo(TEXT("12-mixer.png")); }
+		break;
+	case 28:
+		Place(16, 160, 29, -14);
+		Next();
+		break;
+	case 29:
+		if (Time > 2.) { Photo(TEXT("13-ascolto.png")); }
+		break;
+	case 30:
+		Place(-227, -118, 16, -6);
+		Next();
+		break;
+	case 31:
+		if (Time > 2.) { Photo(TEXT("14-sala.png")); }
+		break;
+	case 32:
+		Place(284, -306, -153, -11);
+		Next();
+		break;
+	case 33:
+		if (Time > 2.) { Photo(TEXT("15-regia.png")); }
+		break;
+	case 34:
+		Place(134, -343, -88, -34);
+		Next();
+		break;
+	case 35:
+		if (Time > 2.) { Photo(TEXT("16-rack.png")); }
+		break;
+	case 36:
+		Place(261, -393, 0, -22);
+		Next();
+		break;
+	case 37:
+		if (Time > 2.) { Photo(TEXT("17-archivio.png")); }
+		break;
+	case 38:
+		Place(39, -369, 64, -6);
+		Next();
+		break;
+	case 39:
+		if (Time > 2.) { Photo(TEXT("18-cabina.png")); }
+		break;
+	case 40:
 		if (Time > .4)
 		{
-			FinishCheck(true, TEXT("cammino, voce fittizia, luci, schermo, due visuali, rientro e dettagli"));
+			FinishCheck(true, TEXT("cammino, passaggi, voce fittizia, luci, schermo, due visuali, rientro e dettagli"));
 		}
 		break;
 	}

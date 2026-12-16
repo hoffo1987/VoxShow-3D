@@ -74,7 +74,20 @@ del progetto, con PowerShell.
 Con la copia Windows compilata e i modelli generati, apri **[Prova-Sala.cmd](Prova-Sala.cmd)**. Avvia la Stanza 1
 in **prima persona**, come in partita. Premi **V** per ispezionare il personaggio da fuori. Questa vista è
 riservata alla prova locale. Chiudi prima eventuali altri editor di Unreal. Il lanciatore riusa la build
-e i contenuti locali. Per preparare un clone nuovo esegui `.\Tools\build.ps1 -Gioco`.
+e i contenuti locali. Per preparare un clone nuovo servono Blender, il manichino dei modelli di progetto
+di Unreal e `.\Tools\build.ps1 -Gioco`.
+
+La Stanza 1 misura 8,80 × 9 m. La prova allestisce il leggio e il microfono davanti allo schermo.
+Per entrare in regia passa a destra o a sinistra della vetrata. Il computer si trova fra mixer e rack.
+
+| Avvio locale | Resa |
+| --- | --- |
+| [Prova-Sala.cmd](Prova-Sala.cmd) | Lumen, Nanite e ombre virtuali su DX12 con SM6. Risoluzione interna al 100%. |
+| [Prova-Sala-Leggera.cmd](Prova-Sala-Leggera.cmd) | Stessa sala senza Lumen, Nanite e ombre virtuali. Risoluzione interna all’80% e bagliore ridotto. |
+
+Per isolare un effetto usa `.\Tools\demo.ps1 -SenzaLumen` o `.\Tools\demo.ps1 -SenzaNanite`.
+Quest'ultimo disattiva anche le ombre virtuali. Le opzioni durano una sessione. Entrambi gli avvii
+usano una finestra di 1600 × 900.
 
 | Comandi | Azione |
 | --- | --- |
@@ -84,12 +97,13 @@ e i contenuti locali. Per preparare un clone nuovo esegui `.\Tools\build.ps1 -Gi
 | F vicino al computer | Cambia il colore dei LED e delle pareti fra Lavanda, Laguna e Tramonto. |
 | F vicino allo schermo | Spegne e riaccende lo schermo. |
 | V, R | V cambia visuale. R torna all’ingresso in prima persona. |
-| H, Esc | Mostra o nasconde la guida, apre il menu da cui si esce dal gioco. |
+| H, Esc | H nasconde o mostra tutta l’interfaccia della prova. Esc apre il menu da cui si esce dal gioco. |
 
 Quando due oggetti sono vicini, guarda verso quello che vuoi usare e controlla il suggerimento in basso.
-La prova è fittizia. Non acquisisce il microfono, non salva take e non cambia la mappa condivisa. La verifica automatica
+La profondità è nella pianta condivisa. Arredi e interazioni vengono creati per la prova locale.
+La voce è sintetica, il microfono resta spento e nessun take viene salvato. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
-e chiude soltanto la propria partita.
+e chiude soltanto la propria partita. Con `-Verifica -Leggera` salva le stesse viste in `Saved/Foto/SalaLeggera/`.
 
 ## Modelli, materiali e foto
 

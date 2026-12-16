@@ -627,7 +627,7 @@ void FVoxEvening::EnterReel()
 	Changed();
 }
 
-// ---------------------------------------------------------------- la proiezione (compito 017)
+// ---------------------------------------------------------------- la proiezione (compito 021)
 
 double FVoxEvening::ClockNow() const
 {
@@ -683,6 +683,11 @@ FString FVoxEvening::ReplayShow(const FString& By)
 	if (State.Phase != EVoxEveningPhase::Proiezione)
 	{
 		return TEXT("Il rullo non è sul proiettore.");
+	}
+	if (State.bShowWaiting)
+	{
+		// La prima partenza aspetta ancora i PC (o il minuto): rivedere non la anticipa (compito 021, revisione di Astra).
+		return TEXT("La proiezione parte quando tutti hanno il rullo.");
 	}
 	StartShow(TEXT("l'host rivede da capo"));
 	return FString();

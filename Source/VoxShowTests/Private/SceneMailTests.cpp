@@ -4,7 +4,9 @@
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "Serialization/MemoryWriter.h"
+#include "Math/RandomStream.h"
 #include "Net/VoxSceneMail.h"
+#include "Net/VoxTakeMail.h"
 #include "Packs/VoxPacks.h"
 
 // Compito 016: quello che l'ospite controlla prima di scrivere su disco i file che manda l'host, e la scena arrivata
@@ -172,5 +174,121 @@ bool FVoxPackUsedFilesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("stessi file usati"), Again->Files.Num(), Pack->Files.Num());
 	}
 	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneSameAsHostTest, "VoxShow.Rete.Scena.UgualeAllHost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxSceneSameAsHostTest::RunTest(const FString& Parameters)
+{
+	// Revisione di Astra (#25): un pack con le stesse battute vale come la scena dell'host solo con gli stessi file.
+	const FString Root = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TestData"), TEXT("Uguale"), FGuid::NewGuid().ToString(EGuidFormats::Digits));
+	auto Write = [&Root](const TCHAR* Folder, const TCHAR* Music, const TCHAR* Video, bool bIcon)
+	{
+		const FString Dir = FPaths::Combine(Root, Folder);
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		auto Put = [&Dir](const TCHAR* Name, const FString& Text) { FFileHelper::SaveStringToFile(Text, *FPaths::Combine(Dir, Name)); };
+		Put(TEXT("dub_video.ogv"), Video);
+		Put(TEXT("_pack_info.ini"), bIcon ? TEXT("[data]\n\ntitle=\"Uguale\"\nicon=\"copertina.png\"\n") : TEXT("[data]\n\ntitle=\"Uguale\"\n"));
+		if (bIcon)
+		{
+			Put(TEXT("copertina.png"), TEXT("png finto"));
+		}
+		if (Music)
+		{
+			Put(TEXT("_backing_track.ogg"), Music);
+		}
+		Put(TEXT("01_Uno.wav"), TEXT("RIFF finto"));
+		Put(TEXT("01_Uno.txt"), TEXT("[data]\n\ncaption=\"[Uno] Ciao\"\ndub_timestamps=[1.5]\ndub_characters=PackedStringArray(\"Uno\")\n"));
+		return FVoxPacks::LoadDubPack(Dir, TEXT("prova"), Root);
+	};
+	const TOptional<FVoxDubPack> Host = Write(TEXT("host"), TEXT("musica A"), TEXT("ogv A"), false);
+	if (!TestTrue(TEXT("il pack dell'host si legge"), Host.IsSet()))
+	{
+		IFileManager::Get().DeleteDirectory(*Root, false, true);
+		return false;
+	}
+	// L'elenco come lo fa l'host: i file usati con misura e impronta, il video di partenza a parte.
+	FVoxSceneManifest Manifest;
+	for (const FString& Name : Host->Files)
+	{
+		FVoxSceneFile& File = Manifest.Files.AddDefaulted_GetRef();
+		File.Name = Name;
+		File.Size = IFileManager::Get().FileSize(*FPaths::Combine(Host->Dir, Name));
+		File.Hash = FVoxVideo::HashFile(FPaths::Combine(Host->Dir, Name)).ToLower();
+	}
+	Manifest.SourceHash = FVoxVideo::HashFile(Host->VideoPath).ToLower();
+	Manifest.SourceSize = IFileManager::Get().FileSize(*Host->VideoPath);
+	FVoxSceneFile& Converted = Manifest.Files.AddDefaulted_GetRef();
+	Converted.Name = TEXT("dub_video.mp4");
+	Converted.Size = 10;
+	Converted.Hash = FString::ChrN(64, TEXT('a'));
+
+	TestTrue(TEXT("lo stesso pack è uguale"), UVoxSceneMail::SameAsHost(Manifest, *Host));
+	const TOptional<FVoxDubPack> Same = Write(TEXT("copia"), TEXT("musica A"), TEXT("ogv A"), false);
+	TestTrue(TEXT("una copia in un'altra cartella è uguale"), Same.IsSet() && UVoxSceneMail::SameAsHost(Manifest, *Same));
+	// Stesse battute, ma: un'altra musica della stessa lunghezza, niente musica, un altro video, un file in più.
+	const TOptional<FVoxDubPack> Music = Write(TEXT("musica"), TEXT("musica B"), TEXT("ogv A"), false);
+	TestFalse(TEXT("un'altra musica no"), !Music.IsSet() || UVoxSceneMail::SameAsHost(Manifest, *Music));
+	const TOptional<FVoxDubPack> Silent = Write(TEXT("senza"), nullptr, TEXT("ogv A"), false);
+	TestFalse(TEXT("senza musica no"), !Silent.IsSet() || UVoxSceneMail::SameAsHost(Manifest, *Silent));
+	const TOptional<FVoxDubPack> Video = Write(TEXT("video"), TEXT("musica A"), TEXT("ogv B"), false);
+	TestFalse(TEXT("un altro video no"), !Video.IsSet() || UVoxSceneMail::SameAsHost(Manifest, *Video));
+	const TOptional<FVoxDubPack> More = Write(TEXT("icona"), TEXT("musica A"), TEXT("ogv A"), true);
+	TestFalse(TEXT("un file usato in più no"), !More.IsSet() || UVoxSceneMail::SameAsHost(Manifest, *More));
+	// Un'altra musica dell'host (l'host ha scelto l'altro pack): il primo non va più bene.
+	FVoxSceneManifest Other = Manifest;
+	for (FVoxSceneFile& File : Other.Files)
+	{
+		if (File.Name == TEXT("_backing_track.ogg") && Music.IsSet())
+		{
+			File.Hash = FVoxVideo::HashFile(FPaths::Combine(Music->Dir, File.Name)).ToLower();
+		}
+	}
+	TestFalse(TEXT("se l'host ha l'altra musica, questo no"), UVoxSceneMail::SameAsHost(Other, *Host));
+	TestTrue(TEXT("e quello con la sua musica sì"), Music.IsSet() && UVoxSceneMail::SameAsHost(Other, *Music));
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxTakeStoreTest, "VoxShow.Rete.Take.FileGiusto",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxTakeStoreTest::RunTest(const FString& Parameters)
+{
+	// Revisione di Astra (#25): un file con il nome della take ma con altri byte non conta come la take.
+	TArray<uint8> Wav;
+	Wav.SetNumUninitialized(48000);
+	FRandomStream Random(static_cast<int32>(FGuid::NewGuid().A));
+	for (uint8& Byte : Wav)
+	{
+		Byte = static_cast<uint8>(Random.RandRange(0, 255));
+	}
+	const FString Hash = UVoxTakeMail::TakeHash(Wav);
+	const FString File = UVoxTakeMail::TakeFile(Hash);
+	IFileManager::Get().MakeDirectory(*UVoxTakeMail::TakeDir(), true);
+	TestFalse(TEXT("un'impronta che non è la sua no"), UVoxTakeMail::StoreTake(Wav, FString::ChrN(40, TEXT('0'))));
+
+	// Troncata (un invio rimasto a metà): si sostituisce.
+	FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Wav.GetData(), Wav.Num() / 2), *File);
+	TestFalse(TEXT("la take troncata non è la take"), UVoxTakeMail::IsTakeStored(Hash));
+	TestTrue(TEXT("si sostituisce"), UVoxTakeMail::StoreTake(Wav, Hash));
+	TArray<uint8> Read;
+	TestTrue(TEXT("e dentro c'è la take"), FFileHelper::LoadFileToArray(Read, *File) && Read == Wav);
+
+	// Stessa lunghezza, altri byte, e il file aperto da un altro (la sostituzione non riesce): non vale.
+	TArray<uint8> Wrong = Wav;
+	Wrong[100] ^= 0xFF;
+	FFileHelper::SaveArrayToFile(Wrong, *File);
+	{
+		TUniquePtr<FArchive> Holder(IFileManager::Get().CreateFileReader(*File));
+		TestNotNull(TEXT("il file è aperto"), Holder.Get());
+		TestFalse(TEXT("la stessa lunghezza non basta: non si conferma"), UVoxTakeMail::StoreTake(Wav, Hash));
+	}
+	TestTrue(TEXT("chiuso il file, si sostituisce"), UVoxTakeMail::StoreTake(Wav, Hash));
+	TestTrue(TEXT("e dentro c'è la take"), FFileHelper::LoadFileToArray(Read, *File) && Read == Wav);
+	TestTrue(TEXT("già giusta: va bene così"), UVoxTakeMail::StoreTake(Wav, Hash));
+	IFileManager::Get().Delete(*File, false, true, true);
 	return true;
 }

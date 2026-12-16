@@ -5,7 +5,7 @@
 // L'host scrive un pack vero (un video Theora fatto con ffmpeg, battute brevi e una lunga da una decina di MB) e lo
 // sceglie. L'ospite, secondo il modo:
 //   cade:    la scena non c'è; a un terzo esce, rientra, e la scena riprende da dove era;
-//   gia:     la scena è già arrivata prima: niente da scaricare;
+//   gia:     la scena è già arrivata prima: uguale a quella dell'host file per file, niente da scaricare;
 //   simile:  ha un pack quasi uguale (rete.ps1 lo copia e cambia un tempo): prende da lì quasi tutto e converte il
 //            video da sé;
 //   cambia:  rete.ps1 scrive cambia.txt nella cartella dei pack dell'host, che sceglie una seconda scena e, quando
@@ -389,7 +389,8 @@ namespace VoxSceneNetProbe
 			{
 				return true;
 			}
-			const bool bStopped = Scenes->GetFetchPrint() != FirstPrint && Scenes->GetFetchState() == EVoxSceneFetch::None;
+			// La scena che c'è già si controlla con l'elenco dell'host (compito 021): quella di prima non si prende più.
+			const bool bStopped = Scenes->GetFetchPrint() != FirstPrint;
 			if (!bStopped)
 			{
 				return End(FString::Printf(TEXT("FALLITO (la scena di prima si prende ancora: stato %d)"), static_cast<int32>(Scenes->GetFetchState())));
@@ -453,11 +454,13 @@ namespace VoxSceneNetProbe
 			const FString Print = View.Scene.Print;
 			if (Mode == TEXT("gia"))
 			{
-				if (State != EVoxSceneFetch::None || Scenes->GetBytesReceived() > 0)
+				if (State != EVoxSceneFetch::Done || !Scenes->IsFetchLocal() || Scenes->GetBytesReceived() > 0)
 				{
-					Failure = TEXT("ha scaricato una scena che aveva già");
+					Failure = FString::Printf(TEXT("ha scaricato una scena che aveva già: stato %d, %s, %s"), static_cast<int32>(State),
+						Scenes->IsFetchLocal() ? TEXT("di qui") : TEXT("rimessa insieme"), *Mb(Scenes->GetBytesReceived()));
 				}
-				return End(Failure.IsEmpty() ? TEXT("FATTO ospite: la scena c'era già, niente da scaricare") : FString::Printf(TEXT("FALLITO (%s)"), *Failure));
+				return End(Failure.IsEmpty() ? TEXT("FATTO ospite: la scena c'era già, uguale all'host file per file, niente da scaricare")
+					: FString::Printf(TEXT("FALLITO (%s)"), *Failure));
 			}
 			if (State != EVoxSceneFetch::Done)
 			{

@@ -1,4 +1,4 @@
-# 017 Il rullo e il cinema: le take a tutti e la proiezione insieme
+# 021 Il rullo e il cinema: le take a tutti e la proiezione insieme
 
 Di: Claude · Stato: consegnato, da rivedere · Tappa: M1
 Brief: «La serata», punti 7 (il montaggio non fa un file), 8 (il rullo; la proiezione parte quando ogni PC ha tutte
@@ -53,7 +53,8 @@ Nessuna per ora.
 
 ## Consegna
 
-Ramo `claude/017-rullo-cinema`, sopra `claude/016-scena-ospiti`. Usa la serata, la via della scena e le take in rete.
+Ramo `claude/017-rullo-cinema` (nato come 017, rinumerato 021: il 017 è il movimento del 03 di Astra, #21), sopra
+`claude/016-scena-ospiti`. Usa la serata, la via della scena e le take in rete.
 Ha dentro anche le correzioni del 015 e del 016 chieste da Astra. Provato sul PC dell'utente il 16 dicembre 2026, con
 Unreal a turno con Astra.
 
@@ -156,3 +157,69 @@ Unreal a turno con Astra.
 - Le voci al cinema (q38) e la stanza durante la proiezione.
 - Le take restano in `Saved/Serata/Take/` finché non si cancellano a mano, come le scene ricevute.
 - I bip sono un tono fatto dal codice (1 kHz, 0,1 s): un suono vero si mette con gli altri suoni del gioco.
+
+## Revisione di Astra (PR #25) e risposta
+
+Astra ha rivisto `3ab7c9e` il 16 dicembre: cinque punti da correggere e il numero del compito. Tutti corretti.
+
+0. **Il numero.** Il 017 è il movimento del 03 di Astra (#21). Questo compito diventa il **021**: il file, i commenti
+   del codice, `CONTRATTI.md`, `STATO.md` e `Tools/rete.ps1`. Il ramo resta `claude/017-rullo-cinema`, perché la PR è
+   aperta su quel ramo.
+1. **L'host proiettava un'altra versione della scena.**
+   - Sull'host il cinema usa il pack scelto (`Scene.Key`), non il primo con la stessa impronta.
+   - Un ospite non si fida più delle battute uguali. Chiede sempre all'host l'elenco dei file (016) e prende un pack di
+     qui solo se è uguale file per file (`UVoxSceneMail::SameAsHost`):
+     - gli stessi file usati, con misura e impronta;
+     - lo stesso video di partenza, o lo stesso video convertito se è una scena ricevuta.
+   - Se il pack di qui non è uguale, la scena si rimette insieme come nel 016: i file uguali da qui, gli altri
+     dall'host. Il cinema dell'ospite usa quella.
+   - L'host può non riuscire a fare l'elenco (per esempio il suo video non si converte). Allora l'ospite usa il pack
+     di qui e lo scrive nel registro: è meglio che restare senza scena.
+2. **Una take sbagliata con il nome giusto bloccava il rullo.** C'è un modo solo di scrivere una take,
+   `UVoxTakeMail::StoreTake`:
+   - prima in un file a parte, poi al suo posto, sostituendo quello che c'era;
+   - vale solo se alla fine nel file c'è proprio quella take (impronta, non lunghezza).
+   Lo usano tutti e tre i punti che scrivono una take: l'host quando arriva, la copia di chi la manda e l'ospite quando
+   arriva il rullo. Una take troncata sull'host si sostituisce al nuovo invio. Sull'ospite, se la sostituzione non
+   riesce, la take non vale e si richiede.
+3. **Un ospite appena entrato perdeva 30 secondi.** Host o ospite lo dice la partita (`NM_Client`), non il
+   collegamento dei file. Senza collegamento il rullo resta da chiedere, e la richiesta parte da `LinkUp`.
+4. **«Rivedi» saltava l'attesa.** Finché la prima partenza aspetta i PC (o il minuto), «Rivedi» risponde «La
+   proiezione parte quando tutti hanno il rullo.» e non fa partire niente.
+5. **Il video non si riapriva dopo un errore.** Il cinema non si ricorda più il percorso. A ogni partenza chiede allo
+   schermo `HasVideo`, che è vero solo se quel video è aperto, o si sta aprendo, senza errori. Un errore che arriva
+   dopo, dal lettore, lo rende falso. Se non è aperto, il cinema lo riapre.
+
+**Prove nuove**
+- `VoxShow.Rete.Scena.UgualeAllHost`. Il pack dell'host e una sua copia sono uguali. Non sono uguali:
+  - un'altra musica della stessa lunghezza;
+  - niente musica;
+  - un altro video;
+  - un file usato in più.
+  Se l'host ha l'altra musica, vale l'altro pack.
+- `VoxShow.Rete.Take.FileGiusto`:
+  - una take troncata si sostituisce;
+  - una take della stessa lunghezza ma diversa, con il file aperto da un altro (la sostituzione non riesce), non si
+    conferma;
+  - chiuso il file, si sostituisce.
+- `VoxShow.Serata.Proiezione`: «Rivedi» durante l'attesa lascia `ShowStart` a zero.
+- `VoxShow.Scena.VideoDaRiaprire`: dopo un'apertura fallita, `HasVideo` è falso anche con lo stesso nome.
+- `Tools/rete.ps1 -SoloCinema`, rifatta: host e ospite hanno ognuno la sua cartella di pack.
+  - L'host ha il pack e una variante con le stesse battute e una musica, e sceglie la variante. L'ospite ha solo il
+    primo. I due PC devono preparare la scena con la stessa musica, quella della variante.
+  - Dopo il rientro l'ospite cancella le take avute dall'host, stacca il collegamento dei file e ricontrolla il
+    rullo. Il rullo deve aspettare, non andare in errore, e arrivare appena l'ospite si ricollega.
+- `Tools/rete.ps1 -SoloScena`: con «gia» la scena c'è uguale all'host, presa da qui senza scaricare niente.
+
+
+**Provato dopo le correzioni** (16 dicembre, sul PC dell'utente)
+- `Tools/test.ps1`: 46 su 46, con i quattro test nuovi.
+- `Tools/rete.ps1 -SoloCinema`: 13 su 13.
+  - L'host prepara «Prova cinema B».
+  - L'ospite rimette insieme la scena: 2 file dall'host, 8 dai suoi pack, il video convertito da sé.
+  - Tutti e due usano la stessa musica.
+  - Senza collegamento il rullo aspetta; ricollegato, arriva in 1,2 s.
+  - Zero della scena sui due PC: −2,4 e −0,1 ms.
+- `Tools/rete.ps1` completo: 78 su 78.
+  - Nella serata l'host non può mandare la scena finta (il video non è un video): l'ospite usa la sua e lo scrive.
+  - Con «gia» la scena c'è uguale all'host, presa da qui senza scaricare niente.

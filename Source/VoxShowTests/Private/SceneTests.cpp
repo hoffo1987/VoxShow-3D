@@ -1,14 +1,18 @@
 #include "Async/Async.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "Packs/VoxAudio.h"
 #include "Packs/VoxVideo.h"
 #include "Scene/VoxScene.h"
 #include "Scene/VoxSceneMix.h"
 #include "Scene/VoxSceneSound.h"
+#include "Scene/VoxScreen.h"
 #include "Scene/VoxVideoFollow.h"
 
 // La scena del compito 009: il mix (musica e battute ai loro tempi), le regole con cui il video insegue l'audio, e i
@@ -251,7 +255,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneAnchorTest, "VoxShow.Scena.Aggancio",
 
 bool FVoxSceneAnchorTest::RunTest(const FString& Parameters)
 {
-	// Compito 017: il cinema fa partire la scena a un istante dell'orologio (lo zero si sente a LocalStart).
+	// Compito 021: il cinema fa partire la scena a un istante dell'orologio (lo zero si sente a LocalStart).
 	FVoxSceneClock Clock;
 	Clock.RestartAt(100.0, 0.05, 98.0);
 	TestTrue(TEXT("prima del primo blocco la scena è dove deve essere adesso"), FMath::IsNearlyEqual(Clock.GetPosition(98.0), -2.0, 1e-9));
@@ -469,5 +473,31 @@ bool FVoxScenePrepareTest::RunTest(const FString& Parameters)
 		}
 	}
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxScreenReopenTest, "VoxShow.Scena.VideoDaRiaprire",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxScreenReopenTest::RunTest(const FString& Parameters)
+{
+	// Revisione di Astra (#25): un video che non si è aperto non conta come aperto, anche con lo stesso nome; chi lo
+	// vuole (il cinema, a ogni partenza) lo riapre.
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("VoxProvaSchermo"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	AVoxScreen* Screen = World->SpawnActor<AVoxScreen>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("lo schermo"), Screen))
+	{
+		const FString Missing = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TestData"), FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".mp4"));
+		TestFalse(TEXT("prima di aprire niente"), Screen->HasVideo(Missing));
+		// Il lettore lo dice da sé: senza il file non apre niente.
+		AddExpectedError(TEXT("Failed to validate media source"), EAutomationExpectedErrorFlags::Contains, 1);
+		Screen->OpenVideo(Missing, 0.0);
+		TestFalse(TEXT("un video che non si apre non è aperto, anche con lo stesso nome"), Screen->HasVideo(Missing));
+		TestFalse(TEXT("e nemmeno un altro"), Screen->HasVideo(Missing + TEXT(".altro")));
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }

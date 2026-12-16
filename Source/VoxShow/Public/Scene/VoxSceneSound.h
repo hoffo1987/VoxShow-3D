@@ -26,7 +26,7 @@ public:
 	/** Riparte dal secondo FromScene; Latency è il ritardo tra il suono calcolato e quello che si sente. */
 	void Restart(double FromScene, double InLatency, double Now);
 	/**
-	 * Riparte agganciato a un istante (compito 017): all'istante LocalStart di FPlatformTime si sente lo zero della
+	 * Riparte agganciato a un istante (compito 021): all'istante LocalStart di FPlatformTime si sente lo zero della
 	 * scena, prima i secondi negativi, dopo quelli che seguono. Il punto da cui calcolare si decide solo al primo
 	 * blocco, quando si sa quando la scheda audio lo chiede: così il ritardo tra la richiesta e il primo blocco non
 	 * sposta la scena.
@@ -74,7 +74,7 @@ public:
 	/** Parte dal secondo FromScene della scena. */
 	void StartAt(double FromScene);
 
-	/** Parte in modo che all'istante LocalStart (FPlatformTime) si senta lo zero della scena (compito 017). */
+	/** Parte in modo che all'istante LocalStart (FPlatformTime) si senta lo zero della scena (compito 021). */
 	void StartAtTime(double LocalStart);
 	void StopScene();
 	bool IsRunning() const { return bRunning.load(); }

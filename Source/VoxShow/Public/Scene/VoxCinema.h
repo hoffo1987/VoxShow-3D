@@ -9,7 +9,7 @@ class AVoxScreen;
 struct FVoxEveningView;
 
 /**
- * Il cinema su questo PC (compito 017), come il «Guarda» di VoxShow 2D (watch.js): il montaggio non fa un file, ogni PC
+ * Il cinema su questo PC (compito 021), come il «Guarda» di VoxShow 2D (watch.js): il montaggio non fa un file, ogni PC
  * suona video e take a tempo. Segue la serata (AVoxGameState) da solo:
  * - con il rullo, prende dall'host le take che non ha (UVoxSceneMail::WantReel) e, quando ci sono tutte e c'è la
  *   scena, la prepara con le take al posto degli originali (FVoxScene, compito 009); GetReelLoad dice a che punto è
@@ -75,7 +75,6 @@ private:
 	FVoxSceneAssets Assets;
 	/** Dove finisce la scena (l'ultimo suono o il video). */
 	double SceneEnd = 0.0;
-	FString OpenedVideo;
 
 	int32 ShownPlay = -1;
 	double LocalStart = 0.0;

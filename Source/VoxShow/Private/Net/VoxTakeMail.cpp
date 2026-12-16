@@ -93,23 +93,45 @@ FString UVoxTakeMail::TakeFile(const FString& Hash)
 	return FPaths::Combine(TakeDir(), Hash + TEXT(".wav"));
 }
 
+bool UVoxTakeMail::IsTakeStored(const FString& Hash)
+{
+	TArray<uint8> Bytes;
+	return FFileHelper::LoadFileToArray(Bytes, *TakeFile(Hash), FILEREAD_Silent) && TakeHash(Bytes) == Hash;
+}
+
+bool UVoxTakeMail::StoreTake(const TArray<uint8>& Wav, const FString& Hash)
+{
+	if (TakeHash(Wav) != Hash)
+	{
+		return false;
+	}
+	if (IsTakeStored(Hash))
+	{
+		return true;
+	}
+	// Prima in un file a parte, poi al suo posto: un file a metà non ha mai il nome giusto, e uno sbagliato si sostituisce.
+	const FString Final = TakeFile(Hash);
+	const FString Part = Final + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
+	if (FFileHelper::SaveArrayToFile(Wav, *Part))
+	{
+		IFileManager::Get().Move(*Final, *Part, true, true, false, true);
+	}
+	IFileManager::Get().Delete(*Part, false, true, true);
+	// Spostato o no (un altro l'ha scritto nello stesso momento, il file è aperto): conta cosa c'è dentro.
+	return IsTakeStored(Hash);
+}
+
 void UVoxTakeMail::KeepCopy(const TArray<uint8>& Wav)
 {
 	// Una copia della take su questo PC, con il nome della sua impronta come sull'host: al cinema non si riscarica
-	// (compito 017). Prima in un file a parte, poi al suo posto, così un file a metà non ha mai il nome giusto.
-	const FString Final = TakeFile(TakeHash(Wav));
-	if (IFileManager::Get().FileExists(*Final))
+	// (compito 021).
+	Async(EAsyncExecution::ThreadPool, [Bytes = Wav]()
 	{
-		return;
-	}
-	Async(EAsyncExecution::ThreadPool, [Bytes = Wav, Final]()
-	{
-		const FString Part = Final + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
-		if (FFileHelper::SaveArrayToFile(Bytes, *Part) && !IFileManager::Get().FileExists(*Final))
+		const FString Hash = TakeHash(Bytes);
+		if (!StoreTake(Bytes, Hash))
 		{
-			IFileManager::Get().Move(*Final, *Part, false, true);
+			UE_LOG(LogVoxShow, Warning, TEXT("take-rete: non riesco a tenere la copia della take %s"), *Hash.Left(12));
 		}
-		IFileManager::Get().Delete(*Part, false, true, true);
 	});
 }
 
@@ -413,9 +435,9 @@ FVoxPieceAccepted UVoxTakeMail::Keep(const FString& PlayerId, const FString& Cli
 	}
 	const FString Hash = TakeHash(Bytes);
 	const FString File = TakeFile(Hash);
-	// Sull'host anche la copia della propria take (KeepCopy) può arrivare in quel momento: stesso contenuto, va bene.
-	if (!IFileManager::Get().FileExists(*File) && !FFileHelper::SaveArrayToFile(Bytes, *File)
-		&& IFileManager::Get().FileSize(*File) != Bytes.Num())
+	// Si conferma solo con la take giusta nel file: uno con lo stesso nome ma troncato o diverso si sostituisce. Sull'host
+	// anche la copia della propria take (KeepCopy) può arrivare in quel momento: stesso contenuto, va bene.
+	if (!StoreTake(Bytes, Hash))
 	{
 		Result.Error = TEXT("l'host non riesce a salvare la take");
 		UE_LOG(LogVoxShow, Warning, TEXT("take-rete: non riesco a salvare %s"), *File);

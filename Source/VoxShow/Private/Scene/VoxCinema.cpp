@@ -6,6 +6,7 @@
 #include "Game/VoxEveningClient.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/Paths.h"
 #include "Net/VoxHostClock.h"
 #include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
@@ -232,9 +233,10 @@ void UVoxCinema::Follow(const FVoxEveningView& View, double Now)
 		{
 			return;
 		}
-		if (OpenedVideo != Assets.VideoFile)
+		// Si riapre anche se l'ultima volta non si era aperto: il file può essere tornato (compito 021).
+		if (!Target->HasVideo(Assets.VideoFile))
 		{
-			OpenedVideo = Assets.VideoFile;
+			UE_LOG(LogVoxShow, Display, TEXT("cinema: apro il video %s"), *FPaths::GetCleanFilename(Assets.VideoFile));
 			Target->OpenVideo(Assets.VideoFile, 0.0);
 		}
 		Target->SetMix(Assets.Mix);

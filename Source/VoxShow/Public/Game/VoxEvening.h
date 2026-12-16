@@ -21,7 +21,7 @@ enum class EVoxEveningPhase : uint8
 	Montaggio,
 	/** L'host ha tutte le take che arriveranno: il rullo è pronto per il proiettore. */
 	Rullo,
-	/** L'host ha montato il rullo: al cinema, tutti insieme (compito 017). */
+	/** L'host ha montato il rullo: al cinema, tutti insieme (compito 021). */
 	Proiezione,
 };
 
@@ -175,7 +175,7 @@ struct VOXSHOW_API FVoxEveningPlayer
 	UPROPERTY()
 	bool bDone = false;
 
-	/** Quanto è pronto il rullo sul suo PC, da 0 a 100 (100: si può proiettare); -1 se non si sa (compito 017). */
+	/** Quanto è pronto il rullo sul suo PC, da 0 a 100 (100: si può proiettare); -1 se non si sa (compito 021). */
 	UPROPERTY()
 	int32 ReelLoad = -1;
 };
@@ -213,7 +213,7 @@ struct VOXSHOW_API FVoxEveningView
 
 	/**
 	 * Quando si sente lo zero della scena al cinema, sull'orologio dell'host (FPlatformTime dell'host, UVoxHostClock);
-	 * zero se la proiezione non va (compito 017).
+	 * zero se la proiezione non va (compito 021).
 	 */
 	UPROPERTY()
 	double ShowStart = 0.0;
@@ -309,7 +309,7 @@ public:
 	FString Done(const FString& By, bool bDone, double Now);
 	FString EndDubbing(const FString& By, double Now);
 	FString BackToWaiting(const FString& By);
-	/** Il rullo sul proiettore (compito 017): la proiezione parte quando tutti i PC presenti sono pronti. */
+	/** Il rullo sul proiettore (compito 021): la proiezione parte quando tutti i PC presenti sono pronti. */
 	FString MountReel(const FString& By, double Now);
 	FString ReplayShow(const FString& By);
 	FString StopShow(const FString& By);

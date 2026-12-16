@@ -85,10 +85,18 @@ void AVoxScreen::OpenVideo(const FString& Mp4, double ShowAt)
 	bWasReady = false;
 	bAspectKnown = false;
 	HalfFrame = 0.0;
+	OpenedPath = Mp4;
 	if (!Player->OpenSource(Source))
 	{
+		OpenedPath.Reset();
 		UE_LOG(LogVoxShow, Warning, TEXT("schermo: non riesco ad aprire %s"), *Mp4);
 	}
+}
+
+bool AVoxScreen::HasVideo(const FString& Mp4) const
+{
+	// Un errore del lettore arriva anche dopo (il file c'è ma non si legge): allora il lettore è chiuso o in errore.
+	return Player && !OpenedPath.IsEmpty() && OpenedPath == Mp4 && !Player->HasError() && (Player->IsPreparing() || Player->IsReady());
 }
 
 void AVoxScreen::SetMix(TSharedPtr<const FVoxSceneMix, ESPMode::ThreadSafe> Mix)

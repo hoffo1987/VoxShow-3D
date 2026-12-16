@@ -88,6 +88,9 @@ struct VOXSHOW_API FVoxPacks
 	 */
 	static FString ReceivedDir();
 
+	/** La chiave del pack di una scena ricevuta (la cartella ReceivedDir/<impronta>). */
+	static FString ReceivedKey(const FString& Print) { return TEXT("serata:") + Print; }
+
 	/** Dove si mette insieme una scena che sta arrivando: accanto a ReceivedDir, fuori dalle cartelle dei pack. */
 	static FString ArrivingDir();
 

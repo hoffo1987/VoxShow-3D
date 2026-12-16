@@ -302,7 +302,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Le righe del registro cominciano con `scena-rete:` e `scena-rete-prova:`. La prova è
     `Vox.ProvaScenaRete host` o `Vox.ProvaScenaRete cade|gia|simile [esci]`, con `-VoxPacks=` e `-VoxSceneDir=`; la
     lancia `Tools/rete.ps1 -SoloScena`.
-- **Rullo e cinema** (compito 017).
+- **Rullo e cinema** (compito 021).
   - Come il «Guarda» di VoxShow 2D 0.9.6 (`watch.js`: il suono fa da orologio, il video lo segue, tre bip prima dello
     zero; `server.js`: `enterWatchPrep`, `watchReady`, `startWatch`, `replay`; `net.js`: l'orologio del server): il
     montaggio non fa un file, ogni PC suona video e take a tempo e tutti partono allo stesso istante dell'host.
@@ -315,7 +315,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     parte quando ogni PC presente è a 100, o dopo `ShowWaitSeconds` (60 s) senza chi non lo è, che entra in corsa.
     `FVoxEveningView::ShowStart` è l'istante dello zero sull'orologio dell'host (`FPlatformTime::Seconds` dell'host,
     3,5 s dopo la partenza: i bip), 0 se non va; `ShowPlay` cambia a ogni partenza e a ogni stop; `bShowWaiting`
-    mentre si aspetta. `Rivedi` riparte da capo, `Ferma` ferma; `InAttesa` dimentica rullo e proiezione.
+    mentre si aspetta. `Rivedi` riparte da capo, ma non mentre la prima partenza aspetta; `Ferma` ferma; `InAttesa`
+    dimentica rullo e proiezione.
     `FVoxEvening::ShowClock` sostituisce l'orologio nei test.
   - L'orologio dell'host: `UVoxHostClock` (GameInstance) manda un ping al secondo sulla via (`ServerClockPing(Sent)`,
     `ClientClockPong(Sent, Host)`, non affidabili). `FVoxClockSync` tiene gli ultimi 30 ping e prende il più veloce (a
@@ -327,7 +328,17 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `TakeDir()`; un ospite le chiede con `WantReel` (quelle che non ha in `TakeDir()`, controllate con l'impronta in
     un altro thread) e `ServerSceneWant(impronta del rullo, nomi)`, senza elenco. Ogni take arrivata si controlla
     con il suo nome e si scrive in `TakeDir()`; se non torna si richiede. `NotNeededReel` ferma tutto.
-    `GetReelProgress`, `GetReelState`, `GetReelFromHost`.
+    `GetReelProgress`, `GetReelState`, `GetReelFromHost`. Se il rullo arriva prima del collegamento dei file, un
+    ospite aspetta il collegamento (host o ospite lo dice la partita, non la via).
+  - Ogni take si scrive con `UVoxTakeMail::StoreTake(byte, impronta)`: prima in un file a parte, poi al suo posto,
+    sostituendo un file con lo stesso nome ma altri byte; vale solo se alla fine nel file c'è proprio quella take
+    (`IsTakeStored`). Lo usano l'host quando arriva, la copia di chi la manda e l'ospite quando arriva il rullo.
+  - La scena del cinema, e quella che un PC dice di avere, è quella dell'host così com'è
+    (`UVoxEveningClient::FindScenePack`): sull'host il pack scelto (`Scene.Key`); su un ospite un pack di qui uguale
+    all'elenco dell'host file per file (`UVoxSceneMail::SameAsHost`: gli stessi file usati con misura e impronta e lo
+    stesso video), se no quella messa insieme dall'host (016, chiave `FVoxPacks::ReceivedKey(impronta)`). Un ospite
+    chiede quindi l'elenco anche quando ha un pack con le stesse battute (`Want`). Se l'host non lo può fare
+    (`GetFetchHostError`), l'ospite usa il pack di qui e lo scrive nel registro.
   - Il cinema su ogni PC è `UVoxCinema` (sottosistema del mondo): segue la serata da solo, prende le take, prepara la
     scena con le take al posto degli originali (`FVoxScene::Prepare`, con i tre bip a -3, -2, -1 s: 1 kHz, 0,1 s),
     dice a che punto è (`GetReelLoad`: le take fino a 90, 100 a scena pronta) e fa partire lo schermo con
@@ -335,7 +346,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     scheda audio chiede (`FVoxSceneClock::RestartAt`), il video lo segue come nella stanza. Ogni secondo, se la scena
     è più di 80 ms lontana dall'orologio dell'host, riparte al punto giusto. Lo schermo va su un attore con il tag
     `VoxCinemaSchermo` (larghezza = scala X in metri), se no sulla parete in fondo alla stanza `projector`, se no
-    davanti a chi gioca.
+    davanti a chi gioca. Il video si apre a ogni partenza se lo schermo non l'ha aperto senza errori
+    (`AVoxScreen::HasVideo`).
   - Righe del registro: `orologio:`, `cinema:`, `scena-rete:` (il rullo), `cinema-prova:`. Comandi: `Vox.Proietta`,
     `Vox.Rivedi`, `Vox.Ferma`. La prova è `Vox.ProvaCinema host` o `Vox.ProvaCinema [esci]`, con `-VoxPacks=` e
     `-VoxTakeDir=` e il suono acceso (muto con `au.LinearGainScalarForFinalOutut 0`); la lancia

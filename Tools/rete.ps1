@@ -25,11 +25,14 @@
 #      che l'ospite ha già mentre un'altra arriva, quella si ferma. Ogni file con la sua impronta, nella scena solo i
 #      file dell'elenco (gli appunti dell'host restano a casa, una musica vecchia lasciata in arrivo non entra); la
 #      linea non deve saturarsi.
-#   9. Il rullo e il cinema (compito 017, Vox.ProvaCinema): un host e un ospite con il suono acceso ma muto (l'orologio
-#      della scena è la scheda audio), lo stesso pack con un video vero e ognuno la sua cartella delle take. Al rullo
-#      l'host lo monta subito: l'ospite prende dall'host le due take che non ha e la proiezione parte solo quando le
-#      ha. Lo zero della scena deve essere lo stesso sui due (stesso PC, stesso orologio), la scena non deve
-#      allontanarsi dall'orologio dell'host; l'ospite esce e rientra al punto giusto; l'host rivede da capo e ferma.
+#   9. Il rullo e il cinema (compito 021, Vox.ProvaCinema): un host e un ospite con il suono acceso ma muto (l'orologio
+#      della scena è la scheda audio), ognuno la sua cartella delle take e dei pack. L'host ha un pack con un video
+#      vero e una sua variante con le stesse battute e una musica, e sceglie la variante; l'ospite ha solo il primo:
+#      tutti e due devono preparare la scena con la musica dell'host. Al rullo l'host lo monta subito: l'ospite prende
+#      dall'host le due take che non ha e la proiezione parte solo quando le ha. Lo zero della scena deve essere lo
+#      stesso sui due (stesso PC, stesso orologio), la scena non deve allontanarsi dall'orologio dell'host; l'ospite
+#      esce e rientra al punto giusto; senza il collegamento dei file il rullo aspetta e arriva appena c'è; l'host
+#      rivede da capo e ferma.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -350,14 +353,21 @@ try {
     $provaCinema = Join-Path $Saved 'Temp\cinema-prova'
     Remove-Item $provaCinema -Recurse -Force -ErrorAction SilentlyContinue
     $packCinema = Join-Path $provaCinema 'pack'
+    $packCinemaOspite = Join-Path $provaCinema 'pack-ospite'
     $takeHost = Join-Path $provaCinema 'take-host'
     $takeOspite = Join-Path $provaCinema 'take-ospite'
+    # Le scene ricevute di ognuno: si comincia da capo, e quelle vere in Saved/Serata non si toccano.
+    $sceneHostK = Join-Path $provaCinema 'scene-host'
+    $sceneOspiteK = Join-Path $provaCinema 'scene-ospite'
     $muto = 'au.LinearGainScalarForFinalOutut 0'
-    $hostK = Start-VoxIstanza 'cinema-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeHost`" `"-ExecCmds=$muto, Vox.Ospita, Vox.ProvaCinema host`"" -ConSuono -ConVideo:$ConVideo
+    $hostK = Start-VoxIstanza 'cinema-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeHost`" `"-VoxSceneDir=$sceneHostK`" `"-ExecCmds=$muto, Vox.Ospita, Vox.ProvaCinema host`"" -ConSuono -ConVideo:$ConVideo
     $prontoK = Wait-VoxRiga $hostK 'cinema-prova: (host: pack pronto|FALLITO)'
     $prontoK = if ($prontoK -match 'pack pronto') { $prontoK }
-    if (Test-Passo "cinema: l'host scrive il pack con un video vero e apre la serata" $prontoK $hostK.Log) {
-        $ospiteK = Start-VoxIstanza 'cinema-ospite' "-nosteam -VoxLan `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeOspite`" `"-ExecCmds=$muto, Vox.Entra 127.0.0.1, Vox.ProvaCinema esci`"" -ConSuono
+    if (Test-Passo "cinema: l'host scrive il pack con un video vero e la sua variante, e apre la serata" $prontoK $hostK.Log) {
+        # All'ospite solo il primo pack: le stesse battute della variante, senza la sua musica.
+        New-Item -ItemType Directory -Force $packCinemaOspite | Out-Null
+        Copy-Item (Join-Path $packCinema 'prova-cinema') $packCinemaOspite -Recurse -Force
+        $ospiteK = Start-VoxIstanza 'cinema-ospite' "-nosteam -VoxLan `"-VoxPacks=$packCinemaOspite`" `"-VoxTakeDir=$takeOspite`" `"-VoxSceneDir=$sceneOspiteK`" `"-ExecCmds=$muto, Vox.Entra 127.0.0.1, Vox.ProvaCinema esci`"" -ConSuono
         $fineKO = Wait-VoxRiga $ospiteK 'cinema-prova: (FATTO|FALLITO)' ($Attesa + 120)
         $null = Test-Passo "cinema: l'ospite prende le take, guarda, esce, rientra al punto giusto, rivede e si ferma con l'host" ($(if ($fineKO -match 'FATTO') { $fineKO })) $ospiteK.Log
         $fineKH = Wait-VoxRiga $hostK 'cinema-prova: (FATTO|FALLITO)' 30
@@ -365,14 +375,21 @@ try {
         $passiK = @(
             @($ospiteK, 'scena-rete: del rullo \w+ ho 2 take, le altre 2 le chiedo all''host', "l'ospite ha già le sue take e chiede all'host le altre due"),
             @($hostK, 'scena-rete: a .+ sono arrivate tutte le take del rullo: 2 file su 2', "l'host gli manda le due take"),
-            @($hostK, 'la proiezione di «Prova cinema» parte tra 3\.5 s \(tutti sono pronti\)', 'la proiezione parte quando tutti hanno il rullo'),
+            @($hostK, 'la proiezione di «Prova cinema B» parte tra 3\.5 s \(tutti sono pronti\)', 'la proiezione parte quando tutti hanno il rullo'),
             @($ospiteK, 'cinema: entro in corsa a ', "al rientro l'ospite entra in corsa"),
+            @($ospiteK, 'cinema-prova: senza collegamento il rullo aspetta \(da chiedere all''host\)', "senza il collegamento dei file il rullo aspetta, non va in errore"),
+            @($ospiteK, 'cinema-prova: il rullo è arrivato [\d.]+ s dopo il collegamento \(2 take', "e arriva appena c'è il collegamento"),
             @($hostK, 'l''host ha fermato la proiezione', "l'host ferma la proiezione")
         )
         foreach ($passo in $passiK) {
             $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
             $null = Test-Passo "cinema: $($passo[2])" $trovata $passo[0].Log
         }
+        # La stessa scena: la musica della variante dell'host, sull'host e sull'ospite (revisione di Astra, #25).
+        $musicaH = Select-String -Path $hostK.Log -Pattern 'cinema-prova: la scena del cinema è «Prova cinema B», sottofondo: ([0-9a-f]{12})' -Encoding UTF8 | Select-Object -First 1
+        $musicaO = Select-String -Path $ospiteK.Log -Pattern 'cinema-prova: la scena del cinema è rimessa insieme dall''host, sottofondo: ([0-9a-f]{12})' -Encoding UTF8 | Select-Object -First 1
+        $musicaOk = if ($musicaH -and $musicaO -and $musicaH.Matches[0].Groups[1].Value -eq $musicaO.Matches[0].Groups[1].Value) { "sottofondo $($musicaH.Matches[0].Groups[1].Value) su tutti e due" }
+        $null = Test-Passo "cinema: host e ospite preparano la variante scelta, con la stessa musica" $musicaOk $ospiteK.Log
         # Lo stesso PC, lo stesso orologio: lo zero di ogni giro deve essere lo stesso sull'host e sull'ospite.
         $cultura = [Globalization.CultureInfo]::InvariantCulture
         $zeri = @{}

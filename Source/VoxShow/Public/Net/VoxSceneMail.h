@@ -45,7 +45,7 @@ enum class EVoxSceneFetch : uint8
  * finita, passa in FVoxPacks::ReceivedDir; i pack si rileggono e la serata la trova (stessa impronta). Se la
  * connessione cade, al rientro si richiede l'elenco e i file a metà riprendono da dove erano.
  *
- * Il rullo (compito 017) passa di qui allo stesso modo: l'host offre le take del rullo (HostReel, con l'impronta del
+ * Il rullo (compito 021) passa di qui allo stesso modo: l'host offre le take del rullo (HostReel, con l'impronta del
  * rullo al posto di quella della scena), ogni PC chiede quelle che non ha in UVoxTakeMail::TakeDir (WantReel: il nome
  * di ogni file è l'impronta della take, che si controlla all'arrivo) e le tiene lì. Non serve un elenco: il rullo
  * arriva a tutti con lo stato della serata.
@@ -77,12 +77,16 @@ public:
 	/** Per le prove: la linea verso un giocatore (UVoxTakeMail::PlayerKey), se gli si sta mandando qualcosa. */
 	const FVoxLine* FindGuestLine(const FString& PlayerKey) const;
 
-	/** Il rullo della serata (compito 017): le take (impronte) che gli altri PC possono chiedere. Print vuota: nessuno. */
+	/** Il rullo della serata (compito 021): le take (impronte) che gli altri PC possono chiedere. Print vuota: nessuno. */
 	void HostReel(const FString& Print, const TArray<FString>& TakeHashes);
 
 	// ---------------------------------------------------------------- l'ospite
 
-	/** La scena della serata non c'è su questo PC: la si prende dall'host. Va chiamata spesso, finché manca. */
+	/**
+	 * La scena della serata, uguale a quella dell'host, su questo PC: va chiamata spesso, finché non è pronta. Un pack di
+	 * qui con le stesse battute vale solo se ha anche gli stessi file (musica, video, audio delle battute): se no la
+	 * scena si mette insieme dall'host, con i file uguali presi da qui (compito 021, revisione di Astra).
+	 */
 	void Want(const FString& Print, const FString& Title);
 
 	/** La scena c'è (o non serve più): quello che si stava prendendo si ferma, e l'host smette di mandarlo. */
@@ -91,6 +95,15 @@ public:
 	EVoxSceneFetch GetFetchState() const { return Fetch.State; }
 	const FString& GetFetchPrint() const { return Fetch.Print; }
 	const FString& GetFetchError() const { return Fetch.Error; }
+
+	/** A scena pronta (Done): il pack da usare, uno di qui uguale all'host o quello arrivato (FVoxPacks::ReceivedKey). */
+	FString GetFetchPackKey() const;
+
+	/** A scena pronta: vero se è un pack di qui, uguale file per file a quello dell'host (niente si è scaricato). */
+	bool IsFetchLocal() const { return !Fetch.LocalKey.IsEmpty(); }
+
+	/** Perché l'host non può mandare la scena (il suo video non si converte...): vuoto se la manda. */
+	const FString& GetFetchHostError() const { return Fetch.HostError; }
 
 	/** Da 0 a 1 mentre arriva; -1 se non si sta prendendo niente. */
 	float GetFetchProgress() const;
@@ -104,7 +117,7 @@ public:
 	int32 GetReused() const { return Fetch.Reused; }
 	bool IsVideoLocal() const { return Fetch.LocalVideo.IsValid(); }
 
-	// ---------------------------------------------------------------- il rullo su ogni PC (compito 017)
+	// ---------------------------------------------------------------- il rullo su ogni PC (compito 021)
 
 	/**
 	 * Le take del rullo devono essere su questo PC: quelle che mancano in UVoxTakeMail::TakeDir si chiedono all'host.
@@ -127,6 +140,8 @@ public:
 
 	void LinkUp(AVoxFileLink* Link);
 	void LinkDown(AVoxFileLink* Link);
+	/** Per le prove: il collegamento dei file con l'host (nullo finché non c'è). */
+	AVoxFileLink* GetLink() const { return Link.Get(); }
 	void HostAsk(AVoxFileLink* Via, const FString& Print);
 	void HostWant(AVoxFileLink* Via, const FString& Print, const TArray<FString>& Names);
 	void HostReply(AVoxFileLink* Via, const FString& Upload, int32 Seq, const FVoxPieceReply& Reply);
@@ -138,6 +153,13 @@ public:
 
 	/** Perché l'host non può mandare questo elenco (troppi file, troppo lungo per un messaggio); vuoto se va. */
 	static FString ManifestProblem(const FVoxSceneManifest& Manifest);
+
+	/**
+	 * Il pack di qui è la scena dell'host così com'è (compito 021, revisione di Astra): gli stessi file usati, con la
+	 * stessa impronta, e lo stesso video. Le battute uguali non bastano: la musica o il video possono essere diversi.
+	 * Legge i file: da un altro thread.
+	 */
+	static bool SameAsHost(const FVoxSceneManifest& Manifest, const FVoxDubPack& Pack);
 
 private:
 	bool Tick(float DeltaTime);
@@ -200,7 +222,7 @@ private:
 	void CancelPrint(const FString& Print);
 
 	TSharedPtr<FShare> Share;
-	/** Il rullo che si offre (compito 017): una «scena» le cui file sono le take. */
+	/** Il rullo che si offre (compito 021): una «scena» le cui file sono le take. */
 	TSharedPtr<FShare> ReelShare;
 	TMap<FString, FGuest> Guests;
 	/** I byte già aperti dei file della scena, condivisi tra gli ospiti. */
@@ -237,11 +259,15 @@ private:
 		int32 Serial = 0;
 		/** Arrivato tutto: si controlla la cartella prima di passarla tra le scene ricevute. */
 		bool bVerifying = false;
+		/** Il pack di qui uguale a quello dell'host, se c'è: la scena è quella (niente da mettere insieme). */
+		FString LocalKey;
+		/** L'ultimo errore dell'host per questa scena (il suo elenco non si fa). */
+		FString HostError;
 	};
 
 	void StartFetch(const FString& Print, const FString& Title);
 	void CheckLocal();
-	void OnChecked(int32 Serial, TSet<FString> Missing, int32 Reused, FString LocalSource);
+	void OnChecked(int32 Serial, TSet<FString> Missing, int32 Reused, FString LocalSource, FString SameKey);
 	void SendWant();
 	void OnSaved(int32 Serial, const FString& Name, const FString& Error);
 	void OnLocalVideo(int32 Serial, const FVoxVideoResult& Result);

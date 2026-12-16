@@ -1,12 +1,15 @@
-// La prova del rullo e del cinema in rete (compito 017, Tools/rete.ps1 -SoloCinema). Due istanze su questo PC, in rete
-// locale, con la stessa cartella di pack (-VoxPacks=) e ognuna la sua cartella delle take (-VoxTakeDir=), con il suono
+// La prova del rullo e del cinema in rete (compito 021, Tools/rete.ps1 -SoloCinema). Due istanze su questo PC, in rete
+// locale, ognuna con la sua cartella di pack (-VoxPacks=) e la sua cartella delle take (-VoxTakeDir=), con il suono
 // acceso ma muto (l'orologio della scena è la scheda audio):
 //   host:   -ExecCmds="au.LinearGainScalarForFinalOutut 0, Vox.Ospita, Vox.ProvaCinema host"
 //   ospite: -ExecCmds="au.LinearGainScalarForFinalOutut 0, Vox.Entra 127.0.0.1, Vox.ProvaCinema esci"
-// L'host scrive un pack vero (un video Theora di 40 s fatto con ffmpeg, quattro battute). Scena, cast, via, ognuno
-// manda le sue take; al rullo l'host lo monta subito. L'ospite deve prendere dall'host le due take che non ha, e la
+// L'host scrive un pack vero (un video Theora di 40 s fatto con ffmpeg, quattro battute) e una sua variante con le stesse
+// battute e una musica (rete.ps1 copia all'ospite solo il primo), e sceglie la variante: tutti e due devono preparare la
+// scena con la sua musica (revisione di Astra, #25). Cast, via, ognuno manda le sue take; al rullo l'host lo monta subito. L'ospite deve prendere dall'host le due take che non ha, e la
 // proiezione deve partire solo quando le ha. Tutti e due misurano quanto la scena che suona è lontana dall'orologio
-// dell'host; l'ospite esce a metà, rientra e deve riprendere al punto giusto; poi l'host rivede da capo e ferma.
+// dell'host; l'ospite esce a metà, rientra e deve riprendere al punto giusto. Poi l'ospite cancella le take avute
+// dall'host e stacca il collegamento dei file: il rullo si ricontrolla prima che ci sia, e deve arrivare appena si
+// ricollega (revisione di Astra, #25). Poi l'host rivede da capo e ferma.
 // Le due istanze leggono lo stesso orologio (questo PC): rete.ps1 confronta lo zero dell'una e dell'altra.
 // Ogni passo scrive una riga «cinema-prova:», alla fine FATTO o FALLITO.
 
@@ -23,6 +26,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Net/VoxFileLink.h"
 #include "Net/VoxHostClock.h"
 #include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
@@ -38,6 +42,9 @@ namespace VoxCinemaProbe
 {
 	const TCHAR* const PackTitle = TEXT("Prova cinema");
 	const TCHAR* const PackFolder = TEXT("prova-cinema");
+	/** La variante che l'host sceglie: le stesse battute, con una musica. */
+	const TCHAR* const VariantTitle = TEXT("Prova cinema B");
+	const TCHAR* const VariantFolder = TEXT("prova-cinema-b");
 	const TCHAR* const HostCharacter = TEXT("Due");
 	const TCHAR* const GuestCharacter = TEXT("Uno");
 	/** La scena dura tanto: c'è il tempo di uscire e rientrare mentre va. */
@@ -83,6 +90,47 @@ namespace VoxCinemaProbe
 			Pcm[I] = 0.2f * FMath::Sin(2.f * PI * (220.f + 20.f * (Seed % 5)) * I / FVoxTake::Rate);
 		}
 		return FVoxTake::EncodeWav(Pcm);
+	}
+
+	/** La variante del pack: gli stessi file, una musica (un'altra nota) e un altro titolo. Le battute restano uguali. */
+	FString WriteVariant(const FString& Root)
+	{
+		const FString From = FPaths::Combine(Root, PackFolder);
+		const FString Dir = FPaths::Combine(Root, VariantFolder);
+		if (IFileManager::Get().FileExists(*FPaths::Combine(Dir, TEXT("_pack_info.ini"))))
+		{
+			return FString();
+		}
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		TArray<FString> Names;
+		IFileManager::Get().FindFiles(Names, *FPaths::Combine(From, TEXT("*")), true, false);
+		for (const FString& Name : Names)
+		{
+			if (Name != TEXT("_pack_info.ini") && IFileManager::Get().Copy(*FPaths::Combine(Dir, Name), *FPaths::Combine(From, Name)) != COPY_OK)
+			{
+				return FString::Printf(TEXT("non riesco a copiare %s"), *Name);
+			}
+		}
+		const FString Part = FPaths::Combine(Dir, TEXT("musica.part.ogg"));
+		const FString Error = FVoxVideo::RunFfmpeg(FVoxVideo::FindFfmpeg(), FString::Printf(
+			TEXT("-y -hide_banner -nostdin -f lavfi -i sine=frequency=550:duration=%d -c:a libvorbis -q:a 2 -threads 1 %s"), VideoSeconds,
+			*FVoxVideo::QuotePath(Part)), 60.0);
+		if (!Error.IsEmpty() || !IFileManager::Get().Move(*FPaths::Combine(Dir, TEXT("_backing_track.ogg")), *Part))
+		{
+			return FString::Printf(TEXT("la musica non si fa: %s"), Error.IsEmpty() ? TEXT("non si sposta") : *Error);
+		}
+		return FFileHelper::SaveStringToFile(FString::Printf(TEXT("[data]\n\ntitle=\"%s\"\nauthors=PackedStringArray(\"Prova\")\nsubtitle=\"Variante con la musica\"\n"), VariantTitle),
+			*FPaths::Combine(Dir, TEXT("_pack_info.ini")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ? FString() : TEXT("non riesco a scrivere la variante");
+	}
+
+	/** La musica della scena che questo PC prepara: le prime cifre della sua impronta, o «dal video». */
+	FString MusicOf(const FVoxDubPack* Pack)
+	{
+		if (!Pack)
+		{
+			return TEXT("nessuna scena");
+		}
+		return Pack->BackingPath.IsEmpty() ? FString(TEXT("dal video")) : FVoxVideo::HashFile(Pack->BackingPath).Left(12).ToLower();
 	}
 
 	/** Il pack, nel formato di The Choicer Voicer, con un video vero (il cinema lo converte e lo suona). */
@@ -202,14 +250,16 @@ namespace VoxCinemaProbe
 				{
 					return true;
 				}
-				const FVoxDubPack* Pack = Packs->GetPacks().FindByPredicate([](const FVoxDubPack& P) { return P.Title == PackTitle; });
+				// L'host sceglie la variante con la musica; l'ospite ha solo il pack senza (stesse battute).
+				const TCHAR* const Title = bHost ? VariantTitle : PackTitle;
+				const FVoxDubPack* Pack = Packs->GetPacks().FindByPredicate([Title](const FVoxDubPack& P) { return P.Title == Title; });
 				if (!Pack)
 				{
-					return End(TEXT("FALLITO (il pack non si legge: manca -VoxPacks?)"));
+					return End(FString::Printf(TEXT("FALLITO («%s» non si legge: manca -VoxPacks?)"), Title));
 				}
 				if (bHost)
 				{
-					Report(FString::Printf(TEXT("l'host sceglie «%s»"), PackTitle));
+					Report(FString::Printf(TEXT("l'host sceglie «%s»"), Title));
 					Client->Ask(EVoxEveningAsk::Scena, Pack->Key);
 				}
 				Next(Now);
@@ -269,6 +319,15 @@ namespace VoxCinemaProbe
 				if (View.Phase != EVoxEveningPhase::Rullo)
 				{
 					return true;
+				}
+				{
+					// La scena del cinema è quella scelta, non un altro pack con le stesse battute.
+					const FVoxDubPack* Pack = Client->FindScenePack();
+					Report(FString::Printf(TEXT("la scena del cinema è «%s», sottofondo: %s"), Pack ? *Pack->Title : TEXT("nessuna"), *MusicOf(Pack)));
+					if (!Pack || Pack->Title != VariantTitle)
+					{
+						Failure = TEXT("l'host prepara un'altra variante della scena");
+					}
 				}
 				// Subito: la proiezione deve aspettare da sola che l'ospite abbia le take.
 				Report(TEXT("rullo pronto: lo monto subito"));
@@ -357,6 +416,18 @@ namespace VoxCinemaProbe
 				{
 					Failure = FString::Printf(TEXT("dall'host sono arrivate %d take invece di 2 (le mie restano qui)"), Scenes->GetReelFromHost());
 				}
+				{
+					// Il pack di qui ha le stesse battute ma non la musica dell'host: la scena va rimessa insieme con la sua.
+					const FVoxDubPack* Pack = Client->FindScenePack();
+					const FVoxSceneFile* HostMusic = Scenes->GetFetchManifest().Find(TEXT("_backing_track.ogg"));
+					const FString Music = MusicOf(Pack);
+					Report(FString::Printf(TEXT("la scena del cinema è %s, sottofondo: %s"),
+						!Pack ? TEXT("nessuna") : Scenes->IsFetchLocal() ? TEXT("quella di qui") : TEXT("rimessa insieme dall'host"), *Music));
+					if (!Pack || Scenes->IsFetchLocal() || !HostMusic || !HostMusic->Hash.StartsWith(Music))
+					{
+						Failure = TEXT("l'ospite prepara una scena diversa da quella dell'host");
+					}
+				}
 				Next(Now);
 				return true;
 			case 5:
@@ -391,6 +462,10 @@ namespace VoxCinemaProbe
 				return true;
 			}
 			case 7:
+				if (!LinkTest(Client, Scenes, View, Now))
+				{
+					return true;
+				}
 				if (View.ShowPlay == PlayBefore || View.ShowStart <= 0.0 || Cinema.GetShownPlay() != View.ShowPlay || !Cinema.IsShowing())
 				{
 					return true;
@@ -407,6 +482,90 @@ namespace VoxCinemaProbe
 			default:
 				return End(TEXT("FALLITO (passo sconosciuto)"));
 			}
+		}
+
+		/**
+		 * Il rullo che arriva prima del collegamento dei file (revisione di Astra, #25): le take avute dall'host si
+		 * cancellano, il collegamento si stacca e il rullo si ricontrolla; dopo due secondi si ricollega. Deve aspettare il
+		 * collegamento (non fallire come se fosse l'host) e arrivare subito dopo. Vero quando è finita.
+		 */
+		bool LinkTest(UVoxEveningClient* Client, UVoxSceneMail* Scenes, const FVoxEveningView& View, double Now)
+		{
+			switch (LinkStep)
+			{
+			case 0:
+			{
+				Link = Scenes->GetLink();
+				if (!Link.IsValid())
+				{
+					// Appena rientrati il collegamento può non esserci ancora: si aspetta.
+					if (LinkAt == 0.0)
+					{
+						LinkAt = Now;
+					}
+					return Now - LinkAt > 20.0 ? Stop(TEXT("il collegamento dei file non c'è")) : false;
+				}
+				const TArray<FString> Mine = Client->GetMyLines();
+				int32 Removed = 0;
+				for (const FVoxEveningPair& Line : View.Reel)
+				{
+					if (!Line.B.IsEmpty() && !Mine.Contains(Line.A) && IFileManager::Get().Delete(*UVoxTakeMail::TakeFile(Line.B), false, true, true))
+					{
+						++Removed;
+					}
+				}
+				Report(FString::Printf(TEXT("tolgo le %d take avute dall'host e stacco il collegamento: il rullo si controlla prima che ci sia"), Removed));
+				Scenes->LinkDown(Link.Get());
+				Scenes->NotNeededReel();
+				LinkAt = Now;
+				++LinkStep;
+				return false;
+			}
+			case 1:
+				if (Scenes->GetReelState() == EVoxSceneFetch::Failed)
+				{
+					Failure = TEXT("senza collegamento il rullo è finito in errore, come sull'host");
+				}
+				if (Now - LinkAt < 2.0 || Scenes->GetReelState() == EVoxSceneFetch::None || Scenes->GetReelState() == EVoxSceneFetch::Checking)
+				{
+					return Now - LinkAt > 20.0 ? Stop(TEXT("il rullo non si ricontrolla")) : false;
+				}
+				Report(FString::Printf(TEXT("senza collegamento il rullo aspetta (%s); ricollego"),
+					Scenes->GetReelState() == EVoxSceneFetch::Receiving ? TEXT("da chiedere all'host") : TEXT("in errore")));
+				if (Link.IsValid())
+				{
+					Scenes->LinkUp(Link.Get());
+				}
+				LinkAt = Now;
+				++LinkStep;
+				return false;
+			case 2:
+				if (Scenes->GetReelState() == EVoxSceneFetch::Done)
+				{
+					Report(FString::Printf(TEXT("il rullo è arrivato %.1f s dopo il collegamento (%d take dall'host)"), Now - LinkAt, Scenes->GetReelFromHost()));
+					++LinkStep;
+					return true;
+				}
+				return Now - LinkAt > 15.0 ? Stop(TEXT("ricollegato, il rullo non arriva")) : false;
+			default:
+				return true;
+			}
+		}
+
+		/** La prova del collegamento finisce male: lo si scrive, e la proiezione va avanti. */
+		bool Stop(const TCHAR* Why)
+		{
+			if (Failure.IsEmpty())
+			{
+				Failure = Why;
+			}
+			Report(FString::Printf(TEXT("collegamento: %s"), Why));
+			if (Link.IsValid() && LinkStep < 2)
+			{
+				UVoxSceneMail::Get(Link.Get())->LinkUp(Link.Get());
+			}
+			LinkStep = 3;
+			return true;
 		}
 
 		/** Ogni giro della scena: lo zero (per rete.ps1) e quanto si allontana dall'orologio dell'host. */
@@ -511,6 +670,9 @@ namespace VoxCinemaProbe
 		bool bSawLeave = false;
 		double BackAt = 0.0;
 		double StopAskedAt = 0.0;
+		int32 LinkStep = 0;
+		double LinkAt = 0.0;
+		TWeakObjectPtr<AVoxFileLink> Link;
 	};
 
 	FAutoConsoleCommandWithWorldAndArgs CinemaProbeCommand(TEXT("Vox.ProvaCinema"),
@@ -523,7 +685,11 @@ namespace VoxCinemaProbe
 				Report(TEXT("FALLITO (serve -VoxPacks=<cartella>)"));
 				return;
 			}
-			const FString Error = WritePack(Root);
+			FString Error = WritePack(Root);
+			if (Error.IsEmpty() && Args.Contains(TEXT("host")))
+			{
+				Error = WriteVariant(Root);
+			}
 			if (!Error.IsEmpty())
 			{
 				Report(FString::Printf(TEXT("FALLITO (il pack non si scrive: %s)"), *Error));

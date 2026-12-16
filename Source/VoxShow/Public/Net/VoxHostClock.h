@@ -8,7 +8,7 @@
 class AVoxFileLink;
 
 /**
- * L'orologio dell'host visto da un altro PC (compito 017), come in VoxShow 2D (net.js, onPong): ogni ping che torna dà
+ * L'orologio dell'host visto da un altro PC (compito 021), come in VoxShow 2D (net.js, onPong): ogni ping che torna dà
  * uno scarto tra i due orologi, che vale tanto più quanto il ping è stato veloce. Si tiene il ping più veloce dell'ultimo
  * mezzo minuto (mentre qualcuno scarica la linea fa coda, e i ping tornano lenti e sbilanciati; il più veloce di una
  * finestra lunga è quasi sempre uno pulito) e lo scarto scelto si sposta al massimo di 15 ms per ping verso il nuovo
@@ -53,7 +53,7 @@ private:
 };
 
 /**
- * L'orologio dell'host su questo PC (compito 017). Sull'host (e da soli) è il suo orologio; sugli altri PC si allinea
+ * L'orologio dell'host su questo PC (compito 021). Sull'host (e da soli) è il suo orologio; sugli altri PC si allinea
  * con un ping al secondo sulla via dei file (AVoxFileLink), che non passa dal PlayerController. Il cinema lo usa per
  * partire insieme: l'host dice l'istante sul suo orologio, ogni PC lo porta sul suo.
  */

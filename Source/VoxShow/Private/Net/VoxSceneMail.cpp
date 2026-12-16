@@ -69,6 +69,67 @@ namespace VoxSceneMail
 		return true;
 	}
 
+	/** Un file com'è nell'elenco dell'host: stessa misura, e la stessa impronta se non è vuoto. */
+	bool SameFile(const FString& Path, int64 Size, const FString& Hash)
+	{
+		if (FMath::Max<int64>(0, IFileManager::Get().FileSize(*Path)) != Size)
+		{
+			return false;
+		}
+		return Size == 0 || FVoxVideo::HashFile(Path).ToLower() == Hash;
+	}
+}
+
+bool UVoxSceneMail::SameAsHost(const FVoxSceneManifest& Manifest, const FVoxDubPack& Pack)
+{
+	using namespace VoxSceneMail;
+	auto IsVideo = [](const FString& Lower)
+	{
+		return Lower == TEXT("dub_video.ogv") || Lower == VideoName || Lower == SoundName;
+	};
+	TSet<FString> Mine;
+	for (const FString& Name : Pack.Files)
+	{
+		const FString Lower = Name.ToLower();
+		if (!IsVideo(Lower))
+		{
+			Mine.Add(Lower);
+		}
+	}
+	int32 Theirs = 0;
+	for (const FVoxSceneFile& File : Manifest.Files)
+	{
+		if (IsVideo(File.Name.ToLower()))
+		{
+			continue;
+		}
+		++Theirs;
+		if (!Mine.Contains(File.Name.ToLower()) || !SameFile(FPaths::Combine(Pack.Dir, File.Name), File.Size, File.Hash))
+		{
+			return false;
+		}
+	}
+	if (Theirs != Mine.Num())
+	{
+		return false;
+	}
+	if (!Pack.bVideoReady)
+	{
+		// Un pack con il suo video di partenza: lo stesso dell'host (il suono del video viene da lì).
+		return IsHash(Manifest.SourceHash) && SameFile(Pack.VideoPath, Manifest.SourceSize, Manifest.SourceHash);
+	}
+	// Una scena ricevuta: il video già convertito, e il suo suono, come quelli dell'host.
+	const FVoxSceneFile* Video = Manifest.Find(VideoName);
+	const FVoxSceneFile* Sound = Manifest.Find(SoundName);
+	if (!Video || !SameFile(Pack.VideoPath, Video->Size, Video->Hash))
+	{
+		return false;
+	}
+	return Sound ? !Pack.VideoSoundPath.IsEmpty() && SameFile(Pack.VideoSoundPath, Sound->Size, Sound->Hash) : Pack.VideoSoundPath.IsEmpty();
+}
+
+namespace VoxSceneMail
+{
 	/** «<impronta>/<file>»: il nome di un invio della scena. */
 	bool Split(const FString& Name, FString& OutPrint, FString& OutFile)
 	{
@@ -190,7 +251,7 @@ void UVoxSceneMail::Initialize(FSubsystemCollectionBase& Collection)
 		FString File;
 		if (VoxSceneMail::Split(Name, Print, File) && !Reel.Print.IsEmpty() && Print == Reel.Print)
 		{
-			// Una take del rullo (compito 017).
+			// Una take del rullo (compito 021).
 			return Reel.State == EVoxSceneFetch::Receiving && Reel.Missing.Contains(File) && !Reel.Saving.Contains(File)
 				? FString() : FString(TEXT("non serve più"));
 		}
@@ -1009,7 +1070,16 @@ void UVoxSceneMail::StartFetch(const FString& Print, const FString& Title)
 	Fetch.Print = Print;
 	Fetch.Title = Title;
 	Fetch.T0 = FPlatformTime::Seconds();
-	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: la scena «%s» (%s) non c'è su questo PC, la chiedo all'host"), *Title, *VoxSceneMail::Short(Print));
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: chiedo all'host i file della scena «%s» (%s)"), *Title, *VoxSceneMail::Short(Print));
+}
+
+FString UVoxSceneMail::GetFetchPackKey() const
+{
+	if (Fetch.State != EVoxSceneFetch::Done)
+	{
+		return FString();
+	}
+	return Fetch.LocalKey.IsEmpty() ? FVoxPacks::ReceivedKey(Fetch.Print) : Fetch.LocalKey;
 }
 
 void UVoxSceneMail::FailFetch(const FString& Error)
@@ -1039,6 +1109,7 @@ void UVoxSceneMail::GuestManifest(const FVoxSceneManifest& Manifest)
 	{
 		return;
 	}
+	Fetch.HostError = Manifest.Error;
 	if (!Manifest.Error.IsEmpty())
 	{
 		Note(FString::Printf(TEXT("l'host non può mandare «%s»: %s"), *Fetch.Title, *Manifest.Error), 60.0);
@@ -1091,11 +1162,17 @@ void UVoxSceneMail::CheckLocal()
 	// I pack di questo PC dove cercare file uguali: prima quelli con lo stesso titolo (localpack.js di VoxShow 2D).
 	TArray<FString> Dirs;
 	TArray<FString> Sources;
+	// E quelli con le stesse battute: se uno ha anche gli stessi file dell'host, la scena è già qui così com'è.
+	TArray<FVoxDubPack> Twins;
 	if (const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>())
 	{
 		TArray<FString> Others;
 		for (const FVoxDubPack& Pack : Packs->GetPacks())
 		{
+			if (FVoxEveningScene::FromPack(Pack).Print == Fetch.Manifest.Print)
+			{
+				Twins.Add(Pack);
+			}
 			(Pack.Title == Fetch.Manifest.Title ? Dirs : Others).Add(Pack.Dir);
 			if (!Pack.bVideoReady && Fetch.Manifest.SourceSize > 0 && Pack.VideoSize == Fetch.Manifest.SourceSize)
 			{
@@ -1107,8 +1184,22 @@ void UVoxSceneMail::CheckLocal()
 	TWeakObjectPtr<UVoxSceneMail> Weak(this);
 	const int32 Serial = Fetch.Serial;
 	const FVoxSceneManifest Manifest = Fetch.Manifest;
-	Async(EAsyncExecution::ThreadPool, [Weak, Serial, Manifest, Dirs = MoveTemp(Dirs), Sources = MoveTemp(Sources)]()
+	Async(EAsyncExecution::ThreadPool, [Weak, Serial, Manifest, Dirs = MoveTemp(Dirs), Sources = MoveTemp(Sources), Twins = MoveTemp(Twins)]()
 	{
+		for (const FVoxDubPack& Local : Twins)
+		{
+			if (SameAsHost(Manifest, Local))
+			{
+				AsyncTask(ENamedThreads::GameThread, [Weak, Serial, Key = Local.Key]()
+				{
+					if (UVoxSceneMail* Self = Weak.Get())
+					{
+						Self->OnChecked(Serial, TSet<FString>(), 0, FString(), Key);
+					}
+				});
+				return;
+			}
+		}
 		const FString Final = FPaths::Combine(FVoxPacks::ReceivedDir(), Manifest.Print);
 		const FString Arriving = FPaths::Combine(FVoxPacks::ArrivingDir(), Manifest.Print);
 		IFileManager::Get().MakeDirectory(*Arriving, true);
@@ -1177,16 +1268,23 @@ void UVoxSceneMail::CheckLocal()
 		{
 			if (UVoxSceneMail* Self = Weak.Get())
 			{
-				Self->OnChecked(Serial, MoveTemp(Missing), Reused, LocalSource);
+				Self->OnChecked(Serial, MoveTemp(Missing), Reused, LocalSource, FString());
 			}
 		});
 	});
 }
 
-void UVoxSceneMail::OnChecked(int32 Serial, TSet<FString> Missing, int32 Reused, FString LocalSource)
+void UVoxSceneMail::OnChecked(int32 Serial, TSet<FString> Missing, int32 Reused, FString LocalSource, FString SameKey)
 {
 	if (Serial != Fetch.Serial || Fetch.State != EVoxSceneFetch::Checking)
 	{
+		return;
+	}
+	if (!SameKey.IsEmpty())
+	{
+		Fetch.LocalKey = SameKey;
+		Fetch.State = EVoxSceneFetch::Done;
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: «%s» c'è già su questo PC, uguale a quella dell'host file per file (%s)"), *Fetch.Title, *SameKey);
 		return;
 	}
 	const double Now = FPlatformTime::Seconds();
@@ -1542,7 +1640,7 @@ void UVoxSceneMail::Promote()
 	Packs->Rescan();
 }
 
-// ---------------------------------------------------------------- il rullo su questo PC (compito 017)
+// ---------------------------------------------------------------- il rullo su questo PC (compito 021)
 
 float UVoxSceneMail::GetReelProgress() const
 {
@@ -1639,8 +1737,10 @@ void UVoxSceneMail::OnReelChecked(int32 Serial, TSet<FString> Missing)
 		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: il rullo %s è tutto su questo PC (%d take)"), *VoxSceneMail::Short(Reel.Print), Here);
 		return;
 	}
-	AVoxFileLink* Via = Link.Get();
-	if (!Via || Via->GetNetMode() != NM_Client)
+	// Host o ospite lo dice la partita, non il collegamento dei file: appena entrati il rullo può arrivare prima di lui
+	// (compito 021, revisione di Astra). Allora la richiesta parte quando si collega (LinkUp).
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() != NM_Client)
 	{
 		// Qui c'è l'host: se una take non c'è, non c'è da nessuna parte.
 		Reel.State = EVoxSceneFetch::Failed;
@@ -1648,8 +1748,8 @@ void UVoxSceneMail::OnReelChecked(int32 Serial, TSet<FString> Missing)
 		return;
 	}
 	Reel.State = EVoxSceneFetch::Receiving;
-	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: del rullo %s ho %d take, le altre %d le chiedo all'host"), *VoxSceneMail::Short(Reel.Print), Here,
-		Reel.Missing.Num());
+	UE_LOG(LogVoxShow, Display, TEXT("scena-rete: del rullo %s ho %d take, le altre %d le chiedo all'host%s"), *VoxSceneMail::Short(Reel.Print), Here,
+		Reel.Missing.Num(), Link.IsValid() ? TEXT("") : TEXT(" appena si collega"));
 	SendReelWant();
 }
 
@@ -1710,21 +1810,15 @@ FVoxPieceAccepted UVoxSceneMail::KeepReelPiece(const FString& File, TArray<uint8
 	Async(EAsyncExecution::ThreadPool, [Weak, Serial, File, Hash, Bytes = MoveTemp(Bytes)]()
 	{
 		FString Error;
-		const FString Final = UVoxTakeMail::TakeFile(Hash);
-		const FString Part = Final + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
 		if (UVoxTakeMail::TakeHash(Bytes) != Hash)
 		{
 			Error = TEXT("impronta sbagliata");
 		}
-		else if (!FFileHelper::SaveArrayToFile(Bytes, *Part))
+		else if (!UVoxTakeMail::StoreTake(Bytes, Hash))
 		{
-			Error = FString::Printf(TEXT("non riesco a scrivere %s"), *Part);
+			// Il file con quel nome resta sbagliato (aperto da un altro programma...): la stessa lunghezza non basta.
+			Error = FString::Printf(TEXT("non riesco a scrivere %s"), *UVoxTakeMail::TakeFile(Hash));
 		}
-		else if (!IFileManager::Get().Move(*Final, *Part, true, true, false, true) && IFileManager::Get().FileSize(*Final) != Bytes.Num())
-		{
-			Error = FString::Printf(TEXT("non riesco a scrivere %s"), *Final);
-		}
-		IFileManager::Get().Delete(*Part, false, true, true);
 		AsyncTask(ENamedThreads::GameThread, [Weak, Serial, File, Error]()
 		{
 			if (UVoxSceneMail* Self = Weak.Get())

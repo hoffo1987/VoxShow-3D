@@ -95,8 +95,35 @@ const FVoxDubPack* UVoxEveningClient::FindScenePack() const
 {
 	const FVoxEveningView* View = GetView();
 	const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>();
-	const FString Key = View ? LocalPrint(View->Scene.Print) : FString();
-	return Packs && !Key.IsEmpty() ? Packs->FindPack(Key) : nullptr;
+	if (!View || !Packs || !View->Scene.IsSet())
+	{
+		return nullptr;
+	}
+	// Sull'host è il pack scelto: un altro con le stesse battute può avere un'altra musica o un altro video (compito 021).
+	if (!GetWorld() || GetWorld()->GetNetMode() != NM_Client)
+	{
+		return Packs->FindPack(View->Scene.Key);
+	}
+	// Su un ospite, la scena uguale a quella dell'host: un pack di qui controllato file per file, o quella arrivata.
+	const UVoxSceneMail* Scenes = UVoxSceneMail::Get(this);
+	if (!Scenes || Scenes->GetFetchPrint() != View->Scene.Print)
+	{
+		return nullptr;
+	}
+	if (Scenes->GetFetchState() == EVoxSceneFetch::Done)
+	{
+		return Packs->FindPack(Scenes->GetFetchPackKey());
+	}
+	// L'host non la può mandare (il suo video non si converte...): meglio la scena di qui che nessuna, ma si dice.
+	const FString Key = Scenes->GetFetchHostError().IsEmpty() ? FString() : LocalPrint(View->Scene.Print);
+	const FVoxDubPack* Pack = Key.IsEmpty() ? nullptr : Packs->FindPack(Key);
+	if (Pack && WarnedFallback != View->Scene.Print)
+	{
+		WarnedFallback = View->Scene.Print;
+		UE_LOG(LogVoxShow, Warning, TEXT("serata: qui: l'host non può mandare «%s» (%s): uso quella di questo PC, senza sapere se musica e video sono uguali"),
+			*View->Scene.Title, *Scenes->GetFetchHostError());
+	}
+	return Pack;
 }
 
 bool UVoxEveningClient::Ask(EVoxEveningAsk What, const FString& A, const FString& B, int32 N)
@@ -159,10 +186,11 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	}
 	if (View->Scene.IsSet() && Me->bHere)
 	{
-		const bool bHave = !LocalPrint(View->Scene.Print).IsEmpty();
+		// Su un ospite la scena c'è solo uguale a quella dell'host (compito 021): anche con un pack di qui si controlla.
+		const bool bHave = FindScenePack() != nullptr;
 		int32 Load = -1;
 		const UVoxPackSubsystem* Packs = GetGameInstance()->GetSubsystem<UVoxPackSubsystem>();
-		if (Scenes && !bHave && Packs && !Packs->IsScanning() && GetWorld() && GetWorld()->GetNetMode() == NM_Client)
+		if (Scenes && !bHave && Packs && !Packs->IsScanning() && bGuest)
 		{
 			Scenes->Want(View->Scene.Print, View->Scene.Title);
 			const float Progress = Scenes->GetFetchPrint() == View->Scene.Print ? Scenes->GetFetchProgress() : -1.f;
@@ -180,7 +208,7 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 		// Solo se è l'host a non averla più: da soli (usciti, magari per rientrare) quello che arriva resta a metà.
 		Scenes->NotNeeded(Scenes->GetFetchPrint());
 	}
-	// Con il rullo: a che punto è su questo PC (le take dall'host e la scena pronta per il cinema, compito 017).
+	// Con il rullo: a che punto è su questo PC (le take dall'host e la scena pronta per il cinema, compito 021).
 	const UVoxCinema* Cinema = GetWorld() ? GetWorld()->GetSubsystem<UVoxCinema>() : nullptr;
 	if (Cinema && Me->bHere && !View->ReelPrint.IsEmpty()
 		&& (View->Phase == EVoxEveningPhase::Rullo || View->Phase == EVoxEveningPhase::Proiezione))

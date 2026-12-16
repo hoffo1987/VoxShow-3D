@@ -1,7 +1,7 @@
 #include "Misc/AutomationTest.h"
 #include "Net/VoxHostClock.h"
 
-// L'orologio dell'host su ogni PC (compito 017), come onPong di VoxShow 2D (net.js): il ping più veloce degli ultimi 30
+// L'orologio dell'host su ogni PC (compito 021), come onPong di VoxShow 2D (net.js): il ping più veloce degli ultimi 30
 // dice di quanto è avanti l'host; le correzioni piccole vanno piano, i salti grandi subito.
 
 namespace VoxHostClockTests

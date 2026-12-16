@@ -293,7 +293,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningShowTest, "VoxShow.Serata.Proiezione
 
 bool FVoxEveningShowTest::RunTest(const FString& Parameters)
 {
-	// Il rullo e il cinema (compito 017): il rullo ha un'impronta, ogni PC dice quanto è pronto, l'host lo monta e la
+	// Il rullo e il cinema (compito 021): il rullo ha un'impronta, ogni PC dice quanto è pronto, l'host lo monta e la
 	// proiezione parte quando tutti i presenti sono pronti (o dopo un minuto: i ritardatari entrano in corsa).
 	using namespace VoxEveningTests;
 	const FVoxEveningScene Scene = FVoxEveningScene::FromPack(MakePack());
@@ -334,6 +334,10 @@ bool FVoxEveningShowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("si aspetta l'ospite"), V.bShowWaiting);
 	TestEqual(TEXT("non parte ancora"), V.ShowStart, 0.0);
 	TestEqual(TEXT("già montato"), E.MountReel(TEXT("h"), 21.0), FString(TEXT("Il rullo è già sul proiettore.")));
+	// Revisione di Astra (#25): rivedere mentre si aspetta non fa partire prima.
+	TestEqual(TEXT("rivedere non anticipa la prima partenza"), E.ReplayShow(TEXT("h")), FString(TEXT("La proiezione parte quando tutti hanno il rullo.")));
+	TestTrue(TEXT("si aspetta sempre l'ospite"), V.bShowWaiting);
+	TestEqual(TEXT("e non parte"), V.ShowStart, 0.0);
 	TestEqual(TEXT("in proiezione le take si rifiutano"), E.TakeRefusal(TEXT("g"), TEXT("01_Uno")), FString(TEXT("il doppiaggio è terminato")));
 	E.Update(30.0);
 	TestTrue(TEXT("si aspetta ancora"), V.bShowWaiting);

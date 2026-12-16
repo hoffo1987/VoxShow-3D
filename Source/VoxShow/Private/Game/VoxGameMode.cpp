@@ -119,7 +119,7 @@ void AVoxGameMode::PushEvening()
 			Scenes->HostScene(Pack);
 		}
 	}
-	// Le take del rullo vanno a tutti i PC (compito 017).
+	// Le take del rullo vanno a tutti i PC (compito 021).
 	if (Evening.View().ReelPrint != SharedReel)
 	{
 		SharedReel = Evening.View().ReelPrint;

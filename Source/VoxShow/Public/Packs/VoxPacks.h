@@ -50,7 +50,7 @@ struct VOXSHOW_API FVoxDubPack
 	int64 VideoSize = 0;
 	FDateTime VideoTime;
 	/**
-	 * Una scena ricevuta dall'host (compito 014): al posto di `dub_video.ogv` c'è `dub_video.mp4`, già convertito e muto,
+	 * Una scena ricevuta dall'host (compito 016): al posto di `dub_video.ogv` c'è `dub_video.mp4`, già convertito e muto,
 	 * che non si converte più. Il suono del video, se il pack non ha la musica, è a parte in `dub_video.m4a`.
 	 */
 	bool bVideoReady = false;
@@ -77,7 +77,7 @@ struct VOXSHOW_API FVoxPacks
 	static TArray<FVoxPackRoot> DefaultRoots();
 
 	/**
-	 * Le scene ricevute dagli host (compito 014): Saved/Serata/Scene, una cartella per scena (la sua impronta). Per le
+	 * Le scene ricevute dagli host (compito 016): Saved/Serata/Scene, una cartella per scena (la sua impronta). Per le
 	 * prove la si cambia con -VoxSceneDir=<cartella>.
 	 */
 	static FString ReceivedDir();

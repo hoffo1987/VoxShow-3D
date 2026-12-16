@@ -17,7 +17,7 @@
 #   7. La serata (compito 015): un host e un ospite (Vox.ProvaSerata) con un pack finto in Saved\Temp\serata-pack.
 #      L'host sceglie la scena, ognuno prende un personaggio, l'host dà il via; una battuta dell'host mandata
 #      dall'ospite è rifiutata; ognuno manda le sue take e finisce; tutti e due vedono lo stesso rullo con 4 take.
-#   8. La scena a chi non ce l'ha (compito 014, Vox.ProvaScenaRete): l'host scrive un pack vero (video Theora fatto con
+#   8. La scena a chi non ce l'ha (compito 016, Vox.ProvaScenaRete): l'host scrive un pack vero (video Theora fatto con
 #      ffmpeg, una battuta lunga da 10 MB) e lo sceglie; ognuno ha le sue cartelle. Un ospite che non ce l'ha la riceve
 #      dall'host, esce a un terzo, rientra e riprende da dove era; rientra di nuovo e la trova già lì; con un pack quasi
 #      uguale (un tempo cambiato) prende quasi tutto dal suo PC e converte il video da sé. Ogni file con la sua

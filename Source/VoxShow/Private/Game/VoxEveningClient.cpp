@@ -137,7 +137,7 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 		return true;
 	}
 	// Dice all'host se la scena c'è su questo PC (di nuovo ogni volta che lui la pensa diversamente). Se non c'è, la
-	// prende dall'host (compito 014) e gli dice a che punto è.
+	// prende dall'host (compito 016) e gli dice a che punto è.
 	UVoxSceneMail* Scenes = UVoxSceneMail::Get(this);
 	if (View->Scene.IsSet() && Me->bHere)
 	{

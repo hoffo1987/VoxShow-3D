@@ -149,7 +149,7 @@ struct VOXSHOW_API FVoxEveningPlayer
 	UPROPERTY()
 	bool bHasScene = false;
 
-	/** Quanto della scena gli è arrivato dall'host, da 0 a 100; -1 se non la sta prendendo (compito 014). */
+	/** Quanto della scena gli è arrivato dall'host, da 0 a 100; -1 se non la sta prendendo (compito 016). */
 	UPROPERTY()
 	int32 SceneLoad = -1;
 

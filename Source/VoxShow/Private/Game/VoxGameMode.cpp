@@ -107,7 +107,7 @@ void AVoxGameMode::PushEvening()
 	{
 		State->SetEvening(Evening.View());
 	}
-	// La scena scelta si prepara subito per chi non ce l'ha (compito 014).
+	// La scena scelta si prepara subito per chi non ce l'ha (compito 016).
 	const FVoxEveningScene& Scene = Evening.View().Scene;
 	if (Scene.Print != SharedPrint)
 	{

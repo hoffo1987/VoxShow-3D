@@ -30,7 +30,7 @@ enum class EVoxSceneFetch : uint8
 };
 
 /**
- * La scena a chi non ce l'ha (compito 014), come in VoxShow 2D (server.js: i file della scena per impronta;
+ * La scena a chi non ce l'ha (compito 016), come in VoxShow 2D (server.js: i file della scena per impronta;
  * localpack.js: quello che c'è già non si scarica).
  *
  * Sull'host: quando si sceglie la scena (AVoxGameMode, compito 015) si prepara l'elenco dei file del pack, con misura e

@@ -13,7 +13,7 @@ class APlayerController;
  * I pezzi viaggiano qui e non sul PlayerController, così un invio lungo non ritarda i messaggi della serata (porte, ON
  * AIR) che passano dal giocatore. L'host lo crea quando uno entra e lo toglie quando esce. Le regole dei pezzi sono in
  * FVoxPieceSender e FVoxPieceInbox; chi decide cosa mandare e cosa tenere è UVoxTakeMail per le take (dal giocatore
- * all'host) e UVoxSceneMail per la scena (dall'host a chi non ce l'ha, compito 014).
+ * all'host) e UVoxSceneMail per la scena (dall'host a chi non ce l'ha, compito 016).
  */
 UCLASS(NotPlaceable, Transient)
 class VOXSHOW_API AVoxFileLink : public AInfo
@@ -44,7 +44,7 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientTakeReply(const FString& Upload, int32 Seq, const FVoxPieceReply& Reply);
 
-	/** La scena con questa impronta non c'è su questo PC: l'host risponde con l'elenco dei file (compito 014). */
+	/** La scena con questa impronta non c'è su questo PC: l'host risponde con l'elenco dei file (compito 016). */
 	UFUNCTION(Server, Reliable)
 	void ServerSceneAsk(const FString& Print);
 

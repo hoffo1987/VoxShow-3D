@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "VoxSceneFiles.generated.h"
 
-/** Un file della scena che l'host manda (compito 014). */
+/** Un file della scena che l'host manda (compito 016). */
 USTRUCT()
 struct VOXSHOW_API FVoxSceneFile
 {

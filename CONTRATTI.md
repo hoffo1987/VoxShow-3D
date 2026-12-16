@@ -146,7 +146,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     - `impronte.json`.
   - ffmpeg si sceglie con `Vox.Ffmpeg` (in `GameUserSettings.ini`, sezione `VoxShow.Video`, chiave `Ffmpeg`) o con
     `-VoxFfmpeg=`; altrimenti si cerca da solo.
-  - Una terza cartella, origine `serata`: le scene arrivate dall'host (compito 014), in `FVoxPacks::ReceivedDir()`
+  - Una terza cartella, origine `serata`: le scene arrivate dall'host (compito 016), in `FVoxPacks::ReceivedDir()`
     (`Saved/Serata/Scene`, o `-VoxSceneDir=`), una cartella per impronta di scena. Lì un pack può avere
     `dub_video.mp4` già convertito al posto di `dub_video.ogv` (`bVideoReady`, non si riconverte:
     `FVoxVideo::Ready` ne legge solo misura, impronta e durata) e il suono del video a parte, `dub_video.m4a`
@@ -233,7 +233,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       l'ultima se la via è appena caduta): se la linea cade aspetta, e quando si rientra in quella serata riprende;
       in un'altra serata, anche allo stesso indirizzo, non manda un byte. Senza nessuna serata alle spalle fallisce
       subito;
-    - sulla linea passa `FVoxLine` (`Net/VoxLine.h`, compito 014): al massimo metà di `CurrentNetSpeed`, mai tanto da
+    - sulla linea passa `FVoxLine` (`Net/VoxLine.h`, compito 016): al massimo metà di `CurrentNetSpeed`, mai tanto da
       saturare la connessione (con la connessione satura il motore butta i pacchetti della voce), e la velocità di
       `FVoxLineRate`, che si regola sul ritardo delle conferme come LEDBAT (RFC 6817): sale finché la coda resta
       sotto i 60 ms, scende di un quarto quando la supera. Un pezzo va da 512 byte a 16 KB, secondo la velocità e lo
@@ -274,7 +274,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `Vox.Serata`, `Vox.Scena`, `Vox.Prendo`, `Vox.Lascio`, `Vox.Assegna`, `Vox.Via [minuti]`, `Vox.Finito [no]`,
     `Vox.Chiudi`, `Vox.InAttesa`. La prova è `Vox.ProvaSerata [host] [esci]` con `-VoxPacks=<cartella>`; la lancia
     `Tools/rete.ps1 -SoloSerata`.
-- **Scena agli ospiti** (compito 014).
+- **Scena agli ospiti** (compito 016).
   - Come in VoxShow 2D 0.9.6 (`server.js`: i file della scena per impronta; `localpack.js`: quello che c'è già non si
     scarica), ma sulla connessione del gioco: `UVoxSceneMail` (GameInstance), sulla via di ogni giocatore
     (`AVoxFileLink`), con i pezzi del 012 nell'altra direzione.

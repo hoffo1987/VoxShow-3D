@@ -30,7 +30,7 @@ FVoxSceneAssets FVoxScene::PrepareNow(const FVoxSceneRequest& Request)
 	// Il video si converte intanto, muto: l'audio della scena suona tutto sullo stesso orologio.
 	FVoxVideoOptions VideoOptions;
 	VideoOptions.bKeepAudio = false;
-	// Una scena ricevuta dall'host ha il video già pronto (compito 014).
+	// Una scena ricevuta dall'host ha il video già pronto (compito 016).
 	TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> Video = Pack.bVideoReady ? FVoxVideo::Ready(Pack.VideoPath)
 		: FVoxVideo::ConvertAsync(Pack.VideoPath, VideoOptions);
 

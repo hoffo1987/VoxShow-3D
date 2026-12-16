@@ -6,7 +6,7 @@
 #include "Net/VoxSceneMail.h"
 #include "Packs/VoxPacks.h"
 
-// Compito 014: quello che l'ospite controlla prima di scrivere su disco i file che manda l'host, e la scena arrivata
+// Compito 016: quello che l'ospite controlla prima di scrivere su disco i file che manda l'host, e la scena arrivata
 // letta come un pack (video già convertito, suono a parte).
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneNamesTest, "VoxShow.Rete.Scena.Nomi",

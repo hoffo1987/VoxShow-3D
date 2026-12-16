@@ -1,4 +1,4 @@
-// La prova della scena agli ospiti (compito 014, Tools/rete.ps1 -SoloScena). Due istanze su questo PC, in rete locale,
+// La prova della scena agli ospiti (compito 016, Tools/rete.ps1 -SoloScena). Due istanze su questo PC, in rete locale,
 // ognuna con le sue cartelle (-VoxPacks=, -VoxSceneDir=):
 //   host:   -ExecCmds="Vox.Ospita, Vox.ProvaScenaRete host"
 //   ospite: -ExecCmds="Vox.Entra 127.0.0.1, Vox.ProvaScenaRete <modo> esci"

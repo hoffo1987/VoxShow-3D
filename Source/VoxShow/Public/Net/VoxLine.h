@@ -6,7 +6,7 @@
 class UNetConnection;
 
 /**
- * La linea dei file verso un altro PC (take all'host, compito 012; scena agli ospiti, compito 014): quanto può partire
+ * La linea dei file verso un altro PC (take all'host, compito 012; scena agli ospiti, compito 016): quanto può partire
  * adesso. Due limiti insieme:
  *  - la connessione del motore: al massimo Share della sua velocità (CurrentNetSpeed), e mai tanto da saturarla, perché
  *    con la linea satura il motore butta la voce e le RPC non affidabili;

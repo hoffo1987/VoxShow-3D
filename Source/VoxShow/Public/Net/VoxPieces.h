@@ -16,7 +16,7 @@
 //  - un rifiuto dell'host ferma subito; il resto si riprova da solo fino a 4 minuti.
 // Diverso dal 2D: la via è una sola (la connessione del gioco), già affidabile e in ordine. La misura dei pezzi la
 // decide chi manda in base alla linea, ma non cambia per gli errori: i problemi di Hamachi del 2D qui non ci sono.
-// Il 2D aveva il TCP, che rallenta da solo quando la linea fa coda; qui lo fa FVoxLineRate (compito 014).
+// Il 2D aveva il TCP, che rallenta da solo quando la linea fa coda; qui lo fa FVoxLineRate (compito 016).
 
 /** La risposta dell'host a un pezzo (takePieceAck di VoxShow 2D). */
 USTRUCT()
@@ -48,7 +48,7 @@ struct VOXSHOW_API FVoxPieceReply
 };
 
 /**
- * I byte di un file da mandare, che più invii possono condividere: lo stesso video va a tutti gli ospiti (compito 014)
+ * I byte di un file da mandare, che più invii possono condividere: lo stesso video va a tutti gli ospiti (compito 016)
  * e ne resta una copia sola. Possono stare in memoria o essere un file aperto in lettura (mappato), che il sistema
  * legge solo quando serve.
  */

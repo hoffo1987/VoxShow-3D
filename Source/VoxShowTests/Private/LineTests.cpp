@@ -7,7 +7,7 @@
 #include "Net/VoxLine.h"
 #include "Net/VoxPieces.h"
 
-// Compito 014: i pezzi per i file grandi della scena (una copia sola per tutti gli ospiti, anche mappata dal disco) e
+// Compito 016: i pezzi per i file grandi della scena (una copia sola per tutti gli ospiti, anche mappata dal disco) e
 // la velocità che si adatta alla linea (FVoxLineRate), provata su una linea finta che fa coda.
 
 namespace VoxLineTests

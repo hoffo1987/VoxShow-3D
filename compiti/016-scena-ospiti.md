@@ -1,6 +1,8 @@
-# 014 La scena a chi non ce l'ha: pack e video dall'host
+# 016 La scena a chi non ce l'ha: pack e video dall'host
 
 Di: Claude · Stato: consegnato, da rivedere · Tappa: M1
+Numero: era il 014, riservato nei compiti 008, 010 e 012; il 014 è diventato lo studio di Astra (PR #17), quindi questo
+è il 016.
 Brief: «La serata», punto 3 (l'host sceglie la scena); «Pack e contenuti» (il video convertito in MP4); «Rete e
 tecnica» (i file a pezzi, con conferma e ripresa)
 
@@ -46,7 +48,7 @@ gioco (proposta 14: oggi ogni PC ne ha bisogno per leggere l'audio delle clip).
 
 ## Consegna
 
-Ramo `claude/014-scena-ospiti`, sopra `claude/015-serata` (usa la serata e la sua impronta della scena). Provato sul
+Ramo `claude/016-scena-ospiti`, sopra `claude/015-serata` (usa la serata e la sua impronta della scena). Provato sul
 PC dell'utente il 16 dicembre 2026, con Unreal a turno con Astra.
 
 **Cosa c'è**

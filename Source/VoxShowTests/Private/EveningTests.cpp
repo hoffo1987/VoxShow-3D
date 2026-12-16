@@ -399,6 +399,9 @@ bool FVoxEveningShowTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("sull'orologio dell'host"), L.View().ShowStart, 2000.0 + FVoxEvening::ShowLead);
 		TestTrue(TEXT("e si dice chi entra in corsa"), L.Said(TEXT("non aspetto più Ospite, entra in corsa")));
 		TestFalse(TEXT("chi è uscito non si nomina"), L.Said(TEXT("Terzo, entra")) || L.Said(TEXT("Ospite, Terzo")));
+	}
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningDoneIntentTest, "VoxShow.Serata.HoFinito",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)

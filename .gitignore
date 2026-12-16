@@ -29,5 +29,19 @@ __pycache__/
 
 # I modelli in Unreal si generano dagli script di Modelli/ (Tools/modelli.ps1)
 Content/VoxShow/Modelli/
+# Solo i materiali e le mappe generati da Tools/materiali.py
+Content/VoxShow/Materiali/M_Vox*.uasset
+Content/VoxShow/Materiali/MI_*.uasset
+Content/VoxShow/Materiali/T_03_*.uasset
+Content/VoxShow/Materiali/T_Fibra_*.uasset
+Content/VoxShow/Materiali/T_Vena_*.uasset
+Content/VoxShow/Materiali/T_Studio_*.uasset
+Content/VoxShow/Materiali/T_Lamina_*.uasset
+Content/VoxShow/Materiali/T_Smalto_*.uasset
+Content/VoxShow/Materiali/T_Humus_*.uasset
+Content/VoxShow/Materiali/T_Fono_*.uasset
+Content/VoxShow/Materiali/T_Cielo_*.uasset
+Content/VoxShow/Materiali/T_Parquet_*.uasset
+Content/VoxShow/Materiali/T_Passatoia_*.uasset
 # Il manichino di UE5: Tools/modelli.ps1 lo copia dal motore, per le animazioni dei personaggi
 Content/Characters/

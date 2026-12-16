@@ -34,7 +34,7 @@ def mouth_surfaces(mesh):
             if face.material_index != index or face.vertices[0] in exclude:
                 continue
             x, _, z = face.center
-            if abs(x) < .012 and 1.45 < z < 1.51:
+            if abs(x) < 1.2 and 145 < z < 151:
                 return face.vertices[0]
         raise ValueError(f"Nessuna superficie centrale per {slot}")
 
@@ -53,15 +53,22 @@ def mouth_surfaces(mesh):
 
 
 def verify(mesh):
+    # _bones_in_centimetres applica la scala anche alle chiavi. Le coordinate
+    # locali reimportate sono già in cm, a prescindere dalla scala dell'armatura.
+    height = max(v.co.z for v in mesh.vertices) - min(v.co.z for v in mesh.vertices)
+    if not 170 < height < 190:
+        raise ValueError(f"Altezza locale di SK_Persona inattesa ({height:g}). Attesi circa 180 cm.")
     ids, skin, tongue = mouth_surfaces(mesh)
 
     def coordinates(key):
-        return np.array([key.data[i].co[:] for i in ids])*100
+        return np.array([key.data[i].co[:] for i in ids])
 
     keys = mesh.shape_keys.key_blocks
     rest = coordinates(keys[0])
     delta = {key.name: coordinates(key)-rest for key in list(keys)[1:]}
     sounds = ["BoccaAperta", "VisemaE", "VisemaI", "VisemaO", "VisemaU", "VisemaFV", "VisemaMBP"]
+    for channel in ("HairFringe", "HairCrest", "HairNape", "HairSide"):
+        assert np.max(np.abs(delta.pop(channel))) < .0001, f"{channel} muove anche il volto"
     assert len(delta) == 32 and set(sounds) <= delta.keys()
 
     # Il bordo di contatto è compreso fra due strisce di vermiglio. Escludere
@@ -109,7 +116,7 @@ def verify(mesh):
 if __name__ == "__main__":
     if not bpy.app.background:
         raise RuntimeError("Verificare il file con Blender senza finestra")
-    default = Path(__file__).resolve().parents[1] / "Saved/Modelli/SK_Persona.fbx"
+    default = Path(__file__).resolve().parents[1] / "Saved/Modelli/fbx/SK_Persona.fbx"
     args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     path = Path(args[0]) if args else default
     bpy.ops.wm.read_factory_settings(use_empty=True)

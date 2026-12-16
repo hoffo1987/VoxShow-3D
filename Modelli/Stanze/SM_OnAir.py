@@ -13,6 +13,7 @@ from comune import Model, export_static
 def glyph(m, x, outline, hole=(), split=1):
     """Estrude il glifo. Le due facce piane si dividono ai lati del foro."""
     slot = "MI_Avorio"
+    x += 1.16  # Allineamento ottico del gruppo, compreso il piede della R.
     if not hole:
         m.loft(slot, [[(x+u, y, 8+v) for u, v in outline] for y in (-3.96, -4.15)], False)
         return
@@ -44,9 +45,9 @@ def oval(r):
 def build(name):
     m = Model()
     front = (90, 0, 0)
-    m.box("MI_Metallo", (0, .65, 8), (49, 16, 6.7), 2.7, 1.3, 3, front)
-    m.box("MI_Metallo", (0, -2.6, 8), (47.92, 14.92, 1.07), 2.24, .24, 2, front)
-    m.box("MI_InOnda", (0, -2.95, 8), (46, 13, 2.1), 1.8, .6, 3, front)
+    m.box("MI_Metallo", (0, .65, 8), (49, 16, 6.7), 2.7, 1.3, 9, front)
+    m.box("MI_Metallo", (0, -2.6, 8), (47.92, 14.92, 1.07), 2.24, .24, 9, front)
+    m.box("MI_InOnda", (0, -2.95, 8), (46, 13, 2.1), 1.8, .6, 9, front)
     glyph(m, -16.83, oval(2.39), oval(.91))
     glyph(m, -9.04, [(-3, -3.92), (-1.52, -3.92), (-1.52, 1.39), (1.51, -3.92),
                      (3, -3.92), (3, 3.92), (1.52, 3.92), (1.52, -1.39),
@@ -61,9 +62,33 @@ def build(name):
                       (1.51, 3.72), (.51, 3.92), (-2.87, 3.92)],
           [(-1.36, .55), (.48, .55), (1.08, .81), (1.36, 1.51),
            (1.11, 2.21), (.52, 2.5), (-1.36, 2.5)], split=6)
-    for x in (-23.45, 23.45):
-        m.rod("MI_Metallo", (x, -2.99, 8), (x, -3.27, 8), .29, 8)
-    return m.finish(name, 1000)
+    # Doppia battuta con un profilo lucido attorno alla lente e un secondo
+    # profilo sul corpo, indipendenti dalla tinta attiva della spia.
+    m.box("MI_Ottone", (0, -3.08, 8), (47.71, 14.66, 1.12), 2.16, .34, 9, front)
+    m.box("MI_Metallo", (0, -3.18, 8), (46.74, 13.82, 1.21), 1.93, .26, 9, front)
+    m.box("MI_Ottone", (0, 1.8, 8), (49.1, 15.93, .29), 2.74, .11, 9, front)
+    for sign in (-1, 1):
+        # Due spie circolari incassate ai lati del testo: la stessa lente
+        # dell'insegna affiora dal pozzetto di metallo.
+        x = sign*21.02
+        m.collar("MI_Metallo", (x,-3.96,8), (0,1,0), 1.32, .91, .27, 32)
+        m.collar("MI_Ottone", (x,-4.06,8), (0,1,0), 1.11, .87, .12, 32)
+        m.rod("MI_InOnda", (x,-3.93,8), (x,-4.11,8), .81, 32)
+        for z in (4.4, 11.6):
+            x = 23.26 * sign
+            m.rod("MI_Ottone", (x, -3.55, z), (x, -3.88, z), .36, 18)
+            m.rod("MI_Metallo", (x, -3.85, z), (x, -3.94, z), .18, 6)
+        # La luce attraversa le feritoie anche vista di fianco.
+        m.box("MI_InOnda", (24.43*sign, .13, 8), (8.47, 2.8, .36), .57, .13, 4, (0, 90, 0))
+        for i in range(7):
+            m.box("MI_Metallo", (24.58*sign, .13, 4.4+i*1.2), (.74, 3.08, .74), .26, .12, 2)
+    # Due cerniere sotto la cassa trattengono il frontale apribile.
+    for x in (-15, 15):
+        m.box("MI_Metallo", (x, -2.35, .89), (6.28, 1.44, 1.36), .43, .23, 4)
+        m.rod("MI_Ottone", (x-3.39, -2.72, .62), (x+3.39, -2.72, .62), .39, 20)
+        for u, v in ((-3.14,-1.62),(-1.51,1.51),(1.62,3.14)):
+            m.rod("MI_Metallo", (x+u, -2.72, .62), (x+v, -2.72, .62), .57, 20)
+    return m.finish(name, 10500)
 
 
 if __name__ == "__main__":

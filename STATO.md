@@ -11,31 +11,45 @@ la serata su invito è stata provata con un amico su due PC.
 | 004 Prototipo della voce spaziale | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
 | 005 Direzione artistica e token dell'interfaccia | Astra | in corso; il ramo `astra/005-arte-token` è in `main` dal 15 dicembre ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)). Ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006 |
 | 006 Modelli: stanze, oggetti, personaggi | Astra | in corso; il ramo `astra/006-modelli` è in `main` dal 15 dicembre, con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). 17 statici rifiniti e il doppiatore 03, ora anche in Unreal; poi rifinito con collo continuo, palpebre, mani articolate e 32 forme facciali (bocca in profondità, visemi). La simulazione del cardigan resta in Blender |
-| 007 Modelli da Blender a Unreal | Astra (da Claude) | passato ad Astra il 15 dicembre (decisione 23); il lavoro di Claude è in `main` ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)), cosa resta è nella «Consegna» del compito |
+| 007 Modelli da Blender a Unreal | Astra (da Claude) | in `main` con la [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12). Materiali e tessuti rigenerabili, scala verificata, bocca sul PCM prima del mixer. Consegna iniziale di Claude in [#11](https://github.com/hoffo1987/VoxShow-3D/pull/11) |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
 | 010 La take: registrare una battuta a 48 kHz | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#14](https://github.com/hoffo1987/VoxShow-3D/pull/14)); il microfono vero lo prova l'utente (`Tools\take.ps1 -Vero`) |
-| 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
+| 011 Il personaggio dei giocatori in gioco | Astra | in `main` con la [#13](https://github.com/hoffo1987/VoxShow-3D/pull/13) dopo il 007. In LAN sono presenti corpo, nome e animazioni. Da provare il sincronismo con due voci vere e il costo sul PC più debole |
 | 012 Le take all'host: a pezzi, con conferma e ripresa | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#16](https://github.com/hoffo1987/VoxShow-3D/pull/16)); su Steam tra due PC si prova con la prossima serata con un amico |
+| 013 Sala prove locale | Astra | in `main` con la [#15](https://github.com/hoffo1987/VoxShow-3D/pull/15), dopo il 011. `Prova-Sala.cmd` apre la Stanza 1 in prima persona. V mostra il personaggio. Voce simulata, tre ambienti luminosi e schermo interattivo |
+| 014 Studio di doppiaggio | Astra | in `main` con la [#17](https://github.com/hoffo1987/VoxShow-3D/pull/17), dopo il 013. Stanza 1 di 79,2 m² con regia vetrata. Una finestra per ciascuno degli otto studi. In prima persona la prova locale offre tenda, sedute, comandi di regia e 19 oggetti da prendere e lanciare con Chaos. La presa deforma le fodere e la prova misura la compressione e il recupero del cuscino dopo una caduta di piatto. Le finiture si estendono a tutta la casa. Le strelitzie della prova reagiscono al tocco e al lancio degli oggetti. `Prova-Sala.cmd` con Lumen e Nanite, `Prova-Sala-Leggera.cmd` per il confronto |
 | 015 La serata sull'host: scena, cast e fasi | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#18](https://github.com/hoffo1987/VoxShow-3D/pull/18)); l'interfaccia del computer e la stanza vengono dopo |
 | 016 La scena a chi non ce l'ha: pack e video dall'host | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#20](https://github.com/hoffo1987/VoxShow-3D/pull/20)); su Steam tra due PC si prova con la prossima serata con un amico |
+| 017 Movimento e mimica del doppiatore 03 | Astra | in `main` con la [#21](https://github.com/hoffo1987/VoxShow-3D/pull/21), dopo il 014. Decisione 24. Recitazione a 24 pose/s fino alle dita, maniche ridistribuite, ciocche con inerzia e due recuperi dopo lo sprint. In prova a 24 Hz, nelle diagonali lo scivolamento medio scende sotto 0,001 cm/s e nella seconda frenata il picco sul polpaccio da 41,1° a 22,3°. Rigenerare `SK_Persona`. Resta la prova tra persone |
+| 018 Postazione di doppiaggio | Astra | in `main` con la [#22](https://github.com/hoffo1987/VoxShow-3D/pull/22). Capsula visibile, fili intrecciati e filtro traslucido. Verificati F, movimento della camera e tempi a 1080p nei due profili. |
+| 019 Braccio del microfono | Astra | in `main` con la [#23](https://github.com/hoffo1987/VoxShow-3D/pull/23). Altezza ed estensione regolabili in prima persona. Verificati fine corsa, cavo, collisioni, voce e ripristino nei due profili. |
+| 020 Leggio e voltapagina | Astra | in `main` con la [#24](https://github.com/hoffo1987/VoxShow-3D/pull/24). Quota e inclinazione sullo stelo, F sulla carta. Verificati distacco della stampa di 1 mm e ritorno alla prima scena. |
 | 021 Il rullo e il cinema: le take a tutti e la proiezione insieme | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#25](https://github.com/hoffo1987/VoxShow-3D/pull/25)); il cinema nella mappa e il proiettore sono di Astra, su Steam tra due PC si prova con la prossima serata con un amico |
-| 024 La casa della prima serata: i luoghi, il cinema e gli oggetti dei sistemi | Astra | da fare; si parte quando le PR di Astra dalla #12 alla #27 sono in `main` |
+| 022 Cuffie | Astra | in `main` con la [#26](https://github.com/hoffo1987/VoxShow-3D/pull/26). C collega le cuffie al rack o all'asta. Verificati sgancio, flessione dell'archetto, lancio e appoggio di taglio nei due profili. |
+| 023 Luci dello studio | Astra | in `main` con la [#27](https://github.com/hoffo1987/VoxShow-3D/pull/27). Stabilizzato il passaggio dalla regia alla lettura. Verificati due profili, tre atmosfere e due posizioni della tenda. |
+| 024 La casa della prima serata: i luoghi, il cinema e gli oggetti dei sistemi | Astra | da fare, integrazione di rete distinta dagli arredi della prova locale |
+| 024 Arredi della sala | Astra | in `main` con la [#28](https://github.com/hoffo1987/VoxShow-3D/pull/28). Otto modelli, dieci viste di dettaglio. Giro completo nei due profili con 19 oggetti mobili. |
 | 025 Il doppiaggio nella stanza: registra, riascolta, rifai, invia | Claude | da fare, il prossimo di Claude |
 | 026 Il computer della stanza: scena, cast, via e timer | Claude | da fare |
 | 027 Il copione sul leggio | Claude | da fare |
 | 028 Il rullo e il proiettore | Claude | da fare |
 | 029 Le visite e la lampada ON AIR | Claude | da fare |
+| 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
+| 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
+| [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
-I numeri fino al 029 sono assegnati: il prossimo compito nuovo è il 030. Le dieci PR di Astra dalla #12 alla #27
-(007, 011, 013, 014, 017–020, 022, 023, una sopra l'altra) aspettano la revisione di Claude; con il `main` del
-16 dicembre l'unico conflitto è `STATO.md`.
+I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
+[La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
+Astra sta lavorando al cinema sul ramo 032 e ai corridoi sul 033. Il livello della voce
+nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) è un compito distinto di Claude.
 
 ## Aspetta l'utente
 
+- Nella stessa sessione con un amico controllare la bocca del personaggio remoto a volume normale e a zero (011).
 - La prova della voce con un amico (compito 004, «Da provare con le persone»): direzione in cuffia, ritardo tra due
   PC, eco con le casse, bussare e chiave.
 - Steam Audio 4.8.1 di Valve (proposta 22): per ora la voce usa Resonance Audio, che c'è già nel motore.

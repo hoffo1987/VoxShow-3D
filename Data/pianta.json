@@ -28,7 +28,7 @@
     "projector": { "room_width": 700, "depth": 600, "reverb": "proiettore", "light": 700 }
   },
   "rooms": [
-    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "side": "left", "at": 600, "entrance": "door" },
+    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "side": "left", "at": 600, "entrance": "door", "depth": 900 },
     { "id": "stanza_2", "name": "Stanza 2", "kind": "dubbing", "side": "left", "at": 1500, "entrance": "door" },
     { "id": "stanza_3", "name": "Stanza 3", "kind": "dubbing", "side": "left", "at": 3300, "entrance": "door" },
     { "id": "stanza_4", "name": "Stanza 4", "kind": "dubbing", "side": "left", "at": 4200, "entrance": "door" },

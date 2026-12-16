@@ -48,6 +48,9 @@ public:
 	/** «Ho finito»: parte appena le take di questo PC sono tutte all'host. */
 	void RequestDone();
 
+	/** L'ultima fase che questo PC ha scritto nel registro («serata: qui: …»). */
+	EVoxEveningPhase GetReportedPhase() const { return LastPhase; }
+
 private:
 	bool Tick(float DeltaTime);
 	AVoxPlayerController* GetController() const;

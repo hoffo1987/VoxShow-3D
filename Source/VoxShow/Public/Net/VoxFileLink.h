@@ -25,8 +25,14 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnRep_Owner() override;
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 	/** Il giocatore di questa via, se è su questo PC (sull'host anche il suo, che non passa dalla rete). */
 	APlayerController* GetLocalOwner() const;
+
+	/** La serata dell'host (UVoxTakeMail::GetEveningId): l'host la mette prima che la via cominci. */
+	void SetEvening(const FString& Id) { Evening = Id; }
+	const FString& GetEvening() const { return Evening; }
 
 	/** Un pezzo di una take, dal PC di chi doppia all'host. Data vuoto: «a che punto sei?». */
 	UFUNCTION(Server, Reliable)
@@ -38,6 +44,12 @@ public:
 
 private:
 	void Register();
+
+	UFUNCTION()
+	void OnRep_Evening();
+
+	UPROPERTY(ReplicatedUsing = OnRep_Evening)
+	FString Evening;
 
 	bool bRegistered = false;
 };

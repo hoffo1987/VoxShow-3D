@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
 #include "Net/VoxTakeMail.h"
 
 AVoxFileLink::AVoxFileLink()
@@ -9,9 +10,23 @@ AVoxFileLink::AVoxFileLink()
 	bReplicates = true;
 	bOnlyRelevantToOwner = true;
 	bAlwaysRelevant = false;
-	// Non ha proprietà da mandare: solo RPC.
+	// Manda solo la serata, una volta; il resto sono RPC.
 	SetNetUpdateFrequency(1.f);
 	PrimaryActorTick.bCanEverTick = false;
+}
+
+void AVoxFileLink::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AVoxFileLink, Evening, COND_InitialOnly);
+}
+
+void AVoxFileLink::OnRep_Evening()
+{
+	if (HasActorBegunPlay())
+	{
+		Register();
+	}
 }
 
 APlayerController* AVoxFileLink::GetLocalOwner() const
@@ -22,7 +37,8 @@ APlayerController* AVoxFileLink::GetLocalOwner() const
 
 void AVoxFileLink::Register()
 {
-	if (bRegistered || !GetLocalOwner())
+	// Senza la serata la via non serve: una take non saprebbe a chi va.
+	if (bRegistered || !GetLocalOwner() || Evening.IsEmpty())
 	{
 		return;
 	}

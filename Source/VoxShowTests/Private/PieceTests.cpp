@@ -269,6 +269,61 @@ bool FVoxPieceSendTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("host nuovo: identica"), Fresh.Accepted.Num() == 1 && Fresh.Accepted[0] == Take);
 		TestEqual(TEXT("host nuovo: nessun errore"), Sender.GetFails(), 0);
 	}
+	{
+		// Al rientro la risposta alla domanda tarda: intanto non parte nessun byte. Se non arriva mai, dopo il suo tempo
+		// si richiede; con la risposta si riparte da dove dice l'host, senza rimandare niente.
+		FHost Host;
+		double Now = 0.0;
+		FVoxPieceSender Sender(TEXT("prova-11"), TEXT("11"), Take, Now);
+		Sender.SetLink(true, Now);
+		FVoxPieceSender::FOut Piece;
+		while (Sender.GetHave() < 60 * 1024 && Sender.Next(Now, 4096, Piece))
+		{
+			Sender.OnReply(Piece.Seq, Host.Take(Sender, Piece, Now), Now);
+		}
+		// Cinque pezzi arrivano all'host, le conferme no: la linea cade.
+		for (int32 I = 0; I < 5 && Sender.Next(Now, 4096, Piece); ++I)
+		{
+			Host.Take(Sender, Piece, Now);
+		}
+		Sender.SetLink(false, Now);
+		Now += 1.0;
+		Sender.SetLink(true, Now);
+		TestTrue(TEXT("risposta in ritardo: la domanda"), Sender.Next(Now, 4096, Piece) && Piece.Bytes == 0);
+		bool bData = false;
+		for (int32 I = 0; I < 40; ++I)
+		{
+			Now += 0.1;
+			FVoxPieceSender::FOut Early;
+			bData |= Sender.Next(Now, 4096, Early);
+		}
+		TestFalse(TEXT("risposta in ritardo: nessun byte prima della risposta"), bData);
+		TestTrue(TEXT("risposta in ritardo: aspetta la risposta"), Sender.IsAsking());
+		// La risposta non arriva: dopo 5 s e la pausa dopo l'errore si richiede (e ancora niente byte).
+		Now += 2.0;
+		FVoxPieceSender::FOut Again;
+		bool bAskedAgain = false;
+		for (int32 I = 0; I < 40 && !bAskedAgain; ++I)
+		{
+			Now += 0.1;
+			if (Sender.Next(Now, 4096, Again))
+			{
+				bAskedAgain = Again.Bytes == 0;
+				bData |= Again.Bytes > 0;
+			}
+		}
+		TestTrue(TEXT("risposta che non arriva: si richiede"), bAskedAgain && Sender.GetAsks() == 2 && !bData);
+		const FVoxPieceReply Where = Host.Take(Sender, Again, Now);
+		Sender.OnReply(Again.Seq, Where, Now);
+		// La risposta alla prima domanda arriva tardi: non cambia niente.
+		Sender.OnReply(Piece.Seq, Where, Now);
+		TestTrue(TEXT("risposta in ritardo: riparte da quello che ha l'host"),
+			Where.Have == 60 * 1024 + 5 * 4096 && Sender.Next(Now, 4096, Piece) && Piece.Offset == Where.Have);
+		Sender.OnReply(Piece.Seq, Host.Take(Sender, Piece, Now), Now);
+		Run(Sender, Host, Now, 4096);
+		TestTrue(TEXT("risposta in ritardo: arrivata"), Sender.GetState() == EVoxSendState::Done && Sender.GetHash() == TakeHash);
+		TestEqual(TEXT("risposta in ritardo: niente rimandato"), Sender.GetBytesSent(), static_cast<int64>(Take.Num()));
+	}
 	return true;
 }
 
@@ -340,6 +395,30 @@ bool FVoxPieceInboxTest::RunTest(const FString& Parameters)
 		// Una serata nuova dimentica tutto.
 		Host.Inbox.Clear();
 		TestEqual(TEXT("serata nuova"), Host.Inbox.NumOpen(TEXT("altro")), 0);
+	}
+	{
+		// Gli invii finiti non tolgono il posto a quelli aperti: A a metà, B, C e D finiti, poi E. A c'è ancora, con i
+		// suoi byte, e B risponde ancora «finito».
+		FHost Host;
+		Host.Inbox.Receive(Piece(TEXT("tk-a"), TEXT("a"), 0, 10000), 0.0);
+		for (const TCHAR* Name : { TEXT("b"), TEXT("c"), TEXT("d") })
+		{
+			TestTrue(FString::Printf(TEXT("finiti a parte: %s finito"), Name),
+				Host.Inbox.Receive(Piece(FString(TEXT("tk-")) + Name, Name, 0, Take.Num()), 1.0).bDone);
+		}
+		Host.Inbox.Receive(Piece(TEXT("tk-e"), TEXT("e"), 0, 1000), 2.0);
+		TestEqual(TEXT("finiti a parte: aperti"), Host.Inbox.NumOpen(TEXT("giocatore")), 2);
+		TestEqual(TEXT("finiti a parte: finiti"), Host.Inbox.NumDone(TEXT("giocatore")), 3);
+		TestEqual(TEXT("finiti a parte: A ha ancora i suoi byte"), Host.Inbox.Receive(Piece(TEXT("tk-a"), TEXT("a"), 0, 0), 3.0).Have, static_cast<int64>(10000));
+		TestTrue(TEXT("finiti a parte: B risponde ancora finito"), Host.Inbox.Receive(Piece(TEXT("tk-b"), TEXT("b"), 0, 1000), 3.0).bDone);
+		// Delle conferme se ne tengono 64: va via la più vecchia.
+		for (int32 I = 0; I < 70; ++I)
+		{
+			Host.Inbox.Receive(Piece(FString::Printf(TEXT("tk-f%d"), I), FString::Printf(TEXT("f%d"), I), 0, Take.Num()), 4.0 + I * 0.01);
+		}
+		TestEqual(TEXT("conferme: al massimo 64"), Host.Inbox.NumDone(TEXT("giocatore")), FVoxPieceInbox::DonePerPlayer);
+		TestEqual(TEXT("conferme: A resta aperto"), Host.Inbox.Receive(Piece(TEXT("tk-a"), TEXT("a"), 0, 0), 5.0).Have, static_cast<int64>(10000));
+		TestTrue(TEXT("conferme: l'ultima c'è"), Host.Inbox.Receive(Piece(TEXT("tk-f69"), TEXT("f69"), 0, 1000), 5.0).bDone);
 	}
 	return true;
 }

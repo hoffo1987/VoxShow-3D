@@ -9,9 +9,11 @@
 #      all'ospite e ricominciare, tutti e due devono smettere di sentirsi a porta chiusa, chi è ON AIR non sente
 #      nessuno. Senza microfono: si prova chi sente chi; il suono lo prova Tools\voce.ps1.
 #   6. Le take in rete (compito 012): un host e un ospite (Vox.ProvaTakeRete). L'ospite manda una take che deve
-#      arrivare identica; ne manda un'altra ed esce dalla serata a un terzo, poi rientra e la take deve riprendere da
-#      lì; manda una battuta che l'host rifiuta e deve fermarsi subito; rifà la prima take. La linea dell'ospite non
-#      deve mai saturarsi (il motore butterebbe la voce).
+#      arrivare identica; ne manda un'altra, la via cade a un terzo e finisce una take a via caduta; esce, da solo
+#      nessuna delle due manda un byte, rientra e riprendono nella loro serata; manda una battuta che l'host rifiuta,
+#      un WAV vuoto e uno troncato (rifiutati); rifà la prima take. Poi l'host chiude e riapre la serata allo stesso
+#      indirizzo: non eredita le take, e una take della serata di prima non gli arriva. La linea dell'ospite non deve
+#      mai saturarsi (il motore butterebbe la voce).
 #   7. La serata (compito 015): un host e un ospite (Vox.ProvaSerata) con un pack finto in Saved\Temp\serata-pack.
 #      L'host sceglie la scena, ognuno prende un personaggio, l'host dà il via; una battuta dell'host mandata
 #      dall'ospite è rifiutata; ognuno manda le sue take e finisce; tutti e due vedono lo stesso rullo con 4 take.
@@ -200,13 +202,22 @@ try {
             @($ospiteT, 'take-rete-prova: linea ferma: ', 'la linea prima delle take'),
             @($ospiteT, 'take-rete-prova: battuta prova-a arrivata identica', "la prima take arriva identica e lo stato la dice"),
             @($hostT, 'take-rete: arrivata la battuta prova-a ', "l'host la tiene"),
-            @($ospiteT, 'take-rete-prova: esco dalla serata con ', "l'ospite esce a metà della seconda"),
+            @($hostT, 'take-rete-prova: la take dell''host è arrivata all''host stesso', "la take dell'host arriva all'host stesso"),
+            @($ospiteT, 'take-rete-prova: esco dalla serata con .+ per la serata ', "la via cade a metà della seconda e una take finisce lì: è della serata"),
+            @($ospiteT, 'take-rete-prova: da soli .+ restano ferme', 'da soli le take della serata non mandano un byte'),
             @($hostT, 'take-rete: .+ è rientrato, l''host ha ancora le sue take \(1\)', "quando rientra l'host gli ridà le sue take"),
             @($ospiteT, 'take-rete-prova: battuta prova-b arrivata identica', 'la seconda arriva identica dopo il rientro'),
             @($ospiteT, 'take-rete-prova: ripresa: ', 'ed è ripresa da dove era'),
+            @($ospiteT, 'take-rete-prova: la take finita a via caduta è arrivata', 'la take finita a via caduta arriva alla sua serata'),
             @($hostT, 'take-rete: rifiutata la battuta rifiutata ', "l'host rifiuta una battuta non sua"),
             @($ospiteT, 'take-rete-prova: battuta rifiutata: ferma subito', "l'ospite si ferma subito"),
-            @($ospiteT, 'take-rete-prova: take rifatta: nello stato 2 take', 'una take rifatta prende il posto della vecchia')
+            @($ospiteT, 'take-rete-prova: WAV vuoto e troncato: rifiutati', "l'host rifiuta un WAV vuoto e uno troncato"),
+            @($ospiteT, 'take-rete-prova: take rifatta: nello stato 3 take', 'una take rifatta prende il posto della vecchia'),
+            @($hostT, 'take-rete-prova: da solo, serata .+ nello stato 0 take', "l'host da solo non ha le take della serata"),
+            @($hostT, 'take-rete-prova: serata nuova .+ nello stato dell''host 0 take', "la serata nuova allo stesso indirizzo non eredita le take"),
+            @($ospiteT, 'take-rete-prova: nella serata nuova .+ resta ferma .+ nello stato 0 take', 'una take della serata di prima non va alla nuova'),
+            @($ospiteT, 'take-rete-prova: battuta dentro-b arrivata identica', 'una take nuova arriva alla serata nuova'),
+            @($hostT, 'take-rete-prova: FATTO host', "per l'host è tutto a posto")
         )
         foreach ($passo in $passiT) {
             $trovata = Wait-VoxRiga $passo[0] $passo[1] 5

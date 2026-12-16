@@ -1,6 +1,6 @@
 # 015 La serata sull'host: scena, cast e fasi
 
-Di: Claude · Stato: in corso · Tappa: M1
+Di: Claude · Stato: consegnato · Tappa: M1
 Brief: «La serata», punti 1, 3, 4, 5, 6 e 7; «La stanza di doppiaggio», il computer dell'host come regia
 
 ## Cosa
@@ -35,17 +35,17 @@ Fuori:
 - la scaletta e le espulsioni.
 
 ## Criteri (verificabili)
-- [ ] Le regole senza rete reggono i casi del 2D e quelli nuovi, con un test automatico:
+- [x] Le regole senza rete reggono i casi del 2D e quelli nuovi, con un test automatico:
   - cast: chi prende, chi lascia, un personaggio già preso, l'host che assegna;
   - via: senza cast, con qualcuno senza scena, con un timer;
   - doppiaggio: battute assegnate, chi entra a metà, chi esce e rientra;
   - fine: tutti hanno finito, timer scaduto, attesa massima, take in ritardo;
   - `Policy` e ritorno in attesa.
-- [ ] In rete su questo PC, con un host e un ospite:
+- [x] In rete su questo PC, con un host e un ospite:
   - l'host sceglie una scena che c'è su tutti e due i PC; l'ospite prende un personaggio e l'host l'altro;
   - al via ognuno manda le take delle sue battute, e una battuta non sua è rifiutata;
   - tutti e due vedono il rullo pronto, con le stesse impronte.
-- [ ] Ogni passo della serata scrive una riga `serata:` nel registro. `Tools/rete.ps1` ha una parte nuova.
+- [x] Ogni passo della serata scrive una riga `serata:` nel registro. `Tools/rete.ps1` ha una parte nuova.
 
 ## Contratti usati
 - Rete (002), Pack (008), Take in rete (012). In `CONTRATTI.md` una voce nuova, «Serata».
@@ -55,3 +55,68 @@ Fuori:
   consegna.
 
 ## Consegna
+
+Ramo `claude/015-serata`, sopra `claude/012-take-host` (usa le take in rete e la loro `Policy`). Provato sul PC
+dell'utente il 16 dicembre 2026, con Unreal a turno con Astra.
+
+**Cosa c'è**
+- `FVoxEvening` (`Game/VoxEvening.h`): le regole, senza rete. Le richieste rispondono vuoto o il perché, in italiano.
+  Vengono dalla sala del 2D: `selectPack` → `SelectScene`, `claim` → `Claim`, `startDubbing` → `Start`, `done` →
+  `Done`, `maybeAllDone` → `Update` ed `EndDubbing`, `toLobby` → `BackToWaiting`. Le differenze: si doppia tutti
+  insieme e non a turni; ogni battuta va a chi ha il primo dei suoi personaggi; la fase in più **Montaggio** aspetta
+  le take in viaggio.
+- `FVoxEveningScene::FromPack`: la scena e la sua impronta (battute, tempi al millesimo, personaggi). Lo stesso pack su
+  due PC, con cartella e titolo diversi, ha la stessa impronta.
+- `FVoxEveningView` nello stato della serata (`AVoxGameState::GetEvening()`), replicato a tutti: fase, scena,
+  giocatori, cast, battute, rullo, timer, giro.
+- `AVoxGameMode` tiene le regole: chi entra ed esce, le richieste (`AVoxPlayerController::ServerEvening`, con le
+  risposte di errore in `ClientEveningNotice`), il timer quattro volte al secondo, le take che arrivano (`OnArrived`)
+  e la `Policy` delle take (`FVoxEvening::TakeRefusal`). Un giro nuovo dimentica le take ma resta la stessa serata
+  (`UVoxTakeMail::ForgetTakes`).
+- `UVoxEveningClient` su ogni PC: dice all'host se la scena c'è; manda «ho finito» solo quando le take di questo PC
+  sono tutte all'host, e da solo quando si passa al montaggio; scrive le righe `serata: qui:` (la scena c'è o no, le
+  mie battute, il rullo con la sua impronta). Ha i comandi `Vox.Serata`, `Vox.Scena`, `Vox.Prendo`, `Vox.Lascio`,
+  `Vox.Assegna`, `Vox.Via`, `Vox.Finito`, `Vox.Chiudi`, `Vox.InAttesa`. L'interfaccia del computer userà le stesse
+  funzioni.
+- `-VoxPacks=<cartella>`: una cartella di pack in più (fonte «prova»), per le prove.
+- `Vox.ProvaSerata` e la parte 7 di `Tools/rete.ps1` (`-SoloSerata`).
+- La voce «Serata» di `CONTRATTI.md`.
+
+**Le scelte prese da sole**
+- Dopo la fine del doppiaggio si aspettano le take ancora in viaggio al massimo **90 s**: una take di 10 s arriva in
+  circa 17 s (compito 012), quindi c'è margine anche per una linea lenta.
+- Chi esce con delle battute si aspetta **60 s**. Se non torna, le sue battute restano originali.
+- Chi ha finito può tornare a doppiare («non ho finito») finché il doppiaggio è aperto.
+- Il timer va da 1 a 120 minuti.
+
+**Provato**
+- `Tools/test.ps1`: i nuovi `VoxShow.Serata.Scena`, `.Cast`, `.Giro` e `.Fine`:
+  - scena: un altro PC con cartella e titolo diversi; un millesimo o un personaggio diverso fanno un'altra scena; un
+    pack senza battute non è una scena;
+  - cast: chi prende, chi lascia, un personaggio già preso, l'host che assegna; chi è uscito non tiene il posto; una
+    scena nuova azzera il cast;
+  - giro: il via senza cast, senza la scena su tutti i PC o con un timer sbagliato; le battute a chi ha il primo dei
+    loro personaggi; le take solo proprie e solo mentre si doppia; chi entra guarda; chi esce e rientra ritrova le sue
+    battute; il rullo con take e originali; il ritorno in attesa;
+  - fine: il timer, le take dopo il timer, chi non dice mai di aver finito, chi esce e non torna, l'host che chiude,
+    «non ho finito».
+- `Tools/rete.ps1 -SoloSerata`, 14 su 14: l'host sceglie la scena e l'ospite la trova; ognuno prende un personaggio;
+  al via ognuno ha le sue battute; una battuta dell'host mandata dall'ospite è rifiutata («questa battuta non è
+  tua»); ognuno manda le sue take e dice di aver finito; tutti e due vedono lo stesso rullo con 4 take.
+- In tutto: `Tools/test.ps1` 33 su 33; `Tools/rete.ps1` 53 su 53 (le take del 012 e la serata insieme);
+  `Tools/build.ps1 -Gioco`: editor e gioco compilano.
+
+Al primo giro la prova in rete ha trovato due errori, ora corretti:
+- «ho finito» dell'host si perdeva, perché il passaggio al giro nuovo cancellava la richiesta fatta un attimo prima;
+- l'ospite diceva «la scena non c'è» mentre leggeva ancora i suoi pack, e non lo ridiceva dopo.
+
+**Cosa resta fuori**
+- L'interfaccia: il computer della stanza, il cast sul suo schermo, il timer visibile. Per ora ci sono i comandi della
+  console e lo stato.
+- La stanza: la clip sullo schermo, il copione, registrare e rifare. Poi il rullo, il proiettore e il cinema.
+- Il pack e il video a chi non li ha (compito 014). Per ora chi non ha la scena lo dice, e il via non parte.
+- Una take di un giro di prima ancora in viaggio può arrivare nel giro dopo, se la battuta è di nuovo di chi la
+  manda: la serata è la stessa. Succede solo se l'host torna in attesa e dà un via nuovo mentre le take viaggiano
+  ancora. Va chiusa con la stanza, quando chi doppia potrà annullare le take in viaggio (oggi `UVoxTakeMail` non lo
+  fa).
+- Non è provata su Steam tra due PC.

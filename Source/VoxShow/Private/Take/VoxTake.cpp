@@ -190,7 +190,8 @@ FVoxTakeResult FVoxTake::Finish(FVoxTakeInput Input)
 	const int32 Edge = static_cast<int32>(RoundUpHalf(0.008 * Rate));
 	FadeEdge(Pcm, 0, Edge, true);
 	FadeEdge(Pcm, FMath::Max(0, Pcm.Num() - Edge), Edge, false);
-	// Leggera normalizzazione: il picco verso -1 dBFS, senza alzare più di 3 volte.
+	// Leggera normalizzazione: il picco verso -1 dBFS, senza alzare più di 3 volte. L'attacco si misura su questa, come
+	// in VoxShow 2D; il guadagno finale si rifà sotto, su quello che resta della take.
 	float Peak = 0.f;
 	for (const float Sample : Pcm)
 	{
@@ -249,6 +250,27 @@ FVoxTakeResult FVoxTake::Finish(FVoxTakeInput Input)
 		Result.Lag = Lag;
 		Result.Fix = Fix;
 		Result.ReferenceOnset = RefOn;
+	}
+	// Il guadagno si conta sulla take che resta: un colpo forte nella coda tagliata non deve abbassare la voce. Il picco
+	// grezzo (RawPeak, tutta la registrazione con la voce) resta per gli avvisi.
+	float KeptPeak = 0.f;
+	for (const float Sample : Pcm)
+	{
+		KeptPeak = FMath::Max(KeptPeak, FMath::Abs(Sample));
+	}
+	const float KeptRaw = KeptPeak / Gain;
+	const float FinalGain = KeptRaw > 0.f ? FMath::Min(3.f, 0.89f / KeptRaw) : Gain;
+	if (FinalGain != Gain)
+	{
+		const float Ratio = FinalGain / Gain;
+		for (float& Sample : Pcm)
+		{
+			Sample *= Ratio;
+		}
+	}
+	Result.Gain = FinalGain;
+	if (Ref.bValid)
+	{
 		Result.Onset = Pcm.Num() > 0 ? AnalyzeTake(Pcm).VoiceStart(MaxBack) : 0.0;
 	}
 	if (Peak > 0.98f)
@@ -297,4 +319,90 @@ TArray<uint8> FVoxTake::EncodeWav(TConstArrayView<float> Pcm)
 		PutU16(Out, static_cast<uint16>(static_cast<int16>(S < 0.f ? S * 32768.f : S * 32767.f)));
 	}
 	return Out;
+}
+
+bool FVoxTake::CheckWav(TConstArrayView<uint8> Bytes, FString& OutWhy)
+{
+	auto U32 = [&Bytes](int64 At) -> uint32
+	{
+		return static_cast<uint32>(Bytes[At]) | static_cast<uint32>(Bytes[At + 1]) << 8 | static_cast<uint32>(Bytes[At + 2]) << 16
+			| static_cast<uint32>(Bytes[At + 3]) << 24;
+	};
+	auto U16 = [&Bytes](int64 At) -> uint16
+	{
+		return static_cast<uint16>(Bytes[At] | Bytes[At + 1] << 8);
+	};
+	auto Is = [&Bytes](int64 At, const char* Tag)
+	{
+		return FMemory::Memcmp(Bytes.GetData() + At, Tag, 4) == 0;
+	};
+	const int64 Size = Bytes.Num();
+	if (Size < 12 || !Is(0, "RIFF") || !Is(8, "WAVE"))
+	{
+		OutWhy = TEXT("non è un WAV");
+		return false;
+	}
+	if (static_cast<int64>(U32(4)) + 8 != Size)
+	{
+		OutWhy = static_cast<int64>(U32(4)) + 8 > Size ? TEXT("troncato") : TEXT("misura sbagliata");
+		return false;
+	}
+	int32 Channels = 0;
+	int32 SampleRate = 0;
+	int32 BlockAlign = 0;
+	bool bFormat = false;
+	for (int64 At = 12; At + 8 <= Size;)
+	{
+		const int64 ChunkSize = U32(At + 4);
+		const int64 Body = At + 8;
+		if (Body + ChunkSize > Size)
+		{
+			OutWhy = TEXT("troncato");
+			return false;
+		}
+		if (Is(At, "fmt "))
+		{
+			if (ChunkSize < 16)
+			{
+				OutWhy = TEXT("formato illeggibile");
+				return false;
+			}
+			const int32 Format = U16(Body);
+			Channels = U16(Body + 2);
+			SampleRate = static_cast<int32>(U32(Body + 4));
+			const uint32 ByteRate = U32(Body + 8);
+			BlockAlign = U16(Body + 12);
+			const int32 Bits = U16(Body + 14);
+			if (Format != 1 || Bits != 16 || Channels < 1 || Channels > 2 || SampleRate < 8000 || SampleRate > 192000
+				|| BlockAlign != Channels * 2 || ByteRate != static_cast<uint32>(SampleRate * BlockAlign))
+			{
+				OutWhy = TEXT("non è PCM a 16 bit mono o stereo");
+				return false;
+			}
+			bFormat = true;
+		}
+		else if (Is(At, "data"))
+		{
+			if (!bFormat)
+			{
+				OutWhy = TEXT("i campioni arrivano prima del formato");
+				return false;
+			}
+			if (ChunkSize % BlockAlign != 0)
+			{
+				OutWhy = TEXT("troncato a metà di un campione");
+				return false;
+			}
+			if (ChunkSize / BlockAlign < SampleRate / 100)
+			{
+				OutWhy = ChunkSize == 0 ? TEXT("vuoto") : TEXT("meno di 10 ms di suono");
+				return false;
+			}
+			OutWhy.Reset();
+			return true;
+		}
+		At = Body + ChunkSize + (ChunkSize & 1);
+	}
+	OutWhy = bFormat ? TEXT("senza campioni") : TEXT("senza formato");
+	return false;
 }

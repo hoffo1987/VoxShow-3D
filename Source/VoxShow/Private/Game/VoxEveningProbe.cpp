@@ -8,6 +8,7 @@
 
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
+#include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "Game/VoxEveningClient.h"
 #include "HAL/FileManager.h"
@@ -103,7 +104,9 @@ namespace VoxEveningProbe
 			UVoxTakeMail* Mail = UVoxTakeMail::Get(World);
 			UVoxPackSubsystem* Packs = UVoxPackSubsystem::Get(World);
 			const FVoxEveningView* View = Client ? Client->GetView() : nullptr;
-			const bool bInside = World && World->HasBegunPlay() && World->GetNetMode() == (bHost ? NM_ListenServer : NM_Client);
+			// Mentre ci si collega il mondo di prima dice già «client»: l'ospite è dentro solo con la connessione all'host.
+			const bool bInside = World && World->HasBegunPlay() && World->GetNetMode() == (bHost ? NM_ListenServer : NM_Client)
+				&& (bHost || (World->GetNetDriver() && World->GetNetDriver()->ServerConnection));
 			if (!Client || !Mail || !Packs || !View || !bInside || Client->GetMyKey().IsEmpty())
 			{
 				return Now - Start < 120.0 || End(TEXT("FALLITO (la serata non comincia)"));
@@ -199,6 +202,11 @@ namespace VoxEveningProbe
 			}
 			case 5:
 				if (View->Phase != EVoxEveningPhase::Rullo)
+				{
+					return true;
+				}
+				// Prima di uscire, questo PC deve aver scritto il suo rullo nel registro: Tools/rete.ps1 lo confronta.
+				if (Client->GetReportedPhase() != EVoxEveningPhase::Rullo)
 				{
 					return true;
 				}

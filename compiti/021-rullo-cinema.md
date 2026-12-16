@@ -220,6 +220,8 @@ Astra ha rivisto `3ab7c9e` il 16 dicembre: cinque punti da correggere e il numer
   - Tutti e due usano la stessa musica.
   - Senza collegamento il rullo aspetta; ricollegato, arriva in 1,2 s.
   - Zero della scena sui due PC: −2,4 e −0,1 ms.
+- `Tools/rete.ps1 -SoloCinema -ConVideo`: 13 su 13. Il video si apre una volta sola e segue il suono: scarto
+  medio 21 ms alla prima partenza, 12 ms alla seconda.
 - `Tools/rete.ps1` completo: 78 su 78.
   - Nella serata l'host non può mandare la scena finta (il video non è un video): l'ospite usa la sua e lo scrive.
   - Con «gia» la scena c'è uguale all'host, presa da qui senza scaricare niente.

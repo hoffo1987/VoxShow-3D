@@ -48,6 +48,27 @@ bool FVoxFoliage::Sample(UStaticMesh* Mesh)
 			return false;
 		}
 	}
+	// Campionamento rado della chioma per il contatto fra due lamine. La mano
+	// e i piccoli oggetti conservano l'intero insieme di sonde.
+	for (int32 I=0; I<Count; ++I)
+	{
+		auto& Group = Edges[I];
+		for (int32 K=0; K<12; ++K)
+		{
+			int32 Index = INDEX_NONE;
+			double Best = 0.;
+			for (int32 J=0; J<Samples.Num(); ++J)
+			{
+				const auto& S = Samples[J];
+				if (S.Index != I || S.Weight < .28) { continue; }
+				double Min = Group.IsEmpty() ? S.Weight : UE_DOUBLE_BIG_NUMBER;
+				for (int32 L : Group) { Min = FMath::Min(Min,FVector::DistSquared(Samples[L].Rest,S.Rest)); }
+				if (Min > Best) { Best = Min; Index = J; }
+			}
+			if (Index == INDEX_NONE) { break; }
+			Group.Add(Index);
+		}
+	}
 	UE_LOG(LogVoxShow,Display,TEXT("foglie: %d sonde condivise su %d getti"),Samples.Num(),Count);
 	return true;
 }
@@ -192,6 +213,48 @@ void FVoxFoliage::Sweep(AVoxStudioProp& Prop, FSweep& Path, double Dt)
 	}
 }
 
+void FVoxFoliage::Separate(FPlant& Plant, double Seconds)
+{
+	// Un solo scambio per coppia e per fotogramma. Non forzare le foglie
+	// già vicine nel modello a riposo e non spostare mai le guaine del vaso.
+	const double Scale = Plant.Frame.GetScale3D().Z;
+	for (int32 I=0; I<Count; ++I)
+	for (int32 J=I+1; J<Count; ++J)
+	{
+		auto& A = Plant.Stems[I];
+		auto& B = Plant.Stems[J];
+		const double Reach = A.Offset.Size()+B.Offset.Size();
+		if (Reach < .13) { continue; }
+		const double Limit = 4.*Scale;
+		const double Range2 = FMath::Square(4.+1.4*Reach/Scale);
+		double Compression = 0.;
+		FVector Normal = FVector::ZeroVector;
+		for (int32 M : Edges[I])
+		for (int32 N : Edges[J])
+		{
+			const auto& U = Samples[M];
+			const auto& V = Samples[N];
+			const double Rest2 = FVector::DistSquared(U.Rest,V.Rest);
+			if (Rest2 > Range2) { continue; }
+			const FVector Gap = U.Position(Plant.Frame,A.Offset)-V.Position(Plant.Frame,B.Offset);
+			if (Gap.SizeSquared() >= Limit*Limit) { continue; }
+			const double Depth = FMath::Min(Limit,FMath::Sqrt(Rest2)*Scale)-Gap.Size();
+			if (Depth > Compression)
+			{
+				Normal = Gap.GetSafeNormal();
+				Compression = Depth;
+			}
+		}
+		if (Compression < .04) { continue; }
+		const double Approach = FVector::DotProduct(B.Speed-A.Speed,Normal);
+		const double Push = FMath::Clamp((Compression*125.+Approach*5.5)*FMath::Min(Seconds,.04),0.,28.);
+		if (Push < .08) { continue; }
+		A.Speed = (A.Speed+Normal*Push).GetClampedToMaxSize(410.);
+		B.Speed = (B.Speed-Normal*Push).GetClampedToMaxSize(410.);
+		++Transfers;
+	}
+}
+
 void FVoxFoliage::Step(double Seconds, const TArray<TWeakObjectPtr<AVoxStudioProp>>& Items)
 {
 	if (Seconds <= 0. || Plants.IsEmpty()) { return; }
@@ -201,6 +264,7 @@ void FVoxFoliage::Step(double Seconds, const TArray<TWeakObjectPtr<AVoxStudioPro
 		if (auto* Item = Items[I].Get()) { Sweep(*Item,Paths[I],Seconds); }
 	}
 	MaxBend = 0.;
+	for (auto& Plant : Plants) { Separate(Plant,Seconds); }
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt(Seconds*120.),1,24);
 	const double Dt = FMath::Min(Seconds,.2)/Steps;
 	for (auto& Plant : Plants)
@@ -231,6 +295,7 @@ void FVoxFoliage::Restore()
 {
 	Paths.Reset();
 	Hits = 0;
+	Transfers = 0;
 	MaxBend = 0.;
 	for (auto& Plant : Plants)
 	for (int32 I=0; I<Count; ++I)

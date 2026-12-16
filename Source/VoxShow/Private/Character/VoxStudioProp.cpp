@@ -141,6 +141,7 @@ void AVoxStudioProp::PutBack()
 		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),0.f);
 	}
 	LastHit = -1.;
+	LastSeatContact = -1.;
 	SetActorTickEnabled(false);
 }
 
@@ -155,13 +156,25 @@ void AVoxStudioProp::Throw(FVector Direction, FVector InheritedVelocity, float C
 	if (Matter == EVoxMatter::Paper) { SetActorTickEnabled(true); }
 }
 
-void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent*,
+void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent* Part,
 	FVector Impulse, const FHitResult& Contact)
 {
 	// Il pavimento sostiene il peso anche a riposo. Evitare impulsi artificiali a pochi fps.
 	const double Support = FMath::Abs(Contact.ImpactNormal.Z*GetWorld()->GetGravityZ())*GetWorld()->GetDeltaSeconds();
 	const double Speed = Impulse.Size()/Mass-Support;
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (Part && Contact.ImpactNormal.Z > .4 &&
+		(Part->ComponentHasTag(TEXT("VoxSeatL")) || Part->ComponentHasTag(TEXT("VoxSeatR"))))
+	{
+		// Il cambio di quota genera reazioni di appoggio consecutive anche
+		// quando un guanciale è fermo. Solo un nuovo arrivo comprime il sedile.
+		if (Now-LastSeatContact > .12 && Speed > 75.)
+		{
+			const double Load = FMath::Max(0.,FMath::Abs(Impulse.Z)-Mass*Support);
+			SeatImpulse[Part->ComponentHasTag(TEXT("VoxSeatL")) ? 0 : 1] += Load;
+		}
+		LastSeatContact = Now;
+	}
 	if (Speed < 15.f) { return; }
 	if (Speed >= 58.f && Now - LastHit > .11) { LastHit = Now; ++Hits; }
 	if (bHeadphones && Speed >= 48.)
@@ -262,7 +275,7 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 	const double Tilt = Held->Matter == EVoxMatter::Ceramic ? 0. : Look.Pitch + (bBook ? 65. : 0.);
 	const double Hang = Held->Cover ? Held->Cover->HangingAngle() : 0.;
 	const FRotator Carry(Hang, Look.Yaw+90.+Twist, Tilt);
-	const FVector Target = Eye+View.RotateVector(Offset);
+	FVector Target = Eye+View.RotateVector(Offset);
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxHands), false, Held.Get());
 	Query.AddIgnoredActor(Handle->GetOwner());
 	FHitResult Hit;
@@ -284,6 +297,16 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 			Handle->SetTargetLocationAndRotation(ShelfTarget, Held->Home.Rotator());
 			return;
 		}
+	}
+	// Mantieni un margine davanti alle superfici solide prima che il vincolo
+	// prema l'oggetto contro un vetro. Il raggio è quello del lato più corto.
+	const FVector Extent = Held->Body->GetStaticMesh()->GetBoundingBox().GetExtent();
+	const double Margin = FMath::Clamp(Extent.GetMin(),1.8,9.);
+	FHitResult Stop;
+	if (Held->GetWorld()->SweepSingleByChannel(Stop,Eye,Target,FQuat::Identity,ECC_PhysicsBody,
+		FCollisionShape::MakeSphere(Margin),Query) && !Stop.bStartPenetrating && !Cast<AVoxStudioProp>(Stop.GetActor()))
+	{
+		Target = Stop.Location + Stop.Normal*.32;
 	}
 	Handle->SetTargetLocationAndRotation(Target, Carry);
 }

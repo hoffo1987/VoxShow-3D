@@ -49,6 +49,7 @@ private:
 	void UpdateHands(float Delta);
 	FVoxStudioHands Hands;
 	bool bSeated = false;
+	bool bOnCouch = false;
 	float SeatYaw = 0.f;
 	FRotator BeforeSeat;
 	int32 Paint = 0;

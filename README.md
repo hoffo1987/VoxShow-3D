@@ -268,6 +268,24 @@ di dettaglio vengono salvate in `Saved/Foto/Arredi` o `ArrediLeggera`.
 .\Tools\demo.ps1 -Verifica -ControllaArredi -Leggera
 ```
 
+### Provare la seduta
+
+Dal 030 il divano è composto da telaio e due sedute. Sul ramo aggiornato blocca
+con Git LFS `SM_Divano.uasset` e `SM_Seduta.uasset` in
+`Content/VoxShow/Modelli/Stanze/`. Rilascia i due blocchi dopo il primo comando.
+
+```powershell
+.\Tools\modelli.ps1 -Modello SM_Divano,SM_Seduta -RiusaMateriali
+.\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
+.\Tools\demo.ps1 -Verifica -FilmSeduta
+.\Tools\demo.ps1 -Verifica -FilmSeduta -Leggera
+```
+
+In sala, premi **F** sul divano e alzati con la barra spaziatrice.
+La prova completa verifica la quota degli occhi e la presa della rivista
+da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
+carico dalla parte del tavolino, poi lascia cadere il libro.
+
 ### Controllare i giocatori
 
 ```powershell

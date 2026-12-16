@@ -39,7 +39,7 @@ namespace
 		bool Prepare(UWorld* World, const FVector& Origin)
 		{
 			for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
-				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
+				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Seduta"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
 				TEXT("SM_BaseLeggio"), TEXT("SM_SteloLeggio"), TEXT("SM_Fogli"),
 				TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
 				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
@@ -591,6 +591,24 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetVoxDemoSlot(Couch, TEXT("MI_Risvolto"), Gold);
 	SetVoxDemoSlot(Couch, TEXT("MI_Avorio"), Ivory);
 	Bind(Couch,EVoxControl::Sofa);
+	for (int32 I=0; I<2; ++I)
+	{
+		auto* Pad = Furnish(TEXT("SM_Seduta"),FVector::ZeroVector);
+		Pad->AttachToComponent(Couch, FAttachmentTransformRules::KeepRelativeTransform);
+		Pad->SetRelativeLocation(FVector(I ? 36. : -36.,10.5,26.));
+		// Un corpo cinematico conserva i contatti durante l'urto. Un UCX riscalato
+		// a ogni passo perdeva il sostegno perfino con il CCD attivo sul libro.
+		auto* Top = Bind(Set.Prop(TEXT("SM_Seduta"),FVector::ZeroVector,0,true),EVoxControl::Sofa);
+		Top->SetVisibility(false);
+		Top->SetCastShadow(false);
+		Top->AttachToComponent(Couch, FAttachmentTransformRules::KeepRelativeTransform);
+		Top->SetRelativeLocation(Pad->GetRelativeLocation());
+		Top->ComponentTags.Add(I ? TEXT("VoxSeatR") : TEXT("VoxSeatL"));
+		Supports[I] = Top;
+		SetVoxDemoSlot(Pad,TEXT("MI_Ocra"),Rust);
+		SetVoxDemoSlot(Pad,TEXT("MI_Risvolto"),Gold);
+		Pads[I] = Pad;
+	}
 	Loose(TEXT("SM_Cuscino"), TEXT("il cuscino"), EVoxMatter::Fabric, .47f, {-45,14,44.5},-9,Couch);
 	Loose(TEXT("SM_Guanciale"), TEXT("il guanciale"), EVoxMatter::Fabric, .39f, {43,18,44.2},-20,Couch);
 	auto* Table = Furnish(TEXT("SM_Tavolino"),{220,167,.3},-8,true);
@@ -895,6 +913,7 @@ void FVoxDemoRoom::SetFilter(bool bRadio)
 void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 {
 	Lectern.Step(Delta);
+	StepSeat(Delta);
 	Cable.Step(Delta);
 	Foliage.Step(Delta, Items);
 	if (Delta == 0.f || MixPosition != Master*.25f)
@@ -920,8 +939,86 @@ void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 	LastLevel = Level;
 }
 
+double FVoxDemoRoom::SeatHeight() const
+{
+	if (!Pads[0].IsValid() || !Pads[1].IsValid()) { return -1.; }
+	return 9.*(Pads[0]->GetRelativeScale3D().Z+Pads[1]->GetRelativeScale3D().Z);
+}
+
+double FVoxDemoRoom::SeatTop(int32 Side) const
+{
+	return Supports[Side].IsValid() ? Supports[Side]->GetComponentLocation().Z+18. : -1.;
+}
+
+void FVoxDemoRoom::UpdatePad(int32 Side)
+{
+	if (auto* Pad = Pads[Side].Get())
+	{
+		Pad->SetRelativeScale3D(FVector(1.,1.,1.-Sink[Side]/18.));
+		if (auto* Top = Supports[Side].Get())
+		{
+			Top->SetRelativeLocation(Pad->GetRelativeLocation()-FVector(0,0,Sink[Side]));
+		}
+	}
+}
+
+void FVoxDemoRoom::StepSeat(float Delta)
+{
+	FVector2D Contact = FVector2D::ZeroVector;
+	for (const auto& Ref : Items)
+	{
+		if (auto* Item = Ref.Get())
+		{
+			Contact += Item->SeatImpulse;
+			Item->SeatImpulse = FVector2D::ZeroVector;
+		}
+	}
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt(Delta*120.f),1,24);
+	const double Dt = FMath::Min(Delta,.2f)/Steps;
+	for (int32 I=0; I<2; ++I)
+	{
+		// Il lettore siede a cavallo dei due posti. Il carico è appena asimmetrico.
+		const double Goal = bLoaded ? (I ? 3.75 : 3.05) : 0.;
+		const double Kick = FMath::Min(42.,.18*Contact[I]);
+		SeatImpact = FMath::Max(SeatImpact,Kick);
+		if (Rate[I] == 0. && (Goal != Sink[I] || Kick > 0.))
+		{
+			// Il sostegno può scendere prima che un corpo a riposo venga risvegliato da Chaos.
+			if (auto* Pad = Pads[I].Get())
+			{
+				const FBox Top = Pad->Bounds.GetBox().ExpandBy(2.);
+				for (const auto& Ref : Items)
+				{
+					if (Ref.IsValid() && Top.Intersect(Ref->Body->Bounds.GetBox())) { Ref->Body->WakeAllRigidBodies(); }
+				}
+			}
+		}
+		Rate[I] += Kick;
+		if (Goal == Sink[I] && Rate[I] == 0.) { continue; }
+		const double Omega = Goal > Sink[I] ? 13. : 8.5;
+		for (int32 J=0; J<Steps; ++J)
+		{
+			Rate[I] += ((Goal-Sink[I])*Omega*Omega-1.82*Omega*Rate[I])*Dt;
+			Sink[I] = FMath::Clamp(Sink[I]+Rate[I]*Dt,0.,5.);
+		}
+		if (FMath::Abs(Sink[I]-Goal)<.005 && FMath::Abs(Rate[I])<.05)
+		{
+			Sink[I] = Goal;
+			Rate[I] = 0.;
+		}
+		UpdatePad(I);
+	}
+}
+
 void FVoxDemoRoom::ResetItems()
 {
+	SeatImpact = 0.;
+	Rate = FVector2D::ZeroVector;
+	Sink = bLoaded ? FVector2D(3.05,3.75) : FVector2D::ZeroVector;
+	for (int32 I=0; I<2; ++I)
+	{
+		UpdatePad(I);
+	}
 	Cable.Reset();
 	Arm.Reset();
 	Lectern.Reset();
@@ -929,6 +1026,6 @@ void FVoxDemoRoom::ResetItems()
 	Foliage.Restore();
 	for (const auto& Ref : Items)
 	{
-		if (Ref.IsValid()) { Ref->PutBack(); }
+		if (Ref.IsValid()) { Ref->SeatImpulse = FVector2D::ZeroVector; Ref->PutBack(); }
 	}
 }

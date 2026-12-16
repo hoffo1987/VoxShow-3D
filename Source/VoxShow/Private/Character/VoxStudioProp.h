@@ -31,6 +31,8 @@ public:
 	EVoxMatter Matter = EVoxMatter::Plastic;
 	FTransform Home;
 	int32 Hits = 0;
+	// Impulso verticale raccolto da Chaos dall'ultimo passo dei due cuscini.
+	FVector2D SeatImpulse = FVector2D::ZeroVector;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Body;
@@ -43,6 +45,7 @@ private:
 		FVector Impulse, const FHitResult& Contact);
 
 	double LastHit = -1.;
+	double LastSeatContact = -1.;
 	double LastSpread = 0.;
 	double FlexSpeed = 0.;
 };

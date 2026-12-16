@@ -316,6 +316,63 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 145:
+		bShowControls = false;
+		PropFrame = 0;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Lens->SetWorldLocationAndRotation(Origin + FVector(199,213,70),FVector(8,67,-25).Rotation());
+		Room.ResetItems();
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Libro")) { TestItem = Ref; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("libro per la prova della seduta")); return; }
+		Next();
+		break;
+	case 146:
+	{
+		const int32 Frame = PropFrame++;
+		const double Sink = Room.SeatDrop();
+		if (Frame == 12) { Room.LoadSeat(true); }
+		if (Frame == 44) { Room.LoadSeat(false); }
+		if (!FMath::IsNearlyEqual(Sink,18.-Room.SeatHeight(),.005) || Sink < 0. || Sink > 5.
+			|| (Frame == 42 && Sink < 3.32) || (Frame == 49 && (Sink < 1. || Sink > 3.25))
+			|| (Frame == 83 && Sink > .03))
+		{ Fail(TEXT("abbassamento e ritorno della seduta")); return; }
+		if (Frame == 84)
+		{
+			Room.SeatImpact = 0.;
+			TestItem->SetActorLocationAndRotation(Origin+FVector(222,286,108),FRotator(0,8,0),false,nullptr,ETeleportType::ResetPhysics);
+			TestItem->Body->SetPhysicsLinearVelocity(FVector(0,0,-262));
+		}
+		if (Frame >= 85 && TestItem->Center().Z-1.5 < Room.SeatTop(0)-.5)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("seduta: %d, fondo libro %.2f cm, superficie %.2f cm"),
+				Frame,TestItem->Center().Z-1.5,Room.SeatTop(0));
+			Fail(TEXT("libro dentro la seduta")); return;
+		}
+		if (Frame%5 == 0 || Frame == 42 || Frame == 49 || Frame == 83)
+		{
+			UE_LOG(LogVoxShow, Display,TEXT("seduta: fotogramma %d, cedimento %.3f cm, impulso %.3f cm/s, libro %.2f cm"),
+				Frame,Sink,Room.SeatImpact,TestItem->Center().Z-Origin.Z);
+		}
+		if (Frame >= 135)
+		{
+			if (Room.SeatImpact < 1. || Sink > .05 || TestItem->Center().Z < Origin.Z+41.)
+			{ Fail(TEXT("impatto del libro sulla seduta")); return; }
+			Room.ResetItems();
+			FinishCheck(true,TEXT("carico, urto e recupero dei due posti"));
+			return;
+		}
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/SedutaLeggera") : TEXT("Foto/Seduta")));
+		if (Frame == 0) { IFileManager::Get().MakeDirectory(*Folder,true); }
+		PendingPhoto = Folder / FString::Printf(TEXT("seduta-%03d.png"),Frame);
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
 	case 143:
 		bShowControls = false;
 		PropFrame = 0;
@@ -819,7 +876,9 @@ void UVoxStudioPreview::CheckProps()
 		break;
 	case 93:
 		if (CheckSeconds < .65f) { return; }
-		if (!bSeated) { Fail(TEXT("seduta sul divano")); return; }
+		if (!bSeated || !bOnCouch || Room.SeatDrop() < 3.2 ||
+			!FMath::IsNearlyEqual(Lens->GetComponentLocation().Z-Origin.Z,121.-Room.SeatDrop(),.05))
+		{ Fail(TEXT("seduta sul divano")); return; }
 		Foto(TEXT("37-divano.png"));
 		Next();
 		break;
@@ -856,7 +915,7 @@ void UVoxStudioPreview::CheckProps()
 		break;
 	case 99:
 		if (CheckSeconds < .45f) { return; }
-		if (bSeated || Hands.IsHolding() || !bFirstPerson) { Fail(TEXT("ritorno in piedi")); return; }
+		if (bSeated || Hands.IsHolding() || !bFirstPerson || Room.SeatDrop() > .36) { Fail(TEXT("ritorno in piedi")); return; }
 		for (const auto& Ref : Room.Items)
 		{
 			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Piattino")) { TestItem = Ref; }
@@ -1080,6 +1139,7 @@ void UVoxStudioPreview::CheckProps()
 			FScreenshotRequest::RequestScreenshot(Path,false,false);
 		}
 		if (CheckSeconds < (bThroughLeaves ? 3.25f : .45f)) { return; }
+		UE_LOG(LogVoxShow,Display,TEXT("chioma: %d scambi fra lamine"),Room.LeafTransfers());
 		UE_LOG(LogVoxShow, Display, TEXT("foglie: %s, %d contatti, picco %.3f cm, residuo %.3f cm a %.2f s, %d fotogrammi"),
 			bThroughLeaves ? TEXT("chioma") : TEXT("a vuoto"),Room.LeafHits(),PeakLeafBend,Bend,CheckSeconds,LeafFrame);
 		if (!bPassedPlant) { Fail(TEXT("volo interrotto prima della pianta")); return; }

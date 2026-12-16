@@ -70,7 +70,7 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False):
                 z -= .013*y + .82*exp(-((x/21)**2+(y/18)**2))*max(0, h)
                 z += .15*r*r*sin(3*a+phase)
                 # Il velluto si raccoglie contro il bracciolo.
-                reach = (x*(1 if center[0] > 0 else -1)-26)/8
+                reach = (abs(x)-26)/8
                 z -= .85*exp(-reach*reach)*max(h,0)*(.5+.5*cos(.48*y+reach+phase))**4
             else:
                 z += .0013*x*x
@@ -231,13 +231,15 @@ def build(name):
     for side in (-1, 1):
         armrest(m, side)
         x = 36*side
-        cushion(m, (x, -10.5, 34.8), (71.8, 68, 19.2), seat=True)
         cushion(m, (x, 19, 62), (72.1, 50, 23), (76, 0, 0))
         m.collision((83*side, -2, 54), (22, 84, 20))
         m.collision((83*side, 28, 69), (22, 28, 10))
     blanket(m)
     # Gli oggetti vengono appoggiati a 44 cm. Due gradini seguono la pendenza dello schienale.
-    m.collision((0, -1, 22), (185, 85, 44))
+    m.collision((0, -1, 13), (185, 85, 26))
+    for side in (-1, 1):
+        m.collision((83*side, -2, 35), (22, 84, 18))
+    m.collision((0, 27, 35), (144, 30, 18))
     m.collision((0, 23, 55), (144, 40, 22))
     m.collision((0, 25, 76), (144, 36, 20))
     return m.finish(name, 80000)

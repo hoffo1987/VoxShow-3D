@@ -16,6 +16,7 @@ struct FVoxFoliage
 	bool Touch(FVector Eye, FVector Aim, double Range, bool bPush);
 	void Restore();
 	int32 Hits = 0;
+	int32 Transfers = 0;
 	double MaxBend = 0.;
 
 private:
@@ -49,6 +50,9 @@ private:
 		TArray<uint32> Overlap;
 	};
 	TArray<FSample> Samples;
+	// Indici di sonde sulla parte flessibile, distanziate fra loro nello spazio.
+	TArray<int32> Edges[Count];
+	void Separate(FPlant& Plant, double Seconds);
 	TArray<FPlant> Plants;
 	TArray<FSweep> Paths;
 

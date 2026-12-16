@@ -55,7 +55,7 @@ STUDIO_UCX = {
     "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
     "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
     "SM_BaseLeggio": 4, "SM_SteloLeggio": 2, "SM_Leggio": 7, "SM_Fogli": 2,
-    "SM_Archivio": 12, "SM_Divano": 7, "SM_Scrivania": 6, "SM_Banco": 3,
+    "SM_Archivio": 12, "SM_Divano": 10, "SM_Seduta": 1, "SM_Scrivania": 6, "SM_Banco": 3,
     "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
     "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
     "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1,
@@ -194,7 +194,7 @@ def import_one(item):
         settings.set_editor_property("explicit_tangents", True)
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
-                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
+                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta", "SM_Seduta",
                         "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
                         "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli", "SM_Cuffie",
                         "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",

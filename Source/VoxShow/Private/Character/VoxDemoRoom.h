@@ -29,7 +29,13 @@ struct FVoxDemoRoom
 	void SetFilter(bool bRadio);
 	void UpdatePanel(float Delta, float Signal);
 	void ResetItems();
+	void LoadSeat(bool bOccupied) { bLoaded = bOccupied; }
+	double SeatDrop() const { return (Sink.X+Sink.Y)*.5; }
+	double SeatHeight() const;
+	double SeatTop(int32 Side) const;
+	double SeatImpact = 0.;
 	int32 LeafHits() const { return Foliage.Hits; }
+	int32 LeafTransfers() const { return Foliage.Transfers; }
 	double LeafBend() const { return Foliage.MaxBend; }
 	bool TouchLeaf(FVector Eye, FVector Aim, double Range, bool bPush)
 	{
@@ -51,6 +57,13 @@ struct FVoxDemoRoom
 
 private:
 	FVoxFoliage Foliage;
+	bool bLoaded = false;
+	FVector2D Sink = FVector2D::ZeroVector;
+	FVector2D Rate = FVector2D::ZeroVector;
+	TWeakObjectPtr<UStaticMeshComponent> Pads[2];
+	TWeakObjectPtr<UStaticMeshComponent> Supports[2];
+	void UpdatePad(int32 Side);
+	void StepSeat(float Delta);
 	TMap<TWeakObjectPtr<UPrimitiveComponent>, EVoxControl> Controls;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Bulb;
 	TWeakObjectPtr<UMaterialInstanceDynamic> RackLed;

@@ -115,6 +115,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     piano sono 5,63 cm per la facciata, 5,54 cm per la carta di scorta. Le scritte
     seguono ciascuna superficie a 1 mm lungo la normale. `FVoxLectern` usa le stesse
     coordinate di `Modelli/leggio.py` con Y invertita in Unreal.
+  - **Divano.** `SM_Divano` comprende il telaio, i braccioli e gli schienali,
+    con dieci volumi UCX. I due `SM_Seduta` figli hanno origine alla base
+    in (±36, 10,5, 26) cm locali del telaio in Unreal. Un volume UCX per posto.
+    La scala verticale del cuscino e la traslazione del suo volume UCX
+    cinematico seguono la stessa quota superiore. L'altezza di
+    riposo è 18 cm. Cuscino e guanciale mobili sono due corpi distinti.
   - **Cuffie.** `SM_Cuffie` conserva la massa di 320 g e tre collisioni rigide.
     La presa del padiglione è in (7,36 / 10,29367 / 8,86374) cm locali Unreal più
     lo scarto X della semiapertura. Le sette istanze `MI_<finitura>_Cuffie` leggono

@@ -239,6 +239,29 @@ void FVoxHeadphoneCable::Solve(double Dt, FVector End, FVector Out, const FTrans
 		}
 		FVector& Relief = Nodes[Segments-1].Point;
 		Relief += Out * FMath::Max(0.,.25-FVector::DotProduct(Relief-End,Out));
+		// Distanza tra i tratti, non solo tra i nodi. I due jack restano fermi.
+		// La piccola tolleranza lascia gioco al rivestimento nei passi successivi.
+		if (Pass == 4 || Pass == 8)
+		{
+			constexpr double Clearance = 2.*VoxHeadphoneCable::Radius+.12;
+			for (int32 A=0; A<Segments; ++A)
+			for (int32 B=A+3; B<Segments; ++B)
+			{
+				if (FVector::DistSquared(Nodes[A].Point,Nodes[B].Point) > 12.*12.) { continue; }
+				FVector U,V;
+				FMath::SegmentDistToSegmentSafe(Nodes[A].Point,Nodes[A+1].Point,
+					Nodes[B].Point,Nodes[B+1].Point,U,V);
+				const double Gap = FVector::Distance(U,V);
+				if (Gap >= Clearance) { continue; }
+				FVector Axis = (U-V).GetSafeNormal();
+				if (Gap < .0001) { Axis = FVector::CrossProduct(Nodes[A+1].Point-Nodes[A].Point, Nodes[B+1].Point-Nodes[B].Point).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector); }
+				const FVector Correction = Axis*(.5*(Clearance-Gap));
+				if (A > 0) { Nodes[A].Point += Correction; }
+				Nodes[A+1].Point += Correction;
+				Nodes[B].Point -= Correction;
+				if (B+1 < Segments) { Nodes[B+1].Point -= Correction; }
+			}
+		}
 		for (int32 I=1; I<Segments; ++I)
 		{
 			auto& P = Nodes[I].Point;

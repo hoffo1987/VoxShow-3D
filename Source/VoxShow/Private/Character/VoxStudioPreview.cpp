@@ -251,6 +251,8 @@ bool UVoxStudioPreview::AimLeaf(const FHitResult& Hit, bool bPush)
 void UVoxStudioPreview::Seat(EVoxControl SeatType)
 {
 	const bool bCouch = SeatType == EVoxControl::Sofa;
+	bOnCouch = bCouch;
+	Room.LoadSeat(bOnCouch);
 	bSeated = true;
 	BeforeSeat = PC->GetControlRotation();
 	SeatYaw = bCouch ? -53.f : -80.f;
@@ -267,6 +269,8 @@ void UVoxStudioPreview::StandUp()
 	if (!bSeated) { return; }
 	ReleaseGrip();
 	bSeated = false;
+	bOnCouch = false;
+	Room.LoadSeat(false);
 	Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	PC->SetControlRotation(BeforeSeat);
 	SetFirstPerson(true);
@@ -463,6 +467,9 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 			FinishCheck(false, TEXT("verificare stanza_1 e modelli generati"));
 			return;
 		}
+		// In -game fuori schermo il mouse del PC condiviso può ancora spostare
+		// la mira. Solo nelle verifiche le rotazioni arrivano dal copione.
+		if (bChecking) { Controller->SetIgnoreLookInput(true); }
 		bStarted = true;
 		StartedAt = Since = FPlatformTime::Seconds();
 	}
@@ -485,6 +492,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 		Room.Cable.SetCupMotion(FTransform(FVector(Item->Spread,0.,0.)));
 	}
 	Room.UpdatePanel(DeltaSeconds,bSpeaking ? Mouth->GetOpening() : 0.f);
+	if (bOnCouch) { Lens->SetWorldLocation(Origin + FVector(208,304,121.-Room.SeatDrop())); }
 	const bool bMenu = PC->IsMenuOpen();
 	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
 	Overlay->SetVisibility(bMenu || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
@@ -703,10 +711,21 @@ void UVoxStudioPreview::TraceShade()
 			LastShadePhase = Phase;
 			LastShadeTrace = GetWorld()->GetTimeSeconds();
 			const auto* Reachable = AimedWindow();
-			UE_LOG(LogVoxShow, Display, TEXT("tenda: fase %d, t %.3f, tempo reale %.3f, dt %.4f, occhio %s, mira %s, bersaglio %s/%s a %.2f cm, controllo %d, raggiungibile %s, discesa %.3f, F %d, guida %s"),
+			// Il raggio per gli oggetti può non incontrare niente a vano aperto.
+			// Misura anche la distanza dal centro della finestra più vicina.
+			double Distance = UE_DOUBLE_BIG_NUMBER;
+			for (const auto& Ref : Room.Windows)
+			{
+				if (const auto* Frame = Ref.Get())
+				{
+					const FVector Center = Frame->GetActorLocation()+FVector(0,0,61);
+					Distance = FMath::Min(Distance,FVector::Distance(Center,Lens->GetComponentLocation()));
+				}
+			}
+			UE_LOG(LogVoxShow, Display, TEXT("tenda: fase %d, t %.3f, tempo reale %.3f, dt %.4f, occhio %s, mira %s, bersaglio %s/%s a %.2f cm, controllo %d, centro finestra %.1f cm, raggiungibile %s, discesa %.3f, F %d, guida %s"),
 				Phase,LastShadeTrace,FPlatformTime::Seconds()-Since,GetWorld()->GetDeltaSeconds(),*(Lens->GetComponentLocation()-Origin).ToString(),
 				*PC->GetControlRotation().Vector().ToString(),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),
-				Hit.Distance,int32(Control),*GetNameSafe(Reachable),Reachable ? Reachable->GetDrop() : -1.f,bPressed,*Hint);
+				Hit.Distance,int32(Control),Distance,*GetNameSafe(Reachable),Reachable ? Reachable->GetDrop() : -1.f,bPressed,*Hint);
 		}
 	}
 }
@@ -836,6 +855,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaLuci"))) { Phase=140; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaArredi"))) { Phase=143; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmSeduta"))) { Phase=145; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }

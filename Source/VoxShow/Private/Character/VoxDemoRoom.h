@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "VoxFoliage.h"
 
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -25,6 +26,12 @@ struct FVoxDemoRoom
 	void SetFilter(bool bRadio);
 	void UpdatePanel(float Delta, float Signal);
 	void ResetItems();
+	int32 LeafHits() const { return Foliage.Hits; }
+	double LeafBend() const { return Foliage.MaxBend; }
+	bool TouchLeaf(FVector Eye, FVector Aim, double Range, bool bPush)
+	{
+		return Foliage.Touch(Eye, Aim, Range, bPush);
+	}
 	EVoxControl ControlAt(UPrimitiveComponent* Part) const;
 	bool bLampOn = true;
 	bool bRadioFilter = false;
@@ -38,6 +45,7 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;
 
 private:
+	FVoxFoliage Foliage;
 	TMap<TWeakObjectPtr<UPrimitiveComponent>, EVoxControl> Controls;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Bulb;
 	TWeakObjectPtr<UMaterialInstanceDynamic> RackLed;

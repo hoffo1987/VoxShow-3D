@@ -1,12 +1,12 @@
 ﻿# Prova locale della sala. Prova-Sala.cmd apre il gioco e lascia i comandi al giocatore.
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
-      [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti)
+      [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
-    if (($FilmTenda -or $FilmOggetti -or $SoloOggetti) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
+    if (($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
     if ($FilmTenda -and $SoloOggetti) { throw 'La ripresa della tenda richiede la prova completa.' }
     Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
 
@@ -35,8 +35,7 @@ try {
     foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
         $necessari += "Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_$clip.uasset"
     }
-    foreach ($materiale in 'M_VoxLegno','M_VoxPanno','M_VoxFodera','T_Fibra_Tinta','T_Fibra_Rilievo','T_Vena_Tinta','T_Vena_Rilievo',
-        'M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa','M_VoxSatinato','T_Studio_Satinato_Tinta','T_Studio_Satinato_Rilievo') {
+    foreach ($materiale in (Get-VoxStudioFinishes)) {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
     foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio',
@@ -69,10 +68,11 @@ try {
         if ($SoloOggetti) { $riga += ' -VoxSoloOggetti' }
         if ($FilmTenda) { $riga += ' -VoxFilmTenda' }
         if ($FilmOggetti) { $riga += ' -VoxFilmOggetti' }
-        if ($FilmTenda -or $FilmOggetti) {
+        if ($FilmFoglie) { $riga += ' -VoxFilmFoglie' }
+        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie) {
             $riga += ' -UseFixedTimeStep -FPS=30'
-            $inizioRipresa = [DateTime]::UtcNow
         }
+        $inizioRipresa = [DateTime]::UtcNow
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
         if (-not $p.WaitForExit(900000)) { throw "Controllo non concluso in 15 minuti. Registro in $log" }
         $esito = Select-String -Path $log -Pattern 'sala: (OK|ERRORE)' -Encoding UTF8 | Select-Object -Last 1
@@ -88,12 +88,28 @@ try {
         if (Select-String -Path $log -Pattern '/Game/VoxShow/Materiali/.*missing usage flag Nanite|Failed to compile Material .*?/Game/VoxShow/Materiali/' -Quiet) {
             throw "Materiale di VoxShow incompatibile con il profilo grafico. Controlla $log"
         }
+        $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SalaLeggera' } else { 'Foto\Sala' })
+        foreach ($vista in '46-pianta','47-foglia','48-vaso','49-terra','50-rovere','51-corsia','52-foyer','53-innesti') {
+            $foto = Get-Item -LiteralPath (Join-Path $cartella "$vista.png") -ErrorAction SilentlyContinue
+            if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
+                throw "Manca la foto aggiornata $vista in $cartella"
+            }
+        }
         if ($FilmTenda) {
             foreach ($indice in 0..144) {
                 $nome = 'Foto\Tenda\tenda-{0:D3}.png' -f $indice
                 $foto = Get-Item -LiteralPath (Join-Path $Saved $nome) -ErrorAction SilentlyContinue
                 if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
                     throw "Manca un fotogramma aggiornato della tenda in $nome"
+                }
+            }
+        }
+        if ($FilmFoglie) {
+            foreach ($indice in 0..96) {
+                $nome = 'Foto\Foglie\foglie-{0:D3}.png' -f $indice
+                $foto = Get-Item -LiteralPath (Join-Path $Saved $nome) -ErrorAction SilentlyContinue
+                if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
+                    throw "Manca un fotogramma aggiornato delle foglie in $nome"
                 }
             }
         }

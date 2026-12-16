@@ -110,6 +110,7 @@ usano una finestra di 1600 × 900.
 | F vicino al computer | Cambia il colore dei LED e delle pareti fra Lavanda, Laguna e Tramonto. |
 | F vicino allo schermo | Spegne e riaccende lo schermo. |
 | F guardando la finestra in prima persona | Abbassa o alza la tenda dello studio. |
+| F guardando una foglia in prima persona | Sfiora la parte inquadrata entro 1,6 m. La portata si ferma al primo ostacolo. |
 | V, R | V cambia visuale. R torna all’ingresso in prima persona. |
 | H, Esc | H nasconde o mostra tutta l’interfaccia della prova. Esc apre il menu da cui si esce dal gioco. |
 
@@ -126,6 +127,12 @@ La profondità è nella pianta condivisa. Arredi e interazioni vengono creati pe
 La voce è sintetica, il microfono resta spento e nessun take viene salvato. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
 e chiude soltanto la propria partita. Con `-Verifica -Leggera` salva le stesse viste in `Saved/Foto/SalaLeggera/`.
+Le foto 46–49 mostrano la strelitzia, le foglie, la ceramica e il terriccio. La 53 inquadra
+i fusti al livello del bordo. Le foto 50–52 confrontano il rovere, la passatoia e il foyer.
+Gli oggetti lanciati attraverso la chioma piegano i singoli getti. Per vedere la reazione
+della strelitzia alla rivista esegui `.\Tools\demo.ps1 -Verifica -SoloOggetti -FilmFoglie`.
+La prova salva 97 fotogrammi a 30 fps in `Saved/Foto/Foglie/`. Cerca «foglie» nel registro
+per i contatti, lo spostamento massimo e il ritorno a riposo.
 Con `-Verifica -FilmTenda` salva anche la sequenza a 30 fotogrammi al secondo in `Saved/Foto/Tenda/`.
 Con `-Verifica -FilmOggetti` registra i tre lanci e la caduta del cuscino da 95 cm vista
 dal pavimento a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`. Il filmato sostituisce le foto
@@ -134,6 +141,10 @@ dal pavimento a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`. Il filmato so
 ## Modelli, materiali e foto
 
 Dalla radice del progetto, dopo la prima compilazione, PowerShell può aggiornare i modelli e fotografarli.
+Per aggiornare la strelitzia e le finiture comuni su una copia già compilata, esegui
+`.\Tools\modelli.ps1 -Modello SM_Pianta` e poi `.\Tools\genera_mappa.ps1`. I materiali condivisi
+sono usati anche dagli altri arredi. La mappa applica le finiture a tutti gli ambienti.
+Chi lavora sul repository acquisisce prima i blocchi Git LFS per i binari interessati.
 
 ```powershell
 .\Tools\modelli.ps1 -Modello SK_Persona

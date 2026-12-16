@@ -45,6 +45,8 @@ if (-not $versione) { $versione = (Get-Item -LiteralPath $blender).LastWriteTime
 $comuni = @(
     (Join-Path $Progetto 'Modelli\comune.py'),
     (Join-Path $Progetto 'Modelli\finiture.py'),
+    (Join-Path $Progetto 'Modelli\superfici.py'),
+    (Join-Path $Progetto 'Modelli\Personaggi\tessuto.py'),
     (Join-Path $Progetto 'Data\pianta.json'),
     (Join-Path $PSScriptRoot 'modelli.py'),
     (Join-Path $PSScriptRoot 'materiali.py')
@@ -53,10 +55,11 @@ $base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
+        if ($_.BaseName -eq 'SM_Pianta') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\vaso.py') -Algorithm SHA256).Hash
+        }
         if ($_.BaseName -eq 'SK_Persona') {
-            foreach ($parte in 'punti.py', 'tessuto.py') {
-                $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName $parte) -Algorithm SHA256).Hash
-            }
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'punti.py') -Algorithm SHA256).Hash
         }
         $sha = [Security.Cryptography.SHA256]::Create()
         $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($impronta)) | ForEach-Object { $_.ToString('x2') })
@@ -71,8 +74,7 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
             }
         }
         $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
-        foreach ($parte in 'M_VoxSuperficie', 'M_VoxLegno', 'M_VoxPanno','M_VoxFodera', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo', 'M_VoxVetro', 'M_VoxFotogramma', 'T_Studio_Porto',
-                  'M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa','M_VoxSatinato','T_Studio_Satinato_Tinta','T_Studio_Satinato_Rilievo') {
+        foreach ($parte in (@('M_VoxSuperficie','M_VoxVetro','M_VoxFotogramma','T_Studio_Porto') + @(Get-VoxStudioFinishes))) {
             $asset += Join-Path $materiali "$parte.uasset"
         }
         if ($nome -eq 'SK_Persona') {
@@ -171,6 +173,8 @@ if ($daFare[0].Nome -notin $esportati.nome) {
 # 2. L'editor importa tutti gli FBX in un giro solo: aprirlo costa più di importare.
 $importati = @()
 if ($esportati.Count -gt 0) {
+    # Durante l'esportazione da Blender l'altro turno può aver aperto Unreal.
+    Stop-VoxSeEditorAperto 'modelli' 'prima di importare gli FBX'
     $lista = Join-Path $cartella 'lista.json'
     $esito = Join-Path $cartella 'esito.json'
     [IO.File]::WriteAllText($lista, (ConvertTo-Json @($esportati) -Depth 3), [Text.UTF8Encoding]::new($false))

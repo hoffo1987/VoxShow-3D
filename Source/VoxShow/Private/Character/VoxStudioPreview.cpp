@@ -228,6 +228,13 @@ FHitResult UVoxStudioPreview::Aim() const
 	return Hit;
 }
 
+bool UVoxStudioPreview::AimLeaf(const FHitResult& Hit, bool bPush)
+{
+	if (!bFirstPerson || Hands.IsHolding()) { return false; }
+	const double Range = Hit.bBlockingHit ? FMath::Min(160.,double(Hit.Distance)) : 160.;
+	return Room.TouchLeaf(Lens->GetComponentLocation(),PC->GetControlRotation().Vector(),Range,bPush);
+}
+
 void UVoxStudioPreview::Seat(EVoxControl SeatType)
 {
 	const bool bCouch = SeatType == EVoxControl::Sofa;
@@ -283,6 +290,7 @@ void UVoxStudioPreview::Interact()
 {
 	if (Hands.IsHolding()) { Hands.Release(); return; }
 	const auto Hit = Aim();
+	if (AimLeaf(Hit,true)) { return; }
 	if (auto* Object = Cast<AVoxStudioProp>(Hit.GetActor()))
 	{
 		Hands.Take(Object, Hit);
@@ -382,6 +390,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	{
 		bChecking = FParse::Param(FCommandLine::Get(), TEXT("VoxDemoVerifica"));
 		bFilmProps = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmOggetti"));
+		bFilmLeaves = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmFoglie"));
 		bFilmShade = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmTenda"));
 		AVoxPlayerController* Controller = Cast<AVoxPlayerController>(GetWorld()->GetFirstPlayerController());
 		AVoxCharacter* Character = Controller ? Controller->GetPawn<AVoxCharacter>() : nullptr;
@@ -519,12 +528,13 @@ void UVoxStudioPreview::UpdateOverlay()
 		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
 	const auto Hit = Aim();
+	const bool bLeaf = AimLeaf(Hit,false);
 	auto* Item = Cast<AVoxStudioProp>(Hit.GetActor());
 	const auto Control = Room.ControlAt(Hit.GetComponent());
 	const auto* Window = Control == EVoxControl::None ? AimedWindow() : nullptr;
 	AimPoint->SetVisibility(bFirstPerson ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	AimPoint->SetText(FText::FromString(TEXT("•")));
-	AimPoint->SetColorAndOpacity(Item || Window || Control != EVoxControl::None
+	AimPoint->SetColorAndOpacity(bLeaf || Item || Window || Control != EVoxControl::None
 		? FLinearColor(1.f,.55f,.13f) : FLinearColor(1.f,.97f,.88f,.8f));
 	const TCHAR* Listen = bSpeaking ? TEXT("F    Ferma la voce di prova") : TEXT("F    Ascolta la voce di prova");
 	FString Hint;
@@ -539,6 +549,7 @@ void UVoxStudioPreview::UpdateOverlay()
 			Hint = TEXT("F    Lascia     ·     Tieni premuto il sinistro per lanciare     ·     Rotella    Distanza     ·     Z / X    Ruota");
 		}
 	}
+	else if (bLeaf) { Hint = TEXT("F    Sfiora la foglia"); }
 	else if (Item) { Hint = FString::Printf(TEXT("F    Prendi %s"), *Item->Label); }
 	else if (Window)
 	{
@@ -604,7 +615,7 @@ void UVoxStudioPreview::CheckDemo()
 {
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (bFilmShade || bFilmProps ? 270. : 155.))
+	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves ? 330. : 165.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;

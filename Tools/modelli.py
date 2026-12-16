@@ -66,7 +66,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal):
+def _options(skeletal, foliage=False):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -87,7 +87,8 @@ def _options(skeletal):
         data.set_editor_property("combine_meshes", True)
         # Le UCX_ del modello vincono; senza, la scatola automatica (CONTRATTI.md, «Modelli»).
         data.set_editor_property("auto_generate_collision", True)
-        data.set_editor_property("generate_lightmap_u_vs", True)
+        # UV1 e UV2 della pianta comandano il movimento delle foglie.
+        data.set_editor_property("generate_lightmap_u_vs", not foliage)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
     data.set_editor_property("convert_scene", True)
     data.set_editor_property("force_front_x_axis", False)
@@ -163,7 +164,7 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal))
+    task.set_editor_property("options", _options(skeletal, name == "SM_Pianta"))
     path = f"{ROOT}/{area}/{name}"
     if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
         # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
@@ -194,6 +195,9 @@ def import_one(item):
                         "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
                         "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
                         "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
+        if name == "SM_Pianta":
+            # Campiona una volta le lamine effettive dal LOD di riserva.
+            mesh.set_editor_property("allow_cpu_access", True)
         if name in {"SM_Cuscino", "SM_Guanciale"}:
             # La fodera elastica legge una volta posizioni, tangenti e UV anche nel gioco cotto.
             mesh.set_editor_property("allow_cpu_access", True)

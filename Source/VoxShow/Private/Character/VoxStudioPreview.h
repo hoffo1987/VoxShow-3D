@@ -58,6 +58,10 @@ private:
 	void UpdateOverlay();
 	void CheckDemo();
 	void CheckProps();
+	void CheckWings();
+	bool SampleView(const TCHAR* Name);
+	TSharedPtr<struct FVoxWingCheck> Wings;
+	FVector BoothFloor = FVector(5120, 0, 0); // cabina del 031, ricalcolata dal volume per il 033
 	void CheckMicrophone();
 	TSharedPtr<IPerformanceDataConsumer> MicSamples;
 	FString MicFolder;

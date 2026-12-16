@@ -52,6 +52,7 @@ TEST_SOUND = "S_ProvaVoce"
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    "SM_Nastro": 3,
     "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
     "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
     "SM_BaseLeggio": 4, "SM_SteloLeggio": 2, "SM_Leggio": 7, "SM_Fogli": 2,
@@ -176,7 +177,7 @@ def import_one(item):
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(old)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
-    if not skeletal and area == "Stanze":
+    if not skeletal and area in {"Stanze", "Ingresso"}:
         paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
         if path not in paths:
             raise RuntimeError(f"Nessun nuovo oggetto importato per {name}")
@@ -186,14 +187,14 @@ def import_one(item):
         return {"nome": name, "ok": False, "errore": f"l'importazione non ha fatto {path}"}
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked}
-    if not skeletal and area == "Stanze":
+    if not skeletal and area in {"Stanze", "Ingresso"}:
         # La modalità Auto taglia anche il 99% delle facce su una maglia sottile.
         # Conserva i dettagli ravvicinati e le sagome usate dai riflessi.
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled", True)
         settings.set_editor_property("explicit_tangents", True)
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
-        full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
+        full = area == "Ingresso" or name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
                         "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta", "SM_Seduta",
                         "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
                         "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli", "SM_Cuffie",

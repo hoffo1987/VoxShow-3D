@@ -438,17 +438,20 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	// Le superfici continue di tutta la casa provengono da genera_mappa.py.
 	// Al di là della vetrata, le finiture del tratto di corridoio di fronte allo studio.
-	for (double Y : {411.,769.})
+	if (!FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")))
 	{
-		Set.Block({200,Y,296}, {1280,2,12}, Walnut);
-		Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
-		Set.Block({451,Y,8}, {774,2,16}, Walnut);
-		Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		for (double Y : {411.,769.})
+		{
+			Set.Block({200,Y,296}, {1280,2,12}, Walnut);
+			Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
+			Set.Block({451,Y,8}, {774,2,16}, Walnut);
+			Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		}
+		Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
+		Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
+		Plant({411,723,.3},-38,1.06);
+		Plant({-192,727,.3},53,1.08);
 	}
-	Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
-	Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
-	Plant({411,723,.3},-38,1.06);
-	Plant({-192,727,.3},53,1.08);
 
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);

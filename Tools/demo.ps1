@@ -4,11 +4,14 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
-      [switch]$ControllaCasa, [switch]$CasaPrima)
+      [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Bivio, [switch]$FilmAli)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
+    if ($FilmAli) { $Bivio = $true; $ControllaCasa = $true }
+    if ($Bivio -and $CasaPrima) { throw 'Il confronto prima degli arredi si usa nella mappa 031.' }
+    $livello = if ($Bivio) { 'L_Bivio' } else { 'L_Casa' }
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
     if ($CasaPrima -and -not $ControllaCasa) { throw 'Usa -CasaPrima con -Verifica -ControllaCasa.' }
@@ -32,7 +35,7 @@ try {
     }
     $necessari = @(
         'Binaries\Win64\UnrealEditor-VoxShow.dll'
-        'Content\VoxShow\Mappa\L_Casa.umap'
+        "Content\VoxShow\Mappa\$livello.umap"
         'Content\VoxShow\Modelli\Prova\S_ProvaVoce.uasset'
         'Content\VoxShow\Materiali\M_VoxTessuto.uasset'
         'Content\VoxShow\Materiali\M_VoxFotogramma.uasset'
@@ -63,6 +66,12 @@ try {
         'Cuscino','Guanciale','Bobina','Rivista','Tazza','Libro','Frollino','Piattino','Occhiali','Tastiera','Mouse','Cursore') {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
+    if ($Bivio) {
+        foreach ($pezzo in 'Caffe','Pellicola','Nastro','Intarsio','Plafone') {
+            $necessari += "Content\VoxShow\Modelli\Ingresso\SM_$pezzo.uasset"
+        }
+        $necessari += 'Content\VoxShow\Materiali\M_VoxGraniglia.uasset','Content\VoxShow\Materiali\T_Graniglia_Tinta.uasset'
+    }
     foreach ($file in $necessari) {
         if (-not (Test-Path -LiteralPath (Join-Path $Progetto $file) -PathType Leaf)) {
             throw "Manca $file. Verifica Blender e i modelli di progetto UE con il manichino, poi esegui Tools\build.ps1 -Gioco."
@@ -75,6 +84,7 @@ try {
     if ($FilmSeduta) { $prova = 'seduta' }
     if ($ControllaCasa) { $prova = if ($CasaPrima) { 'casa-prima' } else { 'casa' } }
     if ($FilmCuffie) { $prova = 'cuffie' }
+    if ($Bivio) { $prova = if ($FilmAli) { 'ali' } else { "bivio-$prova" } }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
@@ -90,10 +100,12 @@ try {
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
     $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or $ControllaCasa) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
-    $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
+    $riga = "`"$Uproject`" /Game/VoxShow/Mappa/$livello -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
     if ($Leggera) { $riga += ' -VoxStudioLight' }
+    if ($Bivio) { $riga += ' -VoxBivio' }
+    if ($FilmAli) { $riga += ' -VoxFilmAli -UseFixedTimeStep -FPS=24' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
         if ($SoloOggetti) { $riga += ' -VoxSoloOggetti' }
@@ -183,7 +195,25 @@ try {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SedutaLeggera' } else { 'Foto\Seduta' })
             $viste = 0..134 | ForEach-Object { 'seduta-{0:D3}' -f $_ }
         }
-        if ($ControllaCasa) {
+        if ($FilmAli) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\AliLeggera' } else { 'Foto\Ali' })
+            $viste = foreach ($lato in 'sx','dx') {
+                $fine = Select-String -Path $log -Pattern "ali: $lato (\d+) fotogrammi" | Select-Object -Last 1
+                if (!$fine) { throw "Camminata incompleta $lato" }
+                $conteggio = [int]$fine.Matches[0].Groups[1].Value
+                for ($i=0; $i -lt $conteggio; $i++) { '{0}-{1:D4}' -f $lato,$i }
+            }
+        } elseif ($ControllaCasa -and $Bivio) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\BivioLeggera' } else { 'Foto\Bivio' })
+            $viste = 'partenza','bivio','tazza','bobina','panca','ritorno','terza-persona','ristoro','cabina','cinema','platea','stanza-1'
+            foreach ($lato in 'sx','dx') { $viste += "imbocco-$lato","fondo-$lato","ala-$lato","porta-$lato" }
+            $viste += 1..8 | ForEach-Object { 'sosta-{0:D2}' -f $_ }
+            foreach ($vista in 'bivio','ala-sx','ala-dx','cinema','stanza-1') {
+                $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
+                if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }
+                Write-Output ($misura.Line -replace '^.*Display: ', '')
+            }
+        } elseif ($ControllaCasa) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CasaLeggera' } else { 'Foto\Casa' })
             $viste = 'corridoio','targa','ingresso','foyer','accoglienza','ristoro','ristoro-tavolo','stanza-2','stanza-3','stanza-4','stanza-5','stanza-6','stanza-7','stanza-8','cabina'
             if ($CasaPrima) { $cartella += 'Prima' }
@@ -233,7 +263,7 @@ try {
         Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
         exit 0
     } else {
-        Write-Output 'Apertura della Stanza 1 in Unreal. Il caricamento può richiedere un paio di minuti.'
+        Write-Output "Apertura di $livello in Unreal. Il caricamento richiede qualche istante."
         Write-Output 'Lascia aperta questa finestra. Si chiude appena la sala è pronta.'
         $avvio = [DateTime]::UtcNow
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -PassThru

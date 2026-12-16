@@ -1,6 +1,8 @@
-﻿# Genera la mappa grezza senza finestra: apre l'editor senza grafica, lancia Tools/genera_mappa.py, salva e chiude.
+﻿# Genera la mappa grezza senza finestra. Per il 033 usare prepara_bivio.ps1, che gestisce i blocchi.
 # Uso:  powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1
 # Serve il progetto già compilato (Tools\build.ps1 lo fa e poi chiama questo script se la mappa è vecchia).
+
+param([switch]$Bivio)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -8,17 +10,18 @@
 # File > Execute Python Script > Tools/genera_mappa.py.
 Stop-VoxSeEditorAperto 'mappa'
 
-$script = (Join-Path $PSScriptRoot 'genera_mappa.py') -replace '\\', '/'
-$log = Join-Path $Logs 'genera_mappa.log'
+$nome = if ($Bivio) { 'genera_bivio' } else { 'genera_mappa' }
+$script = (Join-Path $PSScriptRoot "$nome.py") -replace '\\', '/'
+$log = Join-Path $Logs "$nome.log"
 # il registro vero dell'editor va in $log (-abslog); l'uscita della console ne ha solo l'inizio
 Remove-Item $log -ErrorAction SilentlyContinue
 $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script --esci`" `"-abslog=$log`" " +
         '-unattended -nullrhi -nosplash -nosound -NoP4'
 $inizio = Get-Date
-$codice = Invoke-VoxComando $riga (Join-Path $Logs 'genera_mappa-console.log')
+$codice = Invoke-VoxComando $riga (Join-Path $Logs "$nome-console.log")
 $secondi = [int]((Get-Date) - $inizio).TotalSeconds
 
-$esito = if (Test-Path $log) { Select-String -Path $log -Pattern 'genera_mappa: (OK|ERRORE)(.*)' | Select-Object -Last 1 }
+$esito = if (Test-Path $log) { Select-String -Path $log -Pattern "${nome}: (OK|ERRORE)(.*)" | Select-Object -Last 1 }
 if ($codice -eq 0 -and $esito -and $esito.Matches[0].Groups[1].Value -eq 'OK') {
     Write-Output "mappa: OK$($esito.Matches[0].Groups[2].Value) ($secondi s)"
     exit 0

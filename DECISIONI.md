@@ -155,3 +155,11 @@ che toccano il codice.
 stanza, take, rullo, proiettore, cinema, visite), le interfacce costruite dal codice, i test e gli script di build.
 Quando ad Astra serve un pezzo di questi sistemi (un evento, un dato, una classe), lo chiede nelle «Domande» del suo
 compito con «Per Claude:».
+
+### 25. Ingresso comune e due corridoi
+
+16 dicembre 2026. La richiesta sui corridoi sostituisce la proposta 6 per la prova di Astra.
+Dal foyer si guarda il setto. A sinistra quattro studi e il ristoro, a destra quattro studi
+e la cabina con la scala del cinema. Le ali comunicano passando dal foyer.
+La prova locale 033 parte dal 031. Assi paralleli, misure e numerazione sono ipotesi di lavoro.
+La sostituzione della pianta condivisa e il recepimento nel brief restano da confermare.

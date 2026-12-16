@@ -1,0 +1,532 @@
+#include "VoxStudioPreview.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "Game/VoxCharacter.h"
+#include "Game/VoxPlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/FileManager.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "Voice/VoxVoiceSubsystem.h"
+#include "VoxShow.h"
+#include "World/VoxDoor.h"
+#include "World/VoxStudioWindow.h"
+
+// Tutte le quote orizzontali sono quelle dei luoghi e delle porte nella partita.
+// I controlli 033 non caricano la pianta, così un errore d'importazione è visibile.
+struct FVoxWingCheck
+{
+	struct FView
+	{
+		FString Name;
+		FVector At;
+		FRotator Look;
+		bool bMeasure;
+	};
+
+	struct FStep
+	{
+		FVector Goal;
+		FRotator Look;
+		FName Space;
+		bool bCheckLock;
+	};
+
+	TArray<FView> Views;
+	TArray<FStep> Route;
+	int32 Index = 0;
+	int32 Frame = 0;
+	int32 Side = 0;
+	int32 ReturnIndex = INDEX_NONE;
+	bool bFilm = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmAli"));
+	FString Folder;
+	FVector Start;
+	FBox Lanes[2];
+	FVector Doors[8];
+	FVector Rest;
+	FVector Booth;
+
+	const TCHAR* Suffix() const { return Side ? TEXT("dx") : TEXT("sx"); }
+
+	bool Prepare(UVoxVoiceSubsystem& Audio, AVoxCharacter& Pawn, const FVoxDemoRoom& Studio)
+	{
+		const auto& Graph = Audio.GetAcoustics();
+		auto Place = [&](FName Id, FName Reverb, FBox& Bounds)
+		{
+			const auto* Space = Graph.FindSpace(Id);
+			if (!Space || Space->Reverb != Reverb)
+			{
+				UE_LOG(LogVoxShow,Display,TEXT("ali: spazio o riverbero errato %s"),*Id.ToString());
+				return false;
+			}
+			Bounds = Space->Bounds;
+			return true;
+		};
+		FBox Lounge, Projector, Lobby;
+		if (!Place(TEXT("foyer"),TEXT("foyer"),Lobby) ||
+			!Place(TEXT("corridoio_sx"),TEXT("corridoio"),Lanes[0]) ||
+			!Place(TEXT("corridoio_dx"),TEXT("corridoio"),Lanes[1]) ||
+			!Place(TEXT("ristoro"),TEXT("ristoro"),Lounge) ||
+			!Place(TEXT("proiettore"),TEXT("proiettore"),Projector)) { return false; }
+		Start = Pawn.GetActorLocation();
+		Rest = Lounge.GetCenter();
+		Booth = Projector.GetCenter();
+		Start.Z = Rest.Z = Booth.Z = 0;
+		if (!Start.Equals(FVector(-935,0,0),1.) || !Lobby.IsInsideOrOn(Start)) { return false; }
+
+		// In mezzo alle ali la distanza geometrica consentirebbe di parlarsi.
+		// La voce arriva invece soltanto dal foyer, oltre la distanza di udibilità.
+		for (int32 I=0; I<2; ++I)
+		{
+			const FVector A = Lanes[I].GetCenter(), B = Lanes[1-I].GetCenter();
+			const auto Heard = Graph.Hear({A,NAME_None,false},{B,NAME_None,false});
+			if (Heard.Portals != 2 || Heard.Doors != 0 || Heard.Gain != 0.f ||
+				Heard.Reason != EVoxHearingReason::ThroughPortals || Heard.PathLength < 3500.f ||
+				!FMath::IsNearlyEqual(Heard.Apparent.X,Lanes[I].Min.X,12.)) { return false; }
+			const auto Near = Graph.Hear({{Lanes[I].Min.X+65,A.Y,A.Z},NAME_None,false},
+				{{Lanes[1-I].Min.X+65,B.Y,B.Z},NAME_None,false});
+			if (Near.Portals != 2 || Near.Gain <= 0.f || Near.Doors != 0) { return false; }
+			UE_LOG(LogVoxShow,Display,TEXT("ali: voce via foyer, %.1f cm, guadagno %.3f, alle imboccature %.3f"),
+				Heard.PathLength,Heard.Gain,Near.Gain);
+		}
+
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxWingClearance),false,&Pawn);
+		const FCollisionShape Body = Pawn.GetCapsuleComponent()->GetCollisionShape();
+		auto Free = [&](FVector From, FVector To)
+		{
+			FHitResult Hit;
+			if (!Pawn.GetWorld()->SweepSingleByChannel(Hit,From,To,FQuat::Identity,ECC_Pawn,Body,Query)) { return true; }
+			UE_LOG(LogVoxShow,Display,TEXT("ali: ostacolo %s/%s in %s, da %s verso %s"),
+				*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString(),
+				*From.ToString(),*To.ToString());
+			return false;
+		};
+		int32 Count=0;
+		for (const auto& Portal : Graph.GetPortals())
+		{
+			const auto* Door = Audio.FindDoor(Portal.Id);
+			if (!Door || !Door->ActorHasTag(TEXT("VoxGenerato"))) { return false; }
+			if (Portal.Id == TEXT("cinema"))
+			{
+				FBox Pit;
+				if (Door->HasLeaf() || !Place(TEXT("cinema"),TEXT("cinema"),Pit) ||
+					!Pit.Min.Equals(Projector.Min-FVector(0,0,360),.1) ||
+					!Pit.Max.Equals(Projector.Max-FVector(0,0,320),.1)) { return false; }
+				const FVector Down(0,-95,-72);
+				const FVoxEar Upper{Portal.Center-Down,NAME_None,false};
+				const FVoxEar Lower{Portal.Center+Down,NAME_None,false};
+				if (Audio.SpaceAt(Upper.Position)!=TEXT("proiettore") || Audio.SpaceAt(Lower.Position)!=TEXT("cinema") ||
+					Graph.Hear(Upper,Lower).Portals!=1 || Graph.Hear(Lower,Upper).Portals!=1) { return false; }
+				// Sulla rampa la prova fisica usa il giocatore, nelle fasi 149–153.
+				continue;
+			}
+			const FVector At = Door->GetActorLocation()+FVector(0,0,92);
+			const FVector Across = Portal.Normal*95.;
+			if (Audio.SpaceAt(At-Across) != Portal.SpaceA || Audio.SpaceAt(At+Across) != Portal.SpaceB ||
+				!Free(At-Across,At+Across) || !Free(At+Across,At-Across))
+			{
+				UE_LOG(LogVoxShow,Display,TEXT("ali: varco o volume errato %s"),*Portal.Id.ToString());
+				return false;
+			}
+			++Count;
+		}
+		if (Count != 12 || Studio.Windows.Num()!=8) { return false; }
+		for (int32 N=0; N<8; ++N)
+		{
+			const FName Id(*FString::Printf(TEXT("stanza_%d"),N+1));
+			const auto* Door = Audio.FindDoor(Id);
+			FBox Bounds;
+			if (!Door || !Door->HasLeaf() || !Place(Id,TEXT("studio"),Bounds) ||
+				Door->SpaceA != (N<4 ? TEXT("corridoio_sx") : TEXT("corridoio_dx")) ||
+				Door->SpaceB != Id || !Door->GetIntoRoom().Equals(FVector(0,N<4 ? -1 : 1,0),.01) ||
+				!Door->GetHinge()->GetRelativeLocation().Equals(FVector(2,-53,0),.01) ||
+				!FMath::IsNearlyEqual(Door->GetHinge()->GetRelativeRotation().Yaw,-90.,.1)) { return false; }
+			Doors[N] = Door->GetActorLocation();
+			const FVector Center = Doors[N] + FVector(213,0,178);
+			const FVector Ray = Door->GetIntoRoom();
+			FHitResult Glass;
+			if (!Pawn.GetWorld()->LineTraceSingleByChannel(Glass,Center-Ray*60,Center+Ray*60,ECC_Pawn,Query)
+				|| !Glass.ImpactPoint.Equals(Center,1.))
+			{
+				UE_LOG(LogVoxShow,Display,TEXT("ali: vetro %s in %s, atteso %s"),*Id.ToString(),
+					*Glass.ImpactPoint.ToString(),*Center.ToString());
+				return false;
+			}
+			bool bFound=false;
+			for (const auto& Ref : Studio.Windows)
+			{
+				if (Ref.IsValid() && Ref->GetActorLocation().Equals(Center-FVector(0,0,61),.1))
+				{
+					if (!Ref->CanReachShade(Center+Ray*105,-Ray) || Ref->CanReachShade(Center-Ray*105,Ray)) { return false; }
+					bFound=true;
+				}
+			}
+			if (!bFound) { return false; }
+		}
+
+		// Due traiettorie parallele per capsule intere. Le ante da 110 cm
+		// si attraversano uno alla volta, come la svolta in fondo alla scala.
+		for (double Offset : {-40.,40.})
+		{
+			const double X = Lanes[0].Min.X-170.;
+			if (!Free({Start.X,Offset,92},{X,Offset,92}) ||
+				!Free({X+Offset,Lanes[0].GetCenter().Y,92},{X+Offset,Lanes[1].GetCenter().Y,92})) { return false; }
+			for (const FBox& Lane : Lanes)
+			{
+				const double Y = Lane.GetCenter().Y+Offset;
+				if (!Free({X,Y,92},{Lane.Max.X-65,Y,92})) { return false; }
+			}
+			if (!Free({Lanes[0].Max.X-65,Rest.Y+Offset,92},{Rest.X-200,Rest.Y+Offset,92})) { return false; }
+		}
+		UE_LOG(LogVoxShow,Display,TEXT("ali: %d varchi nei due sensi, 8 vetri, 8 tiranti interni, due capsule in foyer, ali e ingresso ristoro"),Count);
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			FString::Printf(TEXT("Foto/%s%s"),bFilm ? TEXT("Ali") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
+		return IFileManager::Get().DirectoryExists(*Folder) || IFileManager::Get().MakeDirectory(*Folder,true);
+	}
+
+	void Compose(const FVector& Origin)
+	{
+		const double Front = Lanes[0].Min.X;
+		auto Shot = [&](const TCHAR* Name, FVector At, FVector Target, bool bMeasure=false)
+		{
+			Views.Add(FView{Name,At,(Target-At).Rotation(),bMeasure});
+		};
+		Shot(TEXT("bivio"),{Front-446,0,162},{Front,0,164},true);
+		Shot(TEXT("tazza"),{Front-137,-59,162},{Front,-139,165});
+		Shot(TEXT("bobina"),{Front-143,71,162},{Front,138,169});
+		Shot(TEXT("panca"),Start+FVector(-72,-4,150),{Front-544,-280,39});
+		Shot(TEXT("ritorno"),{Front-77,-36,162},Start+FVector(0,4,125));
+		for (int32 I=0; I<2; ++I)
+		{
+			const double Y = Lanes[I].GetCenter().Y;
+			const double End = Lanes[I].Max.X;
+			const double Mid = Lanes[I].GetCenter().X;
+			const double Sign = I ? 1. : -1.;
+			Shot(I ? TEXT("imbocco-dx") : TEXT("imbocco-sx"),{Front-78,Y,162},{End,Y,159});
+			Shot(I ? TEXT("fondo-dx") : TEXT("fondo-sx"),{End-43,Y,162},{Front,Y,156});
+			Shot(I ? TEXT("ala-dx") : TEXT("ala-sx"),{Mid,Y,162},{End,Y,149},true);
+			const FVector At = Doors[I*4];
+			Shot(I ? TEXT("porta-dx") : TEXT("porta-sx"),At+FVector(-146,-Sign*216,162),At+FVector(-42,0,148));
+			for (int32 N=I*4; N<I*4+4; ++N)
+			{
+				const double X = Doors[N].X-185.;
+				const FVector Target(X,Y-Sign*156.,(N==1 || N==2) ? 115. : 147.);
+				Shot(*FString::Printf(TEXT("sosta-%02d"),N+1),{X-26,Y+Sign*((N==1 || N==2) ? 106. : 52.),162},Target);
+			}
+		}
+		Shot(TEXT("ristoro"),Rest+FVector(-350,0,162),Rest+FVector(38,147,114));
+		Shot(TEXT("cabina"),Booth+FVector(-226,130,162),Booth+FVector(83,-60,127));
+		Shot(TEXT("cinema"),Booth+FVector(221,295,159),Booth+FVector(224,-89,-117),true);
+		Shot(TEXT("platea"),Booth+FVector(92,-214,-198),Booth+FVector(-264,37,-242));
+		Views.Add(FView{TEXT("stanza-1"),Origin+FVector(49,5,162),FRotator(-6,0,0),true});
+	}
+
+	// Prova contemporanea delle nove ante. Le risposte usano un punto interno
+	// simulato, la chiave viene poi azionata dalla capsula entrata davvero.
+	bool DoorsAt(UVoxVoiceSubsystem& Audio, AVoxCharacter& Pawn, int32 Stage)
+	{
+		const auto& Graph = Audio.GetAcoustics();
+		int32 Checked = 0;
+		for (const auto& Portal : Graph.GetPortals())
+		{
+			if (!Portal.bHasDoor) { continue; }
+			auto* Door = Audio.FindDoor(Portal.Id);
+			if (!Door) { return false; }
+			const FVoxEar Inside{Portal.Center+Portal.Normal*80.,NAME_None,false};
+			const FVoxEar Outside{Portal.Center-Portal.Normal*80.,NAME_None,false};
+			if (Stage == 0)
+			{
+				if (Door->Use(&Pawn,false,false) != EVoxDoorResult::Closed) { return false; }
+			}
+			else if (Stage == 1)
+			{
+				FHitResult Hit;
+				const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxDoorLeaf),false,&Pawn);
+				if (!Pawn.GetWorld()->LineTraceSingleByChannel(Hit,Outside.Position,Inside.Position,ECC_Pawn,Query)
+					|| Hit.GetComponent()!=Door->GetLeaf() || !Graph.Hear(Inside,Outside).bBlocked ||
+					Graph.HearKnock(Inside,Portal.Id).bBlocked ||
+					Door->Use(&Pawn,true,true) != EVoxDoorResult::KeyInside ||
+					Door->Use(&Pawn,false,true) != EVoxDoorResult::Knocked ||
+					Door->AnswerKnock(Portal.SpaceA,Outside.Position) ||
+					!Door->AnswerKnock(Portal.SpaceB,Inside.Position)) { return false; }
+				Door->SetState(EVoxDoorState::Locked);
+				if (!Graph.HearKnock(Inside,Portal.Id).bBlocked || !Graph.Hear(Inside,Outside).bBlocked ||
+					Door->Use(&Pawn,false,true) != EVoxDoorResult::IsLocked) { return false; }
+				Door->SetState(EVoxDoorState::Open);
+			}
+			else if (Graph.Hear(Inside,Outside).Portals != 1 ||
+				!FMath::IsNearlyEqual(Door->GetHinge()->GetRelativeRotation().Yaw,-90.,.1)) { return false; }
+			++Checked;
+		}
+		return Checked == 9;
+	}
+
+	void MakeRoute()
+	{
+		Route.Reset();
+		Index = Frame = 0;
+		const FBox& Lane = Lanes[Side];
+		const double Sign = Side ? 1. : -1.;
+		const double Front = Lane.Min.X;
+		const double Y = Lane.GetCenter().Y;
+		const FName Hall(Side ? TEXT("corridoio_dx") : TEXT("corridoio_sx"));
+		const FName Foyer(TEXT("foyer"));
+		const FName Projector(TEXT("proiettore"));
+		auto Go = [&](double X, double ToY, double Yaw, FName Space, bool bLock=false, double Pitch=-4.)
+		{
+			Route.Add(FStep{{X,ToY,0},FRotator(Pitch,Yaw,0),Space,bLock});
+		};
+		Go(Front-401,Sign*88,Sign*12,Foyer);
+		Go(Front-225,Sign*192,Sign*52,Foyer);
+		Go(Front-164,Sign*320,Sign*57,Foyer);
+		Go(Front-91,Y-Sign*36,Sign*23,Foyer);
+		Go(Front+66,Y,0,Hall);
+		for (int32 N=Side*4; N<Side*4+4; ++N)
+		{
+			const FVector At = Doors[N];
+			if (bFilm)
+			{
+				Go(At.X-189,Y,-Sign*30,Hall,false,-8.);
+				Go(At.X,Y,0,Hall);
+				Go(At.X+215,Y,Sign*25,Hall);
+				continue;
+			}
+			Go(At.X,Y,0,Hall);
+			Go(At.X,At.Y+Sign*143,Sign*90,FName(*FString::Printf(TEXT("stanza_%d"),N+1)),true);
+			Go(At.X,Y,-Sign*90,Hall);
+		}
+		Go(Lane.Max.X-96,Y,0,Hall);
+		if (Side == 0)
+		{
+			Go(Rest.X-249,Rest.Y,0,TEXT("ristoro"));
+			Go(Rest.X-78,Rest.Y,37,TEXT("ristoro"),false,-11.);
+			if (!bFilm) { Go(Lane.Max.X-96,Y,180,Hall); }
+		}
+		else
+		{
+			// Niente scorciatoie attraverso il proiettore o il tavolino.
+			Go(Booth.X-163,Booth.Y,0,Projector,true);
+			Go(Booth.X-145,Booth.Y+121,-30,Projector);
+			Go(Booth.X+77,Booth.Y+146,-55,Projector);
+			Go(Booth.X+87,Booth.Y+292,45,Projector);
+			Go(Booth.X+228,Booth.Y+292,-90,Projector,false,-30.);
+			if (!bFilm)
+			{
+				// Il collaudo del 031 scende e risale con W prima del ritorno.
+				Route.Add(FStep{Booth,FRotator::ZeroRotator,NAME_None,false});
+				Go(Booth.X+228,Booth.Y+292,90,Projector);
+				Go(Booth.X+87,Booth.Y+292,180,Projector);
+				Go(Booth.X+77,Booth.Y+146,-90,Projector);
+				Go(Booth.X-145,Booth.Y+121,180,Projector);
+				Go(Booth.X-163,Booth.Y,-90,Projector);
+				Go(Lane.Max.X-96,Y,180,Hall);
+			}
+		}
+		if (bFilm) { return; }
+		ReturnIndex = Route.Num();
+		// In terza persona il braccio sfiora le vetrine durante il ritorno.
+		for (int32 I=3; I>=0; --I) { Go(Doors[Side*4+I].X,Y,180-Sign*36,Hall); }
+		Go(Front-129,Y,180,Foyer);
+		Go(Front-195,Sign*169,-Sign*90,Foyer);
+		Go(Front-413,Sign*89,180,Foyer);
+		Go(Start.X,Start.Y,180,Foyer);
+	}
+};
+
+void UVoxStudioPreview::CheckWings()
+{
+	auto* Audio = GetWorld()->GetSubsystem<UVoxVoiceSubsystem>();
+	if (!Audio) { FinishCheck(false,TEXT("manca il grafo della voce")); return; }
+	auto Change = [&](int32 To) { Phase=To; CheckSeconds=0.f; };
+	if (Phase == 147)
+	{
+		Wings = MakeShared<FVoxWingCheck>();
+		if (!Wings->Prepare(*Audio,*Player.Get(),Room) || !bFirstPerson ||
+			!PC->GetControlRotation().Equals(FRotator::ZeroRotator,.1) ||
+			!Lens->GetComponentLocation().Equals(Wings->Start+FVector(0,0,162),1.))
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("ali: posizione %s, occhio %s, mira %s"),
+				*Player->GetActorLocation().ToString(),*Lens->GetComponentLocation().ToString(),*PC->GetControlRotation().ToString());
+			FinishCheck(false,TEXT("pianta, varchi, acustica o partenza al bivio"));
+			return;
+		}
+		BoothFloor = Wings->Booth;
+		bShowControls = false;
+		Wings->Compose(Origin);
+		Change(Wings->bFilm ? 156 : 148);
+		return;
+	}
+
+	auto& Run = *Wings;
+	auto Save = [&](const FString& File)
+	{
+		PendingPhoto = Run.Folder / (File + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+	};
+	if (Phase == 148)
+	{
+		// La partenza usa la camera reale. Le sole foto di dettaglio
+		// staccano l'obiettivo dal personaggio fermo nel foyer.
+		if (Run.Frame==0 && Run.Index==1)
+		{
+			SetFirstPerson(false);
+			PC->SetControlRotation(FRotator(-10,0,0));
+		}
+		if (Run.Frame==0 && Run.Index>=2)
+		{
+			if (Run.Index==2)
+			{
+				SetFirstPerson(true);
+				PC->SetControlRotation(FRotator::ZeroRotator);
+				Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+				Lens->bUsePawnControlRotation=false;
+			}
+			if (Run.Index-2 == Run.Views.Num())
+			{
+				SetFirstPerson(true);
+				if (!Run.DoorsAt(*Audio,*Player.Get(),0)) { FinishCheck(false,TEXT("chiusura ante")); return; }
+				for (const auto& Shade : Room.Windows) { Shade->ToggleShade(); }
+				Change(154);
+				return;
+			}
+			const auto& View = Run.Views[Run.Index-2];
+			Lens->SetWorldLocationAndRotation(View.At,View.Look);
+		}
+		if (Run.Frame<47) { ++Run.Frame; return; }
+		if (Run.Index==0) { Save(TEXT("partenza")); }
+		else if (Run.Index==1)
+		{
+			if (FVector::Distance(Lens->GetComponentLocation(),Player->GetActorLocation())<70.)
+			{ FinishCheck(false,TEXT("camera in terza persona all'ingresso")); return; }
+			Save(TEXT("terza-persona"));
+		}
+		else
+		{
+			const auto& View = Run.Views[Run.Index-2];
+			if (View.bMeasure && !SampleView(*View.Name)) { return; }
+			Save(View.Name);
+		}
+		Run.Frame=0;
+		++Run.Index;
+		return;
+	}
+	if (Phase == 154 || Phase == 155)
+	{
+		if (CheckSeconds < 1.65f) { return; }
+		if (!Run.DoorsAt(*Audio,*Player.Get(),Phase-153))
+		{ FinishCheck(false,TEXT("anta, chiave, bussata o voce")); return; }
+		for (const auto& Shade : Room.Windows)
+		{
+			if (!Shade.IsValid() || Shade->GetDrop() != (Phase==154 ? 1.f : 0.f))
+			{ FinishCheck(false,TEXT("corsa delle otto tende")); return; }
+			if (Phase==154) { Shade->ToggleShade(); }
+		}
+		Change(Phase+1);
+		return;
+	}
+	auto* Movement = Player->GetCharacterMovement();
+	const FVector Here = Player->GetActorLocation();
+	if (Phase == 156)
+	{
+		if (CheckSeconds < .7f) { return; }
+		Run.MakeRoute();
+		Change(157);
+		return;
+	}
+	if (Phase == 158)
+	{
+		if (CheckSeconds < .25f) { return; }
+		Change(157);
+		return;
+	}
+
+	// La direzione di marcia e la mira restano indipendenti, come su tastiera
+	// e mouse. Non si sposta mai la capsula assegnandole la meta direttamente.
+	if (Run.bFilm && (Run.Index<Run.Route.Num() || CheckSeconds<1.f))
+	{
+		Save(FString::Printf(TEXT("%s-%04d"),Run.Suffix(),Run.Frame++));
+		if (Run.Frame<=18) { return; }
+	}
+	if (Run.Index == Run.Route.Num())
+	{
+		if (Run.bFilm) { PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Run.Route.Last().Look,GetWorld()->GetDeltaSeconds(),3.2f)); }
+		if (CheckSeconds < 1.f) { return; }
+		if (Run.bFilm) { UE_LOG(LogVoxShow,Display,TEXT("ali: %s %d fotogrammi"),Run.Suffix(),Run.Frame); }
+		else { UE_LOG(LogVoxShow,Display,TEXT("ali: %s percorso completo e ritorno al foyer"),Run.Suffix()); }
+		if (Run.Side == 1)
+		{
+			FinishCheck(true,Run.bFilm ? TEXT("camminate nelle due ali") : TEXT("otto studi, ristoro, cabina, scala, platea e ritorno al foyer"));
+			return;
+		}
+		++Run.Side;
+		if (Run.bFilm)
+		{
+			// Due riprese distinte. Ciascuna comincia all'ingresso.
+			ReturnToStart();
+		}
+		else { SetFirstPerson(true); PC->SetControlRotation(FRotator::ZeroRotator); }
+		Change(156);
+		return;
+	}
+	if (Run.Index==Run.ReturnIndex && bFirstPerson) { SetFirstPerson(false); }
+	if (!bFirstPerson && CheckSeconds>.12f)
+	{
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxWingCamera),false,Player.Get());
+		if (GetWorld()->OverlapBlockingTestByChannel(Lens->GetComponentLocation(),FQuat::Identity,
+			ECC_Camera,FCollisionShape::MakeSphere(5.f),Query))
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("ali: camera a %s"),*Lens->GetComponentLocation().ToString());
+			FinishCheck(false,TEXT("camera dentro un ostacolo"));
+			return;
+		}
+	}
+	const auto& Step = Run.Route[Run.Index];
+	if (Step.Space.IsNone())
+	{
+		PC->SetControlRotation(FRotator(-26,-90,0));
+		++Run.Index;
+		Change(149);
+		return;
+	}
+	FVector Delta = Step.Goal-Here;
+	Delta.Z = 0;
+	const double Distance = Delta.Size();
+	const float Dt = GetWorld()->GetDeltaSeconds();
+	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Step.Look,Dt,Run.bFilm ? 3.2f : 7.f));
+	if (CheckSeconds > 8.f || Here.Z<75. || Here.Z>114.)
+	{
+		UE_LOG(LogVoxShow,Display,TEXT("ali: %s tratto %d, da %s verso %s"),Run.Suffix(),Run.Index,*Here.ToString(),*Step.Goal.ToString());
+		FinishCheck(false,TEXT("cammino nelle ali"));
+		return;
+	}
+	const bool bCruise = Run.bFilm && Run.Index+1<Run.Route.Num();
+	if (Distance > (bCruise ? 21. : 5.))
+	{
+		const double Limit = Run.bFilm ? 245. : 350.;
+		Movement->MaxWalkSpeed = float(bCruise ? Limit : FMath::Clamp(Distance*7.,55.,Limit));
+		Player->AddMovementInput(Delta/Distance);
+		return;
+	}
+	if (!bCruise) { Movement->StopMovementImmediately(); }
+	if (Audio->SpaceAt(Here) != Step.Space)
+	{
+		UE_LOG(LogVoxShow,Display,TEXT("ali: atteso %s a %s, trovato %s"),*Step.Space.ToString(),*Here.ToString(),*Audio->SpaceAt(Here).ToString());
+		FinishCheck(false,TEXT("volume all'arrivo"));
+		return;
+	}
+	if (!Run.bFilm && Step.bCheckLock)
+	{
+		auto* Door = Audio->FindDoor(Step.Space);
+		if (!Door || Door->Use(Player.Get(),true,false)!=EVoxDoorResult::Locked ||
+			Door->Use(Player.Get(),true,false)!=EVoxDoorResult::Unlocked ||
+			Door->Use(Player.Get(),false,false)!=EVoxDoorResult::Opened)
+		{ FinishCheck(false,TEXT("chiave interna")); return; }
+		UE_LOG(LogVoxShow,Display,TEXT("ali: entrata %s a %s, chiave e riapertura"),*Step.Space.ToString(),*Here.ToString());
+	}
+	++Run.Index;
+	CheckSeconds=0.f;
+}

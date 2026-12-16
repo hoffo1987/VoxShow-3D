@@ -13,6 +13,7 @@
 #include "Game/VoxCharacter.h"
 #include "Game/VoxPlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/FileManager.h"
 #include "InputKeyEventArgs.h"
@@ -128,7 +129,7 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	PC->SetMenuOpen(false);
 	ReturnToStart();
 	CreateOverlay();
-	UE_LOG(LogVoxShow, Display, TEXT("sala: pronta, stanza_1, durata prova %.2f s"), Speech.GetDuration());
+	UE_LOG(LogVoxShow, Display, TEXT("sala: pronta, posizione %s, durata prova %.2f s"), *Player->GetActorLocation().ToString(), Speech.GetDuration());
 	return true;
 }
 
@@ -138,6 +139,21 @@ void UVoxStudioPreview::ReturnToStart()
 	ReleaseGrip();
 	SetPlayback(false);
 	Player->GetCharacterMovement()->StopMovementImmediately();
+	// Il giro della casa parte dal PlayerStart della mappa. Le prove degli
+	// strumenti continuano invece a iniziare al fianco della regia.
+	if (FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) &&
+		(!bChecking || FParse::Param(FCommandLine::Get(),TEXT("VoxControllaCasa"))))
+	{
+		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+		{
+			if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
+			const FVector At = It->GetActorLocation()-FVector(0,0,10);
+			Player->SetActorLocationAndRotation(At,It->GetActorRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+			PC->SetControlRotation(It->GetActorRotation());
+			SetFirstPerson(true);
+			return;
+		}
+	}
 	Player->SetActorLocationAndRotation(Origin + FVector(-227, -118, 90), FRotator(0, 16, 0), false, nullptr, ETeleportType::TeleportPhysics);
 	PC->SetControlRotation(FRotator(-6, 16, 0));
 	SetFirstPerson(true);
@@ -561,7 +577,7 @@ void UVoxStudioPreview::CreateOverlay()
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
 			SNew(SBorder).BorderImage(White).BorderBackgroundColor(Gold).Padding(FMargin(13, 9))
-			[SNew(STextBlock).Text(FText::FromString(TEXT("01"))).Font(Bold).ColorAndOpacity(Ink)]
+			[SNew(STextBlock).Text(FText::FromString(FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) ? TEXT("VOX") : TEXT("01"))).Font(Bold).ColorAndOpacity(Ink)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
@@ -682,7 +698,9 @@ void UVoxStudioPreview::UpdateOverlay()
 			case EStation::Desk: Hint = FString::Printf(TEXT("F    Passa alle luci %s"), Moods[(Lighting+1)%3]); break;
 			case EStation::Screen: Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo"); break;
 			default:
-				Hint = Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
+				Hint = FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) && !bChecking ?
+					TEXT("E    Porta     ·     L    Chiave da dentro     ·     R    Torna all'ingresso") :
+					Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
 					bFirstPerson ? TEXT("Guarda un oggetto da vicino e premi F") :
 					TEXT("F    Microfono, computer o schermo     ·     V    Prima persona per gli oggetti");
 				break;
@@ -750,7 +768,8 @@ void UVoxStudioPreview::CheckDemo()
 	TraceShade();
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
+	const bool bWingCheck = FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) && FParse::Param(FCommandLine::Get(),TEXT("VoxControllaCasa"));
+	if (Now - StartedAt > (bWingCheck ? 650. : bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;

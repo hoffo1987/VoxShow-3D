@@ -286,7 +286,15 @@ La prova completa verifica la quota degli occhi e la presa della rivista
 da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
 carico dalla parte del tavolino, poi lascia cadere il libro.
 
-### Visitare la casa
+### Ingresso e due ali nella prova 033
+
+Con la base 031 pronta, segui [i passaggi di preparazione del 033](compiti/033-corridoi.md#avvio).
+Apri **[Prova-Corridoi.cmd](Prova-Corridoi.cmd)** oppure esegui `Prova-Corridoi.cmd -Leggera`.
+Dal foyer segui la tazza a sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta
+agli studi 05–08 e alla scala del cinema. **R** riporta alla partenza, **V** cambia la vista,
+**E** aziona la porta e **L** la chiave dall'interno. La mappa della partita resta quella di prima.
+
+### Visitare la casa del 031
 
 Avvia `Prova-Sala.cmd` o `Prova-Sala-Leggera.cmd`. Esci dalla Stanza 1 con
 **WASD** e usa **E** vicino alle porte. Guardando verso il foyer dal corridoio,

@@ -20,6 +20,7 @@
 #include "VoxShow.h"
 #include "VoxCushionComponent.h"
 #include "World/VoxStudioWindow.h"
+#include "Voice/VoxVoiceSubsystem.h"
 
 namespace
 {
@@ -51,6 +52,25 @@ namespace
 				*View, Frames.Num(), *Summary(Game), *Summary(Render), *Summary(GPU), GPU.Num(), *Summary(Frames));
 		}
 	};
+}
+
+// Il contatore viene rimosso prima di richiedere lo scatto, anche al bivio.
+bool UVoxStudioPreview::SampleView(const TCHAR* Name)
+{
+	if (!MicSamples)
+	{
+		FVector2D Size;
+		GetWorld()->GetGameViewport()->GetViewportSize(Size);
+		if (Size != FVector2D(1920,1080)) { FinishCheck(false,TEXT("risoluzione della casa")); return false; }
+		MicFrame = 0;
+		MicSamples = MakeShared<FVoxViewTimings>(Name);
+		GEngine->AddPerformanceDataConsumer(MicSamples);
+		return false;
+	}
+	if (++MicFrame < 180) { return false; }
+	GEngine->RemovePerformanceDataConsumer(MicSamples);
+	MicSamples.Reset();
+	return true;
 }
 
 // Dopo l'avvicinamento e la prova con V, ripete F in prima persona e ritrova la vista 6.
@@ -281,6 +301,13 @@ void UVoxStudioPreview::CheckMicrophone()
 // per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.
 void UVoxStudioPreview::CheckProps()
 {
+	// La visita del 033 usa il percorso del 031 per scala e platea.
+	if ((Phase == 147 && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio"))) ||
+		(Wings && (Phase == 148 || Phase >= 154)))
+	{
+		CheckWings();
+		return;
+	}
 	auto Key = [&](const FKey& Button, bool Down)
 	{
 		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
@@ -392,22 +419,7 @@ void UVoxStudioPreview::CheckProps()
 		if (PropFrame%48 != 47) { ++PropFrame; return; }
 		// 47 fotogrammi di assestamento e 180 campioni in tempo reale. Salva
 		// il PNG solo quando il motore ha smesso di misurare questa vista.
-		if (Shot==0 || Shot==3 || Shot==5 || Shot==7 || Shot==17)
-		{
-			if (!MicSamples)
-			{
-				FVector2D Size;
-				GetWorld()->GetGameViewport()->GetViewportSize(Size);
-				if (Size != FVector2D(1920,1080)) { Fail(TEXT("risoluzione della casa")); return; }
-				MicFrame = 0;
-				MicSamples = MakeShared<FVoxViewTimings>(View.File);
-				GEngine->AddPerformanceDataConsumer(MicSamples);
-				return;
-			}
-			if (++MicFrame < 180) { return; }
-			GEngine->RemovePerformanceDataConsumer(MicSamples);
-			MicSamples.Reset();
-		}
+		if ((Shot==0 || Shot==3 || Shot==5 || Shot==7 || Shot==17) && !SampleView(View.File)) { return; }
 		++PropFrame;
 		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
@@ -423,7 +435,7 @@ void UVoxStudioPreview::CheckProps()
 	case 150:
 	case 151:
 	{
-		const FVector Pos = Player->GetActorLocation();
+		const FVector Pos = Player->GetActorLocation() - BoothFloor;
 		const bool bDown = Phase == 150;
 		if (CheckSeconds>7.f || Pos.Z < -328.)
 		{
@@ -434,6 +446,17 @@ void UVoxStudioPreview::CheckProps()
 		}
 		if ((bDown && Pos.Y < -272. && Pos.Z < -249.) || (!bDown && Pos.Y > 266. && Pos.Z > 80.))
 		{
+			if (Wings)
+			{
+				const auto* Audio = GetWorld()->GetSubsystem<UVoxVoiceSubsystem>();
+				const FName Expected(bDown ? TEXT("cinema") : TEXT("proiettore"));
+				if (!Audio || Audio->SpaceAt(Lens->GetComponentLocation())!=Expected)
+				{
+					Key(EKeys::W,false);
+					Fail(TEXT("riverbero sulla scala"));
+					return;
+				}
+			}
 			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, tempo %.2f s, posizione %s"),Phase,CheckSeconds,*Pos.ToString());
 			if (bDown)
 			{
@@ -444,7 +467,13 @@ void UVoxStudioPreview::CheckProps()
 			else
 			{
 				Key(EKeys::W,false);
-				FinishCheck(true,TEXT("casa, cinema e scala nei due sensi"));
+				if (Wings)
+				{
+					Player->GetCharacterMovement()->StopMovementImmediately();
+					Phase = 158;
+					CheckSeconds = 0.f;
+				}
+				else { FinishCheck(true,TEXT("casa, cinema e scala nei due sensi")); }
 			}
 		}
 		break;
@@ -452,20 +481,20 @@ void UVoxStudioPreview::CheckProps()
 	case 152:
 	case 153:
 	{
-		const FVector Pos = Player->GetActorLocation();
+		const FVector Pos = Player->GetActorLocation() - BoothFloor;
 		if (CheckSeconds>4.f || Pos.Z < -328.)
 		{
 			Key(EKeys::W,false);
 			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, posizione %s"),Phase,*Pos.ToString());
 			Fail(TEXT("accesso alla platea")); return;
 		}
-		if (Phase==152 && Pos.X < 5120.)
+		if (Phase==152 && Pos.X < 0.)
 		{
 			UE_LOG(LogVoxShow,Display,TEXT("scala: in platea %s"),*Pos.ToString());
 			PC->SetControlRotation(FRotator(0,0,0));
 			Next();
 		}
-		if (Phase==153 && Pos.X > 5333.)
+		if (Phase==153 && Pos.X > 213.)
 		{
 			PC->SetControlRotation(FRotator(24,90,0));
 			Phase = 151;
@@ -1237,7 +1266,12 @@ void UVoxStudioPreview::CheckProps()
 			{{1800,844,154},{1912,1364,101},87,TEXT("52-foyer.png")},
 			{{343,201,41},{366,209,29.3},39,TEXT("53-innesti.png")}
 		};
-		const FView& Shot = Views[Phase-120];
+		FView Shot = Views[Phase-120];
+		if (Phase == 126 && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")))
+		{
+			Shot.Eye = FVector(-585,0,162)-Origin;
+			Shot.Target = FVector(0,0,168)-Origin;
+		}
 		Lens->SetFieldOfView(Shot.Fov);
 		Lens->SetWorldLocationAndRotation(Origin+Shot.Eye,(Shot.Target-Shot.Eye).Rotation());
 		if (CheckSeconds < .84f) { return; }

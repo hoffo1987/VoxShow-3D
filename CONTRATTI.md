@@ -115,6 +115,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     piano sono 5,63 cm per la facciata, 5,54 cm per la carta di scorta. Le scritte
     seguono ciascuna superficie a 1 mm lungo la normale. `FVoxLectern` usa le stesse
     coordinate di `Modelli/leggio.py` con Y invertita in Unreal.
+  - **Cuffie.** `SM_Cuffie` conserva la massa di 320 g e tre collisioni rigide.
+    La presa del padiglione è in (7,36 / 10,29367 / 8,86374) cm locali Unreal più
+    lo scarto X della semiapertura. Le sette istanze `MI_<finitura>_Cuffie` leggono
+    `Spread` e `LastSpread` in cm per la deformazione corrente e precedente.
+    `FVoxHeadphoneCable` usa il corpo Chaos come riferimento. Il filo e i due
+    connettori sono accessori visivi della demo. Nessuna modifica al percorso audio.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
     Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi

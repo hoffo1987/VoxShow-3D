@@ -99,6 +99,34 @@ FVector AVoxStudioProp::Center() const
 	return Body->GetCenterOfMass();
 }
 
+void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Charging)
+{
+	// Molla torsionale smorzata. Vicino ai padiglioni la forcella trasla con tutta
+	// la coppa. Fra le cerniere il materiale incurva la lamina e le sue cuciture.
+	if (!bHeld && Spread == 0. && LastSpread == 0. && FlexSpeed == 0.) { return; }
+	const double Target = bHeld ? .37 - .64*FMath::Max(0.f, Charging) : 0.;
+	const double Start = Spread;
+	double Time = FMath::Clamp(DeltaSeconds,0.,.1);
+	while (Time > 0.)
+	{
+		const double Step = FMath::Min(Time,1./180.);
+		FlexSpeed += (690.*(Target-Spread) - 25.*FlexSpeed)*Step;
+		Spread = FMath::Clamp(Spread+Step*FlexSpeed,-.35,.55);
+		Time -= Step;
+	}
+	if (FMath::Abs(Target-Spread)<.0005 && FMath::Abs(FlexSpeed)<.01)
+	{
+		Spread = Target;
+		FlexSpeed = 0.;
+	}
+	if (Spread != Start || Start != LastSpread)
+	{
+		Body->SetScalarParameterValueOnMaterials(TEXT("Spread"),float(Spread));
+		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),float(Start));
+		LastSpread = Start;
+	}
+}
+
 void AVoxStudioProp::PutBack()
 {
 	SetActorTransform(Home, false, nullptr, ETeleportType::ResetPhysics);
@@ -106,6 +134,12 @@ void AVoxStudioProp::PutBack()
 	Body->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
 	Body->PutRigidBodyToSleep();
 	if (Cover) { Cover->Restore(); }
+	if (bHeadphones && (Spread != 0. || LastSpread != 0. || FlexSpeed != 0.))
+	{
+		Spread = LastSpread = FlexSpeed = 0.;
+		Body->SetScalarParameterValueOnMaterials(TEXT("Spread"),0.f);
+		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),0.f);
+	}
 	LastHit = -1.;
 	SetActorTickEnabled(false);
 }
@@ -130,6 +164,11 @@ void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent*,
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Speed < 15.f) { return; }
 	if (Speed >= 58.f && Now - LastHit > .11) { LastHit = Now; ++Hits; }
+	if (bHeadphones && Speed >= 48.)
+	{
+		const double Side = FMath::Abs(Contact.ImpactNormal | GetActorForwardVector());
+		FlexSpeed = FMath::Clamp(FlexSpeed+(.55-Side)*Speed*.05,-11.,11.);
+	}
 	if (Cover)
 	{
 		Cover->Push(Contact, Speed);

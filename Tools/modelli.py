@@ -196,7 +196,7 @@ def import_one(item):
         full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
                         "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
                         "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
-                        "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli",
+                        "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli", "SM_Cuffie",
                         "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
                         "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
         if name == "SM_Pianta":
@@ -404,6 +404,8 @@ def main(argv):
             raise ValueError("Il riuso dei materiali è previsto solo per gli arredi")
         if any(item["nome"] == "SM_Microfono" for item in items):
             materiali.pop_screen()
+        if any(item["nome"] == "SM_Cuffie" for item in items):
+            materiali.headphones()
         for item in items:
             try:
                 result = import_one(item)

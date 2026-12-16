@@ -74,6 +74,11 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         $nome = $_.BaseName
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
+        if ($nome -eq 'SM_Cuffie') {
+            foreach ($parte in 'M_VoxArchetto_Studio_Satinato','M_VoxArchetto_Fibra','M_VoxArchetto_Vena','MI_Metallo_Cuffie','MI_Alluminio_Cuffie','MI_Ottone_Cuffie','MI_Opale_Cuffie','MI_Suola_Cuffie','MI_Legno_Cuffie','MI_Tela_Cuffie') {
+                $asset += Join-Path $Progetto "Content\VoxShow\Materiali\$parte.uasset"
+            }
+        }
         if ($nome -eq 'SM_Microfono') {
             $asset += Join-Path $Progetto 'Content\VoxShow\Materiali\M_VoxAntipop.uasset'
         }

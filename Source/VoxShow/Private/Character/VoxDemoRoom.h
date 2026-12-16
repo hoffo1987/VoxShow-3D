@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "VoxBoom.h"
 #include "VoxFoliage.h"
+#include "VoxHeadphoneCable.h"
 #include "VoxLectern.h"
 
 class UMaterialInstanceDynamic;
@@ -43,6 +44,7 @@ struct FVoxDemoRoom
 
 	FVoxBoom Arm;
 	FVoxLectern Lectern;
+	FVoxHeadphoneCable Cable;
 	FVector Screen = FVector::ZeroVector;
 	FVector Desk = FVector::ZeroVector;
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;

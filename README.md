@@ -217,6 +217,29 @@ Libera i blocchi dopo il primo comando, anche se l'importazione fallisce.
 Le cartelle `Saved/Foto/Leggio` e `LeggioLeggera` contengono il movimento
 a 30 fotogrammi al secondo, la vista iniziale, il fermo basso e il ripristino.
 
+### Provare le cuffie
+
+Le cuffie sono sul rack in regia. **F** le prende o le lascia. Con le cuffie in mano
+o sotto il mirino, premi **C** per collegarle alla presa più vicina del rack o dell'asta
+entro un metro. Premi ancora **C** per sganciarle. Il jack si sfila anche al lancio
+o se tendi troppo il filo. **Backspace** riporta le cuffie scollegate sul rack.
+
+Su una copia con le finiture del 014, dopo la build, per l'importazione mirata
+blocca con Git LFS `Content/VoxShow/Modelli/Stanze/SM_Cuffie.uasset` e dieci file in
+`Content/VoxShow/Materiali/`. I tre materiali sono `M_VoxArchetto_Studio_Satinato`,
+`M_VoxArchetto_Vena` e `M_VoxArchetto_Fibra`. Le sette istanze si chiamano
+`MI_<finitura>_Cuffie` per Metallo, Alluminio, Ottone, Opale, Suola, Legno e Tela.
+L'estensione è sempre `.uasset`. Dopo il primo comando libera gli undici blocchi.
+
+```powershell
+.\Tools\modelli.ps1 -Modello SM_Cuffie -RiusaMateriali
+.\Tools\demo.ps1 -Verifica -FilmCuffie
+.\Tools\demo.ps1 -Verifica -FilmCuffie -Leggera
+```
+
+Le riprese sono in `Saved/Foto/Cuffie` e `CuffieLeggera`, insieme alle foto
+della caduta di taglio e dell'appoggio finale.
+
 ### Controllare i giocatori
 
 ```powershell

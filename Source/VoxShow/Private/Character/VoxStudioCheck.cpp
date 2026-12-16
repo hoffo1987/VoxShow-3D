@@ -315,6 +315,125 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 138:
+		for (const auto& Ref : Room.Items)
+		{
+			if (Room.Cable.IsHeadset(Ref.Get())) { TestItem = Ref; break; }
+		}
+		if (!TestItem.IsValid()) { Fail(TEXT("cuffie assenti")); return; }
+		Place(134,-354,TestItem->Home.TransformPosition(FVector(7.45,5.82,5.32))-Origin);
+		PropFrame = 0;
+		Next();
+		break;
+	case 139:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		const int32 Frame = PropFrame++;
+		auto& Cable = Room.Cable;
+		auto* Phones = TestItem.Get();
+		const double Flex = Phones->Spread;
+		const FVector Expected = Phones->GetActorTransform().TransformPosition({7.36+Flex,10.29367,8.86374});
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/CuffieLeggera") : TEXT("Foto/Cuffie")));
+		auto Shot = [&](const FString& File)
+		{
+			PendingPhoto = Folder / File;
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		};
+		if (Frame == 0 || Frame == 25 || Frame == 50 || Frame == 77 || Frame == 94 || Frame == 153 || Frame == 241)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("cuffie: fotogramma %d, centro %s, flessione %.3f cm, cavo %.2f cm, presa %d, urti %d"),
+				Frame, *(Phones->Center()-Origin).ToString(), Flex, Cable.Length(), Cable.IsConnected(), Phones->Hits);
+		}
+		if (!(Cable.ContactError() < .02) || !(Flex >= -.351 && Flex <= .551) || (Cable.IsConnected() &&
+			(!Expected.Equals(Cable.CupSocket(),.02) || !FMath::IsFinite(Cable.Length()) || Cable.Length() < 135. || Cable.Length() > 166.)))
+		{ Fail(TEXT("flessione o punto di attacco del cavo")); return; }
+		if (Frame == 0)
+		{
+			IFileManager::Get().MakeDirectory(*Folder,true);
+			if (Aim().GetActor() != Phones || Cable.IsConnected() || Cable.TargetJack() != EVoxJack::Rack ||
+				!FMath::IsNearlyEqual(Phones->Body->GetMass(),.32f,.005f))
+			{ Fail(TEXT("mira, massa o presa sul rack")); return; }
+			Tap(EKeys::C);
+		}
+		if (Frame == 16)
+		{
+			if (!Cable.IsConnected() || !Cable.Socket().Equals(Origin+FVector(144.49383,-428.65305,113.3),.02))
+			{ Fail(TEXT("attacco al rack")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 40)
+		{
+			if (Hands.Held != TestItem || !Cable.IsConnected() || Flex < .32)
+			{ Fail(TEXT("allargamento alla presa")); return; }
+			Tap(EKeys::C);
+		}
+		if (Frame == 42 && Cable.IsConnected()) { Fail(TEXT("sgancio con C")); return; }
+		if (Frame >= 43 && Frame <= 47 && Frame%2) { Tap(EKeys::MouseScrollDown); }
+		if (Frame == 52) { Key(EKeys::X,true); }
+		if (Frame == 65) { Key(EKeys::X,false); }
+		if (Frame == 68) { Key(EKeys::LeftMouseButton,true); }
+		if (Frame == 90)
+		{
+			if (Hands.Held != TestItem || Hands.Charge < .65 || Flex >= 0. || Cable.IsConnected())
+			{ Fail(TEXT("compressione alla carica")); return; }
+			Key(EKeys::LeftMouseButton,false);
+		}
+		if (Frame == 94 && (Hands.IsHolding() || Cable.IsConnected() || (Phones->Hits == 0 &&
+			Phones->Body->GetPhysicsLinearVelocity().Size() < 90.)))
+		{ Fail(TEXT("lancio a cavo staccato")); return; }
+		if (Frame <= 104) { Shot(FString::Printf(TEXT("cuffie-%03d.png"),Frame)); }
+		if (Frame == 133)
+		{
+			if (Phones->Hits == 0) { Fail(TEXT("urto dopo il lancio delle cuffie")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 139)
+		{
+			if (Cable.IsConnected() || Hands.IsHolding() || Flex != 0. || !Phones->GetActorTransform().Equals(Phones->Home,.05))
+			{ Fail(TEXT("riordino delle cuffie")); return; }
+			// Posa di taglio sopra la corsia. Lasciare a Chaos la scelta dell'appoggio finale.
+			Place(15,100,{92,100,10});
+			Phones->SetActorLocationAndRotation(Origin+FVector(92,100,12),FRotator(90.,0.,0.),false,nullptr,ETeleportType::ResetPhysics);
+			Phones->Body->WakeAllRigidBodies();
+		}
+		if (Frame == 145) { Shot(TEXT("taglio.png")); }
+		if (Frame == 241)
+		{
+			const double Height = Phones->Center().Z-Origin.Z;
+			if (Height < 2. || Height > 18. || Phones->Body->GetPhysicsLinearVelocity().Size() > 5. || FMath::Abs(Flex) > .01)
+			{ Fail(TEXT("appoggio di taglio o ritorno elastico")); return; }
+			Shot(TEXT("appoggio.png"));
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 247)
+		{
+			if (!Phones->GetActorTransform().Equals(Phones->Home,.05)) { Fail(TEXT("ritorno sul rack")); return; }
+			// Presa sull'asta e sgancio per trazione, senza trascinare il corpo Chaos.
+			Phones->SetActorLocation(Origin+FVector(80,96,81),false,nullptr,ETeleportType::ResetPhysics);
+			Phones->Body->PutRigidBodyToSleep();
+			if (Cable.TargetJack() != EVoxJack::Stand) { Fail(TEXT("jack dell'asta")); return; }
+			Cable.Toggle();
+		}
+		if (Frame == 252)
+		{
+			if (!Cable.IsConnected() || Cable.TargetJack() != EVoxJack::Stand)
+			{ Fail(TEXT("collegamento all'asta")); return; }
+			Phones->SetActorLocation(Origin+FVector(-90,96,81),false,nullptr,ETeleportType::ResetPhysics);
+		}
+		if (Frame == 255)
+		{
+			if (Cable.IsConnected()) { Fail(TEXT("sgancio delle cuffie in trazione")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 260)
+		{
+			if (!Phones->GetActorTransform().Equals(Phones->Home,.05)) { Fail(TEXT("riordino dopo trazione")); return; }
+			FinishCheck(true,TEXT("cuffie, cavo, archetto, presa, lancio, appoggio e riordino"));
+		}
+		break;
+	}
 	case 136:
 		bShowControls = false;
 		Lighting = 2;

@@ -274,6 +274,22 @@ void UVoxStudioPreview::ReleaseGrip()
 	Hands.Release();
 }
 
+void UVoxStudioPreview::ToggleCable()
+{
+	if (!bFirstPerson || Room.Arm.IsAdjusting() || Hands.Charge >= 0.f) { return; }
+	// A mani libere la stessa mira di F rispetta vetro e foglie. In presa
+	// conta l'oggetto impugnato, anche quando si guarda altrove.
+	const auto Hit = Aim();
+	const AActor* Focus = Hands.IsHolding() ? Hands.Held.Get() : Hit.GetActor();
+	if (Room.Cable.IsHeadset(Focus) && !AimLeaf(Hit,false)) { Room.Cable.Toggle(); }
+}
+
+void UVoxStudioPreview::LaunchHeld()
+{
+	if (Hands.Charge >= 0.f && Room.Cable.IsHeadset(Hands.Held.Get())) { Room.Cable.Disconnect(); }
+	Hands.Launch(PC->GetControlRotation().Vector(), Player->GetVelocity());
+}
+
 void UVoxStudioPreview::UpdateHands(float Delta)
 {
 	const int32 Wheel = (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0)
@@ -285,15 +301,13 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 		Room.Arm.Adjust(Lens->GetComponentLocation(),PC->GetControlRotation().Vector(),Wheel,Extension,Delta);
 		return;
 	}
+	if (PC->WasInputKeyJustPressed(EKeys::C)) { ToggleCable(); }
 	if (Hands.IsHolding())
 	{
 		const float Turn = (PC->IsInputKeyDown(EKeys::X) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::Z) ? 1.f : 0.f);
 		Hands.Update(Lens->GetComponentLocation(),PC->GetControlRotation(),Delta,Wheel,Turn);
 		if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) { Hands.BeginThrow(); }
-		if (PC->WasInputKeyJustReleased(EKeys::LeftMouseButton))
-		{
-			Hands.Launch(PC->GetControlRotation().Vector(), Player->GetVelocity());
-		}
+		if (PC->WasInputKeyJustReleased(EKeys::LeftMouseButton)) { LaunchHeld(); }
 		if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { Hands.Release(); }
 	}
 	else
@@ -455,6 +469,11 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 			SetPlayback(false);
 		}
 	}
+	if (auto* Item = Room.Cable.Headset.Get())
+	{
+		Item->StepHeadband(DeltaSeconds,Hands.Held.Get()==Item,Hands.Charge);
+		Room.Cable.SetCupMotion(FTransform(FVector(Item->Spread,0.,0.)));
+	}
 	Room.UpdatePanel(DeltaSeconds,bSpeaking ? Mouth->GetOpening() : 0.f);
 	const bool bMenu = PC->IsMenuOpen();
 	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
@@ -583,12 +602,21 @@ void UVoxStudioPreview::UpdateOverlay()
 		{
 			Hint = FString::Printf(TEXT("Rilascia per lanciare    %d%%      ·      F    Lascia"), FMath::RoundToInt(Hands.Charge*100));
 		}
+		else if (Room.Cable.IsHeadset(Hands.Held.Get()))
+		{
+			Hint = FString::Printf(TEXT("F    Lascia     ·     %s     ·     Rotella    Distanza     ·     Z / X    Ruota     ·     Sinistro    Lancia"),
+				Room.Cable.Hint());
+		}
 		else
 		{
 			Hint = TEXT("F    Lascia     ·     Tieni premuto il sinistro per lanciare     ·     Rotella    Distanza     ·     Z / X    Ruota");
 		}
 	}
 	else if (bLeaf) { Hint = TEXT("F    Sfiora la foglia"); }
+	else if (Room.Cable.IsHeadset(Item))
+	{
+		Hint = FString::Printf(TEXT("F    Prendi le cuffie     ·     %s"),Room.Cable.Hint());
+	}
 	else if (Item) { Hint = FString::Printf(TEXT("F    Prendi %s"), *Item->Label); }
 	else if (Window)
 	{
@@ -770,6 +798,7 @@ void UVoxStudioPreview::CheckDemo()
 			}
 		}
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }
 		Photo(TEXT("1-ingresso.png"));

@@ -1,4 +1,5 @@
 #include "VoxBoom.h"
+#include "VoxCable.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/HitResult.h"
@@ -75,47 +76,7 @@ namespace VoxBoom
 		Bend(Path,End + FVector(-3,-3.7,-5.55),End + FVector(-5,0,-6.3),End + FVector(-5,0,-3.4));
 		Path.Add(End + FVector(-5,0,-1));
 
-		// Sezioni ortogonali al percorso, senza rotazioni improvvise al cambio di
-		// curvatura. La cucitura UV segue lo stesso lato fino al serracavo.
-		constexpr int32 Sides = 12;
-		constexpr int32 Ring = Sides+1;
-		const bool bCreate = Cable.GetNumSections() == 0;
-		TArray<FVector> Vertices, Normals;
-		TArray<FVector2D> UV;
-		TArray<FProcMeshTangent> Tangents;
-		TArray<int32> Indices;
-		const int32 Count = Path.Num()*Ring;
-		Vertices.Reserve(Count);
-		Normals.Reserve(Count);
-		UV.Reserve(Count);
-		Tangents.Reserve(Count);
-		if (bCreate) { Indices.Reserve((Path.Num()-1)*Sides*6); }
-		FVector U = FVector::XAxisVector;
-		double Distance = 0.;
-		for (int32 I=0; I<Path.Num(); ++I)
-		{
-			if (I>0) { Distance += FVector::Distance(Path[I],Path[I-1]); }
-			const FVector Axis = (Path[FMath::Min(I+1,Path.Num()-1)] - Path[FMath::Max(I-1,0)]).GetSafeNormal();
-			const FVector V = FVector::CrossProduct(Axis,U).GetSafeNormal();
-			U = FVector::CrossProduct(V,Axis);
-			for (int32 J=0; J<=Sides; ++J)
-			{
-				const double Angle = 2.*UE_DOUBLE_PI*J/Sides;
-				const FVector Normal = U*FMath::Cos(Angle)+V*FMath::Sin(Angle);
-				Vertices.Add(Path[I]+Normal*.32);
-				Normals.Add(Normal);
-				Tangents.Emplace(FVector::CrossProduct(Axis,Normal),false);
-				UV.Emplace(double(J)/Sides,Distance*.5);
-				if (bCreate && I>0 && J<Sides)
-				{
-					const int32 K = I*Ring+J;
-					Indices.Append({K-Ring,K,K-Ring+1,K-Ring+1,K,K+1});
-				}
-			}
-		}
-		if (bCreate) { Cable.CreateMeshSection(0,Vertices,Indices,Normals,UV,{},Tangents,false); }
-		else { Cable.UpdateMeshSection(0,Vertices,Normals,UV,{},Tangents); }
-		return Distance;
+		return VoxCable::Tube(Cable,Path,.32);
 	}
 }
 

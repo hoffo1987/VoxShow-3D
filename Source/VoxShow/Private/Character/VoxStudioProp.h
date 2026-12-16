@@ -20,6 +20,9 @@ public:
 	bool Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose);
 	virtual void Tick(float DeltaSeconds) override;
 	bool FitCover();
+	void StepHeadband(double DeltaSeconds, bool bHeld, float Charging);
+	double Spread = 0.;
+	bool bHeadphones = false;
 	void PutBack();
 	void Throw(FVector Direction, FVector InheritedVelocity, float Charge);
 	FVector Center() const;
@@ -40,6 +43,8 @@ private:
 		FVector Impulse, const FHitResult& Contact);
 
 	double LastHit = -1.;
+	double LastSpread = 0.;
+	double FlexSpeed = 0.;
 };
 
 /** Presa elastica e lancio in prima persona. */

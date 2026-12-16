@@ -54,6 +54,8 @@ WEAVE = {"MI_Ocra", "MI_Avorio", "MI_Tela", "MI_Risvolto"}
 
 
 def instance_name(name, model):
+    if model == "SM_Cuffie":
+        return name+"_Cuffie"
     return name+"_03" if model == "SK_Persona" and name in WEAVE else name
 
 
@@ -295,6 +297,8 @@ def master(name, maps=None, tiling=False):
             link(switch, prop.MP_WORLD_POSITION_OFFSET)
         elif name == "M_VoxLamina":
             link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
+        elif name.startswith("M_VoxArchetto_"):
+            link(_bow(expr, connect), prop.MP_WORLD_POSITION_OFFSET)
         link(albedo, prop.MP_BASE_COLOR)
         link(relief, prop.MP_NORMAL)
     else:
@@ -321,6 +325,61 @@ def master(name, maps=None, tiling=False):
     # La generazione usa -nullrhi. La prima foto compila gli shader col renderer attivo.
     save(base)
     return base
+
+
+def _bow(expr, connect):
+    """Sposta rigidamente i padiglioni e piega la lamina in coordinate del modello."""
+    local = expr(ue.MaterialExpressionPreSkinnedPosition, -1960, 900)
+    pin = ue.CustomInput()
+    pin.set_editor_property("input_name", "RestCM")
+    weights = expr(ue.MaterialExpressionCustom, -1550, 900, inputs=[pin],
+                   output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                   description="Apertura e freccia dell'archetto", code="""
+        float h = dot(float2(20.969778,8.400353) - RestCM.yz, float2(.979198,.202907));
+        float bend = smoothstep(22.9,29.5,h);
+        float u = clamp(RestCM.x/8.46,-1.,1.);
+        float sag = .65*bend*(1.-u*u);
+        return float3(lerp(sign(RestCM.x),u,bend),.979198*sag,.202907*sag);
+    """)
+    connect(local, weights, "")
+    previous = expr(ue.MaterialExpressionPreviousFrameSwitch, -1360, 1300)
+    for i, (name, entry) in enumerate((("Spread", "Current Frame"), ("LastSpread", "Previous Frame"))):
+        amount = expr(ue.MaterialExpressionScalarParameter, -1780, 1250+200*i, parameter_name=name, default_value=0.)
+        connect(amount, previous, entry)
+    shift = expr(ue.MaterialExpressionMultiply, -930, 1000)
+    connect(weights, shift, "A")
+    connect(previous, shift, "B")
+    world = expr(ue.MaterialExpressionTransform, -660, 1000,
+                 transform_source_type=ue.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                 transform_type=ue.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    connect(shift, world, "")
+    return world
+
+
+def headphones():
+    # Varianti locali. I materiali del personaggio e degli altri arredi restano invariati.
+    for prefix, slots in (("Studio_Satinato", ("MI_Metallo", "MI_Alluminio", "MI_Ottone", "MI_Opale", "MI_Suola")),
+                          ("Vena", ("MI_Legno",)), ("Fibra", ("MI_Tela",))):
+        maps = tuple(ue.load_asset(f"{ROOT}/T_{prefix}_{kind}") for kind in ("Tinta", "Rilievo", "Ruvido"))
+        if not all(maps):
+            raise RuntimeError(f"mancano le finiture {prefix} per le cuffie")
+        parent = master(f"M_VoxArchetto_{prefix}", maps, tiling=True)
+        for slot in slots:
+            mi = get_or_create(instance_name(slot, "SM_Cuffie"), ue.MaterialInstanceConstant,
+                               ue.MaterialInstanceConstantFactoryNew())
+            LIB.set_material_instance_parent(mi, parent)
+            rgb, rough, metal, _ = SURFACES[slot]
+            repeat = 4. if slot == "MI_Tela" else 1.
+            if slot == "MI_Suola":
+                rgb, rough = (.079, .043, .028), .55
+            for key, value in (("Tint", ue.LinearColor(*rgb, 1.)), ("RepeatUV", ue.LinearColor(repeat, repeat, 0., 0.))):
+                if not LIB.set_material_instance_vector_parameter_value(mi, key, value):
+                    raise RuntimeError(f"manca {key} per {slot}")
+            for key, value in (("Roughness", rough), ("Metallic", metal), ("Specular", .29)):
+                if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                    raise RuntimeError(f"manca {key} per {slot}")
+            LIB.update_material_instance(mi)
+            save(mi)
 
 
 def pop_screen():

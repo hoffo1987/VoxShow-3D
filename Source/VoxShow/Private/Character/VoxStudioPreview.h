@@ -44,6 +44,8 @@ private:
 	void StandUp();
 	void AdjustMaster(int32 Step);
 	void ReleaseGrip();
+	void ToggleCable();
+	void LaunchHeld();
 	void UpdateHands(float Delta);
 	FVoxStudioHands Hands;
 	bool bSeated = false;

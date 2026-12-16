@@ -323,7 +323,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	};
 	bool bReady = true;
 	auto Loose = [&](FName Model, const TCHAR* Name, EVoxMatter Matter, float Kg,
-		FVector Base, float Yaw, UStaticMeshComponent* Support = nullptr)
+		FVector Base, float Yaw, UStaticMeshComponent* Support = nullptr) -> AVoxStudioProp*
 	{
 		// Il riferimento è il piano di appoggio. Nessun vincolo col mobile una volta creato.
 		FTransform Pose(FRotator(0, Yaw, 0), Base);
@@ -332,18 +332,21 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		if (!Item || !Item->Prepare(Set.Models.FindChecked(Model),Name,Matter,Kg,Pose))
 		{
 			bReady = false;
-			return;
+			return nullptr;
 		}
 		auto* Skin = Item->Body.Get();
-		SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass);
+		Item->bHeadphones = Model == TEXT("SM_Cuffie");
+		if (!Item->bHeadphones) { SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass); }
+		else { Skin->SetBoundsScale(1.08f); }
 		if (Matter == EVoxMatter::Fabric)
 		{
 			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Set.Grain(Set.CoverCloth,Cream,1,1));
 			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Set.Grain(Set.CoverCloth,{.64f,.30f,.067f},1,1));
 			SetVoxDemoSlot(Skin,TEXT("MI_Petrolio"),Set.Grain(Set.CoverCloth,{.028f,.114f,.121f},1,1));
-			if (!Item->FitCover()) { bReady = false; return; }
+			if (!Item->FitCover()) { bReady = false; return nullptr; }
 		}
 		Items.Add(Item);
+		return Item;
 	};
 	auto Plant = [&](FVector At, float Yaw, double Scale)
 	{
@@ -525,7 +528,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		Meters.Add(Segment);
 	}
 	UpdatePanel(0.f, 0.f);
-	Loose(TEXT("SM_Cuffie"), TEXT("le cuffie"), EVoxMatter::Plastic, .32f, {136,-449,120.4},18);
+	auto* Headphones = Loose(TEXT("SM_Cuffie"), TEXT("le cuffie"), EVoxMatter::Plastic, .32f, {136,-449,120.4},18);
 	Loose(TEXT("SM_Mouse"), TEXT("il mouse"), EVoxMatter::Plastic, .093f, {34.5,-440,75.4},0);
 	Loose(TEXT("SM_Tastiera"), TEXT("la tastiera"), EVoxMatter::Plastic, .72f, {6,-440,75.1},0);
 	Loose(TEXT("SM_Rivista"), TEXT("la rivista"), EVoxMatter::Paper, .148f, {-38,-435,75.08}, -6);
@@ -545,7 +548,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Loose(TEXT("SM_Piattino"), TEXT("il piattino"), EVoxMatter::Ceramic, .19f, {-38,0,42.12},0,Table);
 	Loose(TEXT("SM_Frollino"), TEXT("il biscotto"), EVoxMatter::Biscuit, .023f, {-41,-.5,43.93},-35,Table);
 	Loose(TEXT("SM_Frollino"), TEXT("il biscotto"), EVoxMatter::Biscuit, .023f, {-35,.5,43.93},45,Table);
-	if (!bReady) { return false; }
+	if (!bReady || !Headphones) { return false; }
 	auto* Lamp = Furnish(TEXT("SM_Lettura"),{347,298,.3},0,true);
 	Bind(Lamp, EVoxControl::Lamp);
 	auto* Linen = Set.Finish({1.f,.675f,.39f}, 2.45f, .93f);
@@ -685,6 +688,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Bind(Stand,EVoxControl::Mic);
 	SetVoxDemoSlot(Stand, TEXT("MI_InOnda"), Red);
 	SetVoxDemoSlot(Stand, TEXT("MI_Metallo"), Charcoal);
+	Cable.Assemble(*Headphones,*Rack,*Stand,*Rubber,*Nickel,*Bronze);
 
 	// La postazione riceve luce calda dall'alto e un controluce più freddo dal vetro.
 	// Il piano di emissione resta parallelo alle isole acustiche. Inclinarlo
@@ -828,6 +832,7 @@ void FVoxDemoRoom::SetFilter(bool bRadio)
 void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 {
 	Lectern.Step(Delta);
+	Cable.Step(Delta);
 	Foliage.Step(Delta, Items);
 	if (Delta == 0.f || MixPosition != Master*.25f)
 	{
@@ -854,6 +859,7 @@ void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 
 void FVoxDemoRoom::ResetItems()
 {
+	Cable.Reset();
 	Arm.Reset();
 	Lectern.Reset();
 	bSecondPage = false;

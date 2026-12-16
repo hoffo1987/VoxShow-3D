@@ -198,6 +198,7 @@ def import_one(item):
                         "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
                         "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli", "SM_Cuffie",
                         "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
+                        "SM_Divano", "SM_Lettura", "SM_Scrivania", "SM_Pannello", "SM_Faro",
                         "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
         if name == "SM_Pianta":
             # Campiona una volta le lamine effettive dal LOD di riserva.

@@ -835,6 +835,7 @@ void UVoxStudioPreview::CheckDemo()
 		}
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaLuci"))) { Phase=140; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaArredi"))) { Phase=143; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }

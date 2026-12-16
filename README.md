@@ -254,6 +254,20 @@ di 30 fotogrammi al secondo serve al confronto. Per i tempi reali si usa
 .\Tools\demo.ps1 -Verifica -ControllaLuci -Leggera
 ```
 
+### Vedere da vicino gli arredi
+
+Per l'importazione mirata su una copia con i materiali del 023, blocca in
+Git LFS i file `Content/VoxShow/Modelli/Stanze/SM_<nome>.uasset` elencati
+nel primo comando. Libera i tuoi blocchi dopo l'importazione. Le dieci viste
+di dettaglio vengono salvate in `Saved/Foto/Arredi` o `ArrediLeggera`.
+
+```powershell
+.\Tools\modelli.ps1 -Modello SM_Divano,SM_Banco,SM_Rack,SM_Scrivania,SM_Lettura,SM_Faro,SM_Pannello,SM_Listelli -RiusaMateriali
+.\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
+.\Tools\demo.ps1 -Verifica -ControllaArredi
+.\Tools\demo.ps1 -Verifica -ControllaArredi -Leggera
+```
+
 ### Controllare i giocatori
 
 ```powershell

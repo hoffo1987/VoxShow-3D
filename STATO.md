@@ -20,7 +20,8 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 019 Braccio del microfono | Astra | in revisione nella [#23](https://github.com/hoffo1987/VoxShow-3D/pull/23). Altezza ed estensione regolabili in prima persona. Verificati fine corsa, cavo, collisioni, voce e ripristino nei due profili. |
 | 020 Leggio e voltapagina | Astra | in revisione nella [#24](https://github.com/hoffo1987/VoxShow-3D/pull/24). Quota e inclinazione sullo stelo, F sulla carta. Verificati distacco della stampa di 1 mm e ritorno alla prima scena. |
 | 022 Cuffie | Astra | in revisione nella [#26](https://github.com/hoffo1987/VoxShow-3D/pull/26). C collega le cuffie al rack o all'asta. Verificati sgancio, flessione dell'archetto, lancio e appoggio di taglio nei due profili. |
-| 023 Luci dello studio | Astra | in revisione su `astra/023-luci-studio`. Stabilizzato il passaggio dalla regia alla lettura. Verificati due profili, tre atmosfere e due posizioni della tenda. |
+| 023 Luci dello studio | Astra | in revisione nella [#27](https://github.com/hoffo1987/VoxShow-3D/pull/27). Stabilizzato il passaggio dalla regia alla lettura. Verificati due profili, tre atmosfere e due posizioni della tenda. |
+| 024 Arredi della sala | Astra | in revisione su `astra/024-arredi`. Otto modelli, dieci viste di dettaglio. Giro completo nei due profili con 19 oggetti mobili. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

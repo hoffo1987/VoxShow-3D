@@ -265,6 +265,23 @@ def build(name):
     for i in range(16):
         strip(m, i)
 
+    # Pezzetti di nastro con il riferimento di ritorno per tre piste voce.
+    # Il segno resta fuori dalla corsa della slitta, dalla parte delle tacche corte.
+    for i, y, angle in ((0,-14.53,-6), (2,-13.02,4), (5,-15.66,-3)):
+        x = -50.2+i*5.25+1.93
+        m.box("MI_Camoscio", (x,y,.247), (.94,3.39,.074), .13, steps=2, rotation=(0,0,angle))
+        for side in (-1,1):
+            m.rod(DARK,(x-.37,y,.309),(x+.27,y+.42*side,.31),.067,5)
+        m.box(PAPER, (x-.065,y+1.3,.297), (.61,.13,.042), rotation=(0,0,angle))
+
+    # Modanatura sul fianco e rondelle a filo del noce.
+    for side in (-1,1):
+        x = 56.11*side
+        m.box(GOLD,(x-.9*side,2,1.314),(.134,61,.118),.06)
+        for y in (-27,27):
+            m.rod(STEEL,(x,y,1.16),(x,y,1.47),.54,16)
+            m.rod(DARK,(x,y,1.43),(x,y,1.51),.21,6)
+
     # Sezione stereo con mix finale, due strumenti ad ago e ascolto in cuffia.
     m.box(TEAL, (42.68, 0, .05), (22, 63.1, .31), .51)
     transport(m, 42.68)

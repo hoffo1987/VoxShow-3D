@@ -313,6 +313,27 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		auto* Part = Set.Prop(Model, At, Yaw, bSolid, Scale);
 		SetVoxDemoSlot(Part, TEXT("MI_Legno"), Wood);
 		SetVoxDemoSlot(Part, TEXT("MI_Noce"), DarkOak);
+		const bool bPanel = Model == TEXT("SM_Pannello");
+		const bool bSlat = Model == TEXT("SM_Listelli");
+		if (bPanel || bSlat || Model == TEXT("SM_Banco") || Model == TEXT("SM_Rack")
+			|| Model == TEXT("SM_Scrivania") || Model == TEXT("SM_Tavolino"))
+		{
+			// Le UV sono in metri. Compensa in verticale i pannelli allungati.
+			// Sposta la vena di ogni asse per evitare che i nodi si ripetano in fila.
+			const float Shift = FMath::Frac(float(At.X*.0193 + At.Y*.0071));
+			auto* Oil = Set.Grain(Set.Timber, bSlat ? FLinearColor(.232f,.094f,.043f) :
+				FLinearColor(.268f,.109f,.051f), .91f*Scale.Z, 1.17f);
+			Oil->SetVectorParameterValue(TEXT("OffsetUV"),FLinearColor(Shift,.47f*Shift,0,0));
+			Oil->SetScalarParameterValue(TEXT("Roughness"), bPanel || bSlat ? .59f : .415f);
+			SetVoxDemoSlot(Part, TEXT("MI_Legno"), Oil);
+			if (bPanel)
+			{
+				SetVoxDemoSlot(Part, TEXT("MI_Parete"), Set.Grain(Set.Wool,
+					At.Y < 0 ? FLinearColor(.062f,.124f,.154f) : FLinearColor(.044f,.078f,.091f),
+					.91f, .91f*Scale.Z));
+			}
+			if (bSlat) { SetVoxDemoSlot(Part, TEXT("MI_Tela"), Felt); }
+		}
 		if (Model == TEXT("SM_Diffrazione")) { SetVoxDemoSlot(Part, TEXT("MI_Camoscio"), Honey); }
 		SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Brass);
 		SetVoxDemoSlot(Part, TEXT("MI_LED"), Led);
@@ -481,6 +502,20 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Set.Block({0,-230,99}, {452,26,4}, Walnut,true);
 	Set.Block({0,-230,287}, {448,17,66}, Walnut,true);
 	Set.Block({0,-230,177}, {424,1.4,153}, Pane,true)->SetCastShadow(false);
+	// Su entrambi i lati il labbro di gomma si appoggia alla lastra da 14 mm.
+	// Il bordo azzurrato resta visibile dentro la battuta, senza un secondo vetro.
+	auto* Seal = Set.Finish({.011f,.017f,.018f},0,.78f);
+	auto* Edge = Set.Finish({.071f,.205f,.178f},0,.25f);
+	for (double Face : {-1.,1.})
+	{
+		for (double End : {-1.,1.})
+		{
+			Set.Block({End*204,-230+1.34*Face,177},{1.32,1.31,142},Seal);
+			Set.Block({End*203.26,-230+.83*Face,177},{.23,.29,140},Edge);
+			Set.Block({0,-230+1.34*Face,177+70.46*End},{407,1.31,1.29},Seal);
+			Set.Block({0,-230+.83*Face,177+69.73*End},{406,.29,.23},Edge);
+		}
+	}
 	for (double Side : {-1.,1.})
 	{
 		Set.Block({Side*218,-230,160}, {13,22,320}, Walnut,true);
@@ -553,6 +588,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	// Il salotto rimane fuori dalla linea di vista microfono-schermo.
 	auto* Couch = Furnish(TEXT("SM_Divano"), {208,317,.3}, 178, true);
 	SetVoxDemoSlot(Couch, TEXT("MI_Ocra"), Rust);
+	SetVoxDemoSlot(Couch, TEXT("MI_Risvolto"), Gold);
 	SetVoxDemoSlot(Couch, TEXT("MI_Avorio"), Ivory);
 	Bind(Couch,EVoxControl::Sofa);
 	Loose(TEXT("SM_Cuscino"), TEXT("il cuscino"), EVoxMatter::Fabric, .47f, {-45,14,44.5},-9,Couch);
@@ -582,8 +618,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	for (int32 I = 0; I < 3; ++I)
 	{
-		auto* Panel = Furnish(TEXT("SM_Pannello"), {-144.-66.*I, 373, 97}, 180, false, {1,1,1.53});
-		SetVoxDemoSlot(Panel, TEXT("MI_Parete"), Felt);
+		Furnish(TEXT("SM_Pannello"), {-144.-66.*I, 373, 97}, 180, false, {1,1,1.53});
 	}
 	Set.Softbox({210,315,271}, {210,386,156}, Warm, 56, 278, 226, 31);
 

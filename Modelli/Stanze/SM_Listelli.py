@@ -22,10 +22,13 @@ def build(name):
         # Le coppie di profili esterni incorniciano il campo di rovere.
         # Il salto di profondità fa leggere una pausa fra moduli affiancati.
         edge = min(i, 15-i)
-        depth = (.62, .8, .91, 1)[min(edge, 3)]
+        depth = (.62, .8, .91, 1)[min(edge, 3)] - .027*(i%3)
         m.loft("MI_Noce" if edge < 2 else "MI_Legno",
                [[(x+u*scale, -1.34+(v+1.34)*scale*depth, z) for u,v in section]
                 for z, scale in ((.1,.89), (.52,1), (269.48,1), (269.9,.89))],False)
+        # Inserto di feltro affiorante fra due listelli, fissato nei correnti.
+        if i < 15:
+            m.box("MI_Tela",(x+2.875,-1.87,135),(1.47,1.27,265),.54,steps=2)
     for z in (4, 266):
         m.box("MI_Noce", (0, -5, z), (91.94, .94, 2.28), .28, .12)
         m.box("MI_Ottone", (0, -5.48, z), (91.94, .33, .47), .14, .09, 1)
@@ -33,7 +36,7 @@ def build(name):
             m.rod("MI_Metallo",(x,-5.43,z),(x,-5.79,z),.73,16)
             m.rod("MI_Ottone",(x,-5.72,z),(x,-5.88,z),.42,8)
     m.collision((0,-1.7,135), (92, 6.5, 270))
-    return m.finish(name, 2700)
+    return m.finish(name, 3500)
 
 
 if __name__ == "__main__":

@@ -316,6 +316,42 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 143:
+		bShowControls = false;
+		PropFrame = 0;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Next();
+		break;
+	case 144:
+	{
+		// La stessa lente della demo, avvicinata alle finiture senza spostare gli oggetti.
+		struct FCloseUp { const TCHAR* File; FVector From; FVector To; };
+		static const FCloseUp Details[] = {
+			{TEXT("seduta"), {182,210,82}, {204,285,44}},
+			{TEXT("bottone"), {210,241,89}, {189,299,69}},
+			{TEXT("plaid"), {74,215,97}, {124,291,54}},
+			{TEXT("lampada"), {302,239,130}, {347,298,124}},
+			{TEXT("mixer"), {-158,-384,123}, {-168,-425,80}},
+			{TEXT("jack"), {120,-370,138}, {144,-425,110}},
+			{TEXT("banco"), {-1,-350,110}, {2,-417,76}},
+			{TEXT("pannello"), {194,-405,187}, {202,-501,193}},
+			{TEXT("vetro"), {155,-291,149}, {204,-231,119}},
+			{TEXT("noce"), {342,188,109}, {429,206,96}},
+		};
+		const int32 Shot = PropFrame/42;
+		if (Shot >= int32(UE_ARRAY_COUNT(Details))) { FinishCheck(true,TEXT("dettagli degli arredi")); return; }
+		const auto& Detail = Details[Shot];
+		Lens->SetWorldLocation(Origin + Detail.From);
+		PC->SetControlRotation((Detail.To-Detail.From).Rotation());
+		if (PropFrame++%42 != 41) { return; }
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/ArrediLeggera") : TEXT("Foto/Arredi")));
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		PendingPhoto = Folder / (FString(Detail.File) + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
 	case 140:
 		Place(132,186,{213,389,177});
 		bShowControls = false;

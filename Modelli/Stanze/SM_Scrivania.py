@@ -161,6 +161,14 @@ def build(name):
     inlay(m, brass, 0, 0, 146, 70, 2.8, .23)
     # Sottile costa scura a sbalzo e grembiule rastremato con presa per il cassetto.
     m.box(dark, (0, 0, 71.9), (150.06, 74.06, .42), 3.27, steps=5)
+    # Costa di testa. La protezione in ottone è fissata sotto il piano
+    # e accompagnata da una gola scura che raccorda i due lati.
+    m.box("MI_Noce", (0,-36.96,73.11), (143.4,.32,1.38), .14,.13,4)
+    m.box(brass,(0,-37.12,72.74),(142.88,.18,.17),.085,.06,3)
+    for side in (-1,1):
+        for x in (4.,69.7):
+            m.rod(brass,(x*side,-37.04,73.38),(x*side,-37.21,73.38),.283,16)
+            m.box(dark,(x*side,-37.22,73.38),(.34,.069,.061),rotation=(90,24*side,0))
     m.box(wood, (-41.5, -12, 65.6), (39, 43, 9.84), 1.25, .55)
     m.box(dark, (-41.5, -33.58, 65.6), (38.72, 9.44, .68), 1.2, rotation=(90, 0, 0))
     m.box(wood, (-41.5, -34, 65.6), (38, 8.82, .76), .96, rotation=(90, 0, 0))
@@ -219,6 +227,18 @@ def build(name):
         m.collision((x, 0, 35.5), (6, 64, 71))
     m.collision((0, 0, 73), (150, 74, 4))
     interface(m, wood, dark, brass)
+    # Due matite per segnare gli attacchi, trattenute da passanti di cuoio.
+    m.box("MI_Tela",(21,-29.3,75.16),(22.5,4.6,.38),1.49,.14,6)
+    for y, tip, slot in ((-30.21,11.38,"MI_Ocra"),(-28.36,13.07,"MI_Petrolio")):
+        m.tube(slot, [(x,y,75.84,r) for x,r in (
+            (tip+1.51,.49),(29.32,.49),(29.34,.45),(30.61,.45))],6)
+        m.tube("MI_Avorio",[(tip+dx,y,75.84,r) for dx,r in ((.33,.142),(1.54,.488))],6)
+        m.tube(dark,[(tip+dx,y,75.84,r) for dx,r in ((0,.032),(.36,.148))],8)
+        m.collar(brass,(29.87,y,75.84),(1,0,0),.49,.41,.82,16)
+        for x in (16.4,26.):
+            m.collar("MI_Noce",(x,y,75.84),(1,0,0),.69,.49,1.43,18)
+            for dx in (-.6,.6):
+                m.collar(brass,(x+dx,y,75.84),(1,0,0),.707,.616,.078,18)
     fascia(m, brass, dark)
     return m.finish(name, 65000)
 

@@ -36,6 +36,14 @@ def build(name):
                                (-24.25,3.46), (-24.69,3.49), (-25.45,3.98),
                                (-26.19,4.82))], closed=True)
     m.tube("MI_Opale",[(0,0,z,r) for z,r in [(-25.94,.97),(-25.66,2.4),(-25.21,3.51),(-24,3.73)]],48)
+    # Lamelle concentriche antiriflesso davanti alla lente e tre staffette
+    # saldate sul bordo interno del paraluce.
+    for radius in (2.43,3.8):
+        m.collar(dark,(0,0,-26.44),(0,0,1),radius,radius-.115,.48,32)
+    for i in range(3):
+        phi = i*math.tau/3
+        m.rod(dark,(2.3*math.cos(phi),2.3*math.sin(phi),-26.49),
+              (5.36*math.cos(phi),5.36*math.sin(phi),-26.49),.092,6)
     # Inclina solo la testa attorno ai due perni laterali.
     a = math.radians(21.)
     for v in m.vertices[start:]:

@@ -37,9 +37,17 @@ def build(name):
             loft = max(0, -y-2.1) if abs(x) < 14.22 else 0
             pinch = max(0, 1-abs(abs(h-46.12)-39.6)/.78)
             swell = max(0, 1-((h-45)/36)**2)
+            # Il filo di fermatura tende la tela al centro della gola.
+            if y < 0 and abs(x) < 14.22:
+                y += .17*pinch
             ring.append((x*s, y*t+loft*(.86*pinch-.21*swell) if y < 0 else y, h))
         rings.append(ring)
     m.loft("MI_Parete", rings)
+    for z in (6.52,85.72):
+        for i in range(-3,3):
+            x = (i+.5)*4.74
+            m.tube("MI_Tela",[(x+dx,y,z,.086) for dx,y in
+                              ((-1.6,-1.89),(-1.1,-2.36),(1.1,-2.36),(1.6,-1.89))],5)
     # Il diffusore è visibile dal basso ma schermato dalla visiera quando
     # si guarda frontalmente. La fascia arretrata evita una riga di fuoco.
     m.box("MI_LED", (0, -.54, 94.42), (56.8, 1.91, .94), .79, .18, 6)
@@ -57,7 +65,7 @@ def build(name):
         for i in range(42):
             z = 4.4+i*2
             x = side*27.4
-            m.tube("MI_Parete", [(x,-1.89,z,.12), (x,-2.21,z+.28,.12),
+            m.tube("MI_Tela", [(x,-1.89,z,.12), (x,-2.21,z+.28,.12),
                                  (x,-2.21,z+1.24,.12), (x,-1.89,z+1.48,.12)], 5)
     # Diffusore a stecche sulle fasce laterali. Il centro resta assorbente.
     # Profondità differenziate e giunto arretrato alla base dei listelli.

@@ -29,6 +29,24 @@ def piping(m, slot, path, radius, axis=(0, 0, 1)):
     m.loft(slot, rings, closed=True)
 
 
+def saddle_stitch(m, seam):
+    """Impuntura a passo costante sulla stoffa, anche sulla curva degli angoli."""
+    points = [Vector(p) for p in seam]
+    distance = 0.
+    step = 1.36
+    for p, q in zip(points, points[1:]+points[:1]):
+        edge = q-p
+        tangent = edge.normalized()
+        # La punta affonda nella stoffa ai due capi. Il filo segue il rigonfiamento.
+        n = Vector((tangent.y, -tangent.x, .37)).normalized()
+        while distance < edge.length:
+            at = p+distance*tangent
+            m.tube("MI_Risvolto", [(*(at+t*tangent+h*n), r) for t,h,r in (
+                (-.49,-.13,.052), (0,.081,.083), (.49,-.13,.052))], 4)
+            distance += step
+        distance -= edge.length
+
+
 def contour(a, power):
     x, y = cos(a), sin(a)
     k = (abs(x)**power + abs(y)**power)**(-1/power)
@@ -66,7 +84,12 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False):
                         z -= h*(3.28*exp(-d2) + .62*exp(-.38*d2)*diagonal**2)
                     z += .23*r*r*sin(3*a+phase)
             pull = exp(-((r - .81)/.18)**2) * max(0, h)
-            z -= pull * (.32 + .85*abs(u*v)) * (.5+.5*cos(16*a+5*r+phase+sin(7*a)))**3
+            z -= pull * (.48 + 1.17*abs(u*v)) * (.5+.5*cos(16*a+5*r+phase+sin(7*a)))**3
+            # L'imbottitura si raccoglie in brevi pieghe oblique verso il bordino.
+            tuck = exp(-((r-.888)/.113)**2)*max(h, 0)
+            fold = 22*a+5.6*r+phase+1.6*sin(3*a+phase)
+            z += tuck*(.22*sin(fold)-.72*(.5+.5*cos(fold))**5)
+            z -= .34*exp(-((r-.92)/.03)**2)*max(h,0)
             z += r*r*.21*sin(7*a+3*r)
             y += r*r*.35*sin(5*a+phase+1.6*h)
             points.append((x, y, z))
@@ -79,6 +102,7 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False):
                                                 .39,.36,.33,.29,.26,.22,.18,.12,.08,.04)]
     m.loft(VELVET, [ring(r, h) for r, h in side+crown])
     piping(m, VELVET, ring(1.001, 0), .37)
+    saddle_stitch(m, ring(1,.19))
     if not seat:
         for x in (-14,14):
             r = abs(x)/width
@@ -193,6 +217,16 @@ def build(name):
     m.box(WOOD, (0, 0, 12.5), (184, 83, 5), 10, 1.5, 8)
     m.box(BRASS, (0, 0, 12.5), (184.2, 83.2, .38), 10.1, .10, 8)
     m.box(VELVET, (0, 0, 20.25), (188, 88, 12), 12, 5, 9)
+    # Etichetta di tessitura ripiegata sotto la seduta, con un'onda a cinque punti.
+    m.box(TEAL, (-55,-44.04,20.06), (6.14,3.8,.29), .47,.125,5,(90,0,0))
+    for i, size in enumerate((.56,1.43,2.38,1.15,.42)):
+        x = -55+(i-2)*.73
+        m.rod(LINEN,(x,-44.22,20.06-size*.5),(x,-44.22,20.06+size*.5),.111,6)
+    for edge in (-1,1):
+        for i in range(4):
+            x = -55+edge*2.52
+            z = 18.46+i*.85
+            m.rod(LINEN,(x,-44.185,z),(x,-44.185,z+.46),.065,5)
     m.box(VELVET, (0, 32, 46), (184, 23, 60), 10, 8, 8)
     for side in (-1, 1):
         armrest(m, side)

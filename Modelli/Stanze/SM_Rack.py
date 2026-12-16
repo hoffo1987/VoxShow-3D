@@ -270,6 +270,19 @@ def build(name):
         for i in range(6):
             m.box(STEEL, (side*(1.9+i*3.74), -22.47, 99), (3.17, .45, .22), .2, steps=3, rotation=FRONT)
     patch(m)
+    # La presa 13 della prima fila accoglie il jack delle cuffie. Una ghiera
+    # e l'icona a rilievo si leggono anche quando la spina copre il numero.
+    x = 12.6
+    m.collar(GOLD, (x,-23.11,113), (0,1,0), 1.14, .85, .23, 24)
+    m.tube(GOLD, [(x+.84*cos(a),-25.05,117.42+.84*sin(a),.103)
+                  for a in (i*tau/24 for i in range(13))], 6)
+    for side in (-1, 1):
+        m.box(GOLD,(x+.74*side,-25.03,117.21),(.39,.84,.19),.17,steps=2,rotation=FRONT)
+        # Rivestimento antiscivolo fra le due ghiere.
+        for z in (14,111):
+            m.rod(RUBBER,(28.88*side,-28.36,z-1.94),(28.88*side,-28.36,z+1.94),.81,14)
+            for h in (-1.88,1.88):
+                m.rod(GOLD,(28.88*side,-28.36,z+h-.14),(28.88*side,-28.36,z+h+.14),.86,14)
     corner_guards(m)
     m.collision((0, 0, 60), (62, 58, 120))
     return m.finish(name, 130000)

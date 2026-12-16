@@ -21,6 +21,8 @@ enum class EVoxEveningPhase : uint8
 	Montaggio,
 	/** L'host ha tutte le take che arriveranno: il rullo è pronto per il proiettore. */
 	Rullo,
+	/** L'host ha montato il rullo: al cinema, tutti insieme (compito 017). */
+	Proiezione,
 };
 
 /** Le richieste dei giocatori all'host (AVoxPlayerController::ServerEvening). */
@@ -44,6 +46,14 @@ enum class EVoxEveningAsk : uint8
 	InAttesa,
 	/** A: l'impronta della scena che c'è su questo PC, vuota se non c'è. N: quanto ne è arrivato (0–100), -1 se non arriva. */
 	HoLaScena,
+	/** L'host monta il rullo sul proiettore: la proiezione parte quando tutti i PC sono pronti. Solo l'host. */
+	Proietta,
+	/** Si rivede da capo, tutti insieme. Solo l'host. */
+	Rivedi,
+	/** Si ferma la proiezione. Solo l'host. */
+	Ferma,
+	/** A: l'impronta del rullo. N: quanto è pronto su questo PC (0–100; 100: take e scena pronte per il cinema). */
+	HoIlRullo,
 };
 
 USTRUCT()
@@ -164,6 +174,10 @@ struct VOXSHOW_API FVoxEveningPlayer
 	/** Ha detto di aver finito, con le take già tutte all'host. */
 	UPROPERTY()
 	bool bDone = false;
+
+	/** Quanto è pronto il rullo sul suo PC, da 0 a 100 (100: si può proiettare); -1 se non si sa (compito 017). */
+	UPROPERTY()
+	int32 ReelLoad = -1;
 };
 
 /** Tutto lo stato della serata: AVoxGameState lo replica così com'è. */
@@ -193,6 +207,25 @@ struct VOXSHOW_API FVoxEveningView
 	UPROPERTY()
 	TArray<FVoxEveningPair> Reel;
 
+	/** L'impronta del rullo (giro, battute e take), vuota se non c'è: chi dice «ho il rullo» dice quale. */
+	UPROPERTY()
+	FString ReelPrint;
+
+	/**
+	 * Quando si sente lo zero della scena al cinema, sull'orologio dell'host (FPlatformTime dell'host, UVoxHostClock);
+	 * zero se la proiezione non va (compito 017).
+	 */
+	UPROPERTY()
+	double ShowStart = 0.0;
+
+	/** Cresce a ogni partenza e a ogni fermata della proiezione: chi la vede cambiare riparte o si ferma. */
+	UPROPERTY()
+	int32 ShowPlay = 0;
+
+	/** Il rullo è montato e si aspetta che tutti i PC siano pronti. */
+	UPROPERTY()
+	bool bShowWaiting = false;
+
 	/** Fine del timer, in secondi del server (GetServerWorldTimeSeconds); zero se non c'è. */
 	UPROPERTY()
 	double TimerEnd = 0.0;
@@ -221,12 +254,19 @@ class VOXSHOW_API FVoxEvening
 public:
 	/** Dopo la fine del doppiaggio: quanto si aspettano le take ancora in viaggio. */
 	static constexpr double LateTakesSeconds = 90.0;
+	/** Con il rullo montato: quanto si aspetta chi non è ancora pronto, prima di partire senza (entra in corsa). */
+	static constexpr double ShowWaitSeconds = 60.0;
+	/** Dal via allo zero della scena: i tre bip, come in VoxShow 2D (startAt = adesso + 3,5 s). */
+	static constexpr double ShowLead = 3.5;
 	/** Quanto si aspetta chi è uscito con delle battute, prima di andare avanti senza di lui. */
 	static constexpr double AwaySeconds = 60.0;
 	static constexpr int32 MaxMinutes = 120;
 
 	/** Le righe del registro, senza «serata:» davanti. */
 	TFunction<void(const FString&)> Log;
+
+	/** L'orologio dell'host per la proiezione (FPlatformTime::Seconds se non c'è): le prove ne mettono uno finto. */
+	TFunction<double()> ShowClock;
 
 	const FVoxEveningView& View() const { return State; }
 
@@ -243,6 +283,12 @@ public:
 	FString Done(const FString& By, bool bDone, double Now);
 	FString EndDubbing(const FString& By, double Now);
 	FString BackToWaiting(const FString& By);
+	/** Il rullo sul proiettore (compito 017): la proiezione parte quando tutti i PC presenti sono pronti. */
+	FString MountReel(const FString& By, double Now);
+	FString ReplayShow(const FString& By);
+	FString StopShow(const FString& By);
+	/** Quanto è pronto il rullo sul PC di Key (Print: l'impronta del rullo che ha). */
+	void SetReelLoad(const FString& Key, const FString& Print, int32 Load);
 
 	/** La Policy delle take (UVoxTakeMail): vuoto se la take di Clip da Key si tiene. */
 	FString TakeRefusal(const FString& Key, const FString& Clip) const;
@@ -260,6 +306,9 @@ private:
 	void RecountTakes();
 	void EnterMontage(const FString& Why, double Now);
 	void EnterReel();
+	void StartShow(const FString& Why);
+	void ClearShow();
+	double ClockNow() const;
 
 	FVoxEveningView State;
 	/** Battuta → (giocatore, impronta) in questo giro. */
@@ -267,4 +316,6 @@ private:
 	/** Quando è uscito chi non c'è, in secondi del server. */
 	TMap<FString, double> LeftAt;
 	double MontageStart = 0.0;
+	/** Quando si è montato il rullo, in secondi del server. */
+	double MountedAt = 0.0;
 };

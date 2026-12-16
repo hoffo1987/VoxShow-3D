@@ -22,6 +22,11 @@
 #      dall'host, esce a un terzo, rientra e riprende da dove era; rientra di nuovo e la trova già lì; con un pack quasi
 #      uguale (un tempo cambiato) prende quasi tutto dal suo PC e converte il video da sé. Ogni file con la sua
 #      impronta; la linea non deve saturarsi.
+#   9. Il rullo e il cinema (compito 017, Vox.ProvaCinema): un host e un ospite con il suono acceso ma muto (l'orologio
+#      della scena è la scheda audio), lo stesso pack con un video vero e ognuno la sua cartella delle take. Al rullo
+#      l'host lo monta subito: l'ospite prende dall'host le due take che non ha e la proiezione parte solo quando le
+#      ha. Lo zero della scena deve essere lo stesso sui due (stesso PC, stesso orologio), la scena non deve
+#      allontanarsi dall'orologio dell'host; l'ospite esce e rientra al punto giusto; l'host rivede da capo e ferma.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -35,9 +40,10 @@
 #   ... -SoloTake                                                         solo la 6 (due istanze)
 #   ... -SoloSerata                                                       solo la 7 (due istanze)
 #   ... -SoloScena                                                        solo la 8 (due istanze)
+#   ... -SoloCinema                                                       solo la 9 (due istanze)
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -66,7 +72,7 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena | Where-Object { $_ }).Count
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema | Where-Object { $_ }).Count
 $dueSole = $solo1 -gt 0
 $ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
@@ -85,11 +91,13 @@ $quale = if ($Pacchetto) { 'con il pacchetto' } else { "con l'editor" }
 $righe.Add("Prova di rete di VoxShow $quale, $(Get-Date -Format 'dd/MM/yyyy HH:mm')")
 $righe.Add('')
 
-# Avvia il gioco senza finestra. Gli argomenti con spazi vanno già tra virgolette.
-function Start-VoxIstanza([string]$Nome, [string]$Argomenti) {
+# Avvia il gioco senza finestra. Gli argomenti con spazi vanno già tra virgolette. Con -ConSuono il suono resta acceso
+# (il cinema ha l'orologio nella scheda audio): la prova lo rende muto da sé.
+function Start-VoxIstanza([string]$Nome, [string]$Argomenti, [switch]$ConSuono) {
     $log = Join-Path $Logs "rete-$Nome.log"
     Remove-Item $log -ErrorAction SilentlyContinue
-    $riga = "$base-nullrhi -nosound -nosplash -unattended -NoP4 -multihome=127.0.0.1 `"-abslog=$log`" $Argomenti"
+    $suono = if ($ConSuono) { '' } else { '-nosound ' }
+    $riga = "$base-nullrhi $suono-nosplash -unattended -NoP4 -multihome=127.0.0.1 `"-abslog=$log`" $Argomenti"
     $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
     $i = [pscustomobject]@{ Nome = $Nome; Processo = $p; Log = $log }
     $istanze.Add($i)
@@ -314,6 +322,60 @@ try {
             $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
             $null = Test-Passo "scena: $($passo[2])" $trovata $passo[0].Log
         }
+    }
+    Stop-VoxIstanze
+    }
+
+    # 9. Il rullo e il cinema.
+    if (-not $dueSole -or $SoloCinema) {
+    $provaCinema = Join-Path $Saved 'Temp\cinema-prova'
+    Remove-Item $provaCinema -Recurse -Force -ErrorAction SilentlyContinue
+    $packCinema = Join-Path $provaCinema 'pack'
+    $takeHost = Join-Path $provaCinema 'take-host'
+    $takeOspite = Join-Path $provaCinema 'take-ospite'
+    $muto = 'au.LinearGainScalarForFinalOutut 0'
+    $hostK = Start-VoxIstanza 'cinema-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeHost`" `"-ExecCmds=$muto, Vox.Ospita, Vox.ProvaCinema host`"" -ConSuono
+    $prontoK = Wait-VoxRiga $hostK 'cinema-prova: (host: pack pronto|FALLITO)'
+    $prontoK = if ($prontoK -match 'pack pronto') { $prontoK }
+    if (Test-Passo "cinema: l'host scrive il pack con un video vero e apre la serata" $prontoK $hostK.Log) {
+        $ospiteK = Start-VoxIstanza 'cinema-ospite' "-nosteam -VoxLan `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeOspite`" `"-ExecCmds=$muto, Vox.Entra 127.0.0.1, Vox.ProvaCinema esci`"" -ConSuono
+        $fineKO = Wait-VoxRiga $ospiteK 'cinema-prova: (FATTO|FALLITO)' ($Attesa + 120)
+        $null = Test-Passo "cinema: l'ospite prende le take, guarda, esce, rientra al punto giusto, rivede e si ferma con l'host" ($(if ($fineKO -match 'FATTO') { $fineKO })) $ospiteK.Log
+        $fineKH = Wait-VoxRiga $hostK 'cinema-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "cinema: e l'host, con la scena a tempo" ($(if ($fineKH -match 'FATTO') { $fineKH })) $hostK.Log
+        $passiK = @(
+            @($ospiteK, 'scena-rete: del rullo \w+ ho 2 take, le altre 2 le chiedo all''host', "l'ospite ha già le sue take e chiede all'host le altre due"),
+            @($hostK, 'scena-rete: a .+ sono arrivate tutte le take del rullo: 2 file su 2', "l'host gli manda le due take"),
+            @($hostK, 'la proiezione di «Prova cinema» parte tra 3\.5 s \(tutti sono pronti\)', 'la proiezione parte quando tutti hanno il rullo'),
+            @($ospiteK, 'cinema: entro in corsa a ', "al rientro l'ospite entra in corsa"),
+            @($hostK, 'l''host ha fermato la proiezione', "l'host ferma la proiezione")
+        )
+        foreach ($passo in $passiK) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "cinema: $($passo[2])" $trovata $passo[0].Log
+        }
+        # Lo stesso PC, lo stesso orologio: lo zero di ogni giro deve essere lo stesso sull'host e sull'ospite.
+        $cultura = [Globalization.CultureInfo]::InvariantCulture
+        $zeri = @{}
+        foreach ($i in @($hostK, $ospiteK)) {
+            $z = @{}
+            foreach ($r in @(Select-String -Path $i.Log -Pattern 'cinema-prova: zero del giro (\d+) a ([\d.]+)' -Encoding UTF8)) {
+                $giro = $r.Matches[0].Groups[1].Value
+                if (-not $z.ContainsKey($giro)) { $z[$giro] = [double]::Parse($r.Matches[0].Groups[2].Value, $cultura) }
+            }
+            $zeri[$i.Nome] = $z
+        }
+        $scarti = @()
+        foreach ($giro in $zeri['cinema-host'].Keys) {
+            if ($zeri['cinema-ospite'].ContainsKey($giro)) {
+                $scarti += [math]::Round(($zeri['cinema-ospite'][$giro] - $zeri['cinema-host'][$giro]) * 1000.0, 1)
+            }
+        }
+        $zeriOk = if ($scarti.Count -ge 2 -and @($scarti | Where-Object { [math]::Abs($_) -ge 40 }).Count -eq 0) { "giri confrontati: $($scarti.Count), scarti dello zero (ms): $($scarti -join ', ')" }
+        $null = Test-Passo "cinema: la scena parte nello stesso istante sui due PC (meno di 40 ms)" $zeriOk $ospiteK.Log
+        $orologi = @(Select-String -Path $ospiteK.Log -Pattern 'orologio: l''host è ([+-]?[\d.]+) ms' -Encoding UTF8 | ForEach-Object { [double]::Parse($_.Matches[0].Groups[1].Value, $cultura) })
+        $orologioOk = if ($orologi.Count -gt 0 -and @($orologi | Where-Object { [math]::Abs($_) -ge 40 }).Count -eq 0) { "l'ospite stima l'orologio dell'host (ms): $($orologi -join ', ')" }
+        $null = Test-Passo "cinema: l'ospite conosce l'orologio dell'host (meno di 40 ms)" $orologioOk $ospiteK.Log
     }
     Stop-VoxIstanze
     }

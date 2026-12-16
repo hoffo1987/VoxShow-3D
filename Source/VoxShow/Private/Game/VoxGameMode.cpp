@@ -119,6 +119,23 @@ void AVoxGameMode::PushEvening()
 			Scenes->HostScene(Pack);
 		}
 	}
+	// Le take del rullo vanno a tutti i PC (compito 017).
+	if (Evening.View().ReelPrint != SharedReel)
+	{
+		SharedReel = Evening.View().ReelPrint;
+		TArray<FString> ReelHashes;
+		for (const FVoxEveningPair& Line : Evening.View().Reel)
+		{
+			if (!Line.B.IsEmpty())
+			{
+				ReelHashes.AddUnique(Line.B);
+			}
+		}
+		if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+		{
+			Scenes->HostReel(SharedReel, ReelHashes);
+		}
+	}
 }
 
 void AVoxGameMode::OnTakeArrived(APlayerState* Player, const FVoxTakeArrived& Take)
@@ -189,6 +206,18 @@ void AVoxGameMode::HandleEvening(AVoxPlayerController* From, EVoxEveningAsk Ask,
 		break;
 	case EVoxEveningAsk::HoLaScena:
 		Evening.SetHasScene(By, A, N);
+		break;
+	case EVoxEveningAsk::Proietta:
+		Error = Evening.MountReel(By, Now);
+		break;
+	case EVoxEveningAsk::Rivedi:
+		Error = Evening.ReplayShow(By);
+		break;
+	case EVoxEveningAsk::Ferma:
+		Error = Evening.StopShow(By);
+		break;
+	case EVoxEveningAsk::HoIlRullo:
+		Evening.SetReelLoad(By, A, N);
 		break;
 	}
 	if (!Error.IsEmpty())

@@ -35,6 +35,11 @@ public:
 
 	/** Parte dal secondo FromScene: l'audio subito, il video appena è pronto. */
 	void StartAt(double FromScene);
+	/**
+	 * Parte in modo che all'istante LocalStart (FPlatformTime) si senta lo zero della scena: prima i secondi negativi
+	 * (il video resta fermo sul primo quadro), dopo quelli che seguono. Così il cinema parte insieme su tutti i PC.
+	 */
+	void StartAtTime(double LocalStart);
 	void StopScene();
 	bool IsRunning() const;
 

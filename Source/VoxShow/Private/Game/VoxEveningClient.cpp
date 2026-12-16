@@ -11,6 +11,7 @@
 #include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxPackSubsystem.h"
+#include "Scene/VoxCinema.h"
 #include "VoxShow.h"
 
 UVoxEveningClient* UVoxEveningClient::Get(const UObject* WorldContext)
@@ -162,6 +163,18 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 		// Solo se è l'host a non averla più: da soli (usciti, magari per rientrare) quello che arriva resta a metà.
 		Scenes->NotNeeded(Scenes->GetFetchPrint());
 	}
+	// Con il rullo: a che punto è su questo PC (le take dall'host e la scena pronta per il cinema, compito 017).
+	const UVoxCinema* Cinema = GetWorld() ? GetWorld()->GetSubsystem<UVoxCinema>() : nullptr;
+	if (Cinema && Me->bHere && !View->ReelPrint.IsEmpty()
+		&& (View->Phase == EVoxEveningPhase::Rullo || View->Phase == EVoxEveningPhase::Proiezione))
+	{
+		const int32 Load = Cinema->GetReelLoad(View->ReelPrint);
+		if (Load != Me->ReelLoad && (Load == 100 || Now - LastReelSent > 2.0))
+		{
+			LastReelSent = Now;
+			Ask(EVoxEveningAsk::HoIlRullo, View->ReelPrint, FString(), Load);
+		}
+	}
 	LastRound = View->Round;
 	const bool bOpen = View->Phase == EVoxEveningPhase::Doppiaggio || View->Phase == EVoxEveningPhase::Montaggio;
 	if (!bOpen || Me->Lines == 0 || Me->bDone)
@@ -270,6 +283,9 @@ namespace VoxEveningCommands
 			Simple(TEXT("Vox.Via"), TEXT("Solo l'host: comincia il doppiaggio, con un timer se si danno i minuti (Vox.Via [minuti])."), EVoxEveningAsk::Via);
 			Simple(TEXT("Vox.Chiudi"), TEXT("Solo l'host: chiude il doppiaggio (o smette di aspettare le ultime take)."), EVoxEveningAsk::Chiudi);
 			Simple(TEXT("Vox.InAttesa"), TEXT("Solo l'host: torna in attesa con la stessa scena."), EVoxEveningAsk::InAttesa);
+			Simple(TEXT("Vox.Proietta"), TEXT("Solo l'host: monta il rullo; la proiezione parte quando tutti i PC sono pronti."), EVoxEveningAsk::Proietta);
+			Simple(TEXT("Vox.Rivedi"), TEXT("Solo l'host: la proiezione riparte da capo per tutti."), EVoxEveningAsk::Rivedi);
+			Simple(TEXT("Vox.Ferma"), TEXT("Solo l'host: ferma la proiezione."), EVoxEveningAsk::Ferma);
 		}
 	} Register;
 
@@ -360,11 +376,12 @@ namespace VoxEveningCommands
 						Characters.Add(Claim.A);
 					}
 				}
-				UE_LOG(LogVoxShow, Display, TEXT("serata:   %s%s%s: %s; personaggi: %s; battute %d, take %d%s"), *Player.Name,
+				UE_LOG(LogVoxShow, Display, TEXT("serata:   %s%s%s: %s; personaggi: %s; battute %d, take %d%s%s"), *Player.Name,
 					Player.bHost ? TEXT(" (host)") : TEXT(""), Player.bHere ? TEXT("") : TEXT(" (uscito)"),
 					Player.bHasScene ? TEXT("ha la scena") : TEXT("non ha la scena"),
 					Characters.Num() > 0 ? *FString::Join(Characters, TEXT(", ")) : TEXT("nessuno"), Player.Lines, Player.Takes,
-					Player.bDone && Player.Lines > 0 ? TEXT(", ha finito") : TEXT(""));
+					Player.bDone && Player.Lines > 0 ? TEXT(", ha finito") : TEXT(""),
+					Player.ReelLoad >= 0 ? *FString::Printf(TEXT(", rullo al %d%%"), Player.ReelLoad) : TEXT(""));
 			}
 		}));
 }

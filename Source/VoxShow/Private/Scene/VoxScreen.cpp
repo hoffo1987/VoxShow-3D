@@ -104,6 +104,14 @@ void AVoxScreen::StartAt(double FromScene)
 	Sound->StartAt(FromScene);
 }
 
+void AVoxScreen::StartAtTime(double LocalStart)
+{
+	Meter = FVoxDriftMeter();
+	StartTime = FPlatformTime::Seconds();
+	LastMediaTime = -1.0;
+	Sound->StartAtTime(LocalStart);
+}
+
 void AVoxScreen::StopScene()
 {
 	Sound->StopScene();

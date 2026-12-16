@@ -45,6 +45,11 @@ enum class EVoxSceneFetch : uint8
  * finita, passa in FVoxPacks::ReceivedDir; i pack si rileggono e la serata la trova (stessa impronta). Se la
  * connessione cade, al rientro si richiede l'elenco e i file a metà riprendono da dove erano.
  *
+ * Il rullo (compito 017) passa di qui allo stesso modo: l'host offre le take del rullo (HostReel, con l'impronta del
+ * rullo al posto di quella della scena), ogni PC chiede quelle che non ha in UVoxTakeMail::TakeDir (WantReel: il nome
+ * di ogni file è l'impronta della take, che si controlla all'arrivo) e le tiene lì. Non serve un elenco: il rullo
+ * arriva a tutti con lo stato della serata.
+ *
  * Il registro: «scena-rete: …».
  */
 UCLASS()
@@ -72,6 +77,9 @@ public:
 	/** Per le prove: la linea verso un giocatore (UVoxTakeMail::PlayerKey), se gli si sta mandando qualcosa. */
 	const FVoxLine* FindGuestLine(const FString& PlayerKey) const;
 
+	/** Il rullo della serata (compito 017): le take (impronte) che gli altri PC possono chiedere. Print vuota: nessuno. */
+	void HostReel(const FString& Print, const TArray<FString>& TakeHashes);
+
 	// ---------------------------------------------------------------- l'ospite
 
 	/** La scena della serata non c'è su questo PC: la si prende dall'host. Va chiamata spesso, finché manca. */
@@ -95,6 +103,25 @@ public:
 	const FVoxSceneManifest& GetFetchManifest() const { return Fetch.Manifest; }
 	int32 GetReused() const { return Fetch.Reused; }
 	bool IsVideoLocal() const { return Fetch.LocalVideo.IsValid(); }
+
+	// ---------------------------------------------------------------- il rullo su ogni PC (compito 017)
+
+	/**
+	 * Le take del rullo devono essere su questo PC: quelle che mancano in UVoxTakeMail::TakeDir si chiedono all'host.
+	 * Va chiamata spesso, finché c'è il rullo; un rullo nuovo prende il posto di quello di prima.
+	 */
+	void WantReel(const FString& Print, const TArray<FString>& TakeHashes);
+
+	/** Il rullo non serve più (si torna in attesa): l'host smette di mandarlo. */
+	void NotNeededReel();
+
+	EVoxSceneFetch GetReelState() const { return Reel.State; }
+	const FString& GetReelPrint() const { return Reel.Print; }
+	/** Da 0 a 1 (quante take ci sono), 1 se è tutto qui; -1 se non si prende niente. */
+	float GetReelProgress() const;
+	/** Per le prove: quante take sono arrivate dall'host e quanti byte. */
+	int32 GetReelFromHost() const { return Reel.FromHost; }
+	int64 GetReelBytes() const { return Reel.BytesIn; }
 
 	// ---------------------------------------------------------------- da AVoxFileLink
 
@@ -131,6 +158,18 @@ private:
 		TArray<TWeakObjectPtr<AVoxFileLink>> Waiting;
 	};
 
+	/** Quello che un ospite ha chiesto di una scena (o di un rullo), per il registro. */
+	struct FJob
+	{
+		bool bReel = false;
+		int32 Files = 0;
+		int64 Bytes = 0;
+		int32 DoneFiles = 0;
+		int32 FailedFiles = 0;
+		double T0 = 0.0;
+		bool bReported = true;
+	};
+
 	struct FGuest
 	{
 		FString Name;
@@ -138,13 +177,9 @@ private:
 		FVoxLine Line;
 		/** Gli invii, nell'ordine dell'elenco; i primi FVoxPieceInbox::OpenPerPlayer vanno insieme. */
 		TArray<TSharedRef<FVoxPieceSender>> Queue;
-		int32 Files = 0;
-		int64 Bytes = 0;
-		int32 DoneFiles = 0;
-		int32 FailedFiles = 0;
-		double T0 = 0.0;
+		/** Per impronta (della scena o del rullo). */
+		TMap<FString, FJob> Jobs;
 		double LastSeen = 0.0;
-		bool bReported = true;
 		bool bAsked = false;
 		/** Connessione nuova: non si manda niente finché l'ospite non dice cosa gli manca. */
 		bool bHold = false;
@@ -154,10 +189,16 @@ private:
 	void PumpHost(double Now);
 	void SendManifest(AVoxFileLink* Via) const;
 	FGuest* GuestOf(AVoxFileLink* Via, bool bCreate);
-	TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> OpenBytes(const FString& Name);
+	/** La scena o il rullo con questa impronta, se è pronto da mandare. */
+	FShare* FindShare(const FString& Print) const;
+	TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> OpenBytes(const FShare& From, const FString& Name);
 	void CancelGuests();
+	/** Smette di mandare a tutti i file di una scena (o di un rullo). */
+	void CancelPrint(const FString& Print);
 
 	TSharedPtr<FShare> Share;
+	/** Il rullo che si offre (compito 017): una «scena» le cui file sono le take. */
+	TSharedPtr<FShare> ReelShare;
 	TMap<FString, FGuest> Guests;
 	/** I byte già aperti dei file della scena, condivisi tra gli ospiti. */
 	TMap<FString, TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe>> OpenFiles;
@@ -205,9 +246,35 @@ private:
 	/** Una riga del registro, ma non la stessa di continuo. */
 	void Note(const FString& Text, double Every);
 
+	// il rullo su questo PC
+	struct FReelFetch
+	{
+		EVoxSceneFetch State = EVoxSceneFetch::None;
+		FString Print;
+		/** Le impronte delle take del rullo (senza doppioni). */
+		TArray<FString> Hashes;
+		/** I file («<impronta>.wav») che deve mandare l'host, anche quelli arrivati e da scrivere. */
+		TSet<FString> Missing;
+		TSet<FString> Saving;
+		int32 FromHost = 0;
+		int32 Retries = 0;
+		int64 BytesIn = 0;
+		double T0 = 0.0;
+		double LastPiece = 0.0;
+		double LastWant = 0.0;
+		int32 Serial = 0;
+	};
+
+	void OnReelChecked(int32 Serial, TSet<FString> Missing);
+	void SendReelWant();
+	FVoxPieceAccepted KeepReelPiece(const FString& File, TArray<uint8>&& Bytes);
+	void OnReelSaved(int32 Serial, const FString& File, const FString& Error);
+	void FinishReel();
+
 	FTSTicker::FDelegateHandle Ticker;
 	FFetch Fetch;
 	int32 FetchSerial = 0;
+	FReelFetch Reel;
 	FVoxPieceInbox Inbox;
 	TWeakObjectPtr<AVoxFileLink> Link;
 	FDelegateHandle PacksChanged;

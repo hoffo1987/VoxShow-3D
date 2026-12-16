@@ -287,3 +287,118 @@ bool FVoxEveningEndTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningShowTest, "VoxShow.Serata.Proiezione",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxEveningShowTest::RunTest(const FString& Parameters)
+{
+	// Il rullo e il cinema (compito 017): il rullo ha un'impronta, ogni PC dice quanto è pronto, l'host lo monta e la
+	// proiezione parte quando tutti i presenti sono pronti (o dopo un minuto: i ritardatari entrano in corsa).
+	using namespace VoxEveningTests;
+	const FVoxEveningScene Scene = FVoxEveningScene::FromPack(MakePack());
+	double Clock = 1000.0;
+	FEvening E;
+	E.ShowClock = [&Clock]() { return Clock; };
+	const FVoxEveningView& V = E.View();
+	E.Join(TEXT("h"), TEXT("Host"), true, 0.0);
+	E.Join(TEXT("g"), TEXT("Ospite"), false, 0.0);
+	E.SelectScene(TEXT("h"), Scene);
+	E.SetHasScene(TEXT("h"), Scene.Print);
+	E.SetHasScene(TEXT("g"), Scene.Print);
+	E.Claim(TEXT("g"), TEXT("Uno"), FString(), false);
+	E.Claim(TEXT("h"), TEXT("Due"), FString(), false);
+	TestEqual(TEXT("prima del rullo non si monta"), E.MountReel(TEXT("h"), 5.0), FString(TEXT("Il rullo non è ancora pronto.")));
+	E.Start(TEXT("h"), 0, 10.0);
+	TestTrue(TEXT("in doppiaggio niente rullo"), V.ReelPrint.IsEmpty());
+	E.TakeArrived(TEXT("g"), TEXT("01_Uno"), TEXT("aaa"), 11.0);
+	E.TakeArrived(TEXT("h"), TEXT("02_Due"), TEXT("bbb"), 11.0);
+	E.Done(TEXT("h"), true, 12.0);
+	E.Done(TEXT("g"), true, 12.0);
+	TestTrue(TEXT("rullo"), V.Phase == EVoxEveningPhase::Rullo);
+	const FString Print = V.ReelPrint;
+	TestEqual(TEXT("il rullo ha un'impronta"), Print.Len(), 24);
+	TestEqual(TEXT("nessuno ha ancora detto niente"), V.FindPlayer(TEXT("g"))->ReelLoad, -1);
+
+	// Quanto è pronto ogni PC: solo per questo rullo.
+	E.SetReelLoad(TEXT("g"), TEXT("un altro rullo"), 100);
+	TestEqual(TEXT("un altro rullo non conta"), V.FindPlayer(TEXT("g"))->ReelLoad, -1);
+	E.SetReelLoad(TEXT("g"), Print, 40);
+	TestEqual(TEXT("ospite al 40%"), V.FindPlayer(TEXT("g"))->ReelLoad, 40);
+	E.SetReelLoad(TEXT("h"), Print, 100);
+
+	// Montare: solo l'host, una volta.
+	TestEqual(TEXT("l'ospite non monta"), E.MountReel(TEXT("g"), 20.0), FString(TEXT("Il rullo lo monta l'host.")));
+	TestEqual(TEXT("l'host monta"), E.MountReel(TEXT("h"), 20.0), FString());
+	TestTrue(TEXT("proiezione"), V.Phase == EVoxEveningPhase::Proiezione);
+	TestTrue(TEXT("si aspetta l'ospite"), V.bShowWaiting);
+	TestEqual(TEXT("non parte ancora"), V.ShowStart, 0.0);
+	TestEqual(TEXT("già montato"), E.MountReel(TEXT("h"), 21.0), FString(TEXT("Il rullo è già sul proiettore.")));
+	TestEqual(TEXT("in proiezione le take si rifiutano"), E.TakeRefusal(TEXT("g"), TEXT("01_Uno")), FString(TEXT("il doppiaggio è terminato")));
+	E.Update(30.0);
+	TestTrue(TEXT("si aspetta ancora"), V.bShowWaiting);
+
+	// L'ospite è pronto: parte dopo i tre bip, sull'orologio dell'host.
+	E.SetReelLoad(TEXT("g"), Print, 100);
+	E.Update(31.0);
+	TestFalse(TEXT("non si aspetta più"), V.bShowWaiting);
+	TestEqual(TEXT("parte tra 3,5 s"), V.ShowStart, Clock + FVoxEvening::ShowLead);
+	TestTrue(TEXT("e lo dice"), E.Said(TEXT("tutti sono pronti")));
+	const int32 FirstPlay = V.ShowPlay;
+
+	// Rivedere: da capo, con un numero nuovo; fermare.
+	Clock = 1100.0;
+	TestEqual(TEXT("l'ospite non rivede"), E.ReplayShow(TEXT("g")), FString(TEXT("Si rivede quando lo dice l'host.")));
+	TestEqual(TEXT("l'host rivede"), E.ReplayShow(TEXT("h")), FString());
+	TestEqual(TEXT("di nuovo da capo"), V.ShowStart, 1100.0 + FVoxEvening::ShowLead);
+	TestEqual(TEXT("un giro nuovo"), V.ShowPlay, FirstPlay + 1);
+	TestEqual(TEXT("l'ospite non ferma"), E.StopShow(TEXT("g")), FString(TEXT("La proiezione la ferma l'host.")));
+	TestEqual(TEXT("l'host ferma"), E.StopShow(TEXT("h")), FString());
+	TestEqual(TEXT("fermo"), V.ShowStart, 0.0);
+	TestEqual(TEXT("fermare cambia il giro"), V.ShowPlay, FirstPlay + 2);
+	TestTrue(TEXT("resta sul proiettore"), V.Phase == EVoxEveningPhase::Proiezione);
+	TestEqual(TEXT("fermo due volte non fa niente"), E.StopShow(TEXT("h")), FString());
+	TestEqual(TEXT("stesso giro"), V.ShowPlay, FirstPlay + 2);
+	TestEqual(TEXT("e si rivede"), E.ReplayShow(TEXT("h")), FString());
+
+	// In attesa: niente rullo, niente proiezione, e quanto era pronto si dimentica.
+	E.BackToWaiting(TEXT("h"));
+	TestTrue(TEXT("attesa"), V.Phase == EVoxEveningPhase::Attesa);
+	TestTrue(TEXT("niente rullo"), V.ReelPrint.IsEmpty());
+	TestEqual(TEXT("niente proiezione"), V.ShowStart, 0.0);
+	TestEqual(TEXT("pronto dimenticato"), V.FindPlayer(TEXT("g"))->ReelLoad, -1);
+	TestEqual(TEXT("fuori dal proiettore non si ferma"), E.StopShow(TEXT("h")), FString(TEXT("Il rullo non è sul proiettore.")));
+
+	// Un altro giro con un ospite che non si prepara: dopo un minuto si parte senza di lui; e chi è uscito non si aspetta.
+	{
+		FEvening L;
+		L.ShowClock = [&Clock]() { return Clock; };
+		L.Join(TEXT("h"), TEXT("Host"), true, 0.0);
+		L.Join(TEXT("g"), TEXT("Ospite"), false, 0.0);
+		L.Join(TEXT("x"), TEXT("Terzo"), false, 0.0);
+		L.SelectScene(TEXT("h"), Scene);
+		for (const TCHAR* Key : { TEXT("h"), TEXT("g"), TEXT("x") })
+		{
+			L.SetHasScene(Key, Scene.Print);
+		}
+		L.Claim(TEXT("h"), TEXT("Due"), FString(), false);
+		L.Start(TEXT("h"), 0, 10.0);
+		L.Done(TEXT("h"), true, 11.0);
+		TestTrue(TEXT("rullo con la sola take dell'host"), L.View().Phase == EVoxEveningPhase::Rullo);
+		const FString Other = L.View().ReelPrint;
+		TestTrue(TEXT("un rullo con take diverse ha un'altra impronta"), Other != Print);
+		L.SetReelLoad(TEXT("h"), Other, 100);
+		L.SetReelLoad(TEXT("x"), Other, 100);
+		L.MountReel(TEXT("h"), 100.0);
+		L.Leave(TEXT("x"), 101.0);
+		L.Update(100.0 + FVoxEvening::ShowWaitSeconds - 1.0);
+		TestTrue(TEXT("si aspetta l'ospite per un minuto"), L.View().bShowWaiting);
+		Clock = 2000.0;
+		L.Update(100.0 + FVoxEvening::ShowWaitSeconds);
+		TestFalse(TEXT("poi si parte"), L.View().bShowWaiting);
+		TestEqual(TEXT("sull'orologio dell'host"), L.View().ShowStart, 2000.0 + FVoxEvening::ShowLead);
+		TestTrue(TEXT("e si dice chi entra in corsa"), L.Said(TEXT("non aspetto più Ospite, entra in corsa")));
+		TestFalse(TEXT("chi è uscito non si nomina"), L.Said(TEXT("Terzo, entra")) || L.Said(TEXT("Ospite, Terzo")));
+	}
+	return true;
+}

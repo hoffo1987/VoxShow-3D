@@ -246,6 +246,48 @@ bool FVoxSceneClockTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneAnchorTest, "VoxShow.Scena.Aggancio",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxSceneAnchorTest::RunTest(const FString& Parameters)
+{
+	// Compito 017: il cinema fa partire la scena a un istante dell'orologio (lo zero si sente a LocalStart).
+	FVoxSceneClock Clock;
+	Clock.RestartAt(100.0, 0.05, 98.0);
+	TestTrue(TEXT("prima del primo blocco la scena è dove deve essere adesso"), FMath::IsNearlyEqual(Clock.GetPosition(98.0), -2.0, 1e-9));
+	// La scheda audio chiede il primo blocco mezzo secondo dopo: il punto si decide lì, non alla richiesta.
+	const FVoxSceneClock::FBlock A = Clock.BeginBlock(480, 98.5);
+	TestEqual(TEXT("il primo blocco comincia da dove sarà la scena quando si sente"), A.First, FMath::RoundToInt64((98.5 + 0.05 - 100.0) * FVoxPcm::Rate));
+	TestTrue(TEXT("il primo blocco conta"), Clock.EndBlock(A, 98.5));
+	TestTrue(TEXT("si sente un secondo e mezzo prima dello zero"), FMath::IsNearlyEqual(Clock.GetPosition(98.5), -1.5, 1e-6));
+	TestTrue(TEXT("e lo zero arriva all'istante giusto"), FMath::IsNearlyEqual(Clock.GetPosition(100.0), 0.0, 1e-6));
+	const FVoxSceneClock::FBlock B = Clock.BeginBlock(480, 98.51);
+	TestEqual(TEXT("il blocco dopo segue il primo"), B.First, A.First + 480);
+
+	// Chi entra in corsa: l'istante è passato da un pezzo, la scena parte dal punto in cui sono gli altri.
+	Clock.RestartAt(100.0, 0.02, 160.0);
+	const FVoxSceneClock::FBlock C = Clock.BeginBlock(256, 160.01);
+	TestEqual(TEXT("in corsa: dal secondo giusto"), C.First, FMath::RoundToInt64((160.01 + 0.02 - 100.0) * FVoxPcm::Rate));
+	TestTrue(TEXT("conta"), Clock.EndBlock(C, 160.01));
+	TestTrue(TEXT("in corsa: l'orologio è con gli altri"), FMath::IsNearlyEqual(Clock.GetPosition(161.0), 61.0, 1e-6));
+
+	// Una ripartenza normale dopo una agganciata non si aggancia più.
+	Clock.Restart(5.0, 0.03, 200.0);
+	const FVoxSceneClock::FBlock D = Clock.BeginBlock(256, 250.0);
+	TestEqual(TEXT("una ripartenza normale parte dal suo punto"), D.First, static_cast<int64>(5 * FVoxPcm::Rate));
+
+	// Il mix suona anche i suoni messi prima dello zero (i bip prima della proiezione).
+	FVoxSceneMix Mix;
+	Mix.Add({ Constant(4800, 8000), -1.0, 1.f, 0.0 });
+	TArray<float> Out;
+	Out.SetNumZeroed(480 * FVoxPcm::Channels);
+	Mix.Render(-48000 + 100, 480, Out.GetData());
+	TestTrue(TEXT("un suono a -1 s si sente a -1 s"), Out[0] > 0.2f);
+	Mix.Render(-48000 + 4800 + 10, 480, Out.GetData());
+	TestTrue(TEXT("e finisce quando deve"), FMath::Abs(Out[0]) < 1e-6f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSceneAudioTest, "VoxShow.Scena.Audio",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

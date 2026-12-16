@@ -1,5 +1,6 @@
 #include "Net/VoxTakeMail.h"
 
+#include "Async/Async.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetConnection.h"
 #include "Engine/World.h"
@@ -8,7 +9,9 @@
 #include "Hash/Blake3.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
+#include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Net/VoxFileLink.h"
 #include "Take/VoxTake.h"
@@ -71,7 +74,43 @@ void UVoxTakeMail::Deinitialize()
 
 FString UVoxTakeMail::TakeDir()
 {
+	// Le prove in rete mettono due PC sulla stessa cartella del progetto: ognuno ha la sua (-VoxTakeDir=).
+	FString Dir;
+	if (FParse::Value(FCommandLine::Get(), TEXT("VoxTakeDir="), Dir) && !Dir.IsEmpty())
+	{
+		return Dir;
+	}
 	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Serata"), TEXT("Take"));
+}
+
+FString UVoxTakeMail::TakeHash(const TArray<uint8>& Wav)
+{
+	return LexToString(FBlake3::HashBuffer(Wav.GetData(), Wav.Num())).Left(40);
+}
+
+FString UVoxTakeMail::TakeFile(const FString& Hash)
+{
+	return FPaths::Combine(TakeDir(), Hash + TEXT(".wav"));
+}
+
+void UVoxTakeMail::KeepCopy(const TArray<uint8>& Wav)
+{
+	// Una copia della take su questo PC, con il nome della sua impronta come sull'host: al cinema non si riscarica
+	// (compito 017). Prima in un file a parte, poi al suo posto, così un file a metà non ha mai il nome giusto.
+	const FString Final = TakeFile(TakeHash(Wav));
+	if (IFileManager::Get().FileExists(*Final))
+	{
+		return;
+	}
+	Async(EAsyncExecution::ThreadPool, [Bytes = Wav, Final]()
+	{
+		const FString Part = Final + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
+		if (FFileHelper::SaveArrayToFile(Bytes, *Part) && !IFileManager::Get().FileExists(*Final))
+		{
+			IFileManager::Get().Move(*Final, *Part, false, true);
+		}
+		IFileManager::Get().Delete(*Part, false, true, true);
+	});
 }
 
 FString UVoxTakeMail::PlayerKey(const APlayerState* Player)
@@ -129,6 +168,7 @@ void UVoxTakeMail::Send(const FString& Clip, TArray<uint8> Wav)
 		OnSent.Broadcast(Entry);
 		return;
 	}
+	KeepCopy(Wav);
 	TSharedRef<FVoxPieceSender> Sender = MakeShared<FVoxPieceSender>(FGuid::NewGuid().ToString(EGuidFormats::Digits), Clip, MoveTemp(Wav), Now);
 	Sender->SetLink(Link.IsValid() && LinkEvening == Evening, Now);
 	Outbox.Add(FOutgoing{ Sender, Evening });
@@ -366,9 +406,11 @@ FVoxPieceAccepted UVoxTakeMail::Keep(const FString& PlayerId, const FString& Cli
 		UE_LOG(LogVoxShow, Display, TEXT("take-rete: rifiutata la battuta %s di %s: %s"), *Clip, *VoxTakeMail::NameOf(Player), *Result.Error);
 		return Result;
 	}
-	const FString Hash = LexToString(FBlake3::HashBuffer(Bytes.GetData(), Bytes.Num())).Left(40);
-	const FString File = FPaths::Combine(TakeDir(), Hash + TEXT(".wav"));
-	if (!IFileManager::Get().FileExists(*File) && !FFileHelper::SaveArrayToFile(Bytes, *File))
+	const FString Hash = TakeHash(Bytes);
+	const FString File = TakeFile(Hash);
+	// Sull'host anche la copia della propria take (KeepCopy) può arrivare in quel momento: stesso contenuto, va bene.
+	if (!IFileManager::Get().FileExists(*File) && !FFileHelper::SaveArrayToFile(Bytes, *File)
+		&& IFileManager::Get().FileSize(*File) != Bytes.Num())
 	{
 		Result.Error = TEXT("l'host non riesce a salvare la take");
 		UE_LOG(LogVoxShow, Warning, TEXT("take-rete: non riesco a salvare %s"), *File);

@@ -15,9 +15,10 @@ struct FVoxDubPack;
  * (AVoxPlayerController::ServerEvening). Da sola:
  * - dice all'host se su questo PC c'è la scena scelta (stessa impronta, FVoxEveningScene::Print);
  * - «ho finito» parte solo quando tutte le take sono arrivate all'host (UVoxTakeMail::IsSending);
- * - a doppiaggio chiuso (montaggio) lo dice da sola, appena le take in viaggio sono arrivate.
+ * - a doppiaggio chiuso (montaggio) lo dice da sola, appena le take in viaggio sono arrivate;
+ * - con il rullo dice a che punto è su questo PC (UVoxCinema, compito 017).
  * Comandi di console: Vox.Serata, Vox.Scena, Vox.Prendo, Vox.Lascio, Vox.Assegna, Vox.Via, Vox.Finito, Vox.Chiudi,
- * Vox.InAttesa. L'interfaccia del computer della stanza userà le stesse funzioni.
+ * Vox.InAttesa, Vox.Proietta, Vox.Rivedi, Vox.Ferma. L'interfaccia del computer della stanza userà le stesse funzioni.
  */
 UCLASS()
 class VOXSHOW_API UVoxEveningClient : public UGameInstanceSubsystem
@@ -62,6 +63,7 @@ private:
 	int32 WantDoneRound = -1;
 	double LastHaveSent = 0.0;
 	double LastDoneSent = 0.0;
+	double LastReelSent = 0.0;
 	FString LastSceneLine;
 	int32 LastRev = -1;
 	EVoxEveningPhase LastPhase = EVoxEveningPhase::Attesa;

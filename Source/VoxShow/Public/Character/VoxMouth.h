@@ -107,6 +107,13 @@ private:
 	float BlinkTime = 0.f;
 	float FixationTime = 0.f;
 	float Emphasis = 0.f;
+	float Effort = 0.f;
+	float Surprise = 0.f;
+	float QuietTime = 1.f;
+	float AccentTime = 1.f;
+	float Smile = 0.f;
+	bool bPhraseStart = false;
+	bool bAccentReady = true;
 	bool bHasExpression = false;
 
 	TWeakObjectPtr<UAudioComponent> Voice;

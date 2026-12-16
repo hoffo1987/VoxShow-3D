@@ -157,13 +157,40 @@ def assemble(paths, folder):
     print(f"{movie} ({offset} fotogrammi a {FPS} fps)")
 
 
+def show_performance(series, folder):
+    """Un piano continuo nel corridoio e uno in studio, senza grafica o cambi di velocità."""
+    movie = folder / "03-in-scena.mp4"
+    if movie.exists():
+        raise FileExistsError(f"Il video esiste già in {movie}")
+    folder.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        output = Path(temp) / movie.name
+        command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-n", "-xerror", "-threads", "1",
+                   "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "png", "-i", "pipe:0",
+                   "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+                   "-c:v", "libx264", "-threads", "2", "-preset", "medium", "-crf", "15",
+                   "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                   "-movflags", "+faststart", str(output)]
+        with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+            for view, count in (("track", 255), ("stage", 90)):
+                for frame in range(count):
+                    encoder.stdin.write((series / view / f"frame-{frame:03}.png").read_bytes())
+        if encoder.returncode:
+            raise subprocess.CalledProcessError(encoder.returncode, command)
+        output.rename(movie)
+    print(f"{movie} (345 fotogrammi a {FPS} fps)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ("prima", "dopo", "destinazione"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--scena", action="store_true", help="monta anche track e stage a pieno schermo dalla seconda serie")
     args = parser.parse_args()
     try:
         assemble((args.prima.resolve(), args.dopo.resolve()), args.destinazione.resolve())
+        if args.scena:
+            show_performance(args.dopo.resolve(), args.destinazione.resolve())
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
 

@@ -58,11 +58,11 @@ namespace VoxGaitProbe
 			const TCHAR* Args = FCommandLine::Get();
 			FParse::Value(Args, TEXT("VoxGait="), Name);
 			FParse::Value(Args, TEXT("VoxView="), View);
-			bPortrait = View == TEXT("face") || View == TEXT("cloth");
+			bPortrait = View == TEXT("face") || View == TEXT("cloth") || View == TEXT("stage");
 			if (Name.IsEmpty() || (!bPortrait && View != TEXT("side") && View != TEXT("feet")
-				&& View != TEXT("front") && View != TEXT("back")))
+				&& View != TEXT("front") && View != TEXT("back") && View != TEXT("track")))
 			{
-				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth"));
+				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track"));
 			}
 			for (TCHAR C : Name)
 			{
@@ -109,12 +109,19 @@ namespace VoxGaitProbe
 			PC->GetPawn()->SetActorHiddenInGame(true);
 			auto* Lens = Camera->GetCameraComponent();
 			Lens->SetConstraintAspectRatio(false);
-			if (bPortrait)
+			if (bPortrait || View == TEXT("track"))
 			{
 				if (const auto* Studio = PC->GetPawn()->FindComponentByClass<UCameraComponent>())
 				{
 					Lens->PostProcessSettings = Studio->PostProcessSettings;
 				}
+			}
+			// Solo per la ripresa in movimento, compensiamo il controluce iniziale
+			// con la stessa esposizione della foto di gruppo.
+			if (View == TEXT("track"))
+			{
+				Lens->PostProcessSettings.bOverride_AutoExposureBias = true;
+				Lens->PostProcessSettings.AutoExposureBias = -.35f;
 			}
 			Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
 			Lens->PostProcessSettings.MotionBlurAmount = 0.f;
@@ -183,6 +190,26 @@ namespace VoxGaitProbe
 				Aim.Z = Ground.Z + 25.;
 				Offset = FVector(0,176,3);
 				Fov = 48.f;
+			}
+			else if (View == TEXT("track"))
+			{
+				// Tre quarti. L'attore può sorpassare la camera e saltare dentro il campo.
+				// La fila delle piante inizia prima del bordo del corridoio.
+				const double Travel = 219. - 113.*Ramp(2,89) - 302.*Ramp(116,188);
+				const double Ahead = 14.*(Ramp(26,62)-Ramp(125,144));
+				Aim.X += Ahead;
+				Aim.Z = 90.+.74*Height;
+				Offset = FVector(Travel, 148.-46.*Ramp(172,192)+46.*Ramp(196,216), -16.);
+				const double HalfWidth = 191.+74.*Ramp(205,222)-61.*Ramp(232,254);
+				Fov = float(FMath::RadiansToDegrees(2.*FMath::Atan(HalfWidth/Offset.Size2D())));
+			}
+			else if (View == TEXT("stage"))
+			{
+				// Resta a lato del microfono anche quando l'attore allarga le braccia.
+				const double Angle = FMath::DegreesToRadians(-31.+17.*Ramp(0,89));
+				Aim.Z = Ground.Z + 129. + 11.*Ramp(22,80);
+				Offset = FVector(FMath::Cos(Angle), FMath::Sin(Angle), .07) * (154.-30.*Ramp(20,86));
+				Fov = 76.f;
 			}
 			else if (bPortrait)
 			{

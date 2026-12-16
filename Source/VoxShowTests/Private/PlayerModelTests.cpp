@@ -1,7 +1,5 @@
 #include "Character/VoxLocomotion.h"
 #include "Character/VoxMouth.h"
-#include "Animation/AnimSequence.h"
-#include "Animation/Skeleton.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
@@ -53,7 +51,8 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		USkeletalMeshComponent* Mesh = Player->GetMesh();
 		const UTextRenderComponent* Tag = Player->FindComponentByClass<UTextRenderComponent>();
 		const UVoxLocomotion* Anim = Cast<UVoxLocomotion>(Mesh->GetAnimInstance());
-		if (!TestTrue(TEXT("modello, passi nelle quattro direzioni e fasi del salto disponibili"), Mesh->GetSkeletalMeshAsset() && Anim && Anim->HasClips()))
+		if (!TestTrue(TEXT("modello e istanza di animazione disponibili"), Mesh->GetSkeletalMeshAsset() && Anim)
+			|| !TestTrue(TEXT("dodici clip di riferimento disponibili"), Anim->HasClips()))
 		{
 			break;
 		}
@@ -67,58 +66,198 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 
 	if (Players.Num() == 8)
 	{
-		// Confronta la posa valutata dal proxy con le ossa della clip attesa.
-		// Una clip presente ma scambiata con quella opposta deve far fallire il test.
-		auto CheckPose = [&](AVoxCharacter* Player, FVector Velocity, float Step, const TCHAR* Label, float Time, float ClipOffset = 0.f)
+		// In questo mondo senza pavimento mandiamo alla capsula la traiettoria nota, come nella ripresa.
+		// L'animazione rimane quella di AVoxCharacter e campioniamo le ossa dopo ogni valutazione.
+		constexpr double Step = 1. / 30.;
+		auto Move = [&](AVoxCharacter* Player, const FVector& Velocity, double Height = 0., bool bAir = false)
 		{
-			USkeletalMeshComponent* Mesh = Player->GetMesh();
-			Player->GetCharacterMovement()->Velocity = Velocity;
-			Mesh->TickAnimation(Step, false);
-			Mesh->RefreshBoneTransforms();
-			const FString Path = FString::Printf(
-				TEXT("/Game/VoxShow/Modelli/Personaggi/Animazioni/SK_Persona/SK_Persona_%s.SK_Persona_%s"), Label, Label);
-			const UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
-			if (!TestNotNull(Label, Clip)) { return; }
-			const TArray<FTransform> Pose = Mesh->GetBoneSpaceTransforms();
-			for (FName Bone : { FName(TEXT("thigh_l")), FName(TEXT("thigh_r")), FName(TEXT("calf_l")), FName(TEXT("calf_r")) })
-			{
-				const int32 Index = Mesh->GetBoneIndex(Bone);
-				const int32 Track = Clip->GetSkeleton()->GetReferenceSkeleton().FindBoneIndex(Bone);
-				if (!TestTrue(TEXT("osso della gamba disponibile"), Pose.IsValidIndex(Index) && Track != INDEX_NONE)) { return; }
-				FTransform Expected = FTransform::Identity;
-				Clip->GetBoneTransform(Expected, FSkeletonPoseBoneIndex(Track), FAnimExtractContext(Time + ClipOffset * Clip->GetPlayLength()), false);
-				const double Error = FMath::RadiansToDegrees(Pose[Index].GetRotation().AngularDistance(Expected.GetRotation()));
-				TestTrue(FString::Printf(TEXT("%s, %s, scarto %.2f gradi"), Label, *Bone.ToString(), Error), Error < 1.);
-			}
+			auto* Movement = Player->GetCharacterMovement();
+			Movement->SetMovementMode(bAir ? MOVE_Falling : MOVE_Walking);
+			FVector Location = Player->GetActorLocation() + Velocity * Step;
+			Location.Z = Height - Player->GetMesh()->GetRelativeLocation().Z;
+			Player->SetActorLocation(Location);
+			Movement->Velocity = Velocity;
 		};
+		auto Evaluate = [&](USkeletalMeshComponent* Mesh)
+		{
+			Mesh->TickAnimation(float(Step), false);
+			Mesh->RefreshBoneTransforms();
+		};
+		for (AVoxCharacter* Player : Players)
+		{
+			Player->SetActorEnableCollision(false);
+			Player->GetCharacterMovement()->SetComponentTickEnabled(false);
+			for (int32 Frame = 0; Frame < 30; ++Frame)
+			{
+				Move(Player, FVector::ZeroVector);
+				Evaluate(Player->GetMesh());
+			}
+		}
 
-		// Salto verticale da fermo. Nessun avanzamento del ciclo dei passi in aria.
-		AVoxCharacter* Jumper = Players[0];
-		Jumper->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
-		CheckPose(Jumper, FVector(0, 0, 300), .12f, TEXT("Salto"), .12f);
-		CheckPose(Jumper, FVector(0, 0, -250), .12f, TEXT("Caduta"), .24f);
-		Jumper->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-		CheckPose(Jumper, FVector::ZeroVector, .11f, TEXT("Atterraggio"), .11f);
+		// Sul confine fra +180° e -180° due velocità quasi identiche devono dare la stessa
+		// posa allo stesso istante. Confrontare due fotogrammi successivi includerebbe il passo.
+		double MaxAngle = 0.;
+		for (int32 Frame = 0; Frame < 60; ++Frame)
+		{
+			for (int32 Index : { 0, 1 })
+			{
+				Move(Players[Index], FVector(-155., Index == 0 ? .001 : -.001, 0.));
+				Evaluate(Players[Index]->GetMesh());
+			}
+			for (FName Bone : { FName(TEXT("thigh_l")), FName(TEXT("thigh_r")), FName(TEXT("calf_l")),
+				FName(TEXT("calf_r")), FName(TEXT("foot_l")), FName(TEXT("foot_r")) })
+			{
+				const FQuat A = Players[0]->GetMesh()->GetBoneQuaternion(Bone, EBoneSpaces::ComponentSpace);
+				const FQuat B = Players[1]->GetMesh()->GetBoneQuaternion(Bone, EBoneSpaces::ComponentSpace);
+				MaxAngle = FMath::Max(MaxAngle, FMath::RadiansToDegrees(A.AngularDistance(B)));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("retro a ±0,001 cm/s laterali, scarto massimo %.4f gradi"), MaxAngle), MaxAngle < .5);
 
-		// Una direzione per giocatore, partendo con la fase a zero. Il primo deve
-		// aver abbandonato l'atterraggio dopo 400 ms ed essere tornato al passo.
-		const TCHAR* Labels[] = { TEXT("Cammina"), TEXT("Destra"), TEXT("Indietro"), TEXT("Sinistra"),
-			TEXT("Corsa"), TEXT("CorsaDestra"), TEXT("CorsaIndietro"), TEXT("CorsaSinistra") };
+		const TCHAR* Labels[] = { TEXT("Cammino"), TEXT("Destra"), TEXT("Indietro"), TEXT("Sinistra"),
+			TEXT("Corsa"), TEXT("Corsa a destra"), TEXT("Corsa indietro"), TEXT("Corsa a sinistra") };
 		const FVector Directions[] = { FVector::ForwardVector, FVector::RightVector, -FVector::ForwardVector, -FVector::RightVector };
 		for (int32 Index = 0; Index < Players.Num(); ++Index)
 		{
-			// Frazione iniziale di ciascuna clip alla stessa fase di appoggio di Cammina.
-			constexpr float Start[] = {0.f, .2605f, .2400f, .4160f, .0200f, .176333f, .224667f, .065333f};
-			const float Step = Index == 0 ? .4f : .12f;
-			const FVector Velocity = Directions[Index % 4] * (Index < 4 ? 155.f : 350.f);
-			const float Rate = Index < 4 ? 155.f / 204.f : 350.f / 410.f;
-			CheckPose(Players[Index], Velocity, Step, Labels[Index], Step * Rate, Start[Index]);
+			auto* Player = Players[Index];
+			auto* Mesh = Player->GetMesh();
+			const FVector Travel = Directions[Index % 4];
+			const FVector Velocity = Travel * (Index < 4 ? 155. : 350.);
+			double MinReach = 1e6, MaxReach = -1e6, Advance = 0.;
+			double LastReach = 0., LastHeight = 0.;
+			int32 LastSide = 0, Changes = 0;
+			for (int32 Frame = 0; Frame < 90; ++Frame)
+			{
+				Move(Player, Velocity);
+				Evaluate(Mesh);
+				const FVector Feet = Mesh->GetBoneLocation(TEXT("foot_l")) - Mesh->GetBoneLocation(TEXT("foot_r"));
+				const double Reach = FVector::DotProduct(Feet, Travel);
+				if (Frame >= 15)
+				{
+					// Di lato non è necessario incrociare le gambe. Il piede alto avanza rispetto
+					// al piede basso. A parità di ampiezza un passo nel verso sbagliato cambia il segno.
+					MinReach = FMath::Min(MinReach, Reach);
+					MaxReach = FMath::Max(MaxReach, Reach);
+					Advance += (Reach - LastReach) * (Feet.Z + LastHeight) * .5;
+					if (FMath::Abs(Feet.Z) > 2.)
+					{
+						const int32 Side = Feet.Z > 0. ? 1 : -1;
+						if (LastSide && LastSide != Side) { ++Changes; }
+						LastSide = Side;
+					}
+				}
+				LastHeight = Feet.Z;
+				LastReach = Reach;
+			}
+			AddInfo(FString::Printf(TEXT("%s, escursione %.1f cm, %d cambi, area orientata %.1f cm²"),
+				Labels[Index], MaxReach - MinReach, Changes, Advance));
+			TestTrue(FString::Printf(TEXT("%s, alternanza e verso del passo"), Labels[Index]),
+				Changes >= 2 && MaxReach - MinReach > 12. && Advance > 0.);
+
+			FVector Stopped[2];
+			for (int32 Frame = 0; Frame < 36; ++Frame)
+			{
+				Move(Player, FVector::ZeroVector);
+				Evaluate(Mesh);
+				if (Frame == 24)
+				{
+					Stopped[0] = Mesh->GetBoneLocation(TEXT("foot_l"));
+					Stopped[1] = Mesh->GetBoneLocation(TEXT("foot_r"));
+				}
+			}
+			TestTrue(FString::Printf(TEXT("%s, piedi fermi dopo la frenata"), Labels[Index]),
+				FVector::Dist(Stopped[0], Mesh->GetBoneLocation(TEXT("foot_l"))) < 3. &&
+				FVector::Dist(Stopped[1], Mesh->GetBoneLocation(TEXT("foot_r"))) < 3.);
 		}
 
-		// In prossimità di 180° il cambio di settore non deve cambiare la durata del passo.
-		// Lo scarto laterale è di appena 0,001 cm/s rispetto alla marcia all'indietro.
-		CheckPose(Players[2], FVector(-155., .001, 0), .26f, TEXT("Indietro"), .38f * 155.f / 204.f, .24f);
-		CheckPose(Players[2], FVector(-155., -.001, 0), .26f, TEXT("Indietro"), .64f * 155.f / 204.f, .24f);
+		// In silenzio lo slancio e la frenata muovono il sopracciglio, mai la mandibola.
+		auto* Runner = Players[4];
+		if (auto* Mouth = Runner->FindComponentByClass<UVoxMouthComponent>())
+		{
+			auto React = [&](double Speed, int32 Frames)
+			{
+				for (int32 Frame = 0; Frame < Frames; ++Frame)
+				{
+					Move(Runner, FVector(Speed,0.,0.));
+					Evaluate(Runner->GetMesh());
+					Mouth->TickComponent(float(Step), LEVELTICK_All, nullptr);
+				}
+				return Runner->GetMesh()->GetMorphTarget(TEXT("SopracciglioAlto_L"));
+			};
+			const float Running = React(350., 30);
+			const float Braking = React(0., 3);
+			TestTrue(TEXT("lo sguardo reagisce alla frenata"), Running > .25f && Braking > Running + .15f);
+			TestTrue(TEXT("la frenata lascia la bocca chiusa"), Runner->GetMesh()->GetMorphTarget(TEXT("BoccaAperta")) < .001f);
+			TestTrue(TEXT("sguardo di nuovo a riposo"), React(0., 36) < .02f);
+		}
+
+		auto* Jumper = Players[0];
+		auto* Body = Jumper->GetMesh();
+		auto HeightOf = [&](FName Bone) { return Body->GetBoneLocation(Bone, EBoneSpaces::ComponentSpace).Z; };
+		auto Joint = [&](FName Bone) { return Body->GetBoneTransform(Bone, RTS_ParentBoneSpace).GetRotation(); };
+		const double Standing = HeightOf(TEXT("pelvis"));
+		const double Width = FVector::Dist(Body->GetBoneLocation(TEXT("hand_l")), Body->GetBoneLocation(TEXT("hand_r")));
+		TestTrue(FString::Printf(TEXT("riposo con braccia raccolte, polsi a %.1f cm fra loro"), Width), Width < 94.);
+		const FVector HandAtRest = Body->GetBoneLocation(TEXT("hand_l"));
+		Body->TickAnimation(0.f, false);
+		Body->RefreshBoneTransforms();
+		TestTrue(TEXT("il corpo mantiene la posa a tempo fermo"), HandAtRest.Equals(Body->GetBoneLocation(TEXT("hand_l")), .1));
+		const FQuat Knees[] = {Joint(TEXT("calf_l")), Joint(TEXT("calf_r"))};
+		const FQuat Ankles[] = {Joint(TEXT("foot_l")), Joint(TEXT("foot_r"))};
+		// Stesso arco verticale di 0,8 s della ripresa, da fermo e con la rincorsa.
+		// Il secondo giocatore conserva la velocità orizzontale anche al contatto.
+		auto* MovingJumper = Players[1];
+		const FVector Approach(155., 0., 0.);
+		for (int32 Frame = 0; Frame < 30; ++Frame)
+		{
+			Move(MovingJumper, Approach);
+			Evaluate(MovingJumper->GetMesh());
+		}
+		double Hand = -1e6, Knee = 0., Ankle = 0.;
+		for (int32 Frame = 0; Frame < 24; ++Frame)
+		{
+			const double Time = Frame * Step;
+			const FVector Vertical(0., 0., 392.-980.*Time);
+			const double Height = 490.*Time*(.8-Time);
+			Move(Jumper, Vertical, Height, true);
+			Evaluate(Body);
+			Move(MovingJumper, Approach + Vertical, Height, true);
+			Evaluate(MovingJumper->GetMesh());
+			Hand = FMath::Max(Hand, FMath::Max(HeightOf(TEXT("hand_l")), HeightOf(TEXT("hand_r"))) - HeightOf(TEXT("spine_05")));
+			for (int32 Side : { 0, 1 })
+			{
+				Knee = FMath::Max(Knee, FMath::RadiansToDegrees(Knees[Side].AngularDistance(Joint(Side ? TEXT("calf_r") : TEXT("calf_l")))));
+				Ankle = FMath::Max(Ankle, FMath::RadiansToDegrees(Ankles[Side].AngularDistance(Joint(Side ? TEXT("foot_r") : TEXT("foot_l")))));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("salto, polso %.1f cm sopra il petto"), Hand), Hand > 0.);
+		TestTrue(FString::Printf(TEXT("salto, flessione ginocchio %.1f° e caviglia %.1f°"), Knee, Ankle), Knee > 20. && Ankle > 8.);
+		// Il metatarso destro si trova circa 4 cm sopra il pavimento a piede piatto.
+		// Deve continuare a scendere nel mondo, senza ripartire nella posa dello stacco.
+		auto TouchDown = [&](AVoxCharacter* Player, const FVector& Velocity)
+		{
+			auto* Mesh = Player->GetMesh();
+			const double Before = Mesh->GetBoneLocation(TEXT("ball_r")).Z;
+			Move(Player, Velocity);
+			Evaluate(Mesh);
+			const double After = Mesh->GetBoneLocation(TEXT("ball_r")).Z;
+			TestTrue(FString::Printf(TEXT("primo contatto a %.0f cm/s, metatarso destro da %.1f a %.1f cm da terra"),
+				Velocity.Size2D(), Before, After), After < Before && After > 0. && After < 12.);
+		};
+		TouchDown(Jumper, FVector::ZeroVector);
+		TouchDown(MovingJumper, Approach);
+		double Lowest = Standing;
+		for (int32 Frame = 1; Frame < 36; ++Frame)
+		{
+			Move(Jumper, FVector::ZeroVector);
+			Evaluate(Body);
+			Move(MovingJumper, FVector::ZeroVector);
+			Evaluate(MovingJumper->GetMesh());
+			Lowest = FMath::Min(Lowest, HeightOf(TEXT("pelvis")));
+		}
+		const double Restored = HeightOf(TEXT("pelvis"));
+		TestTrue(FString::Printf(TEXT("atterraggio, bacino da %.1f a %.1f e ritorno a %.1f cm"), Standing, Lowest, Restored),
+			Standing - Lowest > 2. && FMath::Abs(Restored - Standing) < 3.);
 
 		const FSkeletalMeshRenderData* Render = Players[0]->GetMesh()->GetSkeletalMeshAsset()->GetResourceForRendering();
 		if (Render)
@@ -134,22 +273,23 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 			}
 		}
 
-		// Animazione reale con moto orizzontale, anche quando il test gira senza disegnare.
+		// Isola il costo di otto pose. Anche qui i corpi percorrono la distanza effettiva,
+		// ma il cronometro esclude lo spostamento delle capsule e la lettura delle ossa.
 		constexpr int32 Frames = 60;
 		for (float Speed : { 0.f, 155.f, 350.f })
 		{
-			double Low = 1e6, High = -1e6;
-			const double Start = FPlatformTime::Seconds();
+			double Low = 1e6, High = -1e6, Elapsed = 0.;
 			for (int32 Frame = 0; Frame < Frames; ++Frame)
 			{
-				for (AVoxCharacter* Player : Players)
+				for (AVoxCharacter* Player : Players) { Move(Player, FVector(Speed, 0., 0.)); }
+				const double Start = FPlatformTime::Seconds();
+				for (AVoxCharacter* Player : Players) { Evaluate(Player->GetMesh()); }
+				Elapsed += FPlatformTime::Seconds() - Start;
+				if (Frame >= 10)
 				{
-					Player->GetCharacterMovement()->Velocity = FVector(Speed, 0.f, 0.f);
-					USkeletalMeshComponent* Mesh = Player->GetMesh();
-					Mesh->TickAnimation(1.f / 30.f, false);
-					Mesh->RefreshBoneTransforms();
-					if (Frame >= 10)
+					for (AVoxCharacter* Player : Players)
 					{
+						const auto* Mesh = Player->GetMesh();
 						const double Reach = Mesh->GetBoneLocation(TEXT("foot_l")).X - Mesh->GetBoneLocation(TEXT("foot_r")).X;
 						Low = FMath::Min(Low, Reach);
 						High = FMath::Max(High, Reach);
@@ -157,7 +297,7 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 				}
 			}
 			AddInfo(FString::Printf(TEXT("Velocità %.0f cm/s, passo %.1f..%.1f cm, otto pose %.3f ms medi di CPU senza rendering"),
-				Speed, Low, High, (FPlatformTime::Seconds() - Start) * 1000 / Frames));
+				Speed, Low, High, Elapsed * 1000 / Frames));
 			TestTrue(TEXT("piedi stabili a riposo e alternati in moto"), Speed == 0 ? High - Low < 10 : Low < -10 && High > 10);
 		}
 	}

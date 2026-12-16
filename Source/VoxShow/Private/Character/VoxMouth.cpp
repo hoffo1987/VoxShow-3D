@@ -19,7 +19,11 @@ namespace
 		const FName Up(TEXT("SguardoSu")), Down(TEXT("SguardoGiu"));
 		const FName SmileL(TEXT("Sorriso_L")), SmileR(TEXT("Sorriso_R"));
 		const FName BrowL(TEXT("SopracciglioAlto_L")), BrowR(TEXT("SopracciglioAlto_R"));
-		const FName Channels[] = { Blink, Left, Right, Up, Down, SmileL, SmileR, BrowL, BrowR };
+		const FName LowerR(TEXT("SopracciglioBasso_R"));
+		const FName WideL(TEXT("OcchioSpalancato_L")), WideR(TEXT("OcchioSpalancato_R"));
+		const FName CheekL(TEXT("Zigomo_L")), CheekR(TEXT("Zigomo_R"));
+		const FName Channels[] = { Blink, Left, Right, Up, Down, SmileL, SmileR, BrowL, BrowR,
+			LowerR, WideL, WideR, CheekL, CheekR };
 	}
 }
 
@@ -154,7 +158,11 @@ void UVoxMouthComponent::ResetExpression()
 		for (FName Name : VoxExpression::Channels) { Face->SetMorphTarget(Name, 0.f); }
 	}
 	Gaze = GazeTarget = FVector2f::ZeroVector;
-	Emphasis = 0.f;
+	Emphasis = Smile = 0.f;
+	Effort = Surprise = 0.f;
+	QuietTime = AccentTime = 1.f;
+	bPhraseStart = false;
+	bAccentReady = true;
 	BlinkTime = -1.f;
 	FixationTime = .5f;
 }
@@ -163,6 +171,38 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 {
 	USkeletalMeshComponent* Mesh = Face.Get();
 	if (!bHasExpression || !Mesh || Held >= 0.f) { return; }
+
+	// L'inviluppo dà il ritmo, senza identificare parole o fonemi. Una pausa separa
+	// le frasi. All'interno di una frase serve un calo e una nuova salita della voce.
+	const float Opening = Follower.GetOpening();
+	const bool bStart = Opening > .2f && QuietTime >= .28f;
+	const float PreviousQuiet = QuietTime;
+	QuietTime = Opening > .2f ? 0.f : QuietTime + DeltaTime;
+	AccentTime += DeltaTime;
+	if (Opening < .33f) { bAccentReady = true; }
+	if (bStart || (bAccentReady && Opening > .62f && AccentTime > .56f))
+	{
+		AccentTime = 0.f;
+		bPhraseStart = bStart;
+		// All'attacco gli occhi anticipano il sopracciglio. Poi 03 torna a guardare
+		// davanti a sé. L'accento successivo ha un'occhiata più breve, dall'altro lato.
+		GazeTarget = bStart ? FVector2f(.56f, .14f) : FVector2f(-.24f, .06f);
+		FixationTime = bStart ? .31f : .19f;
+	}
+	if (Opening > .62f) { bAccentReady = false; }
+	if (PreviousQuiet < .14f && QuietTime >= .14f)
+	{
+		// Riprende fiato abbassando lo sguardo. Se il battito è vicino, lo anticipa qui.
+		GazeTarget = FVector2f(-.12f, -.44f);
+		FixationTime = .26f;
+		if (BlinkTime < 0.f && BlinkTime > -1.f) { BlinkTime = 0.f; }
+	}
+	const float Rate = Opening > Emphasis ? 11.f : 4.f;
+	Emphasis += (Opening - Emphasis) * (1.f - FMath::Exp(-Rate * DeltaTime));
+	const float Beat = FMath::SmoothStep(.018f, .15f, AccentTime) *
+		(1.f - FMath::SmoothStep(.24f, .52f, AccentTime));
+	const float Lift = bPhraseStart ? Beat : 0.f;
+	const float Reply = bPhraseStart ? 0.f : Beat;
 
 	// Palpebre veloci in discesa, brevemente a contatto, più lente nella riapertura.
 	BlinkTime += DeltaTime;
@@ -176,7 +216,7 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 	FixationTime -= DeltaTime;
 	if (FixationTime <= 0.f)
 	{
-		if (GazeTarget.IsNearlyZero())
+		if (QuietTime > .65f && GazeTarget.IsNearlyZero())
 		{
 			const float Side = ExpressionRandom.FRand() < .5f ? -1.f : 1.f;
 			GazeTarget.X = Side * (.1f + .22f * ExpressionRandom.FRand());
@@ -196,17 +236,34 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 	Mesh->SetMorphTarget(VoxExpression::Up, FMath::Max(0.f, Look.Y));
 	Mesh->SetMorphTarget(VoxExpression::Down, FMath::Max(0.f, -Look.Y));
 
-	// L'inviluppo non identifica fonemi. Le commessure accompagnano l'accento con
-	// un po' di ritardo e si distendono quando la mandibola è alla massima apertura.
-	const float Opening = Follower.GetOpening();
-	const float Rate = Opening > Emphasis ? 11.f : 4.f;
-	Emphasis += (Opening - Emphasis) * (1.f - FMath::Exp(-Rate * DeltaTime));
-	const float Corner = Emphasis * (1.f - .58f * Opening);
-	const float Brow = FMath::SmoothStep(.12f, .82f, Emphasis);
-	Mesh->SetMorphTarget(VoxExpression::SmileL, .26f * Corner);
-	Mesh->SetMorphTarget(VoxExpression::SmileR, .14f * Corner);
-	Mesh->SetMorphTarget(VoxExpression::BrowL, .19f * Brow);
-	Mesh->SetMorphTarget(VoxExpression::BrowR, .08f * Brow);
+	// La corsa tende un sopracciglio. In frenata gli occhi si spalancano prima
+	// che il busto finisca di arretrare. La battuta mantiene la precedenza.
+	const float Speed = GetOwner() ? float(GetOwner()->GetVelocity().Size2D()) : 0.f;
+	const float Sprint = FMath::SmoothStep(185.f, 318.f, Speed);
+	const float Stop = FMath::SmoothStep(.18f, .52f, Effort - Sprint);
+	Surprise += (Stop - Surprise) * (1.f - FMath::Exp(-(Stop > Surprise ? 21.f : 5.f) * DeltaTime));
+	Effort += (Sprint - Effort) * (1.f - FMath::Exp(-5.4f * DeltaTime));
+	const float Pause = (1.f - Emphasis) * (1.f - Beat);
+	const float Alarm = Pause * Surprise;
+	const float Rush = Pause * Effort * (1.f - Surprise);
+	// Un sopracciglio sale, l'altro si stringe appena, poi i due si distendono.
+	// Sfumare anche l'apertura supplementare delle palpebre durante il battito.
+	const float RightBrow = .1f * Emphasis + .35f * Reply - .34f * Lift + .81f * Alarm - .65f * Rush;
+	Mesh->SetMorphTarget(VoxExpression::BrowL, .16f * Emphasis + .56f * Lift + .08f * Reply + .95f * Alarm + .43f * Rush);
+	Mesh->SetMorphTarget(VoxExpression::BrowR, FMath::Max(0.f, RightBrow));
+	Mesh->SetMorphTarget(VoxExpression::LowerR, FMath::Max(0.f, -RightBrow));
+	Mesh->SetMorphTarget(VoxExpression::WideL, (.26f * Lift + .09f * Reply + .94f * Alarm + .57f * Rush) * (1.f - Closure));
+	Mesh->SetMorphTarget(VoxExpression::WideR, (.07f * Lift + .19f * Reply + .91f * Alarm + .36f * Rush) * (1.f - Closure));
+
+	// Il mezzo sorriso arriva dopo lo sguardo. La guancia resta sollevata anche
+	// quando la commessura cede alla mandibola, poi si rilassa nella pausa.
+	const float TargetSmile = .20f * Emphasis + .42f * Lift + .12f * Reply;
+	Smile += (TargetSmile - Smile) * (1.f - FMath::Exp(-(TargetSmile > Smile ? 12.f : 6.f) * DeltaTime));
+	const float Corner = Smile * (1.f - .35f * Opening);
+	Mesh->SetMorphTarget(VoxExpression::SmileL, Corner);
+	Mesh->SetMorphTarget(VoxExpression::SmileR, .31f * Corner);
+	Mesh->SetMorphTarget(VoxExpression::CheekL, .55f * Smile);
+	Mesh->SetMorphTarget(VoxExpression::CheekR, .25f * Smile);
 }
 
 void UVoxMouthComponent::SetLevel(float InLevel)

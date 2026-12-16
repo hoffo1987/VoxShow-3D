@@ -2,7 +2,7 @@
 # Esempio: .\Tools\passo.ps1 -Nome Prima -Viste side,front,back,feet,face,cloth
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Nome,
-    [ValidateSet('side','front','back','feet','face','cloth')]
+    [ValidateSet('side','front','back','feet','face','cloth','stage','track')]
     [string[]]$Viste = @('side','front','back','feet','face','cloth')
 )
 
@@ -33,7 +33,7 @@ foreach ($vista in $Viste) {
     $null = $p.Handle  # Per leggere il codice di uscita anche in Windows PowerShell 5.1.
     if (-not $p.WaitForExit(480000)) { throw "Ripresa ancora aperta dopo 8 minuti. Vedi $log" }
     $esito = Select-String -LiteralPath $log -Pattern 'passo: OK' -Encoding UTF8 | Select-Object -Last 1
-    $totale = if ($id -in 'face','cloth') { 90 } else { 255 }
+    $totale = if ($id -in 'face','cloth','stage') { 90 } else { 255 }
     if ($p.ExitCode -ne 0 -or -not $esito -or
         @(Get-ChildItem -LiteralPath $cartella -Filter 'frame-*.png').Count -ne $totale -or
         @(Import-Csv -LiteralPath (Join-Path $cartella 'gait.csv')).Count -ne $totale) {

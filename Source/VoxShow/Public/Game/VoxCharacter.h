@@ -32,7 +32,7 @@ class VOXSHOW_API AVoxCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	AVoxCharacter();
+	AVoxCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

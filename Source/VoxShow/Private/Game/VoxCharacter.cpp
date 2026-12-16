@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Character/VoxBodyMesh.h"
 #include "Character/VoxLocomotion.h"
 #include "Character/VoxMouth.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -31,7 +32,8 @@ namespace
 	constexpr float WalkSpeed = 350.f;
 }
 
-AVoxCharacter::AVoxCharacter()
+AVoxCharacter::AVoxCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UVoxBodyMesh>(ACharacter::MeshComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bUseControllerRotationYaw = true;
@@ -54,9 +56,6 @@ AVoxCharacter::AVoxCharacter()
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, Floor - Gap), FRotator(0, -90, 0));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetMesh()->SetOwnerNoSee(true);
-	// In corsa le scarpe escono dalla posa di riferimento. Aggiornare anche le ombre dei passi precedenti.
-	GetMesh()->SetBoundsScale(3.2f);
-	GetMesh()->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Always;
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Mouth = CreateDefaultSubobject<UVoxMouthComponent>(TEXT("Bocca"));
 

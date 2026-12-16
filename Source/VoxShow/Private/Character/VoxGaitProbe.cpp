@@ -3,6 +3,7 @@
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Character/VoxLocomotion.h"
 #include "Character/VoxMouth.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -32,6 +33,8 @@ namespace VoxGaitProbe
 
 	struct FSession
 	{
+		struct FJoint { int32 Index; bool bFinger; };
+		TArray<FJoint> Gestures;
 		TWeakObjectPtr<AVoxCharacter> Subject;
 		TWeakObjectPtr<ACameraActor> Camera;
 		FVoxMouthTrack Speech;
@@ -43,6 +46,7 @@ namespace VoxGaitProbe
 		int32 ClosestFrame = 0;
 		bool bPortrait = false;
 		bool bPlay = false;
+		bool bActing = false;
 		bool bFinished = false;
 		bool bWarm = false;
 		const TCHAR* Phase = TEXT("idle");
@@ -63,13 +67,14 @@ namespace VoxGaitProbe
 			FParse::Value(Args, TEXT("VoxGait="), Name);
 			FParse::Value(Args, TEXT("VoxView="), View);
 			bPortrait = View == TEXT("face") || View == TEXT("cloth") || View == TEXT("stage");
-			bPlay = View == TEXT("play") || View == TEXT("play24");
-			Hz = View == TEXT("play24") ? 24 : 30;
+			bActing = View == TEXT("acting24");
+			Hz = View == TEXT("play24") || bActing ? 24 : 30;
+			bPlay = View == TEXT("play") || Hz == 24;
 			Frame = -2 * Hz;
 			if (Name.IsEmpty() || (!bPortrait && !bPlay && View != TEXT("side") && View != TEXT("feet")
 				&& View != TEXT("front") && View != TEXT("back") && View != TEXT("track")))
 			{
-				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track|play|play24"));
+				return Finish(World, TEXT("indicare -VoxGait=nome e -VoxView=side|front|back|feet|face|cloth|stage|track|play|play24|acting24"));
 			}
 			for (TCHAR C : Name)
 			{
@@ -160,7 +165,61 @@ namespace VoxGaitProbe
 				const FString Label = Bone.ToString();
 				Csv += FString::Printf(TEXT(",%s_qx,%s_qy,%s_qz,%s_qw"), *Label, *Label, *Label, *Label);
 			}
-			Csv += TEXT(",mouth,blink,gaze,smile_l,brow_l\n");
+			// Indici e nomi sono risolti una sola volta, fuori dalla ripresa.
+			auto Joint = [&](const FString& Label, bool bFinger)
+			{
+				Gestures.Add(FJoint{Mesh->GetBoneIndex(FName(*Label)), bFinger});
+				Csv += FString::Printf(TEXT(",%s_qx,%s_qy,%s_qz,%s_qw,%s_%s_deg"),
+					*Label, *Label, *Label, *Label, *Label, bFinger ? TEXT("curl") : TEXT("angle"));
+			};
+			for (const TCHAR* Side : {TEXT("_l"), TEXT("_r")})
+			{
+				for (const TCHAR* Arm : {TEXT("clavicle"), TEXT("upperarm"), TEXT("lowerarm"), TEXT("hand")})
+				{
+					Joint(FString(Arm) + Side, false);
+				}
+				for (const TCHAR* Digit : {TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky"), TEXT("thumb")})
+				{
+					for (int32 I = 1; I <= 3; ++I) { Joint(FString::Printf(TEXT("%s_0%d%s"), Digit, I, Side), true); }
+				}
+			}
+			for (const auto& J : Gestures)
+			{
+				if (J.Index == INDEX_NONE) { return Finish(World, TEXT("catena del braccio o delle dita incompleta")); }
+			}
+			Csv += TEXT(",elbow_l_deg,elbow_r_deg,mouth,blink,gaze,smile_l,brow_l,smile_r,brow_r,brow_down_r,gaze_y,wide_l,wide_r,cheek_l,cheek_r\n");
+		}
+
+		// Camera solidale alla capsula. Cambiano solo gli obiettivi e il lato di osservazione.
+		void Acting(int32 N)
+		{
+			// Quote rispetto al centro della capsula, semilarghezza in cm sul piano del soggetto.
+			// Fino alla prima frenata la camera resta fra il muro a sinistra e le piante a destra.
+			struct FShot { int32 First; FVector Aim, Offset; double HalfWidth; };
+			static const FShot Shots[] = {
+				{  0, FVector( 4,0,29), FVector( 46,135, 8), 131.}, // cammino, profilo destro
+				{ 56, FVector(10,0,31), FVector(193,-57, 0), 139.}, // corsa, dal lato sinistro
+				{ 84, FVector( 0,0,40), FVector(241, 26,-9), 138.}, // prima frenata, mani di fronte
+				{114, FVector( 0,0,34), FVector(183,139,14), 143.}, // diagonali, contrappeso
+				{178, FVector( 9,0,30), FVector( 69,185, 7), 137.}, // corsa, arco del braccio
+				{230, FVector( 0,0,40), FVector(208,151,-7), 138.}, // seconda frenata, tre quarti
+				{256, FVector( 2,0,63), FVector(142,-44, 8),  62.}  // primo piano, reazione
+			};
+			for (const FShot& Shot : Shots)
+			{
+				if (N != Shot.First) { continue; }
+				Camera->GetCameraComponent()->SetFieldOfView(float(FMath::RadiansToDegrees(
+					2.*FMath::Atan(Shot.HalfWidth / Shot.Offset.Size2D()))));
+				Camera->SetActorLocationAndRotation(Subject->GetActorLocation() + Shot.Aim + Shot.Offset, (-Shot.Offset).Rotation());
+				if (N > 0)
+				{
+					if (auto* PC = Subject->GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+					{
+						PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+					}
+				}
+				break;
+			}
 		}
 
 		// In questa vista inviamo solo input. Velocità, attrito, frenata e contatto
@@ -188,6 +247,7 @@ namespace VoxGaitProbe
 				Subject->AddMovementInput(FVector::ForwardVector, 1.f, true);
 			}
 
+			if (bActing) { Acting(N); return; }
 			// Si allarga il campo per le falcate e i gesti, poi si stringe sulle due pose.
 			// Fino alla prima frenata la camera passa fra le piante e il doppiatore.
 			auto Ramp = [N](int32 A, int32 B) { return FMath::SmoothStep(double(A), double(B), double(N)); };
@@ -320,7 +380,7 @@ namespace VoxGaitProbe
 				Samples[3][Side] = Points.Rear;
 			}
 			for (const auto& Pair : Samples) { Point(Pair[0]); Point(Pair[1]); }
-			if (Hz == 24)
+			if (View == TEXT("play24"))
 			{
 				// Margine dal bordo a 1280 × 720, sulle suole e sulle falangi distali.
 				const FTransform Eye = Camera->GetActorTransform();
@@ -344,10 +404,33 @@ namespace VoxGaitProbe
 				const FQuat Q = Local[Mesh->GetBoneIndex(Bone)].GetRotation();
 				Csv += FString::Printf(TEXT(",%.8f,%.8f,%.8f,%.8f"), Q.X, Q.Y, Q.Z, Q.W);
 			}
-			Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f,%.5f,%.5f\n"),
+			// Quaternioni locali UE. Per il braccio misuriamo la distanza angolare dalla
+			// posa di riferimento, per le falangi la chiusura con segno attorno a -X locale.
+			for (const auto& J : Gestures)
+			{
+				const FQuat Q = Local[J.Index].GetRotation();
+				const FQuat Ref = Rig.GetRefBonePose()[J.Index].GetRotation();
+				const double Radians = J.bFinger ? (Ref.Inverse() * Q).GetTwistAngle(-FVector::ForwardVector) : Q.AngularDistance(Ref);
+				Csv += FString::Printf(TEXT(",%.8f,%.8f,%.8f,%.8f,%.4f"), Q.X, Q.Y, Q.Z, Q.W, FMath::RadiansToDegrees(Radians));
+			}
+			// Flessione geometrica del gomito, indipendente dalla torsione del braccio.
+			for (bool Left : {true, false})
+			{
+				const FVector Shoulder = Mesh->GetBoneLocation(Left ? TEXT("upperarm_l") : TEXT("upperarm_r"));
+				const FVector Elbow = Mesh->GetBoneLocation(Left ? TEXT("lowerarm_l") : TEXT("lowerarm_r"));
+				const FVector Wrist = Mesh->GetBoneLocation(Left ? TEXT("hand_l") : TEXT("hand_r"));
+				const double Cosine = FVector::DotProduct((Elbow-Shoulder).GetSafeNormal(), (Wrist-Elbow).GetSafeNormal());
+				Csv += FString::Printf(TEXT(",%.4f"), FMath::RadiansToDegrees(FMath::Acos(Cosine)));
+			}
+			Csv += FString::Printf(TEXT(",%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n"),
 				Mesh->GetMorphTarget(TEXT("BoccaAperta")), Mesh->GetMorphTarget(TEXT("OcchiChiusi")),
 				Mesh->GetMorphTarget(TEXT("Sguardo_L")) - Mesh->GetMorphTarget(TEXT("Sguardo_R")),
-				Mesh->GetMorphTarget(TEXT("Sorriso_L")), Mesh->GetMorphTarget(TEXT("SopracciglioAlto_L")));
+				Mesh->GetMorphTarget(TEXT("Sorriso_L")), Mesh->GetMorphTarget(TEXT("SopracciglioAlto_L")),
+				Mesh->GetMorphTarget(TEXT("Sorriso_R")), Mesh->GetMorphTarget(TEXT("SopracciglioAlto_R")),
+				Mesh->GetMorphTarget(TEXT("SopracciglioBasso_R")),
+				Mesh->GetMorphTarget(TEXT("SguardoSu")) - Mesh->GetMorphTarget(TEXT("SguardoGiu")),
+				Mesh->GetMorphTarget(TEXT("OcchioSpalancato_L")), Mesh->GetMorphTarget(TEXT("OcchioSpalancato_R")),
+				Mesh->GetMorphTarget(TEXT("Zigomo_L")), Mesh->GetMorphTarget(TEXT("Zigomo_R")));
 		}
 
 		FString Image(int32 Index) const { return Folder / FString::Printf(TEXT("frame-%03d.png"), Index); }
@@ -370,7 +453,7 @@ namespace VoxGaitProbe
 			}
 			if (Frame == (bPortrait ? 90 : bPlay ? 12 * Hz : 255))
 			{
-				if (Hz == 24)
+				if (View == TEXT("play24"))
 				{
 					UE_LOG(LogVoxShow, Display, TEXT("passo: margine minimo suole e dita %.1f px al fotogramma %d"), MinMargin, ClosestFrame);
 					if (MinMargin < 8.) { return Finish(World, TEXT("suole o dita troppo vicine al bordo")); }

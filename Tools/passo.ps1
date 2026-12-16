@@ -2,9 +2,10 @@
 # Esempio: .\Tools\passo.ps1 -Nome Prima -Viste side,front,back,feet,face,cloth
 # .\Tools\passo.ps1 -Nome Partita -Viste play  # 12 s di input e frenate in corridoio
 # .\Tools\passo.ps1 -Nome Scatto24 -Viste play24  # 12 s a 24 Hz, con cammino più lungo
+# .\Tools\passo.ps1 -Nome Gesti24 -Viste acting24  # stessi input di play24, dettagli di braccia, mani e viso
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Nome,
-    [ValidateSet('side','front','back','feet','face','cloth','stage','track','play','play24')]
+    [ValidateSet('side','front','back','feet','face','cloth','stage','track','play','play24','acting24')]
     [string[]]$Viste = @('side','front','back','feet','face','cloth')
 )
 
@@ -15,7 +16,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $Progetto 'Content\VoxShow\Mappa\L_C
 }
 foreach ($vista in $Viste) {
     $id = $vista.ToLowerInvariant()
-    $hz = if ($id -eq 'play24') { 24 } else { 30 }
+    $hz = if ($id -in 'play24','acting24') { 24 } else { 30 }
+    $gioco = $id -eq 'play' -or $hz -eq 24
     $cartella = Join-Path $Saved "ProveAstra\$Nome\$id"
     $log = Join-Path $Logs "passo-$Nome-$id.log"
     if ((Test-Path -LiteralPath $cartella) -or (Test-Path -LiteralPath $log)) {
@@ -36,13 +38,13 @@ foreach ($vista in $Viste) {
     $null = $p.Handle  # Per leggere il codice di uscita anche in Windows PowerShell 5.1.
     if (-not $p.WaitForExit(480000)) { throw "Ripresa ancora aperta dopo 8 minuti. Vedi $log" }
     $esito = Select-String -LiteralPath $log -Pattern 'passo: OK' -Encoding UTF8 | Select-Object -Last 1
-    $totale = if ($id -in 'face','cloth','stage') { 90 } elseif ($id -in 'play','play24') { 12*$hz } else { 255 }
+    $totale = if ($id -in 'face','cloth','stage') { 90 } elseif ($gioco) { 12*$hz } else { 255 }
     if ($p.ExitCode -ne 0 -or -not $esito -or
         @(Get-ChildItem -LiteralPath $cartella -Filter 'frame-*.png').Count -ne $totale -or
         @(Import-Csv -LiteralPath (Join-Path $cartella 'gait.csv')).Count -ne $totale) {
         throw "Ripresa incompleta ($($p.ExitCode)). Vedi $log"
     }
-    if ($id -in 'play','play24') {
+    if ($gioco) {
         # Le etichette descrivono i comandi impartiti. Controlla che la capsula abbia risposto.
         $pose = @(Import-Csv -LiteralPath (Join-Path $cartella 'gait.csv'))
         $fineCorse = 86,287

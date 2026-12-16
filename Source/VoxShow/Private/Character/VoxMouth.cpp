@@ -22,8 +22,14 @@ namespace
 		const FName LowerR(TEXT("SopracciglioBasso_R"));
 		const FName WideL(TEXT("OcchioSpalancato_L")), WideR(TEXT("OcchioSpalancato_R"));
 		const FName CheekL(TEXT("Zigomo_L")), CheekR(TEXT("Zigomo_R"));
+		const FName Puff(TEXT("GuanceGonfie")), Scrunch(TEXT("NasoArricciato"));
 		const FName Channels[] = { Blink, Left, Right, Up, Down, SmileL, SmileR, BrowL, BrowR,
-			LowerR, WideL, WideR, CheekL, CheekR };
+			LowerR, WideL, WideR, CheekL, CheekR, Puff, Scrunch };
+
+		float Pulse(float Time, float Start, float Peak, float Release, float End)
+		{
+			return FMath::SmoothStep(Start, Peak, Time) * (1.f - FMath::SmoothStep(Release, End, Time));
+		}
 	}
 }
 
@@ -159,8 +165,9 @@ void UVoxMouthComponent::ResetExpression()
 	}
 	Gaze = GazeTarget = FVector2f::ZeroVector;
 	Emphasis = Smile = 0.f;
-	Effort = PreviousSpeed = BrakeStrength = StepSide = 0.f;
-	BrakeTime = 1.f;
+	Travel = Stride = Effort = PreviousSpeed = BrakeStrength = StepSide = 0.f;
+	BrakeTime = ReversalTime = 1.f;
+	LastDirection = FVector::ZeroVector;
 	QuietTime = AccentTime = 1.f;
 	bPhraseStart = false;
 	bAccentReady = true;
@@ -210,31 +217,54 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 	const FVector Velocity = GetOwner() ? GetOwner()->GetVelocity() : FVector::ZeroVector;
 	const float Speed = float(Velocity.Size2D());
 	BrakeTime += DeltaTime;
-	if (BrakeTime >= 1.f && PreviousSpeed > 95.f && PreviousSpeed > Speed + 310.f * DeltaTime &&
+	if (BrakeTime >= 1.f && PreviousSpeed > 175.f && PreviousSpeed > Speed + 310.f * DeltaTime &&
 		FMath::Abs(Velocity.Z) < 5.)
 	{
 		BrakeTime = 0.f;
-		BrakeStrength = FMath::SmoothStep(95.f, 330.f, PreviousSpeed);
+		BrakeStrength = FMath::SmoothStep(170.f, 335.f, PreviousSpeed);
 		// Evita che un battito casuale cada proprio sull'occhiata finale.
-		if (BrakeStrength > .5f && BlinkTime < 0.f) { BlinkTime = FMath::Min(BlinkTime, -1.1f); }
+		if (BrakeStrength > .5f && BlinkTime < 0.f) { BlinkTime = FMath::Min(BlinkTime, -2.2f); }
+	}
+	if (Speed > PreviousSpeed + 50.f * DeltaTime || FMath::Abs(Velocity.Z) > 5. || (BrakeTime > .3f && Speed > 85.f))
+	{
+		BrakeStrength *= FMath::Exp(-15.f * DeltaTime);
 	}
 	PreviousSpeed = Speed;
-	auto Pulse = [this](float Start, float Peak, float Release, float End)
-	{
-		return FMath::SmoothStep(Start, Peak, BrakeTime) * (1.f - FMath::SmoothStep(Release, End, BrakeTime));
-	};
 	const float Pause = (1.f - Emphasis) * (1.f - Beat);
-	const float Alarm = Pause * BrakeStrength * Pulse(0.f, .09f, .24f, .36f);
-	const float Squeeze = Pause * BrakeStrength * Pulse(.29f, .38f, .43f, .54f);
-	const float Aside = Pause * BrakeStrength * Pulse(.51f, .64f, .81f, 1.f);
+	const float Alarm = Pause * BrakeStrength * VoxExpression::Pulse(BrakeTime, 0.f, .09f, .26f, .37f);
+	const float Squeeze = Pause * BrakeStrength * VoxExpression::Pulse(BrakeTime, .31f, .4f, .48f, .59f);
+	const float Aside = Pause * BrakeStrength * VoxExpression::Pulse(BrakeTime, .52f, .65f, .87f, 1.09f);
+	// Se il giocatore rimane fermo, il 03 si ricompone con aria innocente.
+	// Prima guarda dalla parte opposta. Il sorriso arriva dopo il sopracciglio.
+	const float Rest = Pause * BrakeStrength * (1.f - FMath::SmoothStep(4.f, 72.f, Speed));
+	const float Recover = Rest * VoxExpression::Pulse(BrakeTime, 1.06f, 1.16f, 1.21f, 1.34f);
+	const float Peek = Rest * VoxExpression::Pulse(BrakeTime, 1.16f, 1.30f, 1.68f, 2.01f);
+	const float Relief = Rest * VoxExpression::Pulse(BrakeTime, 1.36f, 1.58f, 1.85f, 2.24f);
 	const float Sprint = FMath::SmoothStep(185.f, 318.f, Speed);
 	Effort += (Sprint - Effort) * (1.f - FMath::Exp(-5.4f * DeltaTime));
-	const float Rush = Pause * Effort * (1.f - Alarm);
+	const float Pace = FMath::SmoothStep(12.f, 105.f, Speed);
+	Travel += (Pace - Travel) * (1.f - FMath::Exp(-12.f * DeltaTime));
+	if (Travel < .01f) { Stride = 0.f; }
+	Stride = FMath::Frac(Stride + DeltaTime * Travel * (1.16f + .47f * Effort));
+	const float Swagger = .5f + .5f * FMath::Sin(2.f * UE_PI * Stride);
+	const float Walk = Pause * Travel * (1.f - Effort) * (1.f - Alarm);
+	const float Rush = Pause * Effort * (1.f - Alarm) * (1.f - Squeeze);
 
-	// L'asse X della mesh è la sinistra anatomica. Nelle inversioni lo sguardo
-	// passa dal centro. Il filtro rimane continuo anche al cambio di segno.
-	const float Side = float(FVector::DotProduct(Mesh->GetForwardVector(), Velocity.GetSafeNormal2D())) *
-		FMath::SmoothStep(12.f, 105.f, Speed);
+	// La direzione grezza porta gli occhi sul nuovo bersaglio prima che spalle e
+	// sopracciglia si assestino. Mantieni la direzione attraverso il passaggio a zero.
+	const FVector Bearing = Velocity.GetSafeNormal2D();
+	const float Side = float(FVector::DotProduct(Mesh->GetForwardVector(), Bearing)) * Pace;
+	ReversalTime += DeltaTime;
+	if (Travel < .15f) { LastDirection = FVector::ZeroVector; }
+	if (Speed > 35.f)
+	{
+		if (ReversalTime > .42f && (StepSide * Side < -.06f || FVector::DotProduct(Bearing, LastDirection) < -.4))
+		{
+			ReversalTime = 0.f;
+		}
+		LastDirection = Bearing;
+	}
+	const float Reversal = Pause * Travel * VoxExpression::Pulse(ReversalTime, 0.f, .08f, .13f, .34f);
 	StepSide += (Side - StepSide) * (1.f - FMath::Exp(-15.f * DeltaTime));
 	const float Strafe = StepSide * Pause * (1.f - Alarm) * (1.f - Aside);
 	const float LeftStep = FMath::Max(0.f, Strafe);
@@ -245,7 +275,7 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 	if (BlinkTime >= .23f) { BlinkTime -= 2.6f + 2.8f * ExpressionRandom.FRand(); }
 	const float Blink = FMath::SmoothStep(0.f, .073f, BlinkTime) *
 		(1.f - FMath::SmoothStep(.112f, .23f, BlinkTime));
-	const float Closure = FMath::Max(Blink * (1.f - Alarm), .89f * Squeeze);
+	const float Closure = FMath::Max3(Blink * (1.f - Alarm), .96f * Squeeze, Recover);
 	Mesh->SetMorphTarget(VoxExpression::Blink, Closure);
 
 	// Fissazioni separate da brevi spostamenti di entrambi gli occhi. La forma verticale
@@ -266,9 +296,11 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 			FixationTime = .64f + 1.18f * ExpressionRandom.FRand();
 		}
 	}
-	FVector2f Aim = GazeTarget * (1.f - FMath::Abs(Strafe)) + FVector2f(.83f * Strafe, -.10f * FMath::Abs(Strafe));
-	Aim = FMath::Lerp(Aim, FVector2f(0.f, .08f), Alarm);
-	Aim = FMath::Lerp(Aim, FVector2f(-.70f, .19f), Aside);
+	const float Lead = FMath::Lerp(StepSide, Side, .72f) * Pause;
+	FVector2f Aim = GazeTarget * (1.f - FMath::Abs(Lead)) + FVector2f(.97f * Lead, -.12f * FMath::Abs(Lead));
+	Aim = FMath::Lerp(Aim, FVector2f(0.f, .09f), Alarm);
+	Aim = FMath::Lerp(Aim, FVector2f(-.82f, .19f), Aside);
+	Aim = FMath::Lerp(Aim, FVector2f(.81f, .15f), Peek);
 	Gaze += (Aim - Gaze) * (1.f - FMath::Exp(-38.f * DeltaTime));
 	const FVector2f Look = Gaze * (1.f - Closure);
 	Mesh->SetMorphTarget(VoxExpression::Left, FMath::Max(0.f, Look.X));
@@ -278,15 +310,18 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 
 	// Sorpresa a due sopracciglia, compressione e occhiata di sbieco.
 	// In diagonale è il sopracciglio dal lato del passo a sollevarsi.
-	const float LeftBrow = .16f * Emphasis + .56f * Lift + .08f * Reply + .95f * Alarm +
-		.43f * Rush + .68f * Aside + .48f * LeftStep;
-	const float RightBrow = .1f * Emphasis + .35f * Reply - .34f * Lift + .81f * Alarm -
-		.65f * Rush - .46f * Squeeze - .37f * Aside + .56f * RightStep - .17f * LeftStep;
+	const float LeftBrow = .16f * Emphasis + .56f * Lift + .08f * Reply + .98f * Alarm +
+		.48f * Rush + .86f * Aside + .53f * LeftStep + .26f * Walk + .33f * Reversal;
+	const float RightBrow = .1f * Emphasis + .35f * Reply - .34f * Lift + .92f * Alarm -
+		.70f * Rush - .63f * Squeeze - .46f * Aside + .57f * RightStep - .30f * LeftStep +
+		(.21f + .34f * Swagger) * Walk + .31f * Reversal + .94f * Peek;
 	Mesh->SetMorphTarget(VoxExpression::BrowL, FMath::Min(1.f, LeftBrow));
 	Mesh->SetMorphTarget(VoxExpression::BrowR, FMath::Clamp(RightBrow, 0.f, 1.f));
 	Mesh->SetMorphTarget(VoxExpression::LowerR, FMath::Clamp(-RightBrow, 0.f, 1.f));
-	const float WideL = .26f * Lift + .09f * Reply + .94f * Alarm + .57f * Rush + .24f * LeftStep;
-	const float WideR = .07f * Lift + .19f * Reply + .91f * Alarm + .36f * Rush + .24f * RightStep;
+	const float WideL = .26f * Lift + .09f * Reply + .98f * Alarm + .71f * Rush +
+		.32f * LeftStep + .18f * Walk + .43f * Reversal + .32f * Aside;
+	const float WideR = .07f * Lift + .19f * Reply + .97f * Alarm + .49f * Rush + .82f * Peek +
+		.32f * RightStep + .37f * Walk + .51f * Reversal;
 	Mesh->SetMorphTarget(VoxExpression::WideL, FMath::Min(1.f, WideL) * (1.f - Closure));
 	Mesh->SetMorphTarget(VoxExpression::WideR, FMath::Min(1.f, WideR) * (1.f - Closure));
 
@@ -295,10 +330,20 @@ void UVoxMouthComponent::UpdateExpression(float DeltaTime)
 	const float TargetSmile = .20f * Emphasis + .42f * Lift + .12f * Reply;
 	Smile += (TargetSmile - Smile) * (1.f - FMath::Exp(-(TargetSmile > Smile ? 12.f : 6.f) * DeltaTime));
 	const float Corner = Smile * (1.f - .35f * Opening);
-	Mesh->SetMorphTarget(VoxExpression::SmileL, Corner);
-	Mesh->SetMorphTarget(VoxExpression::SmileR, .31f * Corner);
-	Mesh->SetMorphTarget(VoxExpression::CheekL, .55f * Smile + .31f * Squeeze + .26f * Aside);
-	Mesh->SetMorphTarget(VoxExpression::CheekR, .25f * Smile + .29f * Squeeze);
+	// 03 passeggia con un mezzo sorriso, gonfia le guance nello scatto e
+	// sorride di nuovo dopo il contraccolpo. I gesti della bocca restano alla
+	// battuta fino alla pausa. Nessun movimento comanda mandibola o visemi.
+	const float Silent = FMath::SmoothStep(.18f, .42f, QuietTime) * (1.f - FMath::SmoothStep(.01f, .12f, Opening));
+	const float GrinL = Silent * FMath::Min(.78f, (.55f + .14f * Swagger) * Walk +
+		.16f * Rush + .72f * Aside + .21f * LeftStep + .26f * Relief);
+	const float GrinR = Silent * FMath::Min(.84f, .16f * Walk + .51f * Rush +
+		.33f * Aside + .37f * RightStep + .84f * Relief);
+	Mesh->SetMorphTarget(VoxExpression::SmileL, FMath::Max(Corner, GrinL));
+	Mesh->SetMorphTarget(VoxExpression::SmileR, FMath::Max(.31f * Corner, GrinR));
+	Mesh->SetMorphTarget(VoxExpression::CheekL, .55f * Smile + .38f * Squeeze + .62f * GrinL);
+	Mesh->SetMorphTarget(VoxExpression::CheekR, .25f * Smile + .39f * Squeeze + .75f * GrinR);
+	Mesh->SetMorphTarget(VoxExpression::Puff, Silent * (.36f * Rush + .61f * Squeeze + .19f * Reversal));
+	Mesh->SetMorphTarget(VoxExpression::Scrunch, Silent * (.34f * Squeeze + .15f * Reversal));
 }
 
 void UVoxMouthComponent::SetLevel(float InLevel)

@@ -3,6 +3,8 @@
     python Tools/confronto_passo.py Saved/ProveAstra/Prima Saved/ProveAstra/Dopo Saved/ProveAstra/Confronto
     python Tools/confronto_passo.py Saved/ProveAstra/Svolta03 Saved/ProveAstra/Nuova017 Saved/ProveAstra/ConsegnaNuova017 --frenate --play
     python Tools/confronto_passo.py --solo-gioco24 Saved/ProveAstra/Scatto24 Saved/ProveAstra/Consegna24
+    python Tools/confronto_passo.py --gesti24 Saved/ProveAstra/GestiBase Saved/ProveAstra/GestiNuovi Saved/ProveAstra/ConfrontoGesti24
+    python Tools/confronto_passo.py --appoggi24 Saved/ProveAstra/Slancio03 Saved/ProveAstra/GestiNuovi Saved/ProveAstra/ConfrontoGesti24
 """
 
 import argparse
@@ -36,18 +38,46 @@ BRAKING_CHAPTERS = (
     ("back", 175, 216, 2, "In diagonale  ·  Il cambio di direzione"),
     ("feet", 125, 216, 2, "Dettaglio  ·  Gli appoggi dei piedi"),
 )
+ACTING_MOVIE = "03-gesti-24.mp4"
+STEP_CHAPTERS = (
+    ("play24", 46, 70, 2, "Dal cammino alla corsa"),
+    ("play24", 46, 70, 2, "Dettaglio  ·  Il tallone in accelerazione"),
+    ("play24", 120, 144, 2, "Dettaglio  ·  Il piede di richiamo"),
+    ("play24", 144, 168, 2, "Inversioni  ·  Il contrappeso delle braccia"),
+    ("play24", 170, 194, 2, "Dalla diagonale allo scatto"),
+    ("play24", 223, 247, 2, "Dettaglio  ·  La frenata e il recupero"),
+)
+ACTING_CHAPTERS = (
+    ("acting24", 0, 288, 1, "Braccia, mani e viso  ·  La scena intera"),
+    ("acting24", 36, 72, 2, "Dal passo alla corsa  ·  Spalla e gomito"),
+    ("acting24", 78, 114, 2, "Prima frenata  ·  Le mani si aprono"),
+    ("acting24", 128, 164, 2, "Cambio di direzione  ·  Le braccia in diagonale"),
+    ("acting24", 170, 206, 2, "Ripartenza  ·  Il movimento del polso"),
+    ("acting24", 216, 256, 2, "Seconda frenata  ·  Dal gesto alla posa"),
+    ("acting24", 256, 288, 2, "Primo piano  ·  Lo sguardo e le sopracciglia"),
+)
 TOKENS = json.loads((Path(__file__).resolve().parents[1] / "Data/ui-token.json").read_text(encoding="utf-8"))
 COLORS = {key: "0x" + value[1:] for key, value in TOKENS["colors"].items()}
 FONT = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "seguisb.ttf"
 
 
-def graphics(index, chapter, total, reports):
+def graphics(index, chapter, total, reports, fps=FPS):
     view, start_frame, end_frame, repeat, title = chapter
     feet = view == "feet"
-    # Su 1280×720 si tengono i 768 px centrali. Per le scarpe occorre tutta la larghezza.
-    # Entrambi i riquadri hanno identica scala e inquadratura.
+    acting = view == "acting24"
+    steps = view == "play24"
+    width, canvas = (1600, 864) if steps else (1920, 864) if acting else (1280, 720)
+    half = width // 2
+    # Scala identica a destra e sinistra. Per i gesti teniamo l'intero campo, anche
+    # sulle dita aperte. Stringiamo su 1152 px solo in corsa e su 960 px per il viso.
     height = 360 if feet else 600
-    margin = (720 - height) // 2
+    if acting:
+        height = 720 if start_frame == 256 else 600 if start_frame in (36, 170) else 540
+    if steps:
+        height = 720
+    margin = (canvas - height) // 2
+    body, heading = ("dialogue", "title") if fps == 24 else ("body", "dialogue")
+    gap = 37 if fps == 24 else 29
 
     def label(text, x, center, size, color="text"):
         font = FONT.as_posix().replace(":", r"\:")
@@ -58,21 +88,36 @@ def graphics(index, chapter, total, reports):
         return f"drawbox=x={x}:y={y}:w={w}:h={h}:color={COLORS[color]}:t=fill"
 
     stats = []
+    if acting and repeat == 1:
+        # Le finestre seguono gli stacchi di camera della scena intera.
+        cues = ("Cammino", "Corsa", "Prima frenata", "Diagonali", "Ripartenza", "Seconda frenata", "Primo piano")
+        cuts = (0, 56, 84, 114, 178, 230, 256, 288)
+        cell = (width - 48) // len(cues)
+        for i, (name, a, b) in enumerate(zip(cues, cuts, cuts[1:])):
+            x = 24 + i * cell
+            center = f"{x + (cell-8)//2}-text_w/2"
+            active = f":enable='between(n,{a},{b-1})'"
+            stats.extend([
+                box(x, 82, cell-8, 3, "raised"),
+                box(x, 82, cell-8, 3, "action") + active,
+                label(name, center, 53, body, "textSecondary"),
+                label(name, center, 53, body, "focus") + active,
+            ])
     if feet:
         # Le fasi seguono il percorso di VoxGaitProbe. L'estratto può iniziare a metà corsa.
         phases = ("Partenza", "Cammino", "Accelerazione", "Corsa", "Frenata", "Rotazione", "Diagonale", "Inversione")
         cuts = (24, 33, 85, 98, 132, 145, 180, 198, 216)
         stages = [(name, max(a, start_frame), min(b, end_frame))
                   for name, a, b in zip(phases, cuts, cuts[1:]) if b > start_frame and a < end_frame]
-        width = 1240 // len(stages)
+        cell = 1240 // len(stages)
         for i, (phase, a, b) in enumerate(stages):
-            x = 24 + i * width
-            center = f"{x + (width-8)//2}-text_w/2"
+            x = 24 + i * cell
+            center = f"{x + (cell-8)//2}-text_w/2"
             start, end = (a - start_frame) * repeat, (b - start_frame) * repeat
             active = f":enable='between(n,{start},{end-1})'"
             stats.extend([
-                box(x, 90, width-8, 3, "raised"),
-                box(x, 90, width-8, 3, "action") + active,
+                box(x, 90, cell-8, 3, "raised"),
+                box(x, 90, cell-8, 3, "action") + active,
                 label(phase, center, 64, "body", "textSecondary"),
                 label(phase, center, 64, "body", "focus") + active,
             ])
@@ -88,22 +133,25 @@ def graphics(index, chapter, total, reports):
                 label("Cammino   " + speed("walk"), x, 674, "dialogue"),
                 label("Corsa   " + speed("run"), x+320, 674, "dialogue"),
             ])
-    views = [f"[{i}:v]crop=ih*640/{height}:ih,scale=640:{height}:flags=lanczos,"
+    # Stessa finestra nelle due versioni. Nei dettagli degli appoggi si
+    # ingrandisce di 1,6 volte la parte inferiore della ripresa in gioco.
+    crop = "500:450:390:270" if steps and index in (2, 3, 6) else f"ih*{half}/{height}:ih"
+    views = [f"[{i}:v]crop={crop},scale={half}:{height}:flags=lanczos,"
              f"setsar=1,format=rgb24[v{i}]" for i in (0, 1)]
     filters = [
         "[v0][v1]hstack=inputs=2:shortest=1",
-        f"fps={FPS}",
-        f"pad=1280:720:0:{margin}:color={COLORS['background']}",
-        box(638, margin, 4, height, "background"),
-        box(24, margin-39, 4, 20, "outline"),
-        label("PRIMA", 40, margin-29, "body", "textSecondary"),
-        box(664, margin-39, 4, 20, "action"),
-        label("DOPO", 680, margin-29, "body"),
-        label("VoxShow   /   Doppiatore 03", "w-text_w-24", margin-29, "body", "textSecondary"),
-        label(f"{index:02} / {total:02}", 24, 720-margin+29, "body", "focus"),
-        label(title, 120, 720-margin+29, "dialogue"),
+        f"fps={fps}",
+        f"pad={width}:{canvas}:0:{margin}:color={COLORS['background']}",
+        box(half-2, margin, 4, height, "background"),
+        box(24, margin-gap-10, 4, 20, "outline"),
+        label("PRIMA", 40, margin-gap, body, "textSecondary"),
+        box(half+24, margin-gap-10, 4, 20, "action"),
+        label("DOPO", half+40, margin-gap, body),
+        label("VoxShow   /   Doppiatore 03", "w-text_w-24", margin-gap, body, "textSecondary"),
+        label(f"{index:02} / {total:02}", 24, canvas-margin+gap, body, "focus"),
+        label(title, 144 if fps == 24 else 120, canvas-margin+gap, heading),
         label("Metà velocità   0,5×" if repeat == 2 else "Tempo reale   1×",
-              "w-text_w-24", 720-margin+29, "body", "textSecondary"),
+              "w-text_w-24", canvas-margin+gap, body, "textSecondary"),
         *stats,
         "scale=out_color_matrix=bt709:out_range=tv",
         "format=yuv420p[out]",
@@ -122,25 +170,34 @@ def validate(paths, chapters):
                 if len(header) < 24 or not header.startswith(b"\x89PNG\r\n\x1a\n"):
                     raise ValueError(f"PNG non valido in {image}")
                 w, h = struct.unpack(">II", header[16:])
-                if view in ("play", "play24") and (w, h) != (1280, 720):
+                if view in ("play", "play24", "acting24") and (w, h) != (1280, 720):
                     raise ValueError(f"La ripresa in gioco richiede 1280 × 720 pixel in {image}")
                 if w * 9 != h * 16 or (size and size != (w, h)):
                     raise ValueError(f"Servono due riprese 16:9 della stessa dimensione per {view}")
                 size = (w, h)
 
 
-def assemble(paths, folder, braking=False):
+def assemble(paths, folder, braking=False, acting=False, steps=False):
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg or not FONT.is_file():
         raise ValueError("Occorrono ffmpeg nel PATH e Segoe UI Semibold di Windows")
-    movie = folder / ("03-frenate.mp4" if braking else "Doppiatore-03.mp4")
+    if steps:
+        movie, sequence, fps = folder / "03-appoggi-24.mp4", STEP_CHAPTERS, 24
+    elif acting:
+        movie, sequence, fps = folder / "03-gesti-confronto-24.mp4", ACTING_CHAPTERS, 24
+    elif braking:
+        movie, sequence, fps = folder / "03-frenate.mp4", BRAKING_CHAPTERS, FPS
+    else:
+        movie, sequence, fps = folder / "Doppiatore-03.mp4", CHAPTERS, FPS
     if movie.exists():
         raise FileExistsError(f"Il video esiste già in {movie}")
-    sequence = BRAKING_CHAPTERS if braking else CHAPTERS
-    validate(paths, sequence)
+    validate(paths, sequence[:1] if acting else sequence)
     # Verifica la traiettoria anche per gli estratti. Le medie sull'intero cammino
     # e sull'intera corsa si mostrano soltanto quando il capitolo li contiene.
-    reports = compare([path / "feet" / "gait.csv" for path in paths], 1.5)
+    probe = sequence[0][0] if fps == 24 else "feet"
+    reports = compare([path / probe / "gait.csv" for path in paths], 1.5)
+    if fps == 24 and any(r["fps"] != 24 or r["fasi"]["totale"]["fotogrammi"] != 288 for r in reports):
+        raise ValueError("Il confronto richiede due serie di 288 fotogrammi a 24 Hz")
     folder.mkdir(exist_ok=True, parents=True)
     command = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-n", "-xerror",
                "-filter_complex_threads", "1", "-filter_threads", "1"]
@@ -156,16 +213,16 @@ def assemble(paths, folder, braking=False):
             count = (end - start) * repeat
             inputs = []
             for path in paths:
-                inputs += ["-threads", "1", "-framerate", f"{FPS}/{repeat}", "-start_number", str(start),
+                inputs += ["-threads", "1", "-framerate", f"{fps}/{repeat}", "-start_number", str(start),
                            "-i", str(path / view / "frame-%03d.png")]
             part = f"{index:02}.mp4"
             subprocess.run(command + inputs + [
-                "-filter_complex", graphics(index, chapter, len(sequence), () if braking else reports), "-map", "[out]",
+                "-filter_complex", graphics(index, chapter, len(sequence), () if braking else reports, fps), "-map", "[out]",
                 "-frames:v", str(count), "-an", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
                 "-crf", "16", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                 str(work / part)], check=True)
             parts.append("file " + part)
-            metadata += ["[CHAPTER]", f"TIMEBASE=1/{FPS}", f"START={offset}", f"END={offset + count}",
+            metadata += ["[CHAPTER]", f"TIMEBASE=1/{fps}", f"START={offset}", f"END={offset + count}",
                          f"title={title}"]
             offset += count
         playlist, chapters = work / "parti.txt", work / "capitoli.txt"
@@ -175,7 +232,7 @@ def assemble(paths, folder, braking=False):
                                   "-map", "0:v", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy",
                                   "-movflags", "+faststart", movie.name], check=True, cwd=work)
         (work / movie.name).rename(movie)
-    print(f"{movie} ({offset} fotogrammi a {FPS} fps)")
+    print(f"{movie} ({offset} fotogrammi a {fps} fps)")
 
 
 def show_performance(series, folder, mode="scene"):
@@ -184,6 +241,7 @@ def show_performance(series, folder, mode="scene"):
         "scene": ("03-in-scena.mp4", FPS, (("track", 255), ("stage", 90))),
         "play": ("03-in-gioco.mp4", FPS, (("play", 360),)),
         "play24": ("03-in-gioco-24.mp4", 24, (("play24", 288),)),
+        "acting24": (ACTING_MOVIE, 24, (("acting24", 288),)),
     }[mode]
     movie = folder / filename
     if movie.exists():
@@ -195,7 +253,7 @@ def show_performance(series, folder, mode="scene"):
         command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-n", "-xerror", "-threads", "1",
                    "-f", "image2pipe", "-framerate", str(fps), "-c:v", "png", "-i", "pipe:0",
                    "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-                   *(["-fps_mode", "passthrough"] if mode == "play24" else []),
+                   *(["-fps_mode", "passthrough"] if fps == 24 else []),
                    "-c:v", "libx264", "-threads", "2", "-preset", "medium", "-crf", "15",
                    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                    "-movflags", "+faststart", str(output)]
@@ -218,8 +276,24 @@ def main():
     parser.add_argument("--frenate", action="store_true", help="confronta profilo, frenata, diagonali e appoggi in 03-frenate.mp4")
     parser.add_argument("--play", action="store_true", help="salva anche i 12 secondi della vista play in 03-in-gioco.mp4")
     parser.add_argument("--solo-gioco24", action="store_true", help="solo play24 a 24 fps in 03-in-gioco-24.mp4, senza serie iniziale")
+    parser.add_argument("--gesti24", action="store_true", help="confronta due serie acting24 e salva anche la nuova a pieno schermo")
+    parser.add_argument("--appoggi24", action="store_true", help="confronta i cambi di passo e i piedi in due serie play24 a metà velocità")
     args = parser.parse_args()
     try:
+        if args.appoggi24:
+            if not args.prima or args.solo_gioco24 or args.scena or args.frenate or args.play or args.gesti24:
+                parser.error("--appoggi24 richiede prima, dopo e destinazione, senza altre opzioni di montaggio")
+            assemble((args.prima.resolve(), args.dopo.resolve()), args.destinazione.resolve(), steps=True)
+            return
+        if args.gesti24:
+            if not args.prima or args.solo_gioco24 or args.scena or args.frenate or args.play:
+                parser.error("--gesti24 richiede prima, dopo e destinazione, senza altre opzioni di montaggio")
+            folder = args.destinazione.resolve()
+            if (folder / ACTING_MOVIE).exists():
+                raise FileExistsError(f"Il video esiste già in {folder / ACTING_MOVIE}")
+            assemble((args.prima.resolve(), args.dopo.resolve()), folder, acting=True)
+            show_performance(args.dopo.resolve(), folder, "acting24")
+            return
         if args.solo_gioco24:
             if args.prima or args.scena or args.frenate or args.play:
                 parser.error("--solo-gioco24 richiede solo una serie e la destinazione")

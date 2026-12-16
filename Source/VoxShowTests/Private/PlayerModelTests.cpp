@@ -185,10 +185,25 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 				return Runner->GetMesh()->GetMorphTarget(TEXT("SopracciglioAlto_L"));
 			};
 			const float Running = React(350., 30);
+			auto Shape = [&](FName Name) { return Runner->GetMesh()->GetMorphTarget(Name); };
+			TestTrue(TEXT("nello scatto il 03 gonfia le guance e sorride a destra"),
+				Shape(TEXT("GuanceGonfie")) > .25f && Shape(TEXT("Sorriso_R")) > Shape(TEXT("Sorriso_L")));
 			const float Braking = React(0., 3);
 			TestTrue(TEXT("lo sguardo reagisce alla frenata"), Running > .25f && Braking > Running + .15f);
 			TestTrue(TEXT("la frenata lascia la bocca chiusa"), Runner->GetMesh()->GetMorphTarget(TEXT("BoccaAperta")) < .001f);
-			TestTrue(TEXT("sguardo di nuovo a riposo"), React(0., 36) < .02f);
+			React(0.,10);
+			TestTrue(TEXT("il contraccolpo stringe occhi e naso"),
+				Shape(TEXT("OcchiChiusi")) > .85f && Shape(TEXT("NasoArricciato")) > .25f);
+			React(0.,10);
+			TestTrue(TEXT("il sorriso torna dalla parte opposta dopo il contraccolpo"),
+				Shape(TEXT("Sorriso_L")) > .5f && Shape(TEXT("Sorriso_L")) > Shape(TEXT("Sorriso_R")));
+			TestTrue(TEXT("il sopracciglio sinistro torna a riposo"), React(0., 16) < .02f);
+			React(0.,10);
+			TestTrue(TEXT("dopo lo spavento alza il sopracciglio destro e sorride"),
+				Shape(TEXT("SopracciglioAlto_R")) > .8f && Shape(TEXT("Sorriso_R")) > .7f);
+			React(0.,24);
+			TestTrue(TEXT("rientro dalla posa finale"),
+				Shape(TEXT("SopracciglioAlto_R")) < .02f && Shape(TEXT("Sorriso_R")) < .02f);
 		}
 
 		auto* Jumper = Players[0];
@@ -374,10 +389,11 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		constexpr float FastStep = 1.f/120.f;
 		const FVector Travel(155.,0.,0.);
 		Jumper->GetCharacterMovement()->Velocity = Travel;
-		int32 ArmChanges = 0, LegChanges = 0;
+		int32 ArmChanges = 0, LegChanges = 0, FingerChanges = 0;
 		for (int32 Frame = -60; Frame < 120; ++Frame)
 		{
 			const FQuat Arm = Joint(TEXT("upperarm_l")), Shin = Joint(TEXT("calf_l"));
+			const FQuat Index = Joint(TEXT("index_02_l"));
 			Jumper->SetActorLocation(Jumper->GetActorLocation() + Travel*FastStep);
 			Body->TickAnimation(FastStep,false);
 			Body->RefreshBoneTransforms();
@@ -385,10 +401,38 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 			{
 				if (Arm.AngularDistance(Joint(TEXT("upperarm_l"))) > .0001) { ++ArmChanges; }
 				if (Shin.AngularDistance(Joint(TEXT("calf_l"))) > .0001) { ++LegChanges; }
+				if (Index.AngularDistance(Joint(TEXT("index_02_l"))) > .0001) { ++FingerChanges; }
 			}
 		}
 		TestTrue(FString::Printf(TEXT("a 120 Hz, %d cambi al braccio e %d al polpaccio"), ArmChanges, LegChanges),
 			ArmChanges == 24 && LegChanges > 100);
+		TestTrue(TEXT("le dita seguono la cadenza del braccio"), FingerChanges >= 18 && FingerChanges <= ArmChanges);
+
+		// Distanze dalla posa locale a riposo. Misuriamo anche la differenza di
+		// flessione fra due dita per escludere una mano che si chiude in blocco.
+		auto Angle = [&](FName Name)
+		{
+			const auto& Rest = Rig.GetRefBonePose()[Rig.FindBoneIndex(Name)];
+			return FMath::RadiansToDegrees(Joint(Name).AngularDistance(Rest.GetRotation()));
+		};
+		for (double Speed : {155.,350.})
+		{
+			double Low = 180., High = 0., Spread = 0., Wrist = 0.;
+			for (int32 Frame = 0; Frame < 56; ++Frame)
+			{
+				Move(Jumper,FVector(Speed,0.,0.));
+				Evaluate(Body);
+				if (Frame < 12) { continue; }
+				const double Pinky = Angle(TEXT("pinky_02_r"));
+				Low = FMath::Min(Low,Pinky);
+				High = FMath::Max(High,Pinky);
+				Spread = FMath::Max(Spread,FMath::Abs(Pinky-Angle(TEXT("index_02_r"))));
+				Wrist = FMath::Max3(Wrist,Angle(TEXT("hand_r")),Angle(TEXT("hand_l")));
+			}
+			TestTrue(FString::Printf(TEXT("%.0f cm/s, escursione mignolo %.1f°, differenza indice %.1f°"),Speed,High-Low,Spread),
+				High-Low > 17. && Spread > 12.);
+			TestTrue(FString::Printf(TEXT("%.0f cm/s, polsi entro 38° dalla posa di riferimento, picco %.1f°"),Speed,Wrist), Wrist < 38.);
+		}
 	}
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

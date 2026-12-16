@@ -33,7 +33,92 @@ Nessuna.
 
 ## Consegna
 
-### Recitazione a 24 pose al secondo
+### Mani, braccia, cambi di direzione e mimica
+
+Per rendere più fluidi i cambi di passo e più espressivi mani e viso, ho rivisto
+la recitazione a 24 fps. Il gomito ora si piega sul piano definito da spalla, gomito
+e polso nella posa di riferimento. Prima due rotazioni indipendenti cambiavano la piega
+anche solo allargando il braccio. Senza ossa aggiuntive, il 79% della pronazione passa
+all'avambraccio. Il polso completa il gesto, si flette e devia di lato.
+
+Il mignolo comincia la presa, l'indice anticipa il rilascio, il pollice segue una curva
+separata. Le falangi distali arrivano dopo le nocche. Le 30 falangi usano lo stesso
+campionamento a 24 Hz delle 16 articolazioni fra colonna e mani. Le gambe seguono ancora
+ogni aggiornamento del personaggio. Nel cambio di andatura il piede libero sposta in
+avanti il culmine dell'arco, il busto prende peso e le braccia terminano il pendolo.
+Nelle inversioni gli occhi precedono le spalle, il piede di richiamo completa la curva.
+
+Il sorriso sbilenco del cammino cambia lato in corsa. Nella frenata il 03 spalanca gli
+occhi, stringe le palpebre e arriccia il naso. Se resta fermo dopo il recupero, abbassa
+il mento, sbircia dall'altro lato e sorride. Guance e sorriso del movimento si ritirano
+durante la battuta. Nessuna modifica alla mandibola o al flusso della voce.
+
+La sonda di sviluppo `acting24` usa gli stessi input di `play24` e sette campi più stretti.
+Per il confronto locale, `BaseGesti03` usa il corpo e il viso di `8c98209` con la nuova
+sonda. `Slancio03` è il riferimento a figura intera dello stesso commit. Il programma
+di misura controlla tempi, fasi e traiettoria prima di confrontare le rotazioni locali.
+Per il pollice la flessione sull'asse locale descrive solo parte dell'opposizione.
+
+```powershell
+.\Tools\passo.ps1 -Nome NuoviGesti -Viste acting24,play24,play,side
+python Tools/misura_gesti.py Saved/ProveAstra/NuoviGesti/acting24/gait.csv --json
+python Tools/misura_passo.py Saved/ProveAstra/NuoviGesti/play24/gait.csv
+python Tools/confronto_passo.py --solo-gioco24 Saved/ProveAstra/NuoviGesti Saved/ProveAstra/Filmati03
+python Tools/confronto_passo.py --gesti24 Saved/ProveAstra/BaseGesti03 Saved/ProveAstra/NuoviGesti Saved/ProveAstra/Filmati03
+python Tools/confronto_passo.py --appoggi24 Saved/ProveAstra/Slancio03 Saved/ProveAstra/NuoviGesti Saved/ProveAstra/Filmati03
+```
+
+### Risultati della serie GestoB
+
+I CSV di `play24` e `acting24` coincidono sui 288 fotogrammi. La ripresa a figura intera
+lascia almeno 41,8 px di margine su suole e dita. Alcuni passaggi bassi del polso escono
+dal campo più stretto. Sotto `Saved/ProveAstra/TeatroMani03` restano quattro video muti
+decodificati per intero. `03-in-gioco-24.mp4` e `03-gesti-24.mp4` durano 12 s ciascuno
+a velocità reale. `03-gesti-confronto-24.mp4` affianca le due versioni per 30 s, prima
+in tempo reale e poi a metà velocità. `03-appoggi-24.mp4` mostra 12 s di dettagli dei
+cambi di passo a metà velocità. I montaggi rallentati ripetono i fotogrammi originali.
+
+| Misura a 24 Hz, con gli stessi input | 8c98209 | GestoB |
+|---|---:|---:|
+| Rotazione massima del polso dal riposo nel cammino | 33,8° | 25,3° |
+| Rotazione massima del polso dal riposo in corsa | 57,2° | 24,5° |
+| Rotazione massima del polso destro nell'intera sequenza | 84,2° | 34,3° |
+| Scatto massimo delle braccia nella prima corsa | 13,4° | 8,7° |
+| Scatto massimo delle braccia nella fase di inversione | 32,2° | 15,8° |
+| Scatto massimo delle gambe nei fotogrammi 56–64, dal cammino alla corsa | 37,71° | 29,54° |
+| Scatto massimo delle gambe nei fotogrammi 130–134, prima inversione | 38,63° | 28,65° |
+| Scivolamento medio nelle quattro diagonali | 0,32 cm/s | 0,38 cm/s |
+| Scivolamento medio sui 309 intervalli comuni dell'intera ripresa | 0,33 cm/s | 0,34 cm/s |
+
+Lo scatto misura il cambiamento tra rotazioni successive, comprese le accelerazioni
+volute. Le dita si aprono più rapidamente al secondo arresto. Il picco sulle falangi
+passa da 9,4° a 18,9°. Nel cammino la somma delle flessioni delle tre falangi dell'indice
+destro va da −15,5° a 64,4°, quella del mignolo da −4,9° a 113,7°. Prima gli intervalli
+erano 20,2°–45,9° e 17,3°–39,2°. La prova misura le ossa, non la deformazione di ogni
+vertice. In estensione si distingue ancora una piccola piega fra spalla e gomitiera.
+
+A 24 Hz resta rapido il richiamo del polpaccio sinistro al secondo arresto (41,07°).
+A 30 Hz con input il picco del polpaccio destro alla prima inversione, fotogramma 153,
+scende da 48,08° a 39,61°. Lo scivolamento medio passa da 0,54 a 0,53 cm/s. Sul percorso
+imposto a 30 Hz la media rimane 1,87 cm/s. Nessuna penetrazione rilevata nei quattro
+punti campionati di ogni scarpa sul pavimento piano nelle tre sequenze.
+
+### Verifiche della serie GestoB
+
+Gioco ed editor Win64 Development compilati. Superati i 27 test Unreal e i 64 controlli
+della pianta. Il test del corpo controlla il polso, la differenza di flessione fra indice
+e mignolo, la cadenza del braccio e delle dita a 120 Hz e la successione di espressioni
+dopo la frenata. Per otto pose il costo medio della sola valutazione è 0,169 ms da fermo,
+0,193 in cammino e 0,204 in corsa.
+
+Con sette corpi visibili a 1920 × 1080 su RX 9060 XT la mediana dell'intero fotogramma
+è 21,88 ms e il 95° percentile è 23,22 ms su 136 intervalli. Le prove automatiche
+della sala standard e leggera hanno prodotto 53 immagini per profilo. Le misure sono
+locali e brevi. Non è stata provata una partita con altre persone. Mancavano i vettori
+facoltativi dei pack reali. Per ripetere la prova servono i materiali, la mappa e i
+modelli già preparati. I collegamenti temporanei alle risorse di Astra sono stati rimossi.
+
+### Serie precedente a 24 pose al secondo · `8c98209`
 
 Per la camminata e la corsa l'utente ha chiesto la libertà di posa dell'animazione classica
 e una prova a passo uno a 24 fps. Le sei chiavi di ogni appoggio disegnano in sequenza il

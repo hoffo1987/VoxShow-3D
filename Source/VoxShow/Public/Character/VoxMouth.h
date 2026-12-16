@@ -107,11 +107,15 @@ private:
 	float BlinkTime = 0.f;
 	float FixationTime = 0.f;
 	float Emphasis = 0.f;
+	float Travel = 0.f;
+	float Stride = 0.f;
 	float Effort = 0.f;
 	float PreviousSpeed = 0.f;
 	float BrakeTime = 1.f;
 	float BrakeStrength = 0.f;
 	float StepSide = 0.f;
+	float ReversalTime = 1.f;
+	FVector LastDirection = FVector::ZeroVector;
 	float QuietTime = 1.f;
 	float AccentTime = 1.f;
 	float Smile = 0.f;

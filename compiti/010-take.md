@@ -73,7 +73,7 @@ Ramo `claude/010-take`, da `main`. Provato sul PC dell'utente il 16 dicembre 202
   battuta da dire.
 - La sezione «Take» di `CONTRATTI.md`. Plugin `AudioCapture` scritto nel progetto (era già acceso da solo), modulo
   `AudioCaptureCore`.
-- Nel compito 008, il video agli ospiti senza il pack diventa il compito 014 (l'011 è il personaggio di Astra, il 013 la sua sala prove).
+- Nel compito 008, il video agli ospiti senza il pack diventa il compito 016 (l'011 è il personaggio di Astra, il 013 la sua sala prove, il 014 il suo studio).
 
 **Misure**
 - `VoxShow.Take.Attacco`: sui sei casi di `test/onset-check.mjs` i tempi sono quelli di VoxShow 2D al millisecondo

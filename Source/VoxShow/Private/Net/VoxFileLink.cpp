@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
 
 AVoxFileLink::AVoxFileLink()
@@ -47,6 +48,11 @@ void AVoxFileLink::Register()
 		bRegistered = true;
 		Mail->LinkUp(this);
 	}
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		bRegistered = true;
+		Scenes->LinkUp(this);
+	}
 }
 
 void AVoxFileLink::BeginPlay()
@@ -72,6 +78,10 @@ void AVoxFileLink::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		{
 			Mail->LinkDown(this);
 		}
+		if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+		{
+			Scenes->LinkDown(this);
+		}
 		bRegistered = false;
 	}
 	Super::EndPlay(EndPlayReason);
@@ -90,5 +100,46 @@ void AVoxFileLink::ClientTakeReply_Implementation(const FString& Upload, int32 S
 	if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
 	{
 		Mail->ClientReply(Upload, Seq, Reply);
+	}
+}
+
+void AVoxFileLink::ServerSceneAsk_Implementation(const FString& Print)
+{
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		Scenes->HostAsk(this, Print);
+	}
+}
+
+void AVoxFileLink::ClientSceneManifest_Implementation(const FVoxSceneManifest& Manifest)
+{
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		Scenes->GuestManifest(Manifest);
+	}
+}
+
+void AVoxFileLink::ServerSceneWant_Implementation(const FString& Print, const TArray<FString>& Names)
+{
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		Scenes->HostWant(this, Print, Names);
+	}
+}
+
+void AVoxFileLink::ClientScenePiece_Implementation(const FString& Upload, const FString& Name, int64 Size, int32 Seq, int64 Offset,
+	const TArray<uint8>& Data)
+{
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		Scenes->GuestPiece(this, Upload, Name, Size, Seq, Offset, Data);
+	}
+}
+
+void AVoxFileLink::ServerSceneReply_Implementation(const FString& Upload, int32 Seq, const FVoxPieceReply& Reply)
+{
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		Scenes->HostReply(this, Upload, Seq, Reply);
 	}
 }

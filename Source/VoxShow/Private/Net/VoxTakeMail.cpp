@@ -18,13 +18,8 @@
 
 namespace VoxTakeMail
 {
-	/** I pezzi più piccoli di così non partono (le intestazioni peserebbero troppo), a meno che sia la coda. */
-	constexpr int32 PieceFloor = 512;
 	/** Sull'host il proprio PC non passa dalla rete: pezzi grandi quanto li accetta l'inbox. */
 	constexpr int32 LocalPiece = static_cast<int32>(FVoxPieceInbox::PieceMax);
-	constexpr int32 RemotePieceMax = 16 * 1024;
-	/** Il secchio dei byte non si riempie oltre questo: dopo una pausa non parte una raffica. */
-	constexpr double BudgetSeconds = 0.1;
 
 	FString Kb(int64 Bytes)
 	{
@@ -176,6 +171,8 @@ void UVoxTakeMail::SimulateLinkLost()
 void UVoxTakeMail::LinkUp(AVoxFileLink* InLink)
 {
 	Link = InLink;
+	// Un'altra connessione (o un altro host): la velocità e il ritardo di base si imparano di nuovo.
+	Line = FVoxLine();
 	LinkEvening = InLink ? InLink->GetEvening() : FString();
 	LastEvening = LinkEvening;
 	const FString Host = GetLinkHost();
@@ -226,16 +223,12 @@ bool UVoxTakeMail::Tick(float DeltaTime)
 
 void UVoxTakeMail::Pump(double Now)
 {
-	const double Dt = LastPump > 0.0 ? FMath::Clamp(Now - LastPump, 0.0, 1.0) : 0.0;
-	LastPump = Now;
 	AVoxFileLink* Via = Link.Get();
 	UNetConnection* Connection = Via ? Via->GetNetConnection() : nullptr;
 	const bool bRemote = Via && Connection && Via->GetNetMode() == NM_Client;
 	if (bRemote)
 	{
-		// Metà della linea ai pezzi, il resto alla voce e alla serata.
-		const double Rate = LineShare * FMath::Max(Connection->CurrentNetSpeed, 1000);
-		Budget = FMath::Min(Budget + Rate * Dt, FMath::Max(Rate * VoxTakeMail::BudgetSeconds, static_cast<double>(VoxTakeMail::RemotePieceMax)));
+		Line.Refill(*Connection, Now);
 	}
 	for (int32 Index = 0; Index < Outbox.Num();)
 	{
@@ -249,15 +242,9 @@ void UVoxTakeMail::Pump(double Now)
 			int32 MaxBytes = VoxTakeMail::LocalPiece;
 			if (bRemote)
 			{
-				// Mai tanto da saturare la linea: con la linea satura il motore butta i pacchetti della voce. Il pezzo
-				// prende al massimo metà di quello che la connessione può ancora mandare in questo giro.
-				const int64 Queued = static_cast<int64>(Connection->QueuedBits) + Connection->SendBuffer.GetNumBits();
-				const int64 Room = FMath::Max<int64>(0, -Queued / 8);
-				MaxBytes = static_cast<int32>(FMath::Min3<int64>(VoxTakeMail::RemotePieceMax, Room / 2, static_cast<int64>(Budget)));
-				if (MaxBytes < VoxTakeMail::PieceFloor && Sender->GetSize() - Sender->GetHave() > MaxBytes)
-				{
-					MaxBytes = 0;
-				}
+				// Una domanda «a che punto sei?» parte anche con MaxBytes a zero.
+				Sender->SetWindow(Line.Window());
+				MaxBytes = Sender->HasBytesToSend(Now) ? Line.Room(*Connection, Sender->GetSize() - Sender->GetSentUpTo()) : 0;
 			}
 			FVoxPieceSender::FOut Piece;
 			if (!Sender->Next(Now, MaxBytes, Piece))
@@ -267,7 +254,7 @@ void UVoxTakeMail::Pump(double Now)
 			const TArray<uint8> Data(Sender->Slice(Piece));
 			if (bRemote)
 			{
-				Budget -= Piece.Bytes;
+				Line.Spend(Piece.Bytes);
 			}
 			// Sull'host la RPC verso sé stessi gira subito, e anche la risposta.
 			Via->ServerTakePiece(Sender->GetUpload(), Sender->GetName(), Sender->GetSize(), Piece.Seq, Piece.Offset, Data);
@@ -289,11 +276,17 @@ void UVoxTakeMail::Pump(double Now)
 
 void UVoxTakeMail::ClientReply(const FString& Upload, int32 Seq, const FVoxPieceReply& Reply)
 {
+	const double Now = FPlatformTime::Seconds();
 	for (const FOutgoing& Out : Outbox)
 	{
 		if (Out.Sender->GetUpload() == Upload)
 		{
-			Out.Sender->OnReply(Seq, Reply, FPlatformTime::Seconds());
+			const double Delay = Out.Sender->OnReply(Seq, Reply, Now);
+			// Sull'host la via è il PC stesso: il ritardo non dice niente della linea.
+			if (GetLinkHost() != TEXT("locale"))
+			{
+				Line.Rate.OnDelay(Delay, Now);
+			}
 			return;
 		}
 	}

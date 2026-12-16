@@ -146,6 +146,11 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     - `impronte.json`.
   - ffmpeg si sceglie con `Vox.Ffmpeg` (in `GameUserSettings.ini`, sezione `VoxShow.Video`, chiave `Ffmpeg`) o con
     `-VoxFfmpeg=`; altrimenti si cerca da solo.
+  - Una terza cartella, origine `serata`: le scene arrivate dall'host (compito 016), in `FVoxPacks::ReceivedDir()`
+    (`Saved/Serata/Scene`, o `-VoxSceneDir=`), una cartella per impronta di scena. Lì un pack può avere
+    `dub_video.mp4` già convertito al posto di `dub_video.ogv` (`bVideoReady`, non si riconverte:
+    `FVoxVideo::Ready` ne legge solo misura, impronta e durata) e il suono del video a parte, `dub_video.m4a`
+    (`VideoSoundPath`), che la scena suona come musica se il pack non ne ha.
   - Le righe del registro cominciano con `pack:`, `video:` e `ffmpeg:`.
   - Comandi della console: `Vox.Pack`, `Vox.PackConverti <numero o chiave> [esci]`, `Vox.Ffmpeg [percorso | auto]`.
   - I valori di riferimento si generano con `Tools/vettori_packs.js`. I pack finti sono descritti a mano in
@@ -213,7 +218,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       la misura del pezzo a 16 KB/s fa chiedere a che punto si è; dopo 4 minuti l'invio è fallito. Dopo una caduta
       della linea la prima cosa è la domanda (un pezzo vuoto), e finché non ha risposta (o non scade) non parte
       nessun byte; poi si riprende dai byte che l'host ha di fila;
-    - `FVoxPieceInbox` è l'host: file da 44 byte a 30 MB, pezzi fino a 64 KB, al massimo 4 invii aperti per
+    - `FVoxPieceInbox` è chi riceve: file da `MinBytes` a `MaxBytes` (per le take 44 byte – 30 MB), pezzi fino a
+      64 KB, al massimo 4 invii aperti per
       giocatore, un invio fermo da 15 minuti si dimentica. Le conferme degli invii finiti stanno a parte (le ultime
       64 per giocatore) e non tolgono il posto a quelli aperti. Un pezzo ripetuto non fa danni; a file completo la
       risposta (`FVoxPieceReply`: byte di fila, fatto, rifiuto, errore, impronta, misura) è sempre la stessa.
@@ -227,9 +233,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
       l'ultima se la via è appena caduta): se la linea cade aspetta, e quando si rientra in quella serata riprende;
       in un'altra serata, anche allo stesso indirizzo, non manda un byte. Senza nessuna serata alle spalle fallisce
       subito;
-    - sulla linea i pezzi usano al massimo metà di `CurrentNetSpeed` e mai tanto da saturare la connessione: con la
-      connessione satura il motore butta i pacchetti della voce. Un pezzo va da 512 byte a 16 KB, secondo lo spazio
-      che la connessione ha in quel giro;
+    - sulla linea passa `FVoxLine` (`Net/VoxLine.h`, compito 016): al massimo metà di `CurrentNetSpeed`, mai tanto da
+      saturare la connessione (con la connessione satura il motore butta i pacchetti della voce), e la velocità di
+      `FVoxLineRate`, che si regola sul ritardo delle conferme come LEDBAT (RFC 6817): sale finché la coda resta
+      sotto i 60 ms, scende di un quarto quando la supera. Un pezzo va da 512 byte a 16 KB, secondo la velocità e lo
+      spazio che la connessione ha in quel giro. Il motore lascia correre una connessione fino a 1 MB/s
+      (`DefaultEngine.ini`; di base erano 100 KB/s);
     - sull'host, `Policy` decide chi può mandare cosa (vuoto: va bene; per ora tutto), e `FVoxTake::CheckWav` che sia
       un WAV vero (RIFF/WAVE con le misure giuste, PCM a 16 bit, mono o stereo, 8–192 kHz, almeno 10 ms di campioni
       tutti presenti): se no «WAV non valido (motivo)», e non si salva niente. Una take arrivata va in
@@ -265,3 +274,31 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `Vox.Serata`, `Vox.Scena`, `Vox.Prendo`, `Vox.Lascio`, `Vox.Assegna`, `Vox.Via [minuti]`, `Vox.Finito [no]`,
     `Vox.Chiudi`, `Vox.InAttesa`. La prova è `Vox.ProvaSerata [host] [esci]` con `-VoxPacks=<cartella>`; la lancia
     `Tools/rete.ps1 -SoloSerata`.
+- **Scena agli ospiti** (compito 016).
+  - Come in VoxShow 2D 0.9.6 (`server.js`: i file della scena per impronta; `localpack.js`: quello che c'è già non si
+    scarica), ma sulla connessione del gioco: `UVoxSceneMail` (GameInstance), sulla via di ogni giocatore
+    (`AVoxFileLink`), con i pezzi del 012 nell'altra direzione.
+  - L'host: quando la serata ha una scena nuova (`AVoxGameMode::PushEvening`), `HostScene(pack)` la prepara subito:
+    l'elenco dei file del pack con misura e impronta BLAKE3 (`FVoxSceneManifest`, `FVoxSceneFile`; senza
+    `dub_video.ogv` e i file di sistema, al massimo 400), il video già convertito e muto come `dub_video.mp4` (lo stesso
+    MP4 della scena dell'host) e, se il pack non ha la musica, il suono del video come `dub_video.m4a` (AAC 192k, in
+    `Saved/Cache/Audio/`). Lo stesso file va a tutti da una copia sola, mappata dal disco (`FVoxPieceBytes::Open`); a
+    ogni ospite al massimo 4 file insieme, alla velocità della sua linea (`FVoxLine`). Chi esce si aspetta 15 minuti:
+    se rientra, i file a metà riprendono da dove erano, ma solo dopo che ha detto cosa gli manca ancora.
+  - L'ospite: `UVoxEveningClient` chiama `Want(impronta, titolo)` quando la scena scelta non c'è su questo PC (solo in
+    rete e a pack letti), e dice all'host a che punto è (`HoLaScena` con N da 0 a 100,
+    `FVoxEveningPlayer::SceneLoad`, -1 se non arriva). `UVoxSceneMail` chiede l'elenco (finché l'host la prepara, a
+    che punto è), controlla ogni nome e misura, e cerca quello che c'è già: i file arrivati prima, quelli uguali per
+    nome, misura e impronta nei pack di questo PC (prima quelli con lo stesso titolo), e lo stesso video di partenza
+    (`SourceHash`, `SourceSize`), che allora converte da sé. Il resto lo chiede all'host. Ogni file arrivato si
+    controlla con la sua impronta e si scrive in un altro thread, in `FVoxPacks::ArrivingDir()/<impronta>/`; se non
+    torna si richiede (al massimo 3 volte). A scena completa la cartella passa in `ReceivedDir()/<impronta>/`, i pack
+    si rileggono e la serata la trova: stessa impronta. Uscire e giocare da soli non la ferma; la ferma solo l'host
+    che toglie la scena o ne sceglie un'altra.
+  - RPC sulla via: `ServerSceneAsk(Print)`, `ClientSceneManifest(Manifest)`, `ServerSceneWant(Print, Names)` (vuoto:
+    niente più), `ClientScenePiece(Upload, "<impronta>/<file>", Size, Seq, Offset, Data)`,
+    `ServerSceneReply(Upload, Seq, Reply)`. I file sull'ospite vanno da 1 byte a 1 GB; un nome che arriva da un altro
+    PC non ha cartelle né caratteri strani (`UVoxSceneMail::IsSafeName`).
+  - Le righe del registro cominciano con `scena-rete:` e `scena-rete-prova:`. La prova è
+    `Vox.ProvaScenaRete host` o `Vox.ProvaScenaRete cade|gia|simile [esci]`, con `-VoxPacks=` e `-VoxSceneDir=`; la
+    lancia `Tools/rete.ps1 -SoloScena`.

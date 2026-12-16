@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Game/VoxPlayerState.h"
+#include "Net/VoxLine.h"
 #include "Net/VoxPieces.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "VoxTakeMail.generated.h"
@@ -31,8 +32,8 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVoxTakeArrived, APlayerState*, const FVo
  * Le take in rete (compito 012), come in VoxShow 2D: ogni take parte appena è pronta e va all'host a pezzi, con
  * conferma e ripresa (FVoxPieceSender), e l'host la tiene (FVoxPieceInbox).
  *
- * Sul PC di chi doppia: Send mette la take in coda. I pezzi usano al massimo metà della linea (CurrentNetSpeed della
- * connessione) e mai tanto da saturarla: quando la linea è satura il motore butta la voce e le RPC non affidabili.
+ * Sul PC di chi doppia: Send mette la take in coda. I pezzi vanno alla velocità che la linea permette (FVoxLine: al
+ * massimo metà della connessione del motore, mai tanto da saturarla, e meno se le conferme cominciano a tardare).
  * Una take va alla serata in cui è partita (l'id che porta AVoxFileLink), anche se parte mentre la connessione è
  * caduta: aspetta, e quando si rientra in quella serata riprende da dove l'aveva lasciata. In un'altra serata non
  * manda un byte, anche se l'host ha lo stesso indirizzo. Da soli (anche dopo essere usciti) si è host di sé stessi, in
@@ -84,8 +85,8 @@ public:
 
 	FOnVoxTakeSent OnSent;
 
-	/** Quanto della linea va ai pezzi. Il resto resta alla voce e alla serata. */
-	static constexpr double LineShare = 0.5;
+	/** La linea verso l'host (per le prove: velocità e ritardi). */
+	const FVoxLine& GetLine() const { return Line; }
 
 	// ---------------------------------------------------------------- l'host
 
@@ -149,8 +150,7 @@ private:
 	/** La serata della via di adesso (vuota senza via) e l'ultima che c'è stata. */
 	FString LinkEvening;
 	FString LastEvening;
-	double Budget = 0.0;
-	double LastPump = 0.0;
+	FVoxLine Line;
 
 	FVoxPieceInbox Inbox;
 	FString EveningId;

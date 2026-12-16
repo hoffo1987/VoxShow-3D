@@ -99,7 +99,7 @@ Ramo `claude/008-pack`, che parte da `main` (`28e5801`): non dipende dal 004. Pr
 - Il blocco di 90 s non ha una prova automatica, perché servirebbe un ffmpeg finto che si ferma. È la stessa logica di
   VoxShow 2D.
 - ffmpeg dentro il gioco: proposta 14, la decide l'utente. Finché non c'è, il gioco usa quello che trova sul PC.
-- Mandare il video agli ospiti che non hanno il pack: compito 014 (l'011 è andato al personaggio, decisione 23; il 013 è la sala prove di Astra).
+- Mandare il video agli ospiti che non hanno il pack: compito 016 (l'011 è andato al personaggio, decisione 23; il 013 è la sala prove di Astra, il 014 il suo studio).
 
 **Note**
 - Le impronte sono BLAKE3, non SHA-256 come in VoxShow 2D. La cache dei video quindi non si condivide con il gioco

@@ -16,6 +16,7 @@
 //  - un rifiuto dell'host ferma subito; il resto si riprova da solo fino a 4 minuti.
 // Diverso dal 2D: la via è una sola (la connessione del gioco), già affidabile e in ordine. La misura dei pezzi la
 // decide chi manda in base alla linea, ma non cambia per gli errori: i problemi di Hamachi del 2D qui non ci sono.
+// Il 2D aveva il TCP, che rallenta da solo quando la linea fa coda; qui lo fa FVoxLineRate (compito 016).
 
 /** La risposta dell'host a un pezzo (takePieceAck di VoxShow 2D). */
 USTRUCT()
@@ -45,6 +46,27 @@ struct VOXSHOW_API FVoxPieceReply
 	UPROPERTY()
 	int64 Size = 0;
 };
+
+/**
+ * I byte di un file da mandare, che più invii possono condividere: lo stesso video va a tutti gli ospiti (compito 016)
+ * e ne resta una copia sola. Possono stare in memoria o essere un file aperto in lettura (mappato), che il sistema
+ * legge solo quando serve.
+ */
+class VOXSHOW_API FVoxPieceBytes
+{
+public:
+	virtual ~FVoxPieceBytes() = default;
+
+	virtual TConstArrayView<uint8> View() const = 0;
+
+	/** Byte già in memoria (una take). */
+	static TSharedRef<const FVoxPieceBytes, ESPMode::ThreadSafe> Own(TArray<uint8> Bytes);
+
+	/** Un file su disco, mappato; se il sistema non lo mappa, letto in memoria. Nullo se non si legge o è vuoto. */
+	static TSharedPtr<const FVoxPieceBytes, ESPMode::ThreadSafe> Open(const FString& File);
+};
+
+using FVoxPieceBytesRef = TSharedRef<const FVoxPieceBytes, ESPMode::ThreadSafe>;
 
 struct VOXSHOW_API FVoxPieceSenderTune
 {
@@ -82,6 +104,7 @@ public:
 	};
 
 	FVoxPieceSender(FString InUpload, FString InName, TArray<uint8> InBytes, double Now, const FVoxPieceSenderTune& InTune = {});
+	FVoxPieceSender(FString InUpload, FString InName, FVoxPieceBytesRef InBytes, double Now, const FVoxPieceSenderTune& InTune = {});
 
 	/** Il prossimo pezzo da mandare adesso, al massimo MaxBytes; falso se per ora non parte niente. */
 	bool Next(double Now, int32 MaxBytes, FOut& Out);
@@ -89,7 +112,11 @@ public:
 	/** I byte di un pezzo. */
 	TConstArrayView<uint8> Slice(const FOut& Piece) const;
 
-	void OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now);
+	/**
+	 * La risposta a un pezzo. Torna quanto ci ha messo, dall'invio alla risposta, se era un pezzo con dei byte di
+	 * questo giro (serve a FVoxLineRate); altrimenti -1.
+	 */
+	double OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now);
 
 	/**
 	 * La linea con l'host c'è (o non c'è più). Quando torna dopo essere caduta, la prima cosa è chiedere a che punto
@@ -105,11 +132,24 @@ public:
 	/** C'è una domanda «a che punto sei?» senza risposta: intanto non partono byte. */
 	bool IsAsking() const { return AskSeq != 0; }
 
+	/** I byte in viaggio senza conferma, al massimo: chi manda lo adatta alla velocità della linea. */
+	void SetWindow(int64 InWindow) { Tune.Window = FMath::Max<int64>(InWindow, 1024); }
+	int64 GetWindow() const { return Tune.Window; }
+
+	/** I byte mandati e non ancora confermati. */
+	int64 GetInAir() const;
+
+	/** Se adesso partirebbero dei byte (non una domanda): chi manda chiede spazio alla linea solo allora. */
+	bool HasBytesToSend(double Now) const;
+
+	/** Fin dove si è mandato (confermato o no). */
+	int64 GetSentUpTo() const { return SentUpTo; }
+
 	EVoxSendState GetState() const { return State; }
 	bool IsSending() const { return State == EVoxSendState::Sending; }
 	const FString& GetUpload() const { return Upload; }
 	const FString& GetName() const { return Name; }
-	int64 GetSize() const { return Bytes.Num(); }
+	int64 GetSize() const { return Bytes->View().Num(); }
 	int64 GetHave() const { return Have; }
 	const FString& GetHash() const { return Hash; }
 	const FString& GetError() const { return Error; }
@@ -136,7 +176,7 @@ private:
 
 	FString Upload;
 	FString Name;
-	TArray<uint8> Bytes;
+	FVoxPieceBytesRef Bytes;
 	FVoxPieceSenderTune Tune;
 	EVoxSendState State = EVoxSendState::Sending;
 	TMap<int32, FFlight> InFlight;
@@ -189,8 +229,9 @@ struct VOXSHOW_API FVoxPieceAccepted
 class VOXSHOW_API FVoxPieceInbox
 {
 public:
-	static constexpr int64 MinBytes = 44;
-	static constexpr int64 MaxBytes = 30 * 1024 * 1024;
+	/** Le misure di un file che si accetta: quelle delle take, se chi tiene l'inbox non dice altro. */
+	int64 MinBytes = 44;
+	int64 MaxBytes = 30 * 1024 * 1024;
 	static constexpr int64 PieceMax = 64 * 1024;
 	static constexpr double KeepSeconds = 15.0 * 60.0;
 	static constexpr int32 OpenPerPlayer = 4;
@@ -237,4 +278,74 @@ private:
 
 	TMap<FString, TMap<FString, FUpload>> Players;
 	uint64 Counter = 0;
+};
+
+/**
+ * Quanto può andare un invio sulla linea, in byte al secondo, da quanto tardano le conferme dei pezzi: come LEDBAT
+ * (RFC 6817), che usa la banda libera senza disturbare il resto. Il ritardo di base è il minimo visto nell'ultimo
+ * minuto; quello in più è coda sulla linea (il modem di casa che non ce la fa, o i 256 KB/s fissi di una connessione di
+ * Steam). All'inizio la velocità sale in fretta, finché non compare la coda; poi sale tanto meno quanto più la coda si
+ * avvicina a Target, e appena lo supera scende. Così i file non tolgono posto alla voce, qualunque sia la linea: provato
+ * su linee finte da 40 KB/s a 256 KB/s (VoxShow.Rete.Linea), con 40–75 ms di coda in media. Il 2D non ne aveva
+ * bisogno: il TCP lo fa da solo.
+ */
+class VOXSHOW_API FVoxLineRate
+{
+public:
+	struct FTune
+	{
+		double Start = 64.0 * 1024.0;
+		double Min = 16.0 * 1024.0;
+		double Max = 512.0 * 1024.0;
+		/** La coda che si accetta (ritardo in più sul minimo) prima di rallentare. */
+		double Target = 0.06;
+		/** Ogni quanto si decide, al minimo; un giro dura almeno quanto il ritardo di base. */
+		double Round = 0.1;
+		/** Il ritardo di base è il minimo di Buckets intervalli da BucketSeconds. */
+		int32 Buckets = 6;
+		double BucketSeconds = 10.0;
+		/** Coda oltre Target: si rallenta di tanto. */
+		double Down = 0.75;
+		/** All'inizio, finché la coda resta sotto metà di Target: si accelera di tanto a ogni giro. */
+		double Up = 1.25;
+		/** Poi: a ogni giro si accelera di Gain × (1 − coda / Target), cioè meno quanto più la coda è vicina a Target. */
+		double Gain = 0.05;
+	};
+
+	explicit FVoxLineRate(const FTune& InTune = {});
+
+	/** Byte al secondo. */
+	double Get() const { return Rate; }
+
+	/** Il tetto di adesso (la parte della linea che il motore lascia ai file). */
+	void SetMax(double Max);
+
+	/** In questo giro chi manda avrebbe mandato di più: la velocità lo ha frenato. Solo allora si accelera. */
+	void MarkLimited() { bLimited = true; }
+
+	/** Una conferma arrivata: quanto ci ha messo il pezzo, dall'invio alla risposta. */
+	void OnDelay(double Delay, double Now);
+
+	/** Il ritardo di base (-1 se non si sa ancora) e la coda dell'ultimo giro. */
+	double GetBase() const;
+	double GetQueue() const { return LastQueue; }
+
+	/** Quante volte ha rallentato per la coda. */
+	int32 GetDowns() const { return Downs; }
+
+	const FTune& GetTune() const { return Tune; }
+
+private:
+	FTune Tune;
+	double Rate = 0.0;
+	double MaxNow = 0.0;
+	/** Il minimo di ogni intervallo, il più recente in fondo, con il numero dell'intervallo. */
+	TArray<TPair<int64, double>> Mins;
+	double RoundStart = -1.0;
+	double RoundMin = 0.0;
+	double HoldUntil = 0.0;
+	bool bStarting = true;
+	bool bLimited = false;
+	double LastQueue = 0.0;
+	int32 Downs = 0;
 };

@@ -97,6 +97,12 @@ struct VOXSHOW_API FVoxVideo
 	static FVoxVideoResult Convert(const FString& Source, const FVoxVideoOptions& Options,
 		TFunction<void(float)> OnProgress = nullptr, FVoxVideoJob* Job = nullptr);
 
+	/**
+	 * Un MP4 già pronto per Unreal (una scena ricevuta dall'host, compito 016): niente conversione, solo impronta,
+	 * misura e durata, lette in un thread suo.
+	 */
+	static TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> Ready(const FString& Mp4);
+
 	/** Converte in un thread suo. La stessa conversione chiesta due volte è lo stesso lavoro. */
 	static TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> ConvertAsync(const FString& Source, const FVoxVideoOptions& Options);
 

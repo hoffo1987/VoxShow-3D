@@ -42,7 +42,7 @@ enum class EVoxEveningAsk : uint8
 	Chiudi,
 	/** Solo l'host. */
 	InAttesa,
-	/** A: l'impronta della scena che c'è su questo PC, vuota se non c'è. */
+	/** A: l'impronta della scena che c'è su questo PC, vuota se non c'è. N: quanto ne è arrivato (0–100), -1 se non arriva. */
 	HoLaScena,
 };
 
@@ -148,6 +148,10 @@ struct VOXSHOW_API FVoxEveningPlayer
 	/** Ha la scena sul suo PC (stessa impronta). */
 	UPROPERTY()
 	bool bHasScene = false;
+
+	/** Quanto della scena gli è arrivato dall'host, da 0 a 100; -1 se non la sta prendendo (compito 016). */
+	UPROPERTY()
+	int32 SceneLoad = -1;
 
 	/** Le sue battute in questo giro; zero: guarda. */
 	UPROPERTY()
@@ -255,7 +259,7 @@ public:
 	// Chi c'è. Now è in secondi del server.
 	void Join(const FString& Key, const FString& Name, bool bHost, double Now);
 	void Leave(const FString& Key, double Now);
-	void SetHasScene(const FString& Key, const FString& Print);
+	void SetHasScene(const FString& Key, const FString& Print, int32 Load = -1);
 
 	// Le richieste. By è la chiave di chi chiede.
 	FString SelectScene(const FString& By, const FVoxEveningScene& Scene);

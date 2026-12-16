@@ -24,7 +24,7 @@ locale), già affidabile. I pezzi viaggiano su un attore a parte, così un invio
 serata; la misura dei pezzi resta fissa, perché i problemi del 2D (Windows che pianta le connessioni TCP grosse su
 Hamachi) qui non ci sono. Le regole sopra e i loro casi limite restano.
 
-Fuori: il rullo, mandare le take dall'host agli altri PC (con il cinema), il video agli ospiti (compito 014). La
+Fuori: il rullo, mandare le take dall'host agli altri PC (con il cinema), il video agli ospiti (compito 016). La
 logica dei pezzi va bene anche nell'altra direzione: si scrive una volta.
 
 ## Criteri (verificabili)
@@ -95,7 +95,7 @@ L'errore l'ha trovato la prova, ed è corretto: ogni take ricorda il suo host.
 **Cosa resta fuori**
 - **Le take vanno a circa 50 KB/s, metà della linea di Unreal (100 KB/s).** Una take di 3 s arriva in circa 5 s, una
   da 10 s in circa 17. Per la serata basta, perché la proiezione aspetta comunque tutti. Il video agli ospiti
-  (compito 014) ha bisogno di più: lì propongo di alzare la velocità della linea (`ConfiguredInternetSpeed`,
+  (compito 016) ha bisogno di più: lì propongo di alzare la velocità della linea (`ConfiguredInternetSpeed`,
   `MaxClientRate`) e di misurarla su Steam tra due PC.
 - Non l'ho provata su Steam tra due PC veri, solo in rete locale su questo PC. Va fatta con la prossima prova con un
   amico, guardando le righe `take-rete:` nel registro di tutti e due.

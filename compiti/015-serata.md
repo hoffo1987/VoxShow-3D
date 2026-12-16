@@ -31,7 +31,7 @@ doppia tutti insieme, ognuno nella sua stanza, e non a turni.
 Fuori:
 - l'interfaccia del computer: qui ci sono le regole, i comandi della console e lo stato che l'interfaccia userà;
 - la stanza (clip sullo schermo, copione, registrare e rifare), il rullo, il proiettore e il cinema;
-- il video e il pack a chi non li ha (014);
+- il video e il pack a chi non li ha (016);
 - la scaletta e le espulsioni.
 
 ## Criteri (verificabili)
@@ -114,7 +114,7 @@ Al primo giro la prova in rete ha trovato due errori, ora corretti:
 - L'interfaccia: il computer della stanza, il cast sul suo schermo, il timer visibile. Per ora ci sono i comandi della
   console e lo stato.
 - La stanza: la clip sullo schermo, il copione, registrare e rifare. Poi il rullo, il proiettore e il cinema.
-- Il pack e il video a chi non li ha (compito 014). Per ora chi non ha la scena lo dice, e il via non parte.
+- Il pack e il video a chi non li ha (compito 016). Per ora chi non ha la scena lo dice, e il via non parte.
 - Una take di un giro di prima ancora in viaggio può arrivare nel giro dopo, se la battuta è di nuovo di chi la
   manda: la serata è la stessa. Succede solo se l'host torna in attesa e dà un via nuovo mentre le take viaggiano
   ancora. Va chiusa con la stanza, quando chi doppia potrà annullare le take in viaggio (oggi `UVoxTakeMail` non lo

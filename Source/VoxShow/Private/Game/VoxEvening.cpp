@@ -209,7 +209,7 @@ void FVoxEvening::Leave(const FString& Key, double Now)
 	Changed();
 }
 
-void FVoxEvening::SetHasScene(const FString& Key, const FString& Print)
+void FVoxEvening::SetHasScene(const FString& Key, const FString& Print, int32 Load)
 {
 	FVoxEveningPlayer* Player = Find(Key);
 	if (!Player)
@@ -217,10 +217,18 @@ void FVoxEvening::SetHasScene(const FString& Key, const FString& Print)
 		return;
 	}
 	const bool bHas = State.Scene.IsSet() && Print == State.Scene.Print;
+	const int32 NewLoad = bHas || !State.Scene.IsSet() ? -1 : FMath::Clamp(Load, -1, 100);
 	if (Player->bHasScene != bHas)
 	{
 		Player->bHasScene = bHas;
+		Player->SceneLoad = NewLoad;
 		Say(FString::Printf(TEXT("%s %s la scena"), *Player->Name, bHas ? TEXT("ha") : TEXT("non ha")));
+		Changed();
+	}
+	else if (Player->SceneLoad != NewLoad)
+	{
+		// Solo a che punto è: niente nel registro.
+		Player->SceneLoad = NewLoad;
 		Changed();
 	}
 }

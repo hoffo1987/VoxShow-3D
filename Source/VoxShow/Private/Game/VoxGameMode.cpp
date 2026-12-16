@@ -8,6 +8,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
 #include "Net/VoxFileLink.h"
+#include "Net/VoxSceneMail.h"
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxPackSubsystem.h"
 #include "VoxShow.h"
@@ -51,6 +52,10 @@ void AVoxGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
 	{
 		Mail->NewEvening();
+	}
+	if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+	{
+		Scenes->NewEvening();
 	}
 }
 
@@ -101,6 +106,18 @@ void AVoxGameMode::PushEvening()
 	if (AVoxGameState* State = GetGameState<AVoxGameState>())
 	{
 		State->SetEvening(Evening.View());
+	}
+	// La scena scelta si prepara subito per chi non ce l'ha (compito 016).
+	const FVoxEveningScene& Scene = Evening.View().Scene;
+	if (Scene.Print != SharedPrint)
+	{
+		SharedPrint = Scene.Print;
+		const UVoxPackSubsystem* Packs = UVoxPackSubsystem::Get(this);
+		const FVoxDubPack* Pack = Packs && Scene.IsSet() ? Packs->FindPack(Scene.Key) : nullptr;
+		if (UVoxSceneMail* Scenes = UVoxSceneMail::Get(this))
+		{
+			Scenes->HostScene(Pack);
+		}
 	}
 }
 
@@ -171,7 +188,7 @@ void AVoxGameMode::HandleEvening(AVoxPlayerController* From, EVoxEveningAsk Ask,
 		Error = Evening.BackToWaiting(By);
 		break;
 	case EVoxEveningAsk::HoLaScena:
-		Evening.SetHasScene(By, A);
+		Evening.SetHasScene(By, A, N);
 		break;
 	}
 	if (!Error.IsEmpty())

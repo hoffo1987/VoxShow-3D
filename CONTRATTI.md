@@ -98,6 +98,10 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     di riserva. `M_VoxLamina` legge `Leaf01`…`Leaf18` e `PrevLeaf01`…`PrevLeaf18` in cm mondo.
     Il peso e la torsione sono gli stessi nel materiale e nel controllo degli urti.
     Il vaso conserva la collisione rigida UCX. La risposta flessibile è locale a `-VoxDemo`.
+  - **Antipop.** Il telaio opaco appartiene a `SM_Microfono`. Nella sala prove la stoffa è un
+    disco di raggio 6,24 cm al centro locale (−29,1, 7,5, 86) negli assi di Unreal.
+    `M_VoxAntipop` usa UV0 sul diametro. Il tessuto è visibile dai due lati e segue il telaio.
+    La collisione del telaio vale anche per il tessuto.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
     Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi

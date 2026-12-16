@@ -19,7 +19,8 @@
 param(
     [string[]]$Modello = @(),
     [switch]$Tutti,
-    [switch]$SeServe
+    [switch]$SeServe,
+    [switch]$RiusaMateriali
 )
 
 . "$PSScriptRoot\comune.ps1"
@@ -67,6 +68,9 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         $nome = $_.BaseName
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
+        if ($nome -eq 'SM_Microfono') {
+            $asset += Join-Path $Progetto 'Content\VoxShow\Materiali\M_VoxAntipop.uasset'
+        }
         if ($nome -like 'SK_*') {
             $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\${nome}_Skeleton.uasset"
             foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
@@ -88,6 +92,9 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
     })
 if ($modelli.Count -eq 0) { Write-Output 'modelli: OK, in Modelli\ non ci sono script di modelli'; exit 0 }
 $nomi = $modelli.Nome
+if ($RiusaMateriali -and ($Modello.Count -eq 0 -or @($Modello | Where-Object { $_ -notlike 'SM_*' }).Count -gt 0)) {
+    throw '-RiusaMateriali richiede una lista esplicita di modelli statici già provvisti di materiali comuni.'
+}
 $sconosciuti = @($Modello | Where-Object { $nomi -notcontains $_ })
 if ($sconosciuti.Count -gt 0) { Write-Output "modelli: ERRORE, non conosco $($sconosciuti -join ', ') (ci sono: $($nomi -join ', '))"; exit 1 }
 
@@ -139,7 +146,7 @@ while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
         $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$($m.Script)`" -- --esporta `"$fbx`""
         # Le finiture sono comuni. Basta generarle nel primo processo della coda.
-        if ($m.Nome -eq $daFare[0].Nome) { $argomenti += ' --finiture' }
+        if (-not $RiusaMateriali -and $m.Nome -eq $daFare[0].Nome) { $argomenti += ' --finiture' }
         $p = Start-Process -FilePath $blender -ArgumentList $argomenti -NoNewWindow -PassThru `
             -RedirectStandardOutput (Join-Path $registri "$($m.Nome).log") -RedirectStandardError (Join-Path $registri "$($m.Nome).err")
         $null = $p.Handle  # senza, in PowerShell 5.1 ExitCode resta vuoto
@@ -175,13 +182,17 @@ $importati = @()
 if ($esportati.Count -gt 0) {
     # Durante l'esportazione da Blender l'altro turno può aver aperto Unreal.
     Stop-VoxSeEditorAperto 'modelli' 'prima di importare gli FBX'
+    if (Get-Process -Name 'VoxShow*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Binaries\Win64\VoxShow*.exe' }) {
+        throw 'Il gioco 3D è aperto, importazione sospesa.'
+    }
     $lista = Join-Path $cartella 'lista.json'
     $esito = Join-Path $cartella 'esito.json'
     [IO.File]::WriteAllText($lista, (ConvertTo-Json @($esportati) -Depth 3), [Text.UTF8Encoding]::new($false))
     Remove-Item $esito -ErrorAction SilentlyContinue
     $log = Join-Path $Logs 'modelli.log'
     $script = (Join-Path $PSScriptRoot 'modelli.py') -replace '\\', '/'
-    $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script --lista $($lista -replace '\\', '/') " +
+    $opzioni = if ($RiusaMateriali) { '--riusa-materiali ' } else { '' }
+    $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script $opzioni--lista $($lista -replace '\\', '/') " +
             "--esito $($esito -replace '\\', '/') --esci`" `"-abslog=$log`" -unattended -nullrhi -nosplash -nosound -NoP4"
     $codice = Invoke-VoxComando $riga (Join-Path $Logs 'modelli-console.log')
     $risultati = if (Test-Path $esito) { @(Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json) } else { @() }

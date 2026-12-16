@@ -166,6 +166,30 @@ Chi lavora sul repository acquisisce prima i blocchi Git LFS per i binari intere
   l'apertura massima della bocca. Il livello di prova usa la voce sintetica originale anche senza uscita audio.
   `-SenzaBuild` riusa l'ultima compilazione e gli asset presenti.
 
+### Controllare il microfono in sala
+
+Su una copia con le finiture del 014 già importate, per rigenerare il solo microfono
+blocca con Git LFS `Content/VoxShow/Modelli/Stanze/SM_Microfono.uasset` e
+`Content/VoxShow/Materiali/M_VoxAntipop.uasset`. Dopo l'importazione libera i due blocchi.
+In PowerShell, con l'editor chiuso, compila il codice e aggiorna il modello.
+
+```powershell
+.\Tools\build.ps1 -Gioco -AzioniParallele 3 -SenzaMappa -SenzaModelli
+.\Tools\modelli.ps1 -Modello SM_Microfono -RiusaMateriali
+.\Tools\demo.ps1 -Verifica -SoloMicrofono
+.\Tools\demo.ps1 -Verifica -FilmMicrofono -Leggera
+```
+
+`-RiusaMateriali` richiede un elenco esplicito di statici e usa le finiture comuni già presenti.
+Se cambia il codice delle finiture comuni, aggiornale con l'importazione ordinaria.
+Il microfono genera sempre anche il materiale del telo.
+
+Entrambe le prove usano l'uscita a 1920 × 1080 e registrano 180 campioni a camera ferma nel
+registro `Saved/Logs/microfono.log` o `microfono-leggera.log`. Il profilo leggero calcola
+l'immagine all'80% della risoluzione. Le foto sono in `Saved/Foto/Microfono` e `MicrofonoLeggera`.
+Usa `-SoloMicrofono` per i tempi in gioco. Con `-FilmMicrofono` il passo di simulazione
+è fissato a 30 fps e si aggiungono 91 fotogrammi del passaggio da sinistra a destra.
+
 ### Controllare i giocatori
 
 ```powershell

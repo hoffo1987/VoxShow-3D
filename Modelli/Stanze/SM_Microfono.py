@@ -1,7 +1,7 @@
 """Microfono a condensatore su braccio doppio, con sospensione elastica e filtro antipop."""
 
 import sys
-from math import atan2, cos, degrees, hypot, sin, sqrt, tau
+from math import atan2, cos, degrees, hypot, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -9,25 +9,28 @@ from comune import Model, export_static
 
 
 def pop_filter(m, dark, gold, steel):
-    # La rete lascia leggere la capsula in controluce, anche di tre quarti.
-    # Le due famiglie di fili passano su piani distinti. I capi entrano nel cerchio.
-    m.collar(dark, (-30, -10, 86), (0, 1, 0), 6.8, 6.17, 1, 80)
-    m.collar(gold, (-30, -10, 86), (0, 1, 0), 6.86, 6.72, .19, 80)
-    # La corona frontale serra il tessuto con sei viti a taglio.
-    m.collar(steel, (-30, -10.58, 86), (0, 1, 0), 6.76, 6.47, .08, 80)
+    # Il telo traslucido è un disco indipendente in Unreal. Il bordo entra
+    # per 0,7 mm nella scanalatura del telaio (raggio interno 61,7 mm).
+    def rim(slot, profile):
+        m.loft(slot, [[(-30+r*cos(i*tau/96), -10-y, 86+r*sin(i*tau/96))
+                       for i in range(96)] for r, y in profile], closed=True)
+
+    rim(dark, [(6.70, -.54), (6.81, -.44), (6.84, -.32), (6.84, .32),
+               (6.81, .44), (6.70, .54), (6.32, .54), (6.21, .46),
+               (6.17, .35), (6.17, -.35), (6.21, -.46), (6.32, -.54)])
+    rim(gold, [(6.83, -.12), (6.88, -.07), (6.88, .07), (6.83, .12)])
+    for sign in (-1, 1):
+        m.collar("MI_Tela", (-30, -10+sign*.17, 86), (0, 1, 0), 6.29, 6.12, .23, 96)
+        m.collar(steel, (-30, -10+sign*.54, 86), (0, 1, 0), 6.67, 6.36, .088, 96)
+    # Bordi torniti e sei viti incassate. I tagli seguono il serraggio di ciascuna vite.
     for i in range(6):
         a = i*tau/6
-        x, z = -30+6.46*cos(a), 86+6.46*sin(a)
-        m.rod(gold, (x, -10.49, z), (x, -10.68, z), .176, 12)
-        m.rod(dark, (x-.09, -10.68, z-.07), (x+.09, -10.68, z+.07), .032, 6)
-    for sign in (-1, 1):
-        m.collar(dark, (-30, -10+sign*.51, 86), (0, 1, 0), 6.69, 6.31, .12, 80)
-        for i in range(-17, 18):
-            offset = i*.36
-            half = sqrt(6.36**2 - offset**2)
-            a, b = (offset-half)/sqrt(2), (offset+half)/sqrt(2)
-            y = -10 + .048*sign
-            m.rod(dark, (-30+a, y, 86+sign*b), (-30+b, y, 86+sign*a), .046, 6)
+        x, z = -30+6.51*cos(a), 86+6.51*sin(a)
+        m.rod(dark, (x, -10.52, z), (x, -10.59, z), .228, 16)
+        m.tube(gold, [(x, y, z, r) for y, r in (
+            (-10.58,.184), (-10.63,.184), (-10.675,.146))], 16)
+        dx, dz = .118*cos(7*a+.54), .118*sin(7*a+.54)
+        m.rod(dark, (x-dx, -10.675, z-dz), (x+dx, -10.675, z+dz), .031, 6)
     # Snodo laterale a ore quattro e mezza. Il flessibile passa a destra
     # dell'attenuatore e termina nel manicotto al di sotto del telaio.
     cable(m, [(-25, -2.63, 72), (-25, -5.23, 72), (-25.46, -8.67, 73.96),
@@ -50,25 +53,55 @@ def pop_filter(m, dark, gold, steel):
         m.box(gold, (-30+(i-3)*.41, -10.72, 79.82), (.21, size, .08), .09, 0, 3, (90, 0, 0))
 
 
-def grille(m, dark, gold, steel):
-    # Fondo in schiuma e testata a cupola. Due famiglie di fili elicoidali
-    # disegnano i rombi e si stringono sulla sommità sotto la calotta.
-    profile = ((83.63, 2.45), (84, 2.57), (91.6, 2.57), (92.14, 2.5),
-               (92.65, 2.29), (93.03, 1.9), (93.38, 1.14), (93.56, .64))
-    m.tube(dark, [(-30, 0, z, r) for z, r in profile], 32)
+def diaphragm(m, dark, gold, steel):
+    # Capsula a doppia faccia su un piede isolato, dietro il cestello aperto.
+    z = 87.62
+    m.tube(dark, [(-30, 0, h, r) for h, r in (
+        (83.76, 1.07), (84.28, 1.07), (84.51, .65), (85.62, .65))], 32)
+    m.rod(steel, (-30, 0, 84.61), (-30, 0, 84.92), .76, 32)
+    m.rod(dark, (-30, -.52, z), (-30, .52, z), 2.19, 64)
     for sign in (-1, 1):
-        for wire in range(32):
+        def at(y, x=0, h=0):
+            return -30+x, y*sign, z+h
+
+        m.collar(steel, at(.48), (0,1,0), 2.18, 1.66, .32, 64)
+        m.collar(gold, at(.65), (0,1,0), 2.06, 1.61, .095, 64)
+        m.rod("MI_Ocra", at(.515), at(.592), 1.7, 64)
+        m.collar(dark, at(.612), (0,1,0), 1.65, 1.54, .086, 64)
+        for i in range(12):
+            a = (i+.5)*tau/12
+            x, h = 1.85*cos(a), 1.85*sin(a)
+            m.rod(dark, at(.666,x,h), at(.716,x,h), .117, 10)
+            m.rod(steel, at(.709,x,h), at(.735,x,h), .073, 6)
+        # Il cavetto scavalca la ghiera prima di rientrare nel piede.
+        m.rod(gold, at(.58), at(.73), .28, 24)
+        m.rod(steel, at(.71), at(.81), .137, 12)
+        m.tube("MI_Tela", [(*at(y,x,h), .052) for y,x,h in (
+            (.76,0,0), (.95,.1,-.38), (1.04,.28,-1.62), (.97,.31,-2.14),
+            (.82,.22,-2.57), (.44,.09,-2.83))], 8)
+
+
+def grille(m, dark, gold, steel):
+    diaphragm(m, dark, gold, steel)
+    # Due famiglie di eliche. Ad ogni incrocio una passa sopra e l'altra
+    # sotto. I fili si alternano anche lungo la cupola, fino al fermo.
+    count = 30
+    for sign in (-1, 1):
+        for wire in range(count):
             path = []
-            for step in range(37):
-                angle = tau*(wire + sign*step*.5)/32
-                bend = max(step-30, 0)*.195
-                radius = 2.81 + .071*sign - 1.94*(1-cos(bend))
-                z = 83.72 + min(step, 30)*.26 + 1.94*sin(bend)
-                path.append((-30+radius*cos(angle), radius*sin(angle), z, .07))
-            m.tube(steel, path, 5)
+            for step in range(73):
+                t = step*.5
+                angle = tau*(wire + sign*t*.5)/count
+                bend = max(t-26, 0)*.119
+                radius = 2.79 - 1.94*(1-cos(bend))
+                z = 83.72 + min(t, 26)*.30 + 1.94*sin(bend)
+                lift = sign*.065*cos(t*tau/2)
+                r = radius+lift*cos(bend)
+                path.append((-30+r*cos(angle), r*sin(angle), z+lift*sin(bend), .052))
+            m.tube(steel, path, 6)
     m.tube(dark, [(-30, 0, z, r) for z, r in (
-        (93.11, 1.94), (93.27, 1.94), (93.51, 1.63), (93.73, 1.12), (93.82, .56))], 40)
-    m.rod(gold, (-30, 0, 93.75), (-30, 0, 93.87), .63, 36)
+        (93.03, 1.89), (93.19, 1.93), (93.43, 1.63), (93.61, 1.12), (93.68, .56))], 48)
+    m.rod(gold, (-30, 0, 93.62), (-30, 0, 93.76), .63, 36)
     # Archetto di protezione in due parti.
     for sign in (-1, 1):
         path = [(-30+sign*2.85, 0, 83.5, .19), (-30+sign*2.85, 0, 91.52, .19)]
@@ -101,16 +134,27 @@ def capsule(m, dark, gold, steel):
                           for k,dr in ((-1,.08),(-.81,.18),(0,.22),(.81,.18),(1,.08),
                                        (1,-.12),(.83,-.27),(-.83,-.27),(-1,-.12))])
         m.loft(dark, rings)
+    # Due corde chiuse. Su ogni rocchetto il cordino avvolge la gola
+    # prima di tornare in trazione verso il perno successivo.
     for i in range(8):
         a = (i+.5)*tau/8
         x, y = -30+5.23*cos(a), 5.23*sin(a)
-        m.rod(steel, (x, y, 78.12), (x, y, 79.88), .22, 12)
+        m.rod(steel, (x, y, 77.95), (x, y, 80.05), .183, 12)
         for sign in (-1, 1):
-            hook = (x, y, 79+sign*.8)
-            m.rod(gold, hook, (x, y, 79+sign*.96), .32, 12)
+            h = 79+sign*.82
+            m.rod(gold, (x,y,h+sign*.16), (x,y,h+sign*.29), .334, 16)
+            m.rod(dark, (x,y,h+sign*.27), (x,y,h+sign*.32), .159, 6)
+            path = []
             for k in (-1, 1):
                 b = a+k*tau/16
-                m.rod(steel, hook, (-30+2.48*cos(b), 2.48*sin(b), 79+sign*3.1), .122, 8)
+                # Due capi distinti sotto la testa del nottolino.
+                u, v = 2.64*cos(b)+k*.16*sin(b), 2.64*sin(b)-k*.16*cos(b)
+                if k > 0:
+                    for j in range(-4, 5):
+                        angle = a+j*tau/16
+                        path.append((x+.274*cos(angle), y+.274*sin(angle), h, .113))
+                path.append((-30+u, v, 79+sign*3.1, .113))
+            m.tube("MI_Tela", path, 8)
     # Nottolini che serrano la coppia di tiranti sulle ghiere del fusto.
     for i in range(8):
         a = i*tau/8
@@ -119,13 +163,27 @@ def capsule(m, dark, gold, steel):
                   (-30+2.84*cos(a), 2.84*sin(a), z), .32, 10)
             m.rod(gold, (-30+2.79*cos(a), 2.79*sin(a), z),
                   (-30+2.91*cos(a), 2.91*sin(a), z), .19, 6)
-    m.tube(dark, [(-30, 0, z, r) for z, r in (
-        (70, .83), (71.2, .92), (72.8, 1.03), (73, 2.06), (73.5, 2.4),
-        (81.8, 2.4), (83, 2.62), (83.9, 2.62))], 48)
-    for z, r in ((72.3, 1.14), (75.74, 2.58), (82, 2.63)):
-        m.rod(gold, (-30, 0, z), (-30, 0, z+.36), r, 48)
-    for k in range(5):
-        m.rod(steel, (-30, 0, 70.34+k*.34), (-30, 0, 70.49+k*.34), 1.01, 24)
+    # Connettore XLR con manicotto conico, presa zigrinata e linguetta di blocco.
+    m.tube("MI_Tela", [(-30, 0, z, r) for z, r in (
+        (69.55,.42), (69.63,.48), (70.42,.65), (70.89,.76), (71.12,.76))], 32)
+    for k in range(4):
+        h = 69.73+.23*k
+        m.rod("MI_Tela", (-30,0,h), (-30,0,h+.106), .55+.051*k, 24)
+    m.tube(steel, [(-30,0,h,r) for h,r in (
+        (70.72,.72), (70.93,.89), (71.21,.96), (72.33,.96), (72.57,1.05), (73.14,1.05))], 36)
+    for i in range(24):
+        a = i*tau/24
+        x, y = -30+.949*cos(a), .949*sin(a)
+        m.rod(dark, (x,y,71.19), (x,y,72.19), .063, 6)
+    m.box(dark, (-30,-1.,72.24), (.69,.23,1.24), .095,.052,3)
+    m.box(steel, (-30,-1.15,71.95), (.55,.14,.56), .065,.032,3)
+    m.rod(dark, (-30,0,72.68), (-30,0,73.08), 1.31, 40)
+    m.tube("MI_Petrolio", [(-30, 0, z, r) for z, r in (
+        (72.94,1.86), (73,2.06), (73.22,2.31), (73.5,2.4),
+        (81.8,2.4), (83,2.62), (83.9,2.62))], 48)
+    for z, r in ((72.3,1.14), (75.74,2.58), (82,2.63)):
+        m.tube(gold, [(-30,0,z+dz,r-dr) for dz,dr in (
+            (0,.08), (.067,0), (.293,0), (.36,.08))], 48)
     m.rod(gold, (-30, -2.31, 78.8), (-30, -2.54, 78.8), .86, 32)
     m.rod(dark, (-30, -2.51, 78.8), (-30, -2.59, 78.8), .71, 32)
     for sign in (-1, 1):
@@ -193,7 +251,7 @@ def cable(m, points, radius):
                       for a, b, c, d in zip(*knots[i:i+4])]
             path.append((*coords, radius))
     path.append((*points[-1], radius))
-    m.tube("MI_Metallo", path, 12)
+    m.tube("MI_Tela", path, 12)
 
 
 def build(name):
@@ -259,7 +317,7 @@ def build(name):
         t = (i+.5)/8
         m.collision((30.9-16*t,2.5,46+39*t),(3.8,5,4.9))
         m.collision((14.9-39*t,2.5,85-13*t),(4.9,5,4))
-    return m.finish(name, 90000)
+    return m.finish(name, 125000)
 
 
 if __name__ == "__main__":

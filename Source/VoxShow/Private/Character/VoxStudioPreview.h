@@ -14,6 +14,7 @@ class USpringArmComponent;
 class UAudioComponent;
 class STextBlock;
 class SWidget;
+class IPerformanceDataConsumer;
 
 /** Solo per -VoxDemo in una partita locale. Non scrive sulla mappa né apre il microfono. */
 UCLASS()
@@ -53,6 +54,11 @@ private:
 	void UpdateOverlay();
 	void CheckDemo();
 	void CheckProps();
+	void CheckMicrophone();
+	TSharedPtr<IPerformanceDataConsumer> MicSamples;
+	FString MicFolder;
+	int32 MicFrame = 0;
+	bool bFilmMic = false;
 	void FinishCheck(bool bSuccess, const TCHAR* Reason);
 	FVoxDemoRoom Room;
 	FVector Origin = FVector::ZeroVector;

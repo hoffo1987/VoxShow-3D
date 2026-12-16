@@ -1,12 +1,16 @@
 ﻿# Prova locale della sala. Prova-Sala.cmd apre il gioco e lascia i comandi al giocatore.
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
-      [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie)
+      [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
+      [switch]$SoloMicrofono, [switch]$FilmMicrofono)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
-    if (($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
+    if ($FilmMicrofono) { $SoloMicrofono = $true }
+    $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
+    if (($altreProve -or $SoloMicrofono) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
+    if ($altreProve -and $SoloMicrofono) { throw 'La verifica del microfono va avviata separatamente dalle altre riprese.' }
     if ($FilmTenda -and $SoloOggetti) { throw 'La ripresa della tenda richiede la prova completa.' }
     Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
 
@@ -24,6 +28,7 @@ try {
         'Content\VoxShow\Materiali\M_VoxTessuto.uasset'
         'Content\VoxShow\Materiali\M_VoxFotogramma.uasset'
         'Content\VoxShow\Materiali\M_VoxVetro.uasset'
+        'Content\VoxShow\Materiali\M_VoxAntipop.uasset'
         'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
@@ -48,18 +53,21 @@ try {
         }
     }
 
-    $log = Join-Path $Logs $(if ($Leggera) { 'demo-leggera.log' } else { 'demo.log' })
+    $prova = if ($SoloMicrofono) { 'microfono' } else { 'demo' }
+    $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
     $nanite = [int](-not ($Leggera -or $SenzaNanite))
-    $qualita = "t.MaxFPS 60,r.Nanite $nanite,r.Shadow.Virtual.Enable $nanite,r.Lumen.DiffuseIndirect.Allow $lumen,r.Lumen.Reflections.Allow $lumen"
+    $limite = if ($SoloMicrofono) { 0 } else { 60 }
+    $qualita = "t.MaxFPS $limite,r.Nanite $nanite,r.Shadow.Virtual.Enable $nanite,r.Lumen.DiffuseIndirect.Allow $lumen,r.Lumen.Reflections.Allow $lumen"
     # Quando un bordo chiaro scopre lo sfondo scuro, scarta più rapidamente i vecchi campioni.
     # Conserva la risoluzione e la storia completa di TSR nelle zone stabili.
     $qualita += ',r.TSR.ShadingRejection.Mode 0,r.TSR.ShadingRejection.SampleCount 1'
     if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2' }
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
-    $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed -ResX=1600 -ResY=900 " +
+    $dimensioni = if ($SoloMicrofono) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
+    $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
     if ($Leggera) { $riga += ' -VoxStudioLight' }
@@ -69,9 +77,16 @@ try {
         if ($FilmTenda) { $riga += ' -VoxFilmTenda' }
         if ($FilmOggetti) { $riga += ' -VoxFilmOggetti' }
         if ($FilmFoglie) { $riga += ' -VoxFilmFoglie' }
-        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie) {
+        if ($SoloMicrofono) { $riga += ' -VoxSoloMicrofono' }
+        if ($FilmMicrofono) { $riga += ' -VoxFilmMicrofono' }
+        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono) {
             $riga += ' -UseFixedTimeStep -FPS=30'
         }
+        Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
+        # L'app 2D di Electron ha lo stesso nome. Il gioco Unreal è in Binaries\Win64.
+        $inGioco = Get-Process -Name 'VoxShow','VoxShow-Win64-*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -like '*\Binaries\Win64\VoxShow*.exe' }
+        if ($inGioco) { throw 'VoxShow 3D è già aperto.' }
         $inizioRipresa = [DateTime]::UtcNow
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
         if (-not $p.WaitForExit(900000)) { throw "Controllo non concluso in 15 minuti. Registro in $log" }
@@ -89,7 +104,18 @@ try {
             throw "Materiale di VoxShow incompatibile con il profilo grafico. Controlla $log"
         }
         $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SalaLeggera' } else { 'Foto\Sala' })
-        foreach ($vista in '46-pianta','47-foglia','48-vaso','49-terra','50-rovere','51-corsia','52-foyer','53-innesti') {
+        $viste = '46-pianta','47-foglia','48-vaso','49-terra','50-rovere','51-corsia','52-foyer','53-innesti'
+        if ($SoloMicrofono) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\MicrofonoLeggera' } else { 'Foto\Microfono' })
+            $viste = '1-ingresso','2-microfono','6-microfono','lettura','antipop','capsula','sospensione','lato'
+            if ($FilmMicrofono) { $viste += 0..90 | ForEach-Object { 'microfono-{0:D3}' -f $_ } }
+            $misura = Select-String -Path $log -Pattern 'microfono: 180 campioni,' -Encoding UTF8 | Select-Object -Last 1
+            if (-not $misura) { throw "Misura incompleta a 1920x1080. Registro in $log" }
+            $passo = if ($FilmMicrofono) { 'passo fisso a 30 fps' } else { 'tempo reale' }
+            Write-Output "Vista 6 a 1920x1080, $passo, prima della scrittura dei fotogrammi."
+            Write-Output ($misura.Line -replace '^.*?microfono:', 'microfono:')
+        }
+        foreach ($vista in $viste) {
             $foto = Get-Item -LiteralPath (Join-Path $cartella "$vista.png") -ErrorAction SilentlyContinue
             if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
                 throw "Manca la foto aggiornata $vista in $cartella"

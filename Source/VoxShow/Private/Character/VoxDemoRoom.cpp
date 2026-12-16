@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 #include "VoxShow.h"
 #include "World/VoxStudioWindow.h"
 
@@ -205,6 +206,38 @@ namespace
 			return Text;
 		}
 	};
+
+	// Il telaio è opaco e resta in Nanite. Il telo, visibile dai due lati,
+	// segue la testata senza una seconda collisione sullo stesso piano.
+	bool AddVoxPopScreen(UStaticMeshComponent* Boom)
+	{
+		auto* Fabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxAntipop.M_VoxAntipop"));
+		if (!Fabric) { return false; }
+		auto* Mesh = NewObject<UProceduralMeshComponent>(Boom->GetOwner(), NAME_None, RF_Transient);
+		Mesh->SetupAttachment(Boom);
+		Mesh->SetRelativeLocation(FVector(-29.1, 7.5, 86));
+		Mesh->SetCanEverAffectNavigation(false);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCastShadow(false);
+		Mesh->SetMaterial(0, Fabric);
+		constexpr int32 Sides = 96;
+		TArray<FVector> Vertices {FVector::ZeroVector};
+		TArray<FVector2D> UV {FVector2D(.5,.5)};
+		TArray<int32> Indices;
+		for (int32 I = 0; I < Sides; ++I)
+		{
+			const double A = I * 2. * UE_DOUBLE_PI / Sides;
+			const double U = FMath::Cos(A), V = FMath::Sin(A);
+			Vertices.Emplace(6.24*U, 0., 6.24*V);
+			UV.Emplace(.5+.5*U, .5-.5*V);
+			Indices.Append({0, I+1, 1+(I+1)%Sides});
+		}
+		TArray<FVector> Normals;
+		Normals.Init(FVector(0,1,0), Vertices.Num());
+		Mesh->CreateMeshSection(0, Vertices, Indices, Normals, UV, {}, {}, false);
+		Mesh->RegisterComponent();
+		return true;
+	}
 
 	void SetVoxDemoSlot(UStaticMeshComponent* Mesh, FName Slot, UMaterialInterface* Material)
 	{
@@ -610,10 +643,22 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Charcoal->SetScalarParameterValue(TEXT("Specular"), .085f);
 	Bind(Boom,EVoxControl::Mic);
 	SetVoxDemoSlot(Boom, TEXT("MI_Metallo"), Charcoal);
-	auto* Nickel = Set.Finish({.18f,.161f,.135f}, 0, .48f);
-	Nickel->SetScalarParameterValue(TEXT("Metallic"), .64f);
+	auto* Nickel = Set.Grain(Set.Satin, {.19f,.184f,.17f}, 5.f, 3.f);
+	Nickel->SetScalarParameterValue(TEXT("Metallic"), .54f);
+	Nickel->SetScalarParameterValue(TEXT("Roughness"), .49f);
 	SetVoxDemoSlot(Boom, TEXT("MI_Alluminio"), Nickel);
-	SetVoxDemoSlot(Boom, TEXT("MI_Ottone"), Set.Finish({.236f, .107f, .038f}, 0, .58f));
+	auto* Bronze = Set.Grain(Set.Satin, {.44f,.212f,.066f}, 4.f, 4.f);
+	Bronze->SetScalarParameterValue(TEXT("Metallic"), .68f);
+	Bronze->SetScalarParameterValue(TEXT("Roughness"), .38f);
+	SetVoxDemoSlot(Boom, TEXT("MI_Ottone"), Bronze);
+	auto* Membrane = Set.Grain(Set.Satin, {.77f,.41f,.105f}, 4.f, 4.f);
+	Membrane->SetScalarParameterValue(TEXT("Metallic"), .29f);
+	SetVoxDemoSlot(Boom, TEXT("MI_Ocra"), Membrane);
+	auto* Rubber = Set.Finish({.024f,.027f,.032f}, 0, .81f);
+	Rubber->SetScalarParameterValue(TEXT("Specular"), .16f);
+	SetVoxDemoSlot(Boom, TEXT("MI_Tela"), Rubber);
+	SetVoxDemoSlot(Boom, TEXT("MI_Petrolio"), Set.Grain(Set.Satin, {.016f,.085f,.093f}, 3.f, 3.f));
+	if (!AddVoxPopScreen(Boom)) { return false; }
 	// Il piatto tornito parte a quota tappeto e incontra il morsetto a 75,7 cm.
 	auto* Stand = Furnish(TEXT("SM_Asta"), {110.5,81,.8}, 0, true);
 	Bind(Stand,EVoxControl::Mic);

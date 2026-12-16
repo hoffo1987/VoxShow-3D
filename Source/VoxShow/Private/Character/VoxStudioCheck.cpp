@@ -1,7 +1,10 @@
 #include "VoxStudioPreview.h"
 
 #include "Camera/CameraComponent.h"
+#include "ChartCreation.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Game/VoxCharacter.h"
@@ -13,6 +16,138 @@
 #include "UnrealClient.h"
 #include "VoxShow.h"
 #include "VoxCushionComponent.h"
+
+namespace
+{
+	// Il motore campiona separatamente i due thread CPU e il tempo GPU del dispositivo.
+	// Le durate possono sovrapporsi. Un contatore assente non viene stimato dagli altri.
+	struct FVoxMicTimings final : IPerformanceDataConsumer
+	{
+		TArray<double> Game, Render, GPU, Frames;
+		void StartCharting() override {}
+		void ProcessFrame(const FFrameData& Sample) override
+		{
+			Frames.Add(Sample.TrueDeltaSeconds * 1000.);
+			Game.Add(Sample.GameThreadTimeSeconds * 1000.);
+			Render.Add(Sample.RenderThreadTimeSeconds * 1000.);
+			if (Sample.GPUTimeSeconds > 0.) { GPU.Add(Sample.GPUTimeSeconds * 1000.); }
+		}
+		void StopCharting() override
+		{
+			auto Summary = [](TArray<double>& Times) -> FString
+			{
+				if (Times.IsEmpty()) { return TEXT("n.d."); }
+				Times.Sort();
+				const int32 N = Times.Num();
+				return FString::Printf(TEXT("%.2f/%.2f"), (Times[(N-1)/2] + Times[N/2]) * .5, Times[(95*N-1)/100]);
+			};
+			UE_LOG(LogVoxShow, Display, TEXT("microfono: %d campioni, mediana/p95 ms, gioco %s, rendering %s, GPU %s (%d validi), intervallo %s"),
+				Frames.Num(), *Summary(Game), *Summary(Render), *Summary(GPU), GPU.Num(), *Summary(Frames));
+		}
+	};
+}
+
+// Dopo l'avvicinamento e la prova con V, ripete F in prima persona e ritrova la vista 6.
+void UVoxStudioPreview::CheckMicrophone()
+{
+	auto Next = [&]() { ++Phase; CheckSeconds = 0.f; };
+	auto Toggle = [&]()
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Pressed, 1.f));
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Released, 0.f));
+		Next();
+	};
+	auto Photo = [&](const FString& File)
+	{
+		PendingPhoto = MicFolder / File;
+		FScreenshotRequest::RequestScreenshot(PendingPhoto, false, false);
+	};
+	auto Look = [&](FVector View, FVector Target, float Angle)
+	{
+		Lens->SetFieldOfView(Angle);
+		Lens->SetWorldLocationAndRotation(Origin + View, (Target - View).Rotation());
+	};
+	switch (Phase)
+	{
+	case 6:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		FVector2D Size;
+		GetWorld()->GetGameViewport()->GetViewportSize(Size);
+		const FHitResult Hit = Aim();
+		UE_LOG(LogVoxShow, Display, TEXT("microfono: %.0fx%.0f, camera %s, mira %s a %.2f cm"),
+			Size.X, Size.Y, *(Lens->GetComponentLocation() - Origin).ToString(), *GetNameSafe(Hit.GetComponent()), Hit.Distance);
+		if (!bFirstPerson || Room.ControlAt(Hit.GetComponent()) != EVoxControl::Mic ||
+			FVector::Dist2D(Lens->GetComponentLocation(), Origin + FVector(49, 5, 0)) > 1.)
+		{ FinishCheck(false,TEXT("mira sul microfono in prima persona")); return; }
+		if (Size != FVector2D(1920,1080)) { FinishCheck(false,TEXT("risoluzione della prova microfono")); return; }
+		Toggle();
+		break;
+	}
+	case 7:
+		if (CheckSeconds < .35f) { return; }
+		if (!bSpeaking || Mouth->GetOpening() <= .35f)
+		{
+			if (CheckSeconds > 2.f) { FinishCheck(false,TEXT("voce simulata in prima persona")); }
+			return;
+		}
+		Toggle();
+		break;
+	case 8:
+		if (CheckSeconds < 1.5f) { return; }
+		if (bSpeaking) { FinishCheck(false,TEXT("arresto voce al microfono")); return; }
+		// Inquadratura ferma prima dei PNG, a luci stabili e senza interfaccia.
+		MicSamples = MakeShared<FVoxMicTimings>();
+		GEngine->AddPerformanceDataConsumer(MicSamples);
+		Next();
+		break;
+	case 9:
+		if (++MicFrame < 180) { return; }
+		GEngine->RemovePerformanceDataConsumer(MicSamples);
+		MicSamples.Reset();
+		MicFrame = 0;
+		Photo(TEXT("6-microfono.png"));
+		Next();
+		break;
+	case 10:
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Next();
+		break;
+	case 11:
+	case 12:
+	case 13:
+	case 14:
+	case 15:
+	{
+		struct FView { FVector From, Target; float Angle; const TCHAR* File; };
+		static const FView Views[] = {
+			{{73,-24,162},{135,-28,143},90,TEXT("lettura.png")},
+			{{72,.9,155},{110.5,.9,154.5},55,TEXT("antipop.png")},
+			{{94,-24,159},{110.5,.9,156},47,TEXT("capsula.png")},
+			{{91,-28,140},{110.5,.9,143.5},47,TEXT("sospensione.png")},
+			{{100,35,160},{110.5,.9,152},67,TEXT("lato.png")}
+		};
+		const auto& Shot = Views[Phase-11];
+		Look(Shot.From, Shot.Target, Shot.Angle);
+		if (CheckSeconds < 1.f) { return; }
+		Photo(Shot.File);
+		Next();
+		break;
+	}
+	case 16:
+		if (bFilmMic && MicFrame <= 90)
+		{
+			const double Shift = FMath::SmoothStep(0.,90.,double(MicFrame));
+			Look({73,-30 + Shift*62,158},{107,.9,152.5},64.f);
+			if (CheckSeconds < 1.f) { return; }
+			Photo(FString::Printf(TEXT("microfono-%03d.png"),MicFrame++));
+			return;
+		}
+		FinishCheck(true,TEXT("microfono, mire, voce simulata e arresto in prima persona"));
+		break;
+	}
+}
 
 // Prova nella stessa sala e con gli stessi tasti del giocatore. Tempi di simulazione
 // per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.

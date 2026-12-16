@@ -323,6 +323,46 @@ def master(name, maps=None, tiling=False):
     return base
 
 
+def pop_screen():
+    """Telo a trama fitta. La larghezza del pixel determina quanta trama si distingue."""
+    base = get_or_create("M_VoxAntipop", ue.Material, ue.MaterialFactoryNew())
+    LIB.delete_all_material_expressions(base)
+    base.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+    base.set_editor_property("two_sided", True)
+    base.set_editor_property("translucency_lighting_mode",
+                             ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    uv = LIB.create_material_expression(base, ue.MaterialExpressionTextureCoordinate, -760, 0)
+    fabric = LIB.create_material_expression(base, ue.MaterialExpressionCustom, -440, 0)
+    pin = ue.CustomInput()
+    pin.set_editor_property("input_name", "WeaveUV")
+    fabric.set_editor_property("inputs", [pin])
+    fabric.set_editor_property("output_type", ue.CustomMaterialOutputType.CMOT_FLOAT1)
+    fabric.set_editor_property("description", "Copertura del tulle")
+    # 138 fili sul diametro da 124,8 mm. Oltre il limite di risoluzione si vede
+    # la copertura media di ciascun filo. Il bordo è rinforzato sotto la ghiera.
+    fabric.set_editor_property("code", """
+        float2 p = (WeaveUV - 0.5) * 138;
+        p = float2(0.96*p.x + 0.28*p.y, 0.96*p.y - 0.28*p.x);
+        float2 w = max(fwidth(p), 0.001);
+        float2 d = abs(frac(p) - 0.5);
+        float2 strand = saturate((0.102 + 0.5*w - d)/w)
+                      - saturate((-0.102 + 0.5*w - d)/w);
+        strand = lerp(strand, 0.204, smoothstep(0.28, 0.58, w));
+        float edge = smoothstep(66.0, 68.5, length(p));
+        return lerp(0.04 + 0.86 * (1.0 - (1.0-strand.x)*(1.0-strand.y)), 0.86, edge);
+    """)
+    tint = LIB.create_material_expression(base, ue.MaterialExpressionConstant3Vector, -440, -240)
+    tint.set_editor_property("constant", ue.LinearColor(.017, .021, .026, 1.))
+    rough = LIB.create_material_expression(base, ue.MaterialExpressionConstant, -440, 300)
+    rough.set_editor_property("r", .93)
+    if not (LIB.connect_material_expressions(uv, "", fabric, "WeaveUV")
+            and LIB.connect_material_property(fabric, "", ue.MaterialProperty.MP_OPACITY)
+            and LIB.connect_material_property(tint, "", ue.MaterialProperty.MP_BASE_COLOR)
+            and LIB.connect_material_property(rough, "", ue.MaterialProperty.MP_ROUGHNESS)):
+        raise RuntimeError("collegamenti mancanti nel tessuto dell'antipop")
+    save(base)
+
+
 def prepare(items):
     plain = master("M_VoxSuperficie")
     folder = Path(items[0]["fbx"]).parent

@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -392,6 +393,13 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 		bFilmProps = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmOggetti"));
 		bFilmLeaves = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmFoglie"));
 		bFilmShade = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmTenda"));
+		if (bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxSoloMicrofono")))
+		{
+			bFilmMic = FParse::Param(FCommandLine::Get(), TEXT("VoxFilmMicrofono"));
+			const bool bLight = FParse::Param(FCommandLine::Get(), TEXT("VoxStudioLight"));
+			MicFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+				(bLight ? TEXT("Foto/MicrofonoLeggera") : TEXT("Foto/Microfono")));
+		}
 		AVoxPlayerController* Controller = Cast<AVoxPlayerController>(GetWorld()->GetFirstPlayerController());
 		AVoxCharacter* Character = Controller ? Controller->GetPawn<AVoxCharacter>() : nullptr;
 		if (!Character || !Controller->HasActorBegunPlay())
@@ -465,6 +473,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 
 void UVoxStudioPreview::Deinitialize()
 {
+	if (MicSamples && GEngine) { GEngine->RemovePerformanceDataConsumer(MicSamples); }
 	if (Overlay && GetWorld() && GetWorld()->GetGameViewport())
 	{
 		GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Overlay.ToSharedRef());
@@ -615,7 +624,7 @@ void UVoxStudioPreview::CheckDemo()
 {
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves ? 330. : 165.))
+	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;
@@ -625,6 +634,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (FScreenshotRequest::IsScreenshotRequested() || IFileManager::Get().FileSize(*PendingPhoto) <= 0) { return; }
 		PendingPhoto.Reset();
 	}
+	if (!MicFolder.IsEmpty() && Phase >= 6) { CheckMicrophone(); return; }
 	if (Phase >= 67) { CheckProps(); return; }
 	// Passare dal controller prova sia le associazioni di movimento sia i tasti della sala.
 	auto Key = [&](const FKey& Button, bool bDown)
@@ -636,7 +646,7 @@ void UVoxStudioPreview::CheckDemo()
 	auto Photo = [&](const TCHAR* Name)
 	{
 		const bool bLight = FParse::Param(FCommandLine::Get(), TEXT("VoxStudioLight"));
-		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+		const FString Folder = !MicFolder.IsEmpty() ? MicFolder : FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
 			(bLight ? TEXT("Foto/SalaLeggera") : TEXT("Foto/Sala")));
 		IFileManager::Get().MakeDirectory(*Folder, true);
 		PendingPhoto = Folder / Name;
@@ -752,6 +762,17 @@ void UVoxStudioPreview::CheckDemo()
 	case 5:
 		if (Time < .2) { return; }
 		if (bSpeaking) { FinishCheck(false, TEXT("arresto voce")); return; }
+		if (!MicFolder.IsEmpty())
+		{
+			SetFirstPerson(true);
+			Lighting = 2;
+			Room.SetLighting(Lighting);
+			bShowControls = false;
+			Place(49, 5, 0, -6);
+			CheckSeconds = 0.f;
+			Next();
+			break;
+		}
 		// Davanti al banco, oltre il vetro e fuori dalla collisione della sedia.
 		Place(42, -303, -104, -21);
 		Tap(EKeys::V);

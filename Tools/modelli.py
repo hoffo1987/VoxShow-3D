@@ -394,7 +394,12 @@ def main(argv):
             items = json.load(f)
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import materiali
-        materiali.prepare(items)
+        if "--riusa-materiali" not in argv:
+            materiali.prepare(items)
+        elif any(not item["nome"].startswith("SM_") for item in items):
+            raise ValueError("Il riuso dei materiali è previsto solo per gli arredi")
+        if any(item["nome"] == "SM_Microfono" for item in items):
+            materiali.pop_screen()
         for item in items:
             try:
                 result = import_one(item)

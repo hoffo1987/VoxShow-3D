@@ -124,6 +124,36 @@ namespace VoxSceneMail
 	}
 }
 
+int32 FVoxSceneManifest::WireBytes() const
+{
+	auto Text = [](const FString& S)
+	{
+		// FArchive << FString: la misura, poi le lettere col terminatore; UTF-16 se una lettera non è ASCII.
+		return 4 + (S.Len() + 1) * (FCString::IsPureAnsi(*S) ? 1 : 2);
+	};
+	int64 Bytes = 64 + Text(Print) + Text(Title) + Text(Error) + Text(SourceHash);
+	for (const FVoxSceneFile& File : Files)
+	{
+		Bytes += 16 + Text(File.Name) + Text(File.Hash);
+	}
+	return static_cast<int32>(FMath::Min<int64>(Bytes, MAX_int32));
+}
+
+FString UVoxSceneMail::ManifestProblem(const FVoxSceneManifest& Manifest)
+{
+	if (Manifest.Files.Num() > VoxSceneMail::MaxFiles)
+	{
+		return FString::Printf(TEXT("la scena ha %d file, troppi da mandare (al massimo %d)"), Manifest.Files.Num(), VoxSceneMail::MaxFiles);
+	}
+	const int32 Bytes = Manifest.WireBytes();
+	if (Bytes > FVoxSceneManifest::MaxWireBytes)
+	{
+		return FString::Printf(TEXT("l'elenco dei file della scena è troppo lungo da mandare (%d file, %d KB; al massimo %d KB)"),
+			Manifest.Files.Num(), (Bytes + 1023) / 1024, FVoxSceneManifest::MaxWireBytes / 1024);
+	}
+	return FString();
+}
+
 UVoxSceneMail* UVoxSceneMail::Get(const UObject* WorldContext)
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
@@ -324,15 +354,8 @@ void UVoxSceneMail::HostScene(const FVoxDubPack* Pack)
 		FString Error;
 		FString SourceHash;
 		int64 SourceSize = 0;
-		TArray<FString> Names;
-		IFileManager::Get().IterateDirectory(*Copy.Dir, [&Names](const TCHAR* Path, bool bIsDirectory)
-		{
-			if (!bIsDirectory)
-			{
-				Names.Add(FPaths::GetCleanFilename(Path));
-			}
-			return true;
-		});
+		// Solo i file che il pack usa (FVoxDubPack::Files): appunti, copie e tutto il resto della cartella restano a casa.
+		TArray<FString> Names = Copy.Files;
 		Names.Sort();
 		auto Add = [&Files, &Paths](const FString& Name, const FString& Path)
 		{
@@ -346,11 +369,16 @@ void UVoxSceneMail::HostScene(const FVoxDubPack* Pack)
 		for (const FString& Name : Names)
 		{
 			const FString Lower = Name.ToLower();
-			// Il video si manda già convertito; i file di sistema e i nomi strani restano a casa.
-			if (Lower == TEXT("dub_video.ogv") || Lower == VoxSceneMail::VideoName || Lower == VoxSceneMail::SoundName
-				|| Lower == TEXT("thumbs.db") || Lower == TEXT("desktop.ini") || Lower == TEXT(".ds_store") || !IsSafeName(Name))
+			// Il video si manda già convertito.
+			if (Lower == TEXT("dub_video.ogv") || Lower == VoxSceneMail::VideoName || Lower == VoxSceneMail::SoundName)
 			{
 				continue;
+			}
+			// Un file che serve con un nome che non passa: l'ospite non rileggerebbe lo stesso pack.
+			if (!IsSafeName(Name))
+			{
+				Error = FString::Printf(TEXT("il file «%s» ha un nome che non si può mandare"), *Name.Left(40));
+				break;
 			}
 			if (!Add(Name, FPaths::Combine(Copy.Dir, Name)))
 			{
@@ -413,9 +441,9 @@ void UVoxSceneMail::TryReady(const TSharedRef<FShare>& Ready)
 	{
 		Error = TEXT("il video non c'è");
 	}
-	if (Error.IsEmpty() && Manifest.Files.Num() > VoxSceneMail::MaxFiles)
+	if (Error.IsEmpty())
 	{
-		Error = FString::Printf(TEXT("la scena ha %d file, troppi da mandare (al massimo %d)"), Manifest.Files.Num(), VoxSceneMail::MaxFiles);
+		Error = ManifestProblem(Manifest);
 	}
 	int64 Total = 0;
 	for (const FVoxSceneFile& File : Manifest.Files)
@@ -433,7 +461,9 @@ void UVoxSceneMail::TryReady(const TSharedRef<FShare>& Ready)
 	}
 	else
 	{
+		// All'ospite arriva solo il perché: l'elenco potrebbe non stare nel messaggio.
 		Manifest.Error = Error;
+		Manifest.Files.Reset();
 		UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: non riesco a preparare «%s» per gli ospiti: %s"), *Manifest.Title, *Error);
 	}
 	for (const TWeakObjectPtr<AVoxFileLink>& Via : Ready->Waiting)
@@ -958,9 +988,10 @@ void UVoxSceneMail::CheckLocal()
 			const FString Dest = FPaths::Combine(Arriving, File.Name);
 			if (File.Size == 0)
 			{
-				if (!IFileManager::Get().FileExists(*Dest))
+				// Vuoto vuol dire vuoto: un file con lo stesso nome rimasto da prima si svuota.
+				if (IFileManager::Get().FileSize(*Dest) != 0)
 				{
-					FFileHelper::SaveStringToFile(FString(), *Dest);
+					FFileHelper::SaveArrayToFile(TArray<uint8>(), *Dest);
 				}
 				continue;
 			}
@@ -1207,10 +1238,113 @@ void UVoxSceneMail::OnSaved(int32 Serial, const FString& Name, const FString& Er
 
 void UVoxSceneMail::MaybeFinish()
 {
-	if (Fetch.State != EVoxSceneFetch::Receiving || Fetch.Missing.Num() > 0 || Fetch.Saving.Num() > 0 || Fetch.bVideoPending)
+	if (Fetch.State != EVoxSceneFetch::Receiving || Fetch.Missing.Num() > 0 || Fetch.Saving.Num() > 0 || Fetch.bVideoPending || Fetch.bVerifying)
 	{
 		return;
 	}
+	// Prima di passare tra le scene ricevute, nella cartella resta solo l'elenco di adesso, e ogni file si rilegge con
+	// la sua impronta: un file rimasto da un altro giro (una musica vecchia, un .part) o cambiato intanto non entra
+	// nella scena.
+	Fetch.bVerifying = true;
+	TWeakObjectPtr<UVoxSceneMail> Weak(this);
+	const int32 Serial = Fetch.Serial;
+	const FVoxSceneManifest Manifest = Fetch.Manifest;
+	const bool bLocalVideo = Fetch.LocalVideo.IsValid() && !Fetch.Missing.Contains(VoxSceneMail::VideoName);
+	const FString Arriving = FPaths::Combine(FVoxPacks::ArrivingDir(), Fetch.Print);
+	Async(EAsyncExecution::ThreadPool, [Weak, Serial, Manifest, bLocalVideo, Arriving]()
+	{
+		IFileManager& Files = IFileManager::Get();
+		TSet<FString> Wanted;
+		for (const FVoxSceneFile& File : Manifest.Files)
+		{
+			Wanted.Add(File.Name.ToLower());
+		}
+		TArray<FString> Strays;
+		Files.IterateDirectory(*Arriving, [&Strays, &Wanted](const TCHAR* Path, bool bIsDirectory)
+		{
+			if (bIsDirectory || !Wanted.Contains(FPaths::GetCleanFilename(Path).ToLower()))
+			{
+				Strays.Add(Path);
+			}
+			return true;
+		});
+		int32 Removed = 0;
+		for (const FString& Stray : Strays)
+		{
+			const bool bGone = Files.DirectoryExists(*Stray) ? Files.DeleteDirectory(*Stray, false, true) : Files.Delete(*Stray, false, true, true);
+			Removed += bGone ? 1 : 0;
+		}
+		TArray<FString> Bad;
+		for (const FVoxSceneFile& File : Manifest.Files)
+		{
+			const FString Path = FPaths::Combine(Arriving, File.Name);
+			const int64 Size = Files.FileSize(*Path);
+			bool bOk;
+			if (File.Size == 0)
+			{
+				bOk = Size == 0 || FFileHelper::SaveArrayToFile(TArray<uint8>(), *Path);
+			}
+			else if (bLocalVideo && File.Name == VoxSceneMail::VideoName)
+			{
+				// Convertito qui: uguale a quello dell'host solo con lo stesso ffmpeg, basta che ci sia.
+				bOk = Size > 0;
+			}
+			else
+			{
+				bOk = Size == File.Size && FVoxVideo::HashFile(Path).ToLower() == File.Hash;
+			}
+			if (!bOk)
+			{
+				Files.Delete(*Path, false, true, true);
+				Bad.Add(File.Name);
+			}
+		}
+		AsyncTask(ENamedThreads::GameThread, [Weak, Serial, Bad = MoveTemp(Bad), Removed]() mutable
+		{
+			if (UVoxSceneMail* Self = Weak.Get())
+			{
+				Self->OnVerified(Serial, MoveTemp(Bad), Removed);
+			}
+		});
+	});
+}
+
+void UVoxSceneMail::OnVerified(int32 Serial, TArray<FString> Bad, int32 Removed)
+{
+	if (Serial != Fetch.Serial || !Fetch.bVerifying)
+	{
+		return;
+	}
+	Fetch.bVerifying = false;
+	if (Removed > 0)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("scena-rete: tolti %d file rimasti da prima che non sono di «%s»"), Removed, *Fetch.Title);
+	}
+	if (Bad.Num() > 0)
+	{
+		if (++Fetch.Retries > VoxSceneMail::MaxRetries)
+		{
+			FailFetch(FString::Printf(TEXT("%s non torna con l'elenco dell'host"), *Bad[0]));
+			return;
+		}
+		UE_LOG(LogVoxShow, Warning, TEXT("scena-rete: %d file di «%s» non tornano con l'elenco (%s), li richiedo"), Bad.Num(), *Fetch.Title,
+			*FString::Join(Bad, TEXT(", ")).Left(200));
+		for (const FString& Name : Bad)
+		{
+			Fetch.Missing.Add(Name);
+			if (const FVoxSceneFile* File = Fetch.Manifest.Find(Name))
+			{
+				Fetch.BytesWanted += File->Size;
+			}
+		}
+		SendWant();
+		return;
+	}
+	Promote();
+}
+
+void UVoxSceneMail::Promote()
+{
 	// Tutto qui: la cartella passa tra le scene ricevute (una vecchia con la stessa impronta lascia il posto).
 	const FString Arriving = FPaths::Combine(FVoxPacks::ArrivingDir(), Fetch.Print);
 	const FString Final = FPaths::Combine(FVoxPacks::ReceivedDir(), Fetch.Print);

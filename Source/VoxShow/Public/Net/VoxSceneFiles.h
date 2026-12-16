@@ -59,4 +59,14 @@ struct VOXSHOW_API FVoxSceneManifest
 	{
 		return Files.FindByPredicate([&Name](const FVoxSceneFile& File) { return File.Name == Name; });
 	}
+
+	/**
+	 * Quanti byte occupa al massimo nel messaggio del motore (ClientSceneManifest): ogni testo come lo scrive FArchive
+	 * (4 byte di misura, poi un byte a lettera, o due se c'è una lettera fuori dall'ASCII), più i numeri. Un messaggio
+	 * più grosso di 64 KB il motore lo butta (DataChannel.cpp): sopra MaxWireBytes l'host manda solo l'errore.
+	 */
+	int32 WireBytes() const;
+
+	/** Il massimo per WireBytes: 48 KB, con margine per le intestazioni del motore. */
+	static constexpr int32 MaxWireBytes = 48 * 1024;
 };

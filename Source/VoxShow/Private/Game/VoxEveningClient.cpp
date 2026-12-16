@@ -149,6 +149,13 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	// Dice all'host se la scena c'è su questo PC (di nuovo ogni volta che lui la pensa diversamente). Se non c'è, la
 	// prende dall'host (compito 016) e gli dice a che punto è.
 	UVoxSceneMail* Scenes = UVoxSceneMail::Get(this);
+	const bool bGuest = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
+	if (Scenes && bGuest && View->Scene.IsSet() && !Scenes->GetFetchPrint().IsEmpty() && Scenes->GetFetchPrint() != View->Scene.Print)
+	{
+		// L'host ha scelto un'altra scena: quella che si stava prendendo si ferma, anche se la nuova c'è già qui. Fuori
+		// dalla serata invece (View nullo) resta a metà, e riprende al rientro.
+		Scenes->NotNeeded(Scenes->GetFetchPrint());
+	}
 	if (View->Scene.IsSet() && Me->bHere)
 	{
 		const bool bHave = !LocalPrint(View->Scene.Print).IsEmpty();

@@ -21,8 +21,10 @@
 #   8. La scena a chi non ce l'ha (compito 016, Vox.ProvaScenaRete): l'host scrive un pack vero (video Theora fatto con
 #      ffmpeg, una battuta lunga da 10 MB) e lo sceglie; ognuno ha le sue cartelle. Un ospite che non ce l'ha la riceve
 #      dall'host, esce a un terzo, rientra e riprende da dove era; rientra di nuovo e la trova già lì; con un pack quasi
-#      uguale (un tempo cambiato) prende quasi tutto dal suo PC e converte il video da sé. Ogni file con la sua
-#      impronta; la linea non deve saturarsi.
+#      uguale (un tempo cambiato) prende quasi tutto dal suo PC e converte il video da sé; se l'host passa a una scena
+#      che l'ospite ha già mentre un'altra arriva, quella si ferma. Ogni file con la sua impronta, nella scena solo i
+#      file dell'elenco (gli appunti dell'host restano a casa, una musica vecchia lasciata in arrivo non entra); la
+#      linea non deve saturarsi.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -286,13 +288,15 @@ try {
     $null = New-Item -ItemType Directory -Force -Path $packHost, $packOspite
     $hostC = Start-VoxIstanza 'scena-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packHost`" `"-VoxSceneDir=$sceneHost`" `"-ExecCmds=Vox.Ospita, Vox.ProvaScenaRete host`""
     $pronta = Wait-VoxRiga $hostC 'scena-rete-prova: (scena pronta per gli ospiti|FALLITO)'
-    $pronta = if ($pronta -match 'scena pronta per gli ospiti: .+ video sì, suono a parte sì, impronta del video di partenza sì') { $pronta }
-    if (Test-Passo "scena: l'host prepara la scena per chi non ce l'ha (video convertito, suono a parte)" $pronta $hostC.Log) {
+    $pronta = if ($pronta -match 'scena pronta per gli ospiti: .+ video sì, suono a parte sì, impronta del video di partenza sì, appunti fuori dall''elenco sì, il file vuoto sì') { $pronta }
+    if (Test-Passo "scena: l'host prepara la scena per chi non ce l'ha (video convertito, suono a parte, solo i file del pack)" $pronta $hostC.Log) {
         $modi = @(
             @('cade', "chi non ce l'ha la riceve dall'host, esce a un terzo, rientra e riprende da dove era"),
             @('gia', 'chi rientra con la scena già arrivata non scarica niente'),
-            @('simile', 'con un pack quasi uguale prende quasi tutto dal suo PC e converte il video da sé')
+            @('simile', 'con un pack quasi uguale prende quasi tutto dal suo PC e converte il video da sé'),
+            @('cambia', "se l'host passa a una scena che l'ospite ha già, quella che arrivava si ferma")
         )
+        $ospiti = @{}
         foreach ($m in $modi) {
             $modo = $m[0]
             if ($modo -eq 'simile') {
@@ -304,7 +308,12 @@ try {
                 $testo = (Get-Content $txt -Raw -Encoding UTF8) -replace 'dub_timestamps=\[[\d.]+\]', 'dub_timestamps=[0.5]'
                 [IO.File]::WriteAllText($txt, $testo)
             }
+            if ($modo -eq 'cambia') {
+                # L'host lo vede, sceglie una seconda scena e, quando l'ospite l'ha presa al 10%, torna alla prima.
+                [IO.File]::WriteAllText((Join-Path $packHost 'cambia.txt'), 'cambia')
+            }
             $ospiteC = Start-VoxIstanza "scena-ospite-$modo" "-nosteam -VoxLan `"-VoxPacks=$packOspite`" `"-VoxSceneDir=$sceneOspite`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaScenaRete $modo esci`""
+            $ospiti[$modo] = $ospiteC
             $fineC = Wait-VoxRiga $ospiteC 'scena-rete-prova: (FATTO|FALLITO)' $Attesa
             $null = Test-Passo "scena: $($m[1])" ($(if ($fineC -match 'FATTO') { $fineC })) $ospiteC.Log
             $null = $ospiteC.Processo.WaitForExit(30000)
@@ -312,6 +321,8 @@ try {
         $passiC = @(
             @($hostC, 'scena-rete: a .+ mancano \d+ file della scena, .+ \(\d+ riprendono\)', "al rientro l'host riprende i file a metà"),
             @($hostC, 'scena-rete: a .+ è arrivata tutta la scena: ', "l'host misura la linea verso l'ospite"),
+            @($ospiti['cade'], 'scena-rete: tolti \d+ file rimasti da prima che non sono di ', "una musica vecchia lasciata in arrivo non entra nella scena"),
+            @($ospiti['cambia'], 'scena-rete: «Prova scena 2» non serve più', "l'ospite ferma la scena che non serve più"),
             @($hostC, 'scena-rete-prova: un ospite ha la scena \(1 volte\); .+ linea satura in 0 giri', "la linea verso l'ospite non si satura mai")
         )
         foreach ($passo in $passiC) {

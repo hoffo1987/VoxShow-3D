@@ -129,6 +129,7 @@ il resto è moderno.
 - La personalizzazione (colori, cappelli e accessori, cose da sbloccare) arriva dopo la prima versione (q47, q68).
 - Nel gruppo nessuno fa modelli 3D (q7). **[proposta]** Personaggi e oggetti da asset pronti (Fab, pack low-poly),
   animazioni dal Game Animation Sample di Epic o da Mixamo, concept con Nano Banana 3, scelte di stile di Astra.
+  Per il doppiatore 03 passo e gesti sono originali, fatti in Unreal da Astra (decisione 24).
 
 ## Interfaccia
 

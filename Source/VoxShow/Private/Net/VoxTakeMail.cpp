@@ -395,7 +395,7 @@ void UVoxTakeMail::NewEvening()
 	}
 	if (Count > 0)
 	{
-		UE_LOG(LogVoxShow, Display, TEXT("take-rete: serata nuova, l'host dimentica le %d take di quella di prima (i file restano in %s)"), Count, *TakeDir());
+		UE_LOG(LogVoxShow, Display, TEXT("take-rete: si ricomincia, l'host dimentica le %d take di prima (i file restano in %s)"), Count, *TakeDir());
 	}
 	Arrived.Empty();
 	Inbox.Clear();

@@ -370,17 +370,30 @@ namespace VoxTakeNetProbe
 		{
 			if (Args.Contains(TEXT("host")))
 			{
-				UVoxTakeMail* Mail = UVoxTakeMail::Get(World);
-				if (!Mail)
+				// La serata (compito 015) mette la sua Policy quando la partita in rete comincia: questa prova la
+				// sostituisce dopo, così tiene qualsiasi battuta tranne «rifiutata».
+				const double Since = FPlatformTime::Seconds();
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Since](float)
 				{
-					Report(TEXT("FERMO, nessuna partita"));
-					return;
-				}
-				Mail->Policy = [](const APlayerState*, const FString& Clip)
-				{
-					return Clip == RefusedClip ? FString(RefusedWhy) : FString();
-				};
-				Report(TEXT("host pronto: tiene le take e rifiuta la battuta «rifiutata»"));
+					UWorld* Host = GameWorld();
+					UVoxTakeMail* Mail = UVoxTakeMail::Get(Host);
+					if (!Mail || Host->GetNetMode() != NM_ListenServer || !Host->HasBegunPlay())
+					{
+						if (FPlatformTime::Seconds() - Since > 120.0)
+						{
+							Report(TEXT("FERMO, la serata non si apre"));
+							return false;
+						}
+						return true;
+					}
+					Mail->Policy = [](const APlayerState*, const FString& Clip)
+					{
+						return Clip == RefusedClip ? FString(RefusedWhy) : FString();
+					};
+					Mail->PolicyOwner = nullptr;
+					Report(TEXT("host pronto: tiene le take e rifiuta la battuta «rifiutata»"));
+					return false;
+				}), 0.2f);
 				return;
 			}
 			Report(TEXT("aspetto la via con l'host"));

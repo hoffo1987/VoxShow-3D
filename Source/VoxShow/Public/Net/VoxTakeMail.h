@@ -36,7 +36,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVoxTakeArrived, APlayerState*, const FVo
  * Una take va all'host per cui è partita: se la connessione cade aspetta, e quando si rientra da lui riprende da dove
  * l'aveva lasciata. Da soli (anche dopo essere usciti) si è host di sé stessi: una take partita lì resta lì.
  *
- * Sull'host: Policy decide chi può mandare cosa (il cast, la fase della serata: per ora tutto). Una take arrivata
+ * Sull'host: Policy decide chi può mandare cosa (il cast e la fase della serata: la mette AVoxGameMode, compito 015). Una take arrivata
  * finisce in Saved/Serata/Take/<impronta>.wav e nello stato del giocatore (AVoxPlayerState::GetTakes), che lo fa vedere
  * a tutti; l'host se le ricorda anche se il giocatore esce e rientra.
  */
@@ -65,6 +65,9 @@ public:
 	/** Se c'è la via con un host (da soli: sé stessi). */
 	bool HasLink() const;
 
+	/** Se ci sono take ancora in viaggio (anche in attesa di rientrare). */
+	bool IsSending() const { return Outbox.Num() > 0; }
+
 	/** Chi è l'host della via di adesso: il suo indirizzo, o «locale» se è questo PC. Vuoto se non c'è la via. */
 	FString GetLinkHost() const;
 
@@ -78,6 +81,9 @@ public:
 	/** Chi può mandare cosa: vuoto se va bene, altrimenti il motivo («questa battuta non è tua»). */
 	TFunction<FString(const APlayerState* Player, const FString& Clip)> Policy;
 
+	/** Chi ha messo la Policy: chi la toglie, la toglie solo se è ancora sua. */
+	TWeakObjectPtr<const UObject> PolicyOwner;
+
 	FOnVoxTakeArrived OnArrived;
 
 	/** La cartella delle take sull'host. */
@@ -89,7 +95,7 @@ public:
 	/** Sull'host, quando un giocatore entra (o rientra): le sue take già arrivate tornano nel suo stato. */
 	void RestoreTakes(APlayerState* Player);
 
-	/** Sull'host, quando si apre una serata (o si torna da soli): via le take e gli invii della serata di prima. */
+	/** Sull'host, quando si apre una serata e a ogni via: via le take e gli invii di prima. */
 	void NewEvening();
 
 	// ---------------------------------------------------------------- da AVoxFileLink

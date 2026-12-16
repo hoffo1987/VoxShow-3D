@@ -2,12 +2,14 @@
 
 #include "Game/VoxCharacter.h"
 #include "Game/VoxGameSession.h"
+#include "Game/VoxGameState.h"
 #include "Game/VoxPlayerController.h"
 #include "Game/VoxPlayerState.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
 #include "Net/VoxFileLink.h"
 #include "Net/VoxTakeMail.h"
+#include "Packs/VoxPackSubsystem.h"
 #include "VoxShow.h"
 
 namespace
@@ -31,6 +33,14 @@ AVoxGameMode::AVoxGameMode()
 	DefaultPawnClass = AVoxCharacter::StaticClass();
 	PlayerControllerClass = AVoxPlayerController::StaticClass();
 	PlayerStateClass = AVoxPlayerState::StaticClass();
+	GameStateClass = AVoxGameState::StaticClass();
+	// La serata guarda il timer e le attese qualche volta al secondo.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.25f;
+	Evening.Log = [](const FString& Text)
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("serata: %s"), *Text);
+	};
 }
 
 void AVoxGameMode::StartPlay()
@@ -40,7 +50,129 @@ void AVoxGameMode::StartPlay()
 	if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
 	{
 		Mail->NewEvening();
+		// Si tengono solo le take delle proprie battute, mentre si doppia (compito 015).
+		Mail->Policy = [this](const APlayerState* Player, const FString& Clip)
+		{
+			return Evening.TakeRefusal(UVoxTakeMail::PlayerKey(Player), Clip);
+		};
+		Mail->PolicyOwner = this;
+		ArrivedHandle = Mail->OnArrived.AddUObject(this, &AVoxGameMode::OnTakeArrived);
 	}
+	PushEvening();
+}
+
+void AVoxGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
+	{
+		Mail->OnArrived.Remove(ArrivedHandle);
+		if (Mail->PolicyOwner.Get() == this)
+		{
+			Mail->Policy = nullptr;
+			Mail->PolicyOwner = nullptr;
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AVoxGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Evening.Update(ServerNow());
+	PushEvening();
+}
+
+double AVoxGameMode::ServerNow() const
+{
+	return GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+void AVoxGameMode::PushEvening()
+{
+	if (AVoxGameState* State = GetGameState<AVoxGameState>())
+	{
+		State->SetEvening(Evening.View());
+	}
+}
+
+void AVoxGameMode::OnTakeArrived(APlayerState* Player, const FVoxTakeArrived& Take)
+{
+	Evening.TakeArrived(UVoxTakeMail::PlayerKey(Player), Take.Clip, Take.Hash, ServerNow());
+	PushEvening();
+}
+
+void AVoxGameMode::HandleEvening(AVoxPlayerController* From, EVoxEveningAsk Ask, const FString& A, const FString& B, int32 N)
+{
+	const FString By = From ? UVoxTakeMail::PlayerKey(From->PlayerState) : FString();
+	const double Now = ServerNow();
+	FString Error;
+	switch (Ask)
+	{
+	case EVoxEveningAsk::Scena:
+	{
+		const UVoxPackSubsystem* Packs = UVoxPackSubsystem::Get(this);
+		const FVoxDubPack* Pack = Packs ? Packs->FindPack(A) : nullptr;
+		Error = Pack ? Evening.SelectScene(By, FVoxEveningScene::FromPack(*Pack)) : FString::Printf(TEXT("Sull'host non c'è il pack «%s»."), *A);
+		break;
+	}
+	case EVoxEveningAsk::Prendo:
+		Error = Evening.Claim(By, A, FString(), false);
+		break;
+	case EVoxEveningAsk::Lascio:
+		Error = Evening.Claim(By, A, FString(), true);
+		break;
+	case EVoxEveningAsk::Assegna:
+		Error = Evening.Claim(By, A, B, B.IsEmpty());
+		break;
+	case EVoxEveningAsk::Via:
+	{
+		const int32 Round = Evening.View().Round;
+		Error = Evening.Start(By, N, Now);
+		if (Error.IsEmpty() && Evening.View().Round != Round)
+		{
+			// Un giro nuovo: le take di prima non contano più, né sull'host né nello stato dei giocatori.
+			if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
+			{
+				Mail->NewEvening();
+			}
+			if (GameState)
+			{
+				for (APlayerState* Player : GameState->PlayerArray)
+				{
+					if (AVoxPlayerState* VoxPlayer = Cast<AVoxPlayerState>(Player))
+					{
+						VoxPlayer->SetTakes({});
+					}
+				}
+			}
+		}
+		break;
+	}
+	case EVoxEveningAsk::Finito:
+		Error = Evening.Done(By, true, Now);
+		break;
+	case EVoxEveningAsk::NonFinito:
+		Error = Evening.Done(By, false, Now);
+		break;
+	case EVoxEveningAsk::Chiudi:
+		Error = Evening.EndDubbing(By, Now);
+		break;
+	case EVoxEveningAsk::InAttesa:
+		Error = Evening.BackToWaiting(By);
+		break;
+	case EVoxEveningAsk::HoLaScena:
+		Evening.SetHasScene(By, A);
+		break;
+	}
+	if (!Error.IsEmpty())
+	{
+		UE_LOG(LogVoxShow, Display, TEXT("serata: no a %s: %s"), *Evening.View().NameOf(By), *Error);
+		if (From)
+		{
+			From->ClientEveningNotice(Error);
+		}
+	}
+	PushEvening();
 }
 
 void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
@@ -56,6 +188,11 @@ void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
 		{
 			Mail->RestoreTakes(NewPlayer->PlayerState);
 		}
+		if (const APlayerState* Player = NewPlayer->PlayerState)
+		{
+			Evening.Join(UVoxTakeMail::PlayerKey(Player), Player->GetPlayerName(), NewPlayer->IsLocalController(), ServerNow());
+			PushEvening();
+		}
 	}
 	if (GetNetMode() != NM_Standalone)
 	{
@@ -67,6 +204,11 @@ void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
 void AVoxGameMode::Logout(AController* Exiting)
 {
 	Super::Logout(Exiting);
+	if (Exiting && Exiting->PlayerState)
+	{
+		Evening.Leave(UVoxTakeMail::PlayerKey(Exiting->PlayerState), ServerNow());
+		PushEvening();
+	}
 	for (TActorIterator<AVoxFileLink> It(GetWorld()); It; ++It)
 	{
 		if (It->GetOwner() == Exiting)

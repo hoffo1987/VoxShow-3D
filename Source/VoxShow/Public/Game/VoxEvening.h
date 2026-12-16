@@ -1,0 +1,266 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "VoxEvening.generated.h"
+
+struct FVoxDubPack;
+
+/**
+ * Le regole della serata (compito 015), che tiene l'host. Vengono dalla sala di VoxShow 2D (server.js 0.9.6:
+ * selectPack, claim, startDubbing, done, maybeAllDone, toLobby), ma si doppia tutti insieme, ognuno nella sua stanza
+ * (brief, «La serata»). Qui non c'è rete: AVoxGameMode le usa e AVoxGameState le fa vedere a tutti.
+ */
+UENUM()
+enum class EVoxEveningPhase : uint8
+{
+	/** Si sceglie la scena e il cast. */
+	Attesa,
+	/** Tutti doppiano le loro battute. */
+	Doppiaggio,
+	/** Il doppiaggio è finito: si aspettano le ultime take in viaggio e chi è uscito. */
+	Montaggio,
+	/** L'host ha tutte le take che arriveranno: il rullo è pronto per il proiettore. */
+	Rullo,
+};
+
+/** Le richieste dei giocatori all'host (AVoxPlayerController::ServerEvening). */
+UENUM()
+enum class EVoxEveningAsk : uint8
+{
+	/** A: la chiave del pack sul PC dell'host. Solo l'host. */
+	Scena,
+	/** A: il personaggio. */
+	Prendo,
+	Lascio,
+	/** A: il personaggio, B: la chiave del giocatore. Solo l'host. */
+	Assegna,
+	/** N: minuti del timer, 0 nessuno. Solo l'host. */
+	Via,
+	Finito,
+	NonFinito,
+	/** Chiude il doppiaggio, o il montaggio. Solo l'host. */
+	Chiudi,
+	/** Solo l'host. */
+	InAttesa,
+	/** A: l'impronta della scena che c'è su questo PC, vuota se non c'è. */
+	HoLaScena,
+};
+
+USTRUCT()
+struct VOXSHOW_API FVoxEveningCharacter
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Name;
+
+	/** Quante battute ha nella scena. */
+	UPROPERTY()
+	int32 Lines = 0;
+
+	UPROPERTY()
+	bool bPreselected = false;
+};
+
+USTRUCT()
+struct VOXSHOW_API FVoxEveningClip
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Id;
+
+	UPROPERTY()
+	TArray<FString> Characters;
+
+	/** Quando si dice la prima volta, in secondi del video. */
+	UPROPERTY()
+	double At = 0.0;
+};
+
+/** La scena scelta dall'host, come la vedono tutti. */
+USTRUCT()
+struct VOXSHOW_API FVoxEveningScene
+{
+	GENERATED_BODY()
+
+	/** La chiave del pack sul PC dell'host: sugli altri PC può essere diversa. */
+	UPROPERTY()
+	FString Key;
+
+	UPROPERTY()
+	FString Title;
+
+	/**
+	 * L'impronta della scena: battute, tempi e personaggi, non la cartella né il titolo. Due PC hanno la stessa scena
+	 * se l'impronta è la stessa.
+	 */
+	UPROPERTY()
+	FString Print;
+
+	UPROPERTY()
+	TArray<FVoxEveningCharacter> Characters;
+
+	/** Nell'ordine della scena. */
+	UPROPERTY()
+	TArray<FVoxEveningClip> Clips;
+
+	bool IsSet() const { return !Print.IsEmpty(); }
+	const FVoxEveningClip* FindClip(const FString& Id) const;
+	bool HasCharacter(const FString& Name) const;
+
+	/** La scena di un pack di questo PC. */
+	static FVoxEveningScene FromPack(const FVoxDubPack& Pack);
+};
+
+/** Una coppia: personaggio → giocatore, battuta → giocatore, battuta → impronta della take. */
+USTRUCT()
+struct VOXSHOW_API FVoxEveningPair
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString A;
+
+	UPROPERTY()
+	FString B;
+};
+
+/** Un giocatore della serata come lo vedono tutti. */
+USTRUCT()
+struct VOXSHOW_API FVoxEveningPlayer
+{
+	GENERATED_BODY()
+
+	/** UVoxTakeMail::PlayerKey: l'id unico, uguale anche dopo essere usciti e rientrati. */
+	UPROPERTY()
+	FString Key;
+
+	UPROPERTY()
+	FString Name;
+
+	UPROPERTY()
+	bool bHost = false;
+
+	UPROPERTY()
+	bool bHere = true;
+
+	/** Ha la scena sul suo PC (stessa impronta). */
+	UPROPERTY()
+	bool bHasScene = false;
+
+	/** Le sue battute in questo giro; zero: guarda. */
+	UPROPERTY()
+	int32 Lines = 0;
+
+	/** Quante delle sue battute hanno la take all'host. */
+	UPROPERTY()
+	int32 Takes = 0;
+
+	/** Ha detto di aver finito, con le take già tutte all'host. */
+	UPROPERTY()
+	bool bDone = false;
+};
+
+/** Tutto lo stato della serata: AVoxGameState lo replica così com'è. */
+USTRUCT()
+struct VOXSHOW_API FVoxEveningView
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	EVoxEveningPhase Phase = EVoxEveningPhase::Attesa;
+
+	UPROPERTY()
+	FVoxEveningScene Scene;
+
+	UPROPERTY()
+	TArray<FVoxEveningPlayer> Players;
+
+	/** Personaggio → chiave del giocatore. */
+	UPROPERTY()
+	TArray<FVoxEveningPair> Claims;
+
+	/** Battuta → chiave del giocatore che la doppia (solo le battute assegnate), fissato al via. */
+	UPROPERTY()
+	TArray<FVoxEveningPair> Assign;
+
+	/** Il rullo, nell'ordine della scena: battuta → impronta della take, vuota se resta l'originale. */
+	UPROPERTY()
+	TArray<FVoxEveningPair> Reel;
+
+	/** Fine del timer, in secondi del server (GetServerWorldTimeSeconds); zero se non c'è. */
+	UPROPERTY()
+	double TimerEnd = 0.0;
+
+	/** Quante volte si è dato il via in questa serata. */
+	UPROPERTY()
+	int32 Round = 0;
+
+	/** Cresce a ogni cambiamento. */
+	UPROPERTY()
+	int32 Rev = 0;
+
+	const FVoxEveningPlayer* FindPlayer(const FString& Key) const;
+	FString ClaimOf(const FString& Character) const;
+	FString OwnerOf(const FString& Clip) const;
+	/** Le battute di un giocatore in questo giro, nell'ordine della scena. */
+	TArray<FString> LinesOf(const FString& Key) const;
+	FString NameOf(const FString& Key) const;
+
+	static const TCHAR* PhaseName(EVoxEveningPhase Phase);
+};
+
+/** Le regole, sull'host. Ogni richiesta risponde vuoto se va bene, altrimenti il perché (in italiano). */
+class VOXSHOW_API FVoxEvening
+{
+public:
+	/** Dopo la fine del doppiaggio: quanto si aspettano le take ancora in viaggio. */
+	static constexpr double LateTakesSeconds = 90.0;
+	/** Quanto si aspetta chi è uscito con delle battute, prima di andare avanti senza di lui. */
+	static constexpr double AwaySeconds = 60.0;
+	static constexpr int32 MaxMinutes = 120;
+
+	/** Le righe del registro, senza «serata:» davanti. */
+	TFunction<void(const FString&)> Log;
+
+	const FVoxEveningView& View() const { return State; }
+
+	// Chi c'è. Now è in secondi del server.
+	void Join(const FString& Key, const FString& Name, bool bHost, double Now);
+	void Leave(const FString& Key, double Now);
+	void SetHasScene(const FString& Key, const FString& Print);
+
+	// Le richieste. By è la chiave di chi chiede.
+	FString SelectScene(const FString& By, const FVoxEveningScene& Scene);
+	/** To vuoto: per sé. bRelease: lo lascia (o l'host lo toglie). Solo l'host dà un personaggio a un altro. */
+	FString Claim(const FString& By, const FString& Character, const FString& To, bool bRelease);
+	FString Start(const FString& By, int32 Minutes, double Now);
+	FString Done(const FString& By, bool bDone, double Now);
+	FString EndDubbing(const FString& By, double Now);
+	FString BackToWaiting(const FString& By);
+
+	/** La Policy delle take (UVoxTakeMail): vuoto se la take di Clip da Key si tiene. */
+	FString TakeRefusal(const FString& Key, const FString& Clip) const;
+	/** Una take arrivata all'host. Ignorata se non conta per questo giro. */
+	void TakeArrived(const FString& Key, const FString& Clip, const FString& Hash, double Now);
+
+	/** Il timer e le attese: va chiamato spesso (qualche volta al secondo). */
+	void Update(double Now);
+
+private:
+	FVoxEveningPlayer* Find(const FString& Key);
+	bool IsHost(const FString& Key) const;
+	void Changed();
+	void Say(const FString& Text) const;
+	void RecountTakes();
+	void EnterMontage(const FString& Why, double Now);
+	void EnterReel();
+
+	FVoxEveningView State;
+	/** Battuta → (giocatore, impronta) in questo giro. */
+	TMap<FString, TPair<FString, FString>> Takes;
+	/** Quando è uscito chi non c'è, in secondi del server. */
+	TMap<FString, double> LeftAt;
+	double MontageStart = 0.0;
+};

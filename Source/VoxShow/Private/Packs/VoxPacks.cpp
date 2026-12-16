@@ -3,7 +3,9 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Async/ParallelFor.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Packs/VoxGodotConfig.h"
 
@@ -354,6 +356,12 @@ TArray<FVoxPackRoot> FVoxPacks::DefaultRoots()
 	{
 		Roots.Add({ FPaths::Combine(AppData, TEXT("VoxShow"), TEXT("game"), TEXT("packs_voice")), TEXT("voxshow") });
 		Roots.Add({ FPaths::Combine(AppData, TEXT("YeahMaybe"), TEXT("ChoicerVoicer"), TEXT("game"), TEXT("packs_voice")), TEXT("originale") });
+	}
+	// Per le prove (Tools/rete.ps1): -VoxPacks=<cartella> aggiunge una cartella di pack.
+	FString Extra;
+	if (FParse::Value(FCommandLine::Get(), TEXT("VoxPacks="), Extra) && !Extra.IsEmpty())
+	{
+		Roots.Add({ Extra, TEXT("prova") });
 	}
 	return Roots;
 }

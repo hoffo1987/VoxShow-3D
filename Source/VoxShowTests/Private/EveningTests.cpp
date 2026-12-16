@@ -1,0 +1,289 @@
+#include "Game/VoxEvening.h"
+#include "Misc/AutomationTest.h"
+#include "Packs/VoxPacks.h"
+
+// Le regole della serata (compito 015), senza rete: i casi della sala di VoxShow 2D (claim, startDubbing, done) e
+// quelli nuovi del doppiaggio tutti insieme (timer, chi esce, le take in ritardo).
+
+namespace VoxEveningTests
+{
+	FVoxDubPack MakePack()
+	{
+		FVoxDubPack Pack;
+		Pack.Key = TEXT("voxshow:prova");
+		Pack.Title = TEXT("Prova");
+		const TCHAR* Who[] = { TEXT("Uno"), TEXT("Due"), TEXT("Uno"), TEXT("Tre") };
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			FVoxPackClip& Clip = Pack.Clips.AddDefaulted_GetRef();
+			Clip.Id = FString::Printf(TEXT("0%d_%s"), Index + 1, Who[Index]);
+			Clip.Timestamps = { 1.0 + 2.0 * Index };
+			Clip.Characters = { Who[Index] };
+		}
+		Pack.Clips[3].Characters.Add(TEXT("Uno"));
+		for (const TCHAR* Name : { TEXT("Uno"), TEXT("Due"), TEXT("Tre") })
+		{
+			FVoxPackCharacter& Character = Pack.Characters.AddDefaulted_GetRef();
+			Character.Name = Name;
+		}
+		return Pack;
+	}
+
+	struct FEvening : FVoxEvening
+	{
+		TArray<FString> Lines;
+		FEvening()
+		{
+			Log = [this](const FString& Text) { Lines.Add(Text); };
+		}
+		bool Said(const FString& Part) const
+		{
+			return Lines.ContainsByPredicate([&Part](const FString& Line) { return Line.Contains(Part); });
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningSceneTest, "VoxShow.Serata.Scena",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxEveningSceneTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxEveningTests;
+	const FVoxDubPack Pack = MakePack();
+	const FVoxEveningScene Scene = FVoxEveningScene::FromPack(Pack);
+	TestEqual(TEXT("quattro battute"), Scene.Clips.Num(), 4);
+	TestEqual(TEXT("tre personaggi"), Scene.Characters.Num(), 3);
+	TestEqual(TEXT("impronta di 32 cifre"), Scene.Print.Len(), 32);
+
+	// Un altro PC: cartella e titolo diversi, stessa scena.
+	FVoxDubPack Other = Pack;
+	Other.Key = TEXT("originale:Altra cartella");
+	Other.Title = TEXT("Prova (copia)");
+	TestEqual(TEXT("stessa scena su un altro PC"), FVoxEveningScene::FromPack(Other).Print, Scene.Print);
+
+	// Un tempo diverso di un millesimo, o un personaggio diverso: un'altra scena.
+	FVoxDubPack Moved = Pack;
+	Moved.Clips[2].Timestamps[0] += 0.001;
+	TestTrue(TEXT("un tempo diverso"), FVoxEveningScene::FromPack(Moved).Print != Scene.Print);
+	FVoxDubPack Renamed = Pack;
+	Renamed.Clips[1].Characters = { TEXT("Quattro") };
+	TestTrue(TEXT("un personaggio diverso"), FVoxEveningScene::FromPack(Renamed).Print != Scene.Print);
+
+	// Un pack senza battute non è una scena.
+	TestFalse(TEXT("senza battute"), FVoxEveningScene::FromPack(FVoxDubPack()).IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningCastTest, "VoxShow.Serata.Cast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxEveningCastTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxEveningTests;
+	FEvening E;
+	const FVoxEveningScene Scene = FVoxEveningScene::FromPack(MakePack());
+	E.Join(TEXT("h"), TEXT("Host"), true, 0.0);
+	E.Join(TEXT("g"), TEXT("Ospite"), false, 0.0);
+
+	TestEqual(TEXT("prima della scena"), E.Claim(TEXT("g"), TEXT("Uno"), FString(), false), FString(TEXT("I personaggi si scelgono in attesa.")));
+	TestEqual(TEXT("l'ospite non sceglie la scena"), E.SelectScene(TEXT("g"), Scene), FString(TEXT("La scena la sceglie l'host.")));
+	TestEqual(TEXT("l'host sì"), E.SelectScene(TEXT("h"), Scene), FString());
+
+	TestEqual(TEXT("l'ospite prende Uno"), E.Claim(TEXT("g"), TEXT("Uno"), FString(), false), FString());
+	TestEqual(TEXT("l'host prende Due"), E.Claim(TEXT("h"), TEXT("Due"), FString(), false), FString());
+	TestEqual(TEXT("Due è già preso"), E.Claim(TEXT("g"), TEXT("Due"), FString(), false), FString(TEXT("Due l'ha già preso Host.")));
+	TestEqual(TEXT("lasciare uno non suo non fa niente"), E.Claim(TEXT("g"), TEXT("Due"), FString(), true), FString());
+	TestEqual(TEXT("Due resta all'host"), E.View().ClaimOf(TEXT("Due")), FString(TEXT("h")));
+	TestEqual(TEXT("l'ospite non dà personaggi"), E.Claim(TEXT("g"), TEXT("Tre"), TEXT("h"), false), FString(TEXT("Solo l'host dà i personaggi agli altri.")));
+	TestEqual(TEXT("personaggio che non c'è"), E.Claim(TEXT("g"), TEXT("Nessuno"), FString(), false), FString(TEXT("Nella scena non c'è «Nessuno».")));
+	TestEqual(TEXT("l'host dà Tre all'ospite"), E.Claim(TEXT("h"), TEXT("Tre"), TEXT("g"), false), FString());
+	TestEqual(TEXT("Tre all'ospite"), E.View().ClaimOf(TEXT("Tre")), FString(TEXT("g")));
+	TestEqual(TEXT("l'host lo toglie"), E.Claim(TEXT("h"), TEXT("Tre"), FString(), true), FString());
+	TestEqual(TEXT("Tre libero"), E.View().ClaimOf(TEXT("Tre")), FString());
+	TestEqual(TEXT("l'ospite lascia Uno"), E.Claim(TEXT("g"), TEXT("Uno"), FString(), true), FString());
+	TestEqual(TEXT("e lo riprende"), E.Claim(TEXT("g"), TEXT("Uno"), FString(), false), FString());
+
+	// Chi è uscito non tiene il posto: un altro può prendere il suo personaggio.
+	E.Join(TEXT("x"), TEXT("Terzo"), false, 0.0);
+	TestEqual(TEXT("Terzo prende Tre"), E.Claim(TEXT("x"), TEXT("Tre"), FString(), false), FString());
+	E.Leave(TEXT("x"), 1.0);
+	TestEqual(TEXT("l'ospite prende Tre di chi è uscito"), E.Claim(TEXT("g"), TEXT("Tre"), FString(), false), FString());
+	TestEqual(TEXT("l'host non dà a chi è uscito"), E.Claim(TEXT("h"), TEXT("Due"), TEXT("x"), false), FString(TEXT("Quel giocatore non è nella serata.")));
+
+	// Una scena nuova azzera il cast.
+	E.SelectScene(TEXT("h"), Scene);
+	TestEqual(TEXT("scena nuova, cast vuoto"), E.View().Claims.Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningRoundTest, "VoxShow.Serata.Giro",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxEveningRoundTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxEveningTests;
+	FEvening E;
+	const FVoxEveningScene Scene = FVoxEveningScene::FromPack(MakePack());
+	E.Join(TEXT("h"), TEXT("Host"), true, 0.0);
+	E.Join(TEXT("g"), TEXT("Ospite"), false, 0.0);
+	E.SelectScene(TEXT("h"), Scene);
+
+	// Il via: senza cast, senza la scena su tutti i PC, con un timer sbagliato.
+	E.SetHasScene(TEXT("h"), Scene.Print);
+	TestEqual(TEXT("l'ospite non ha la scena"), E.Start(TEXT("h"), 0, 10.0), FString(TEXT("Non hanno ancora la scena: Ospite.")));
+	E.SetHasScene(TEXT("g"), TEXT("un'altra"));
+	TestEqual(TEXT("ne ha un'altra"), E.Start(TEXT("h"), 0, 10.0), FString(TEXT("Non hanno ancora la scena: Ospite.")));
+	E.SetHasScene(TEXT("g"), Scene.Print);
+	TestEqual(TEXT("senza cast"), E.Start(TEXT("h"), 0, 10.0), FString(TEXT("Nessuno ha preso un personaggio: sceglietene almeno uno.")));
+	E.Claim(TEXT("g"), TEXT("Uno"), FString(), false);
+	E.Claim(TEXT("h"), TEXT("Due"), FString(), false);
+	TestEqual(TEXT("l'ospite non dà il via"), E.Start(TEXT("g"), 0, 10.0), FString(TEXT("Il via lo dà l'host.")));
+	TestEqual(TEXT("timer troppo lungo"), E.Start(TEXT("h"), 500, 10.0), FString(TEXT("Il timer va da 0 (nessuno) a 120 minuti.")));
+	TestEqual(TEXT("via"), E.Start(TEXT("h"), 0, 10.0), FString());
+
+	// Ogni battuta a chi ha il primo dei suoi personaggi: la 04 è di Tre (nessuno) e Uno, quindi dell'ospite.
+	const FVoxEveningView& V = E.View();
+	TestTrue(TEXT("doppiaggio"), V.Phase == EVoxEveningPhase::Doppiaggio);
+	TestEqual(TEXT("01 all'ospite"), V.OwnerOf(TEXT("01_Uno")), FString(TEXT("g")));
+	TestEqual(TEXT("02 all'host"), V.OwnerOf(TEXT("02_Due")), FString(TEXT("h")));
+	TestEqual(TEXT("04 all'ospite, dal secondo personaggio"), V.OwnerOf(TEXT("04_Tre")), FString(TEXT("g")));
+	TestEqual(TEXT("tre battute all'ospite"), V.FindPlayer(TEXT("g"))->Lines, 3);
+	TestEqual(TEXT("una all'host"), V.FindPlayer(TEXT("h"))->Lines, 1);
+	TestEqual(TEXT("cast chiuso"), E.Claim(TEXT("g"), TEXT("Tre"), FString(), false), FString(TEXT("I personaggi si scelgono in attesa.")));
+	TestEqual(TEXT("scena chiusa"), E.SelectScene(TEXT("h"), Scene), FString(TEXT("La scena si sceglie in attesa.")));
+
+	// Le take: solo le proprie, e solo mentre si doppia.
+	TestEqual(TEXT("battuta dell'host"), E.TakeRefusal(TEXT("g"), TEXT("02_Due")), FString(TEXT("questa battuta non è tua")));
+	TestEqual(TEXT("battuta che non c'è"), E.TakeRefusal(TEXT("g"), TEXT("99")), FString(TEXT("questa battuta non è tua")));
+	TestEqual(TEXT("la sua"), E.TakeRefusal(TEXT("g"), TEXT("01_Uno")), FString());
+	E.TakeArrived(TEXT("g"), TEXT("01_Uno"), TEXT("aaa"), 11.0);
+	E.TakeArrived(TEXT("g"), TEXT("02_Due"), TEXT("non-sua"), 11.0);
+	TestEqual(TEXT("una take dell'ospite"), V.FindPlayer(TEXT("g"))->Takes, 1);
+	E.TakeArrived(TEXT("g"), TEXT("01_Uno"), TEXT("bbb"), 12.0);
+	TestEqual(TEXT("rifatta: sempre una"), V.FindPlayer(TEXT("g"))->Takes, 1);
+
+	// Chi entra adesso guarda.
+	E.Join(TEXT("t"), TEXT("Tardi"), false, 12.0);
+	TestEqual(TEXT("chi entra tardi non ha battute"), V.FindPlayer(TEXT("t"))->Lines, 0);
+	TestTrue(TEXT("e lo dice"), E.Said(TEXT("guarda fino alla scena dopo")));
+
+	// L'host finisce, l'ospite no: si aspetta.
+	E.TakeArrived(TEXT("h"), TEXT("02_Due"), TEXT("ccc"), 13.0);
+	TestEqual(TEXT("l'host ha finito"), E.Done(TEXT("h"), true, 13.0), FString());
+	E.Update(14.0);
+	TestTrue(TEXT("si aspetta l'ospite"), V.Phase == EVoxEveningPhase::Doppiaggio);
+	// L'ospite esce e rientra: ritrova le sue battute.
+	E.Leave(TEXT("g"), 15.0);
+	E.Update(15.0 + FVoxEvening::AwaySeconds - 1.0);
+	TestTrue(TEXT("chi esce si aspetta"), V.Phase == EVoxEveningPhase::Doppiaggio);
+	E.Join(TEXT("g"), TEXT("Ospite"), false, 70.0);
+	TestEqual(TEXT("rientrato con le sue battute"), V.FindPlayer(TEXT("g"))->Lines, 3);
+	E.Update(200.0);
+	TestTrue(TEXT("rientrato: si aspetta ancora"), V.Phase == EVoxEveningPhase::Doppiaggio);
+	E.TakeArrived(TEXT("g"), TEXT("04_Tre"), TEXT("ddd"), 201.0);
+	TestEqual(TEXT("l'ospite ha finito"), E.Done(TEXT("g"), true, 202.0), FString());
+
+	// Tutti hanno finito: il rullo, con le take dove ci sono e l'originale altrove.
+	TestTrue(TEXT("rullo"), V.Phase == EVoxEveningPhase::Rullo);
+	TestEqual(TEXT("tutte le battute nel rullo"), V.Reel.Num(), 4);
+	TestEqual(TEXT("01: la take rifatta"), V.Reel[0].B, FString(TEXT("bbb")));
+	TestEqual(TEXT("02: la take dell'host"), V.Reel[1].B, FString(TEXT("ccc")));
+	TestEqual(TEXT("03: originale"), V.Reel[2].B, FString());
+	TestEqual(TEXT("04: la take dell'ospite"), V.Reel[3].B, FString(TEXT("ddd")));
+	TestEqual(TEXT("a rullo pronto le take si rifiutano"), E.TakeRefusal(TEXT("g"), TEXT("03_Uno")), FString(TEXT("il doppiaggio è terminato")));
+
+	// In attesa: il cast resta, le battute no.
+	TestEqual(TEXT("l'ospite non torna in attesa"), E.BackToWaiting(TEXT("g")), FString(TEXT("In attesa si torna quando lo dice l'host.")));
+	TestEqual(TEXT("l'host sì"), E.BackToWaiting(TEXT("h")), FString());
+	TestTrue(TEXT("attesa"), V.Phase == EVoxEveningPhase::Attesa);
+	TestEqual(TEXT("cast tenuto"), V.ClaimOf(TEXT("Uno")), FString(TEXT("g")));
+	TestEqual(TEXT("niente battute"), V.Assign.Num(), 0);
+	TestEqual(TEXT("in attesa le take si rifiutano"), E.TakeRefusal(TEXT("g"), TEXT("01_Uno")), FString(TEXT("il doppiaggio non è cominciato")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningEndTest, "VoxShow.Serata.Fine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxEveningEndTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxEveningTests;
+	const FVoxEveningScene Scene = FVoxEveningScene::FromPack(MakePack());
+	auto Ready = [&Scene](FEvening& E, int32 Minutes)
+	{
+		E.Join(TEXT("h"), TEXT("Host"), true, 0.0);
+		E.Join(TEXT("g"), TEXT("Ospite"), false, 0.0);
+		E.SelectScene(TEXT("h"), Scene);
+		E.SetHasScene(TEXT("h"), Scene.Print);
+		E.SetHasScene(TEXT("g"), Scene.Print);
+		E.Claim(TEXT("g"), TEXT("Uno"), FString(), false);
+		E.Claim(TEXT("h"), TEXT("Due"), FString(), false);
+		return E.Start(TEXT("h"), Minutes, 100.0);
+	};
+
+	// Il timer scade: montaggio. Chi non ha finito manda ancora le sue take; poi dice di aver finito.
+	{
+		FEvening E;
+		TestEqual(TEXT("via con il timer"), Ready(E, 2), FString());
+		TestEqual(TEXT("fine del timer"), E.View().TimerEnd, 100.0 + 120.0);
+		E.Update(219.0);
+		TestTrue(TEXT("prima della fine"), E.View().Phase == EVoxEveningPhase::Doppiaggio);
+		E.Update(220.0);
+		TestTrue(TEXT("montaggio"), E.View().Phase == EVoxEveningPhase::Montaggio);
+		TestTrue(TEXT("tempo scaduto"), E.Said(TEXT("tempo scaduto")));
+		TestEqual(TEXT("una take in ritardo si tiene"), E.TakeRefusal(TEXT("g"), TEXT("01_Uno")), FString());
+		E.TakeArrived(TEXT("g"), TEXT("01_Uno"), TEXT("eee"), 225.0);
+		TestEqual(TEXT("in montaggio non si torna a doppiare"), E.Done(TEXT("g"), false, 226.0), FString(TEXT("Il doppiaggio è terminato.")));
+		E.Done(TEXT("g"), true, 226.0);
+		TestEqual(TEXT("chi ha finito non manda più"), E.TakeRefusal(TEXT("g"), TEXT("03_Uno")), FString(TEXT("il doppiaggio è terminato")));
+		E.Done(TEXT("h"), true, 227.0);
+		TestTrue(TEXT("rullo"), E.View().Phase == EVoxEveningPhase::Rullo);
+		TestEqual(TEXT("con la take in ritardo"), E.View().Reel[0].B, FString(TEXT("eee")));
+	}
+	// Chi non dice mai di aver finito: dopo LateTakesSeconds si va avanti.
+	{
+		FEvening E;
+		Ready(E, 1);
+		E.Update(160.0);
+		TestTrue(TEXT("montaggio"), E.View().Phase == EVoxEveningPhase::Montaggio);
+		E.Update(160.0 + FVoxEvening::LateTakesSeconds - 1.0);
+		TestTrue(TEXT("si aspetta ancora"), E.View().Phase == EVoxEveningPhase::Montaggio);
+		E.Update(160.0 + FVoxEvening::LateTakesSeconds);
+		TestTrue(TEXT("non si aspetta più"), E.View().Phase == EVoxEveningPhase::Rullo);
+		TestTrue(TEXT("e dice chi"), E.Said(TEXT("non aspetto più Host, Ospite")));
+	}
+	// Chi esce e non torna: dopo AwaySeconds le sue battute restano originali.
+	{
+		FEvening E;
+		Ready(E, 0);
+		E.Done(TEXT("h"), true, 101.0);
+		E.Leave(TEXT("g"), 110.0);
+		E.Update(110.0 + FVoxEvening::AwaySeconds - 0.5);
+		TestTrue(TEXT("si aspetta chi è uscito"), E.View().Phase == EVoxEveningPhase::Doppiaggio);
+		E.Update(110.0 + FVoxEvening::AwaySeconds);
+		TestTrue(TEXT("poi il rullo"), E.View().Phase == EVoxEveningPhase::Rullo);
+		TestEqual(TEXT("le sue battute originali"), E.View().Reel[0].B, FString());
+	}
+	// L'host chiude: montaggio; chiude ancora: rullo.
+	{
+		FEvening E;
+		Ready(E, 0);
+		TestEqual(TEXT("l'ospite non chiude"), E.EndDubbing(TEXT("g"), 101.0), FString(TEXT("Il doppiaggio lo chiude l'host.")));
+		E.EndDubbing(TEXT("h"), 101.0);
+		TestTrue(TEXT("montaggio"), E.View().Phase == EVoxEveningPhase::Montaggio);
+		E.EndDubbing(TEXT("h"), 102.0);
+		TestTrue(TEXT("rullo"), E.View().Phase == EVoxEveningPhase::Rullo);
+		TestEqual(TEXT("e poi niente da chiudere"), E.EndDubbing(TEXT("h"), 103.0), FString(TEXT("Il doppiaggio non è in corso.")));
+	}
+	// Chi ha finito può tornare a doppiare finché il doppiaggio è aperto.
+	{
+		FEvening E;
+		Ready(E, 0);
+		E.Done(TEXT("g"), true, 101.0);
+		E.Done(TEXT("g"), false, 102.0);
+		E.Done(TEXT("h"), true, 103.0);
+		TestTrue(TEXT("l'ospite è tornato a doppiare"), E.View().Phase == EVoxEveningPhase::Doppiaggio);
+		TestEqual(TEXT("in attesa non si finisce"), FEvening().Done(TEXT("h"), true, 0.0), FString(TEXT("L'host non ti conosce ancora.")));
+	}
+	return true;
+}

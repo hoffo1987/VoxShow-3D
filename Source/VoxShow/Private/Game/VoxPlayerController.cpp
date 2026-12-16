@@ -5,6 +5,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Game/VoxGameMode.h"
 #include "GameFramework/Character.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -335,6 +336,25 @@ void AVoxPlayerController::UseKey()
 	{
 		ServerUseDoor(FindDoorInReach(), true);
 	}
+}
+
+void AVoxPlayerController::ServerEvening_Implementation(EVoxEveningAsk Ask, const FString& A, const FString& B, int32 N)
+{
+	// Le stringhe vengono da un altro PC: misure ragionevoli, il resto lo controllano le regole.
+	if (A.Len() > 400 || B.Len() > 400)
+	{
+		return;
+	}
+	if (AVoxGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AVoxGameMode>() : nullptr)
+	{
+		Mode->HandleEvening(this, Ask, A, B, N);
+	}
+}
+
+void AVoxPlayerController::ClientEveningNotice_Implementation(const FString& Text)
+{
+	UE_LOG(LogVoxShow, Display, TEXT("serata: l'host dice: %s"), *Text);
+	ShowHint(Text, 4.f);
 }
 
 void AVoxPlayerController::ServerUseDoor_Implementation(AVoxDoor* Door, bool bKey)

@@ -12,6 +12,9 @@
 #      arrivare identica; ne manda un'altra ed esce dalla serata a un terzo, poi rientra e la take deve riprendere da
 #      lì; manda una battuta che l'host rifiuta e deve fermarsi subito; rifà la prima take. La linea dell'ospite non
 #      deve mai saturarsi (il motore butterebbe la voce).
+#   7. La serata (compito 015): un host e un ospite (Vox.ProvaSerata) con un pack finto in Saved\Temp\serata-pack.
+#      L'host sceglie la scena, ognuno prende un personaggio, l'host dà il via; una battuta dell'host mandata
+#      dall'ospite è rifiutata; ognuno manda le sue take e finisce; tutti e due vedono lo stesso rullo con 4 take.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -23,9 +26,10 @@
 #   ... -Pacchetto                                                        con il gioco di Saved\Pacchetto
 #   ... -SoloVoce                                                         solo la 5 (due istanze invece di tre)
 #   ... -SoloTake                                                         solo la 6 (due istanze)
+#   ... -SoloSerata                                                       solo la 7 (due istanze)
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -54,7 +58,8 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$dueSole = $SoloVoce -or $SoloTake
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata | Where-Object { $_ }).Count
+$dueSole = $solo1 -gt 0
 $ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
     $quante = if ($dueSole) { 'due' } else { 'tre' }
@@ -151,7 +156,7 @@ try {
     }
 
     # 5. La voce in rete. Prima della 4, che lascia il gioco in «Doppia da solo».
-    if (-not $SoloTake) {
+    if (-not $dueSole -or $SoloVoce) {
     $hostV = Start-VoxIstanza 'voce-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaVoceRete"'
     $apertaV = Wait-VoxRiga $hostV 'rete: serata aperta'
     if (Test-Passo "voce: l'host apre la serata" $apertaV $hostV.Log) {
@@ -184,7 +189,7 @@ try {
     }
 
     # 6. Le take in rete.
-    if (-not $SoloVoce) {
+    if (-not $dueSole -or $SoloTake) {
     $hostT = Start-VoxIstanza 'take-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaTakeRete host"'
     $apertaT = Wait-VoxRiga $hostT 'rete: serata aperta'
     if (Test-Passo "take: l'host apre la serata" $apertaT $hostT.Log) {
@@ -207,6 +212,44 @@ try {
             $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
             $null = Test-Passo "take: $($passo[2])" $trovata $passo[0].Log
         }
+    }
+    Stop-VoxIstanze
+    }
+
+    # 7. La serata: scena, cast, via, take, rullo.
+    if (-not $dueSole -or $SoloSerata) {
+    $cartellaPack = Join-Path $Saved 'Temp\serata-pack'
+    Remove-Item $cartellaPack -Recurse -Force -ErrorAction SilentlyContinue
+    $hostS = Start-VoxIstanza 'serata-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Ospita, Vox.ProvaSerata host`""
+    $apertaS = Wait-VoxRiga $hostS 'rete: serata aperta'
+    if (Test-Passo "serata: l'host apre la serata" $apertaS $hostS.Log) {
+        $ospiteS = Start-VoxIstanza 'serata-ospite' "-nosteam -VoxLan `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaSerata esci`""
+        $fineS = Wait-VoxRiga $ospiteS 'serata-prova: (FATTO|FALLITO)' $Attesa
+        $null = Test-Passo "serata: la prova dell'ospite arriva in fondo" ($(if ($fineS -match 'FATTO') { $fineS })) $ospiteS.Log
+        $fineH = Wait-VoxRiga $hostS 'serata-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "serata: e quella dell'host" ($(if ($fineH -match 'FATTO') { $fineH })) $hostS.Log
+        $passiS = @(
+            @($hostS, "serata: l'host ha scelto «Prova serata»", "l'host sceglie la scena"),
+            @($ospiteS, "serata: qui: la scena è «Prova serata», su questo PC c'è", "l'ospite la trova sul suo PC"),
+            @($hostS, 'serata: .+ prende Uno', "l'ospite prende Uno"),
+            @($hostS, 'serata: .+ prende Due', "l'host prende Due"),
+            @($hostS, "serata: si comincia «Prova serata»", "l'host dà il via"),
+            @($ospiteS, 'serata: qui: doppiaggio, giro 1, le mie battute: 2 \(01_Uno, 03_Uno\)', "all'ospite le battute di Uno"),
+            @($hostS, 'serata: qui: doppiaggio, giro 1, le mie battute: 2 \(02_Due, 04_Due\)', "all'host quelle di Due"),
+            @($hostS, 'take-rete: rifiutata la battuta 02_Due .+: questa battuta non è tua', "una battuta dell'host mandata dall'ospite è rifiutata"),
+            @($hostS, 'serata: .+ ha finito: 2 take su 2 battute', 'chi ha finito lo dice con le take già arrivate'),
+            @($hostS, 'serata: il rullo è pronto: 4 take, 0 battute originali', "l'host ha il rullo con le 4 take")
+        )
+        foreach ($passo in $passiS) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "serata: $($passo[2])" $trovata $passo[0].Log
+        }
+        $rulloH = Wait-VoxRiga $hostS 'serata: qui: rullo pronto, 4 take' 5
+        $rulloO = Wait-VoxRiga $ospiteS 'serata: qui: rullo pronto, 4 take' 5
+        $impH = if ($rulloH -match 'impronta del rullo (\w+)') { $Matches[1] }
+        $impO = if ($rulloO -match 'impronta del rullo (\w+)') { $Matches[1] }
+        $stesso = if ($impH -and $impH -eq $impO) { "stesso rullo su tutti e due: $impH" }
+        $null = Test-Passo 'serata: host e ospite vedono lo stesso rullo' $stesso $ospiteS.Log
     }
     Stop-VoxIstanze
     }

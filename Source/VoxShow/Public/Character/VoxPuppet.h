@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/VoxMouth.h"
 #include "GameFramework/Actor.h"
 #include "VoxPuppet.generated.h"
 
@@ -9,11 +10,10 @@ class UAudioComponent;
 class USkeletalMesh;
 class USkeletalMeshComponent;
 class USoundBase;
-class UVoxMouthComponent;
 
 /**
- * Un personaggio di Astra da guardare, senza giocatore dentro (compito 007): fa un'animazione in giro e, se ha un
- * suono, lo suona e apre la bocca col suo volume. Sta nel livello di prova del personaggio e nelle foto (Vox.Foto).
+ * Personaggio senza giocatore del livello di prova e delle foto (Vox.Foto).
+ * L'animazione si ripete e la bocca segue la registrazione originale.
  */
 UCLASS()
 class VOXSHOW_API AVoxPuppet : public AActor
@@ -30,7 +30,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "VoxShow")
 	TObjectPtr<UAnimationAsset> Animation;
 
-	/** Suonato in giro dall'inizio del gioco; la bocca ne segue il volume. */
+	/** Voce importata (SoundWave). Il salvataggio del livello ne calcola l'inviluppo. */
 	UPROPERTY(EditAnywhere, Category = "VoxShow")
 	TObjectPtr<USoundBase> Sound;
 
@@ -41,6 +41,9 @@ public:
 	void FreezeAt(float Seconds);
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+#if WITH_EDITOR
+	virtual void PreSave(FObjectPreSaveContext ObjectSaveContext) override;
+#endif
 
 protected:
 	virtual void BeginPlay() override;
@@ -53,4 +56,8 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
 	TObjectPtr<UVoxMouthComponent> Mouth;
+
+private:
+	UPROPERTY()
+	FVoxMouthTrack Speech;
 };

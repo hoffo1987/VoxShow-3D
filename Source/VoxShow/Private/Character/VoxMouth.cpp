@@ -3,6 +3,8 @@
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Actor.h"
+#include "Sound/SoundWave.h"
+#include "VoxShow.h"
 
 namespace
 {
@@ -25,10 +27,14 @@ float FVoxMouthFollower::Update(float Level, float DeltaSeconds)
 	return Opening;
 }
 
-TArray<float> FVoxMouthFollower::Envelope(TConstArrayView<float> Samples, int32 SampleRate, float Seconds)
+TArray<float> FVoxMouthFollower::Envelope(TConstArrayView<float> Samples, int32 SampleRate, float Seconds, int32 Channels)
 {
 	TArray<float> Out;
-	const int32 Block = FMath::Max(1, FMath::RoundToInt(SampleRate * Seconds));
+	if (SampleRate <= 0 || Channels <= 0 || Samples.Num() % Channels != 0 || Seconds <= 0.f)
+	{
+		return Out;
+	}
+	const int32 Block = FMath::Max(1, FMath::RoundToInt(SampleRate * Seconds)) * Channels;
 	for (int32 Start = 0; Start < Samples.Num(); Start += Block)
 	{
 		const int32 End = FMath::Min(Samples.Num(), Start + Block);
@@ -40,6 +46,53 @@ TArray<float> FVoxMouthFollower::Envelope(TConstArrayView<float> Samples, int32 
 		Out.Add(float(FMath::Sqrt(Sum / (End - Start))));
 	}
 	return Out;
+}
+
+#if WITH_EDITOR
+void FVoxMouthTrack::BuildFromWave(const USoundWave* Wave)
+{
+	*this = FVoxMouthTrack();
+	if (!Wave)
+	{
+		return;
+	}
+	TArray<uint8> PCM;
+	uint32 Rate = 0;
+	uint16 Channels = 0;
+	if (!Wave->GetImportedSoundWaveData(PCM, Rate, Channels) || PCM.IsEmpty())
+	{
+		UE_LOG(LogVoxShow, Warning, TEXT("Bocca: nessun campione nella voce %s"), *Wave->GetName());
+		return;
+	}
+	// Il PCM originale a 16 bit è disponibile solo nell'editor. Nel livello bastano 100 valori al secondo.
+	const int16* Data = reinterpret_cast<const int16*>(PCM.GetData());
+	TArray<float> Samples;
+	Samples.SetNumUninitialized(PCM.Num() / sizeof(int16));
+	for (int32 Index = 0; Index < Samples.Num(); ++Index)
+	{
+		Samples[Index] = Data[Index] / 32768.f;
+	}
+	Build(Samples, Rate, Channels);
+}
+#endif
+
+void FVoxMouthTrack::Build(TConstArrayView<float> Samples, int32 SampleRate, int32 Channels)
+{
+	constexpr float Window = 0.01f;
+	Levels = FVoxMouthFollower::Envelope(Samples, SampleRate, Window, Channels);
+	// L'ultimo blocco può essere più corto. Il giro riparte alla fine esatta del PCM.
+	Duration = Levels.IsEmpty() ? 0.0 : double(Samples.Num() / Channels) / SampleRate;
+	Step = Levels.IsEmpty() ? 0.0 : double(FMath::Max(1, FMath::RoundToInt(SampleRate * Window))) / SampleRate;
+}
+
+float FVoxMouthTrack::LevelAt(double Seconds, bool bLoop) const
+{
+	if (Levels.IsEmpty() || Seconds < 0.0 || (!bLoop && Seconds >= Duration))
+	{
+		return 0.f;
+	}
+	const double Time = bLoop ? FMath::Fmod(Seconds, Duration) : Seconds;
+	return Levels[FMath::Min(int32(Time / Step), Levels.Num() - 1)];
 }
 
 UVoxMouthComponent::UVoxMouthComponent()
@@ -70,17 +123,37 @@ void UVoxMouthComponent::SetLevel(float InLevel)
 	LevelTime = FPlatformTime::Seconds();
 }
 
-void UVoxMouthComponent::ListenTo(UAudioComponent* Audio)
+void UVoxMouthComponent::ListenTo(UAudioComponent* Audio, const FVoxMouthTrack& Track)
 {
-	if (Audio)
+	if (UAudioComponent* Old = Voice.Get())
 	{
-		Audio->OnAudioSingleEnvelopeValueNative.AddUObject(this, &UVoxMouthComponent::OnEnvelope);
+		Old->OnAudioPlaybackPercentNative.RemoveAll(this);
+	}
+	Voice.Reset();
+	Position = 0.0;
+	LastPercent = -1.f;
+	bPositionUpdated = false;
+	Level = 0.f;
+	LevelTime = -1.0;
+	const USoundWave* Wave = Audio ? Cast<USoundWave>(Audio->GetSound()) : nullptr;
+	if (Wave && Track.GetDuration() > 0.0)
+	{
+		Voice = Audio;
+		Playback = Track;
+		bLoop = Wave->bLooping;
+		Audio->OnAudioPlaybackPercentNative.AddUObject(this, &UVoxMouthComponent::OnProgress);
 	}
 }
 
-void UVoxMouthComponent::OnEnvelope(const UAudioComponent* Audio, const USoundWave* Wave, float Value)
+void UVoxMouthComponent::OnProgress(const UAudioComponent* Audio, const USoundWave* Wave, float Percent)
 {
-	SetLevel(Value);
+	// Il mixer comunica solo la posizione. Nei suoni ciclici può superare 1.
+	if (Audio == Voice.Get() && Percent >= 0.f && Percent != LastPercent)
+	{
+		LastPercent = Percent;
+		Position = double(Percent) * Playback.GetDuration();
+		bPositionUpdated = true;
+	}
 }
 
 void UVoxMouthComponent::Hold(float InOpening)
@@ -92,6 +165,18 @@ void UVoxMouthComponent::Hold(float InOpening)
 void UVoxMouthComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (const UAudioComponent* Audio = Voice.Get())
+	{
+		// In secondo piano o con -nosound possono mancare gli aggiornamenti del mixer.
+		// Continua col tempo della scena, mantenendo invece le pause esplicite.
+		const bool bPaused = Audio->GetPlayState() == EAudioComponentPlayState::Paused;
+		if (!bPaused && !bPositionUpdated)
+		{
+			Position += double(DeltaTime) * Audio->PitchMultiplier;
+		}
+		bPositionUpdated = false;
+		SetLevel(bPaused ? 0.f : Playback.LevelAt(Position, bLoop));
+	}
 	const bool bFresh = LevelTime >= 0.0 && FPlatformTime::Seconds() - LevelTime <= MouthLevelHold;
 	Follower.Update(bFresh ? Level : 0.f, DeltaTime);
 	Apply();

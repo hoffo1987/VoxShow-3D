@@ -12,7 +12,7 @@ public class VoxShow : ModuleRules
 		// Rete (sessioni e lobby di Steam), impostazioni delle mappe e il menu di prova in Slate. La voce spaziale
 		// (compito 004): Resonance Audio come spazializzatore e riverbero, e le impostazioni dei plugin audio.
 		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystemUtils", "EngineSettings", "Slate",
-			"SlateCore", "ResonanceAudio", "AudioExtensions", "CoreOnline" });
+			"SlateCore", "ResonanceAudio", "AudioExtensions", "CoreOnline", "PhysicsCore", "ProceduralMeshComponent" });
 
 		// Lo schermo della scena (compito 009): il lettore video di Unreal e il suono calcolato da noi. AudioMixer serve
 		// anche alla voce spaziale.

@@ -4,8 +4,7 @@
 
 La lista è [{"nome": "SM_Porta", "area": "Stanze", "fbx": "C:/.../SM_Porta.fbx"}, ...]. Ogni modello va in
 /Game/VoxShow/Modelli/<area>/<nome>. Gli slot di materiale si chiamano come i materiali di Unreal (CONTRATTI.md,
-«Modelli»): se /Game/VoxShow/Materiali/<slot> c'è, lo slot prende quello; se no resta il materiale provvisorio che
-l'importazione fa dal colore di Blender, nella cartella del modello.
+«Modelli»): li genera Tools/materiali.py. Per la stoffa del doppiatore si usa il suffisso _03.
 
 Per i personaggi (SK_*) c'è di più, se il manichino di UE5 è nel progetto (Tools/modelli.ps1 lo copia dal motore in
 /Game/Characters/Mannequins):
@@ -15,8 +14,7 @@ Per i personaggi (SK_*) c'è di più, se il manichino di UE5 è nel progetto (To
 - il livello di prova /Game/VoxShow/Modelli/Prova/L_ProvaPersonaggio: il personaggio cammina e apre la bocca col
   volume di un file audio di prova (Saved/Modelli/prova-voce.wav, una voce finta fatta qui);
 - i suoi materiali pronti per ossa e morph target (flag «Used with Skeletal Mesh» e «Used with Morph Targets»): senza,
-  in gioco la faccia diventa grigia appena la bocca si apre. I materiali provvisori dell'importazione passano a una
-  copia del loro materiale di base in /Game/VoxShow/Modelli/Materiali, con gli stessi colori.
+  in gioco la faccia diventa grigia appena la bocca si apre.
 
 L'esito va in un file JSON, un oggetto per modello: nome, ok, errore, triangoli, collisioni, misure, slot, forme e,
 per i personaggi, animazioni, scheletro e avvisi.
@@ -37,15 +35,31 @@ MANNEQUIN_ANIMS = {
     "Fermo": "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle",
     "Cammina": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Fwd",
     "Corsa": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd",
+    "Destra": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Right",
+    "Sinistra": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Left",
+    "Indietro": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Bwd",
+    "CorsaDestra": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Right",
+    "CorsaSinistra": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Left",
+    "CorsaIndietro": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Bwd",
+    "Salto": "/Game/Characters/Mannequins/Anims/Unarmed/Jump/MM_Jump",
+    "Caduta": "/Game/Characters/Mannequins/Anims/Unarmed/Jump/MM_Fall_Loop",
+    "Atterraggio": "/Game/Characters/Mannequins/Anims/Unarmed/Jump/MM_Land",
 }
-# Le copie dei materiali di base che non stanno nel progetto (quello che l'importazione FBX usa per i colori di
-# Blender sta nel plugin Interchange del motore): servono per accendere i flag dei personaggi.
-BASE_COPIES = f"{ROOT}/Materiali"
-# Un materiale senza questi flag, su un personaggio che apre la bocca (morph target), in gioco diventa grigio.
-SKIN_FLAGS = ("used_with_skeletal_mesh", "used_with_morph_targets")
 TEST_FOLDER = f"{ROOT}/Prova"
 TEST_LEVEL = f"{TEST_FOLDER}/L_ProvaPersonaggio"
 TEST_SOUND = "S_ProvaVoce"
+
+# Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
+# per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
+STUDIO_UCX = {
+    "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
+    "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
+    "SM_BaseLeggio": 4, "SM_SteloLeggio": 2, "SM_Leggio": 7, "SM_Fogli": 2,
+    "SM_Archivio": 12, "SM_Divano": 10, "SM_Seduta": 1, "SM_Scrivania": 6, "SM_Banco": 3,
+    "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
+    "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
+    "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1,
+}
 
 
 def _arg(argv, name):
@@ -54,7 +68,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal):
+def _options(skeletal, foliage=False):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -63,7 +77,7 @@ def _options(skeletal):
     ui.set_editor_property("mesh_type_to_import",
                            unreal.FBXImportType.FBXIT_SKELETAL_MESH if skeletal else unreal.FBXImportType.FBXIT_STATIC_MESH)
     ui.set_editor_property("automated_import_should_detect_type", False)
-    ui.set_editor_property("import_materials", True)
+    ui.set_editor_property("import_materials", False)
     ui.set_editor_property("import_textures", False)
     ui.set_editor_property("import_animations", False)
     ui.set_editor_property("create_physics_asset", skeletal)
@@ -75,7 +89,8 @@ def _options(skeletal):
         data.set_editor_property("combine_meshes", True)
         # Le UCX_ del modello vincono; senza, la scatola automatica (CONTRATTI.md, «Modelli»).
         data.set_editor_property("auto_generate_collision", True)
-        data.set_editor_property("generate_lightmap_u_vs", True)
+        # UV1 e UV2 della pianta comandano il movimento delle foglie.
+        data.set_editor_property("generate_lightmap_u_vs", not foliage)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
     data.set_editor_property("convert_scene", True)
     data.set_editor_property("force_front_x_axis", False)
@@ -85,7 +100,7 @@ def _options(skeletal):
 
 
 def _hook_materials(mesh, skeletal):
-    """Lo slot prende /Game/VoxShow/Materiali/<slot> se c'è. Restituisce gli slot e quali sono stati agganciati."""
+    from materiali import instance_name
     import unreal
 
     slots, hooked = [], []
@@ -94,65 +109,23 @@ def _hook_materials(mesh, skeletal):
     for slot in materials:
         name = str(slot.get_editor_property("material_slot_name"))
         slots.append(name)
-        path = f"{MATERIALS}/{name}"
+        path = f"{MATERIALS}/{instance_name(name, mesh.get_name())}"
         if unreal.EditorAssetLibrary.does_asset_exist(path):
             material = unreal.load_asset(path)
             if slot.get_editor_property("material_interface") != material:
                 slot.set_editor_property("material_interface", material)
                 changed = True
+            if skeletal:
+                base = material.get_base_material()
+                for flag in ("used_with_skeletal_mesh", "used_with_morph_targets"):
+                    if not base.get_editor_property(flag):
+                        raise RuntimeError(f"{path} senza {flag}")
             hooked.append(name)
+        else:
+            raise RuntimeError(f"manca il materiale {path}")
     if changed:
         mesh.set_editor_property("materials" if skeletal else "static_materials", materials)
     return slots, hooked
-
-
-def _ready_for_skin(material):
-    """Accende i flag di SKIN_FLAGS su un materiale di base del progetto. True se ha dovuto cambiarlo."""
-    import unreal
-
-    missing = [flag for flag in SKIN_FLAGS if not material.get_editor_property(flag)]
-    for flag in missing:
-        material.set_editor_property(flag, True)
-    if missing:
-        # Basta salvarlo: gli shader nuovi si fanno quando l'editor o il gioco lo caricano (qui non c'è renderer).
-        unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False)
-    return bool(missing)
-
-
-def _materials_for_skin(mesh):
-    """I materiali di un personaggio devono poter seguire ossa e morph target. Quelli che l'importazione fa sono
-    istanze di un materiale del motore, che non si tocca: si riattaccano a una sua copia nel progetto, coi flag accesi
-    e gli stessi parametri (i colori restano). Un materiale di base del progetto (quelli di Materiali/) prende i flag
-    e basta. Restituisce i nomi dei materiali cambiati."""
-    import unreal
-
-    changed = []
-    for slot in mesh.get_editor_property("materials"):
-        material = slot.get_editor_property("material_interface")
-        if material is None:
-            continue
-        base = material.get_base_material()
-        if base is None:
-            continue
-        if base.get_path_name().startswith("/Game/"):
-            if _ready_for_skin(base):
-                changed.append(base.get_name())
-            continue
-        if not isinstance(material, unreal.MaterialInstanceConstant) or not material.get_path_name().startswith("/Game/"):
-            continue  # un materiale del motore usato così com'è: niente da fare qui (e in gioco resterebbe grigio)
-        copy_path = f"{BASE_COPIES}/{base.get_name()}"
-        if unreal.EditorAssetLibrary.does_asset_exist(copy_path):
-            copy = unreal.load_asset(copy_path)
-        else:
-            copy = unreal.EditorAssetLibrary.duplicate_asset(base.get_path_name().split(".")[0], copy_path)
-            if copy is None:
-                raise RuntimeError(f"non riesco a copiare {base.get_path_name()} in {copy_path}")
-        _ready_for_skin(copy)
-        if material.get_editor_property("parent") != copy:
-            unreal.MaterialEditingLibrary.set_material_instance_parent(material, copy)
-            unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False)
-            changed.append(material.get_name())
-    return changed
 
 
 def _measure(mesh, skeletal):
@@ -193,21 +166,62 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal))
+    task.set_editor_property("options", _options(skeletal, name == "SM_Pianta"))
+    path = f"{ROOT}/{area}/{name}"
+    if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
+        # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
+        # Svuotare in memoria solo il corpo del modello rigenerato. Si salva dopo la verifica.
+        old = unreal.load_asset(path)
+        if _measure(old, False)["collisioni"]:
+            unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(old)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
-    path = f"{ROOT}/{area}/{name}"
+    if not skeletal and area == "Stanze":
+        paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
+        if path not in paths:
+            raise RuntimeError(f"Nessun nuovo oggetto importato per {name}")
     mesh = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
     wanted = unreal.SkeletalMesh if skeletal else unreal.StaticMesh
     if not isinstance(mesh, wanted):
         return {"nome": name, "ok": False, "errore": f"l'importazione non ha fatto {path}"}
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked}
-    if skeletal:
-        result["materiali_per_personaggi"] = _materials_for_skin(mesh)
+    if not skeletal and area == "Stanze":
+        # La modalità Auto taglia anche il 99% delle facce su una maglia sottile.
+        # Conserva i dettagli ravvicinati e le sagome usate dai riflessi.
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("enabled", True)
+        settings.set_editor_property("explicit_tangents", True)
+        settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
+                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta", "SM_Seduta",
+                        "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
+                        "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli", "SM_Cuffie",
+                        "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
+                        "SM_Divano", "SM_Lettura", "SM_Scrivania", "SM_Pannello", "SM_Faro",
+                        "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
+        if name == "SM_Pianta":
+            # Campiona una volta le lamine effettive dal LOD di riserva.
+            mesh.set_editor_property("allow_cpu_access", True)
+        if name in {"SM_Cuscino", "SM_Guanciale"}:
+            # La fodera elastica legge una volta posizioni, tangenti e UV anche nel gioco cotto.
+            mesh.set_editor_property("allow_cpu_access", True)
+            full = True
+        settings.set_editor_property("fallback_percent_triangles", 1.0 if full else .62)
+        mesh.set_editor_property("nanite_settings", settings)
+        result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
+        if not result["nanite"]:
+            raise RuntimeError(f"Nanite non attivato per {name}")
     result.update(_measure(mesh, skeletal))
-    # Si salva tutto quello che l'importazione ha toccato: il modello, i materiali provvisori, lo scheletro.
-    unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True)
+    if name in STUDIO_UCX and result["collisioni"] != STUDIO_UCX[name]:
+        raise RuntimeError(f"{name}: {result['collisioni']} collisioni, attese {STUDIO_UCX[name]}")
+    # Si salva tutto quello che l'importazione ha toccato: il modello e lo scheletro.
+    if not skeletal:
+        # Un'importazione fallita nello stesso giro può avere lasciato un corpo incompleto in memoria.
+        if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
+            raise RuntimeError(f"Salvataggio non riuscito per {name}")
+    elif not unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True):
+        raise RuntimeError(f"Salvataggio non riuscito dopo l'importazione di {name}")
     return result
 
 
@@ -383,6 +397,16 @@ def main(argv):
     try:
         with open(lista, encoding="utf-8") as f:
             items = json.load(f)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import materiali
+        if "--riusa-materiali" not in argv:
+            materiali.prepare(items)
+        elif any(not item["nome"].startswith("SM_") for item in items):
+            raise ValueError("Il riuso dei materiali è previsto solo per gli arredi")
+        if any(item["nome"] == "SM_Microfono" for item in items):
+            materiali.pop_screen()
+        if any(item["nome"] == "SM_Cuffie" for item in items):
+            materiali.headphones()
         for item in items:
             try:
                 result = import_one(item)
@@ -401,6 +425,8 @@ def main(argv):
                 unreal.log_error(f"modelli: ERRORE {result['nome']}: {result['errore']}")
                 code = 1
     except Exception as err:  # noqa: BLE001 - nell'editor l'errore va nel registro, non in una finestra
+        import traceback
+        unreal.log_error(traceback.format_exc())
         unreal.log_error(f"modelli: ERRORE {err}")
         code = 1
     if esito:

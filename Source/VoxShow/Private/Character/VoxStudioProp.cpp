@@ -1,0 +1,312 @@
+#include "VoxStudioProp.h"
+
+#include "VoxCushionComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "PhysicsEngine/PhysicsHandleComponent.h"
+#include "VoxShow.h"
+
+namespace
+{
+	struct FVoxResponse
+	{
+		float Grip, Bounce, Drag, SpinDrag;
+	};
+
+	FVoxResponse StudioResponse(EVoxMatter Kind)
+	{
+		switch (Kind)
+		{
+		case EVoxMatter::Fabric:  return {.87f, .046f, .62f, 2.45f};
+		case EVoxMatter::Paper:   return {.51f, .09f, .17f, 1.12f};
+		case EVoxMatter::Ceramic: return {.42f, .29f, .07f, .43f};
+		case EVoxMatter::Metal:   return {.31f, .22f, .08f, .53f};
+		case EVoxMatter::Biscuit: return {.49f, .17f, .29f, 1.2f};
+		default:                  return {.54f, .18f, .12f, .84f};
+		}
+	}
+}
+
+AVoxStudioProp::AVoxStudioProp()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	SetRootComponent(Body);
+	Body->SetMobility(EComponentMobility::Movable);
+	Body->SetCanEverAffectNavigation(false);
+	Body->SetGenerateOverlapEvents(false);
+	Body->SetCollisionObjectType(ECC_PhysicsBody);
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Body->SetCollisionResponseToAllChannels(ECR_Block);
+	// Il giocatore può camminare sopra un giornale. Niente gradini o spinte della capsula.
+	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	Body->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	Body->CanCharacterStepUpOn = ECB_No;
+	Body->SetNotifyRigidBodyCollision(true);
+}
+
+bool AVoxStudioProp::Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose)
+{
+	if (!Model || !Model->GetBodySetup() || Model->GetBodySetup()->AggGeom.GetElementCount() == 0)
+	{
+		UE_LOG(LogVoxShow, Error, TEXT("sala: mancano i volumi fisici di %s"), Name);
+		return false;
+	}
+	Home = Pose;
+	Label = Name;
+	Mass = Kg;
+	Matter = Material;
+	Body->SetStaticMesh(Model);
+	const FVoxResponse R = StudioResponse(Matter);
+	auto* Surface = NewObject<UPhysicalMaterial>(this);
+	Surface->Friction = R.Grip;
+	Surface->StaticFriction = R.Grip + .08f;
+	Surface->Restitution = R.Bounce;
+	Surface->bOverrideRestitutionCombineMode = true;
+	Surface->RestitutionCombineMode = EFrictionCombineMode::Min;
+	Body->SetPhysMaterialOverride(Surface);
+	Body->SetLinearDamping(R.Drag);
+	Body->SetAngularDamping(R.SpinDrag);
+	Body->SetUseCCD(true);
+	Body->SetMassOverrideInKg(NAME_None, Mass);
+	Body->SetPhysicsMaxAngularVelocityInRadians(26.f);
+	Body->OnComponentHit.AddDynamic(this, &AVoxStudioProp::Impact);
+	Body->SetSimulatePhysics(true);
+	if (!Body->IsSimulatingPhysics()) { return false; }
+	PutBack();
+	return true;
+}
+
+bool AVoxStudioProp::FitCover()
+{
+	Cover = NewObject<UVoxCushionComponent>(this);
+	Cover->SetupAttachment(Body);
+	Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Cover->SetCanEverAffectNavigation(false);
+	if (!Cover->Fit(*Body)) { return false; }
+	Cover->RegisterComponent();
+	Body->SetVisibility(false);
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
+	return true;
+}
+
+FVector AVoxStudioProp::Center() const
+{
+	return Body->GetCenterOfMass();
+}
+
+void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Charging)
+{
+	// Molla torsionale smorzata. Vicino ai padiglioni la forcella trasla con tutta
+	// la coppa. Fra le cerniere il materiale incurva la lamina e le sue cuciture.
+	if (!bHeld && Spread == 0. && LastSpread == 0. && FlexSpeed == 0.) { return; }
+	const double Target = bHeld ? .37 - .64*FMath::Max(0.f, Charging) : 0.;
+	const double Start = Spread;
+	double Time = FMath::Clamp(DeltaSeconds,0.,.1);
+	while (Time > 0.)
+	{
+		const double Step = FMath::Min(Time,1./180.);
+		FlexSpeed += (690.*(Target-Spread) - 25.*FlexSpeed)*Step;
+		Spread = FMath::Clamp(Spread+Step*FlexSpeed,-.35,.55);
+		Time -= Step;
+	}
+	if (FMath::Abs(Target-Spread)<.0005 && FMath::Abs(FlexSpeed)<.01)
+	{
+		Spread = Target;
+		FlexSpeed = 0.;
+	}
+	if (Spread != Start || Start != LastSpread)
+	{
+		Body->SetScalarParameterValueOnMaterials(TEXT("Spread"),float(Spread));
+		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),float(Start));
+		LastSpread = Start;
+	}
+}
+
+void AVoxStudioProp::PutBack()
+{
+	SetActorTransform(Home, false, nullptr, ETeleportType::ResetPhysics);
+	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+	Body->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
+	Body->PutRigidBodyToSleep();
+	if (Cover) { Cover->Restore(); }
+	if (bHeadphones && (Spread != 0. || LastSpread != 0. || FlexSpeed != 0.))
+	{
+		Spread = LastSpread = FlexSpeed = 0.;
+		Body->SetScalarParameterValueOnMaterials(TEXT("Spread"),0.f);
+		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),0.f);
+	}
+	LastHit = -1.;
+	LastSeatContact = -1.;
+	SetActorTickEnabled(false);
+}
+
+void AVoxStudioProp::Throw(FVector Direction, FVector InheritedVelocity, float Charge)
+{
+	const float Speed = FMath::Lerp(355.f, 1030.f, Charge) / FMath::Sqrt(.83f + .86f*Mass);
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Direction).GetSafeNormal();
+	Body->SetPhysicsLinearVelocity(InheritedVelocity + Direction*Speed + FVector::UpVector*(64.f+78.f*Charge));
+	const FVector Spin = Matter == EVoxMatter::Paper ? GetActorUpVector()*.93 + Right*.07 : Right;
+	Body->SetPhysicsAngularVelocityInRadians(Spin*(2.3+6.6*Charge) + Direction*.76);
+	// I fogli offrono resistenza soprattutto di piatto.
+	if (Matter == EVoxMatter::Paper) { SetActorTickEnabled(true); }
+}
+
+void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent* Part,
+	FVector Impulse, const FHitResult& Contact)
+{
+	// Il pavimento sostiene il peso anche a riposo. Evitare impulsi artificiali a pochi fps.
+	const double Support = FMath::Abs(Contact.ImpactNormal.Z*GetWorld()->GetGravityZ())*GetWorld()->GetDeltaSeconds();
+	const double Speed = Impulse.Size()/Mass-Support;
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Part && Contact.ImpactNormal.Z > .4 &&
+		(Part->ComponentHasTag(TEXT("VoxSeatL")) || Part->ComponentHasTag(TEXT("VoxSeatR"))))
+	{
+		// Il cambio di quota genera reazioni di appoggio consecutive anche
+		// quando un guanciale è fermo. Solo un nuovo arrivo comprime il sedile.
+		if (Now-LastSeatContact > .12 && Speed > 75.)
+		{
+			const double Load = FMath::Max(0.,FMath::Abs(Impulse.Z)-Mass*Support);
+			SeatImpulse[Part->ComponentHasTag(TEXT("VoxSeatL")) ? 0 : 1] += Load;
+		}
+		LastSeatContact = Now;
+	}
+	if (Speed < 15.f) { return; }
+	if (Speed >= 58.f && Now - LastHit > .11) { LastHit = Now; ++Hits; }
+	if (bHeadphones && Speed >= 48.)
+	{
+		const double Side = FMath::Abs(Contact.ImpactNormal | GetActorForwardVector());
+		FlexSpeed = FMath::Clamp(FlexSpeed+(.55-Side)*Speed*.05,-11.,11.);
+	}
+	if (Cover)
+	{
+		Cover->Push(Contact, Speed);
+		SetActorTickEnabled(true);
+	}
+}
+
+void AVoxStudioProp::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Cover)
+	{
+		if (!Cover->Advance(*Body, DeltaSeconds)) { SetActorTickEnabled(false); }
+	}
+	else
+	{
+		const FVector Velocity = Body->GetPhysicsLinearVelocity();
+		if (Velocity.SizeSquared() < 60.*60.) { SetActorTickEnabled(false); return; }
+		const double V = FVector::DotProduct(Velocity, GetActorUpVector());
+		// cm/s, masse in kg. La resistenza varia con l'angolo del foglio rispetto alla traiettoria.
+		Body->AddForce(GetActorUpVector()*(-.00042*V*FMath::Abs(V)));
+	}
+}
+
+void FVoxStudioHands::Create(AActor* Owner)
+{
+	auto* Grip = NewObject<UPhysicsHandleComponent>(Owner);
+	Grip->SetInterpolationSpeed(14.f);
+	Grip->SetLinearStiffness(1950.f);
+	Grip->SetLinearDamping(85.f);
+	Grip->SetAngularStiffness(1650.f);
+	Grip->SetAngularDamping(80.f);
+	Grip->RegisterComponent();
+	Handle = Grip;
+}
+
+void FVoxStudioHands::Take(AVoxStudioProp* Item, const FHitResult& Hit)
+{
+	if (!Handle.IsValid() || Held.IsValid() || !Item) { return; }
+	Item->Body->WakeAllRigidBodies();
+	Handle->GrabComponentAtLocationWithRotation(Item->Body, NAME_None, Item->Center(), Item->GetActorRotation());
+	if (Handle->GetGrabbedComponent() != Item->Body) { return; }
+	Held = Item;
+	if (Item->Cover)
+	{
+		Item->Cover->Pinch(Hit.ImpactPoint);
+		Item->SetActorTickEnabled(true);
+	}
+	if (Item->Matter == EVoxMatter::Paper) { Item->SetActorTickEnabled(false); }
+	Charge = -1.f;
+	Twist = 0.f;
+	Reach = Item->Matter == EVoxMatter::Fabric ? 82.f : 64.f;
+	// Prima sfila la bobina in piano tra i due ripiani, poi portala davanti agli occhi.
+	bExtracting = Item->Matter == EVoxMatter::Metal && Item->GetActorLocation().Equals(Item->Home.GetLocation(),2.);
+	if (bExtracting) { ShelfTarget = Item->Center() + Item->Home.GetUnitAxis(EAxis::Y)*20.; }
+}
+
+void FVoxStudioHands::Release()
+{
+	if (Handle.IsValid() && Handle->GetGrabbedComponent()) { Handle->ReleaseComponent(); }
+	if (Held.IsValid() && Held->Cover) { Held->Cover->LetGo(); }
+	Held.Reset();
+	Charge = -1.f;
+}
+
+void FVoxStudioHands::BeginThrow()
+{
+	if (Held.IsValid()) { Charge = 0.f; }
+}
+
+void FVoxStudioHands::Launch(const FVector& Aim, const FVector& Movement)
+{
+	if (!Held.IsValid() || Charge < 0.f) { return; }
+	auto* Item = Held.Get();
+	const float Strength = Charge;
+	Release();
+	Item->Throw(Aim, Movement, Strength);
+}
+
+void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float DeltaTime, int32 Wheel, float Turn)
+{
+	if (!Held.IsValid() || !Handle.IsValid()) { Release(); return; }
+	if (Charge >= 0.f) { Charge = FMath::Min(1.f, Charge + DeltaTime/.82f); }
+	if (Held->Cover) { Held->Cover->Tension = FMath::Max(0.f, Charge); }
+	Reach = FMath::Clamp(Reach+Wheel*9.f, 41.f, 120.f);
+	Twist += Turn*DeltaTime*108.f;
+	const FQuat View = Look.Quaternion();
+	const bool bBook = Held->Matter == EVoxMatter::Paper;
+	// Un po' a destra, sotto la mira. La copertina si inclina verso il lettore.
+	const FVector Offset(Reach - FMath::Max(0.f,Charge)*9.f, Reach*.17, -Reach*.183);
+	const double Tilt = Held->Matter == EVoxMatter::Ceramic ? 0. : Look.Pitch + (bBook ? 65. : 0.);
+	const double Hang = Held->Cover ? Held->Cover->HangingAngle() : 0.;
+	const FRotator Carry(Hang, Look.Yaw+90.+Twist, Tilt);
+	FVector Target = Eye+View.RotateVector(Offset);
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxHands), false, Held.Get());
+	Query.AddIgnoredActor(Handle->GetOwner());
+	FHitResult Hit;
+	// Il vincolo segue la mano finché il tragitto è libero. Se si gira oltre uno stipite
+	// l'oggetto rimane dal proprio lato, senza attraversare il muro al seguito della camera.
+	if (FVector::DistSquared(Eye,Held->Center()) > 260.*260. ||
+		(Held->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Held->Center(), ECC_PhysicsBody, Query)
+		&& Hit.Distance + 12. < FVector::Distance(Eye,Held->Center()) && Hit.GetActor() && !Hit.GetActor()->IsA<AVoxStudioProp>()))
+	{
+		Release();
+		return;
+	}
+	if (bExtracting)
+	{
+		const FVector Out = Held->Home.GetUnitAxis(EAxis::Y);
+		bExtracting = FVector::DotProduct(ShelfTarget-Held->Center(), Out) > 4.;
+		if (bExtracting)
+		{
+			Handle->SetTargetLocationAndRotation(ShelfTarget, Held->Home.Rotator());
+			return;
+		}
+	}
+	// Mantieni un margine davanti alle superfici solide prima che il vincolo
+	// prema l'oggetto contro un vetro. Il raggio è quello del lato più corto.
+	const FVector Extent = Held->Body->GetStaticMesh()->GetBoundingBox().GetExtent();
+	const double Margin = FMath::Clamp(Extent.GetMin(),1.8,9.);
+	FHitResult Stop;
+	if (Held->GetWorld()->SweepSingleByChannel(Stop,Eye,Target,FQuat::Identity,ECC_PhysicsBody,
+		FCollisionShape::MakeSphere(Margin),Query) && !Stop.bStartPenetrating && !Cast<AVoxStudioProp>(Stop.GetActor()))
+	{
+		Target = Stop.Location + Stop.Normal*.32;
+	}
+	Handle->SetTargetLocationAndRotation(Target, Carry);
+}

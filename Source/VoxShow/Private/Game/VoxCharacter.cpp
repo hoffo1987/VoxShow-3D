@@ -3,29 +3,32 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Character/VoxLocomotion.h"
+#include "Character/VoxMouth.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Interfaces/VoiceInterface.h"
+#include "Net/VoiceConfig.h"
+#include "OnlineSubsystem.h"
+#include "OnlineSubsystemUtils.h"
+#include "VoxShow.h"
 
 namespace
 {
-	// Misure del segnaposto, in centimetri: una persona di 170 cm, gli occhi a 160 da terra. Le forme di base di
-	// Unreal sono cubi e cilindri da 100 cm con l'origine al centro.
 	constexpr float CapsuleRadius = 34.f;
 	constexpr float CapsuleHalfHeight = 88.f;
-	constexpr float BodyDiameter = 60.f;
-	constexpr float BodyHeight = 170.f;
 	constexpr float EyeHeight = 160.f;
-	constexpr float VisorSize = 20.f;
-	constexpr float NameHeight = 190.f;
-	constexpr float NameSize = 18.f;
+	constexpr float NameHeight = 198.f;
+	constexpr float NameSize = 13.f;
 	constexpr float WalkSpeed = 350.f;
-	constexpr float BasicShapeSize = 100.f;
 }
 
 AVoxCharacter::AVoxCharacter()
@@ -45,24 +48,14 @@ AVoxCharacter::AVoxCharacter()
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
 	Camera->bUsePawnControlRotation = true;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-
-	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	Body->SetupAttachment(GetCapsuleComponent());
-	Body->SetStaticMesh(Cylinder.Object);
-	Body->SetRelativeScale3D(FVector(BodyDiameter, BodyDiameter, BodyHeight) / BasicShapeSize);
-	Body->SetRelativeLocation(FVector(0.f, 0.f, Floor + BodyHeight / 2.f));
-	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Body->SetOwnerNoSee(true);
-
-	Visor = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Visor"));
-	Visor->SetupAttachment(GetCapsuleComponent());
-	Visor->SetStaticMesh(Cube.Object);
-	Visor->SetRelativeScale3D(FVector(VisorSize, BodyDiameter * 0.6f, VisorSize / 2.f) / BasicShapeSize);
-	Visor->SetRelativeLocation(FVector(BodyDiameter / 2.f, 0.f, BaseEyeHeight));
-	Visor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Visor->SetOwnerNoSee(true);
+	// In Unreal il fronte di SK_Persona è +Y. Il giocatore guarda +X.
+	// La capsula in cammino rimane sollevata dal pavimento di circa due centimetri.
+	const float Gap = .5f * (UCharacterMovementComponent::MIN_FLOOR_DIST + UCharacterMovementComponent::MAX_FLOOR_DIST);
+	GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, Floor - Gap), FRotator(0, -90, 0));
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetMesh()->SetOwnerNoSee(true);
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Mouth = CreateDefaultSubobject<UVoxMouthComponent>(TEXT("Bocca"));
 
 	NameTag = CreateDefaultSubobject<UTextRenderComponent>(TEXT("NameTag"));
 	NameTag->SetupAttachment(GetCapsuleComponent());
@@ -73,6 +66,45 @@ AVoxCharacter::AVoxCharacter()
 	NameTag->SetOwnerNoSee(true);
 	NameTag->SetUsingAbsoluteRotation(true);
 	NameTag->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	NameTag->SetText(FText::GetEmpty());
+
+	// Il testo bianco da solo sparisce davanti ai muri chiari del foyer.
+	NamePlate = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NamePlate"));
+	NamePlate->SetupAttachment(NameTag);
+	NamePlate->SetRelativeLocation(FVector(-.75, 0, 0));
+	NamePlate->SetCastShadow(false);
+	NamePlate->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	NamePlate->SetOwnerNoSee(true);
+	NamePlate->SetVisibility(false);
+}
+
+void AVoxCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		Mouth->SetComponentTickEnabled(false);
+		return;
+	}
+
+	NamePlate->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	NamePlate->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Schermo.MI_Schermo")));
+	SetNameLabel(NameTag->Text);
+
+	// Il generatore può avviare l'editor prima che esista il modello. Lo carichiamo solo in partita.
+	USkeletalMesh* Persona = LoadObject<USkeletalMesh>(nullptr,
+		TEXT("/Game/VoxShow/Modelli/Personaggi/SK_Persona.SK_Persona"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Persona)
+	{
+		GetMesh()->SetSkeletalMesh(Persona);
+		GetMesh()->SetAnimInstanceClass(UVoxLocomotion::StaticClass());
+		Mouth->SetFace(GetMesh());
+	}
+	else
+	{
+		UE_LOG(LogVoxShow, Warning, TEXT("personaggio: manca SK_Persona, generarlo con Tools/modelli.ps1"));
+	}
+	RefreshName();
 }
 
 void AVoxCharacter::PossessedBy(AController* NewController)
@@ -97,12 +129,28 @@ void AVoxCharacter::Tick(float DeltaSeconds)
 	// Il nome può arrivare dopo il personaggio, e cambia se cambia su Steam.
 	RefreshName();
 
+	UpdateRemoteVoice();
+
 	// La targhetta guarda sempre chi gioca su questo PC.
 	const APlayerController* Local = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	if (Local && Local->PlayerCameraManager)
+	if (Local && Local->PlayerCameraManager && !IsLocallyControlled())
 	{
 		const FVector ToCamera = Local->PlayerCameraManager->GetCameraLocation() - NameTag->GetComponentLocation();
 		NameTag->SetWorldRotation(FRotator(0.f, ToCamera.Rotation().Yaw, 0.f));
+
+		// In Tools/rete.ps1 si verifica la presenza del modello anche senza scheda video.
+		if (!bReportedRemote && Local->GetPawn() && Local->GetPawn() != this && Local->PlayerState
+			&& GetPlayerState() && Local->PlayerState != GetPlayerState() && !ShownName.IsEmpty()
+			&& FParse::Param(FCommandLine::Get(), TEXT("VoxLan")))
+		{
+			const UVoxLocomotion* Anim = Cast<UVoxLocomotion>(GetMesh()->GetAnimInstance());
+			if (Anim && Anim->HasClips() && GetMesh()->GetSkeletalMeshAsset() && !NameTag->Text.IsEmpty())
+			{
+				UE_LOG(LogVoxShow, Display, TEXT("personaggio: remoto %s, nome presente, animazioni direzionali, corpo proprio nascosto=%d"),
+					*GetMesh()->GetSkeletalMeshAsset()->GetName(), int32(GetMesh()->bOwnerNoSee && NameTag->bOwnerNoSee));
+				bReportedRemote = true;
+			}
+		}
 	}
 }
 
@@ -112,6 +160,69 @@ void AVoxCharacter::RefreshName()
 	if (Name != ShownName)
 	{
 		ShownName = Name;
-		NameTag->SetText(FText::FromString(Name));
+		SetNameLabel(FText::FromString(Name));
+	}
+}
+
+void AVoxCharacter::SetNameLabel(const FText& Label)
+{
+	NameTag->SetText(Label);
+	NamePlate->SetVisibility(!Label.IsEmpty());
+	NameTag->SetWorldSize(NameSize);
+	const double Width = NameTag->GetTextLocalSize().Y;
+	if (Width > 65.)
+	{
+		NameTag->SetWorldSize(NameSize * 65. / Width);
+	}
+	NamePlate->SetRelativeScale3D(FVector(.003, (FMath::Min(Width, 65.) + 9.) / 100., .18));
+}
+
+TOptional<float> FVoxRemoteLipSync::Poll(double Now, float BufferSeconds, float Level)
+{
+	Level = FMath::IsFinite(Level) ? FMath::Clamp(Level, 0.f, 1.f) : 0.f;
+	if (Level != Previous)
+	{
+		Queue.Add(FSample{ Now + FMath::Max(0.f, BufferSeconds), Level });
+		Previous = Level;
+	}
+	int32 Count = 0;
+	while (Count < Queue.Num() && Queue[Count].Due <= Now)
+	{
+		++Count;
+	}
+	if (!Count)
+	{
+		return {};
+	}
+	// Al rientro da una pausa scarta il ritardo accumulato, anche se l'ultimo pacchetto era sonoro.
+	const FSample Last = Queue[Count - 1];
+	Queue.RemoveAt(0, Count, EAllowShrinking::No);
+	return Now - Last.Due <= .1 ? Last.Level : 0.f;
+}
+
+void AVoxCharacter::UpdateRemoteVoice()
+{
+	const APlayerState* State = GetPlayerState();
+	const FUniqueNetIdRepl Id = State && !IsLocallyControlled() ? State->GetUniqueId() : FUniqueNetIdRepl();
+	if (Speaker != Id)
+	{
+		Speaker = Id;
+		Lips = FVoxRemoteLipSync();
+		Mouth->SetLevel(0.f);
+	}
+	if (!Id.IsValid())
+	{
+		return;
+	}
+	IOnlineSubsystem* System = Online::GetSubsystem(GetWorld());
+	IOnlineVoicePtr Voice = System ? System->GetVoiceInterface() : nullptr;
+	if (Voice)
+	{
+		// Valore trasmesso dal microfono nello stesso pacchetto della voce, prima del mixer locale.
+		const float Level = Voice->GetAmplitudeOfRemoteTalker(*Id);
+		if (const TOptional<float> Ready = Lips.Poll(FPlatformTime::Seconds(), UVOIPStatics::GetBufferingDelay(), Level))
+		{
+			Mouth->SetLevel(Ready.GetValue());
+		}
 	}
 }

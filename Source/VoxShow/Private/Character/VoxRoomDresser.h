@@ -1,0 +1,251 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/PointLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "ProceduralMeshComponent.h"
+#include "VoxShow.h"
+
+// L'origine comune è al centro della sala sul pavimento. Le misure sono in cm.
+struct FVoxRoomDresser
+{
+	AActor* Stage = nullptr;
+	TMap<FName, UStaticMesh*> Models;
+	UMaterialInterface* Surface = nullptr;
+	UMaterialInterface* Wool = nullptr;
+	UMaterialInterface* CoverCloth = nullptr;
+	UMaterialInterface* Timber = nullptr;
+	UMaterialInterface* PanelFabric = nullptr;
+	UMaterialInterface* Ceiling = nullptr;
+	UMaterialInterface* Glass = nullptr;
+	UMaterialInterface* Film = nullptr;
+	UMaterialInterface* ScreenUI = nullptr;
+	UMaterialInterface* Print = nullptr;
+	UMaterialInterface* Satin = nullptr;
+
+	bool Prepare(UWorld* World, const FVector& Origin)
+	{
+		for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
+			TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Seduta"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
+			TEXT("SM_BaseLeggio"), TEXT("SM_SteloLeggio"), TEXT("SM_Fogli"),
+			TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
+			TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
+			TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
+			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
+			TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
+			TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
+			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
+			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
+		{
+			const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
+				? TEXT("/Game/VoxShow/Modelli/Stanze") : TEXT("/Engine/BasicShapes");
+			const FString Path = FString::Printf(TEXT("%s/%s.%s"), Folder, Name, Name);
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+			if (!Mesh)
+			{
+				UE_LOG(LogVoxShow, Error, TEXT("demo: manca %s"), *Path);
+				return false;
+			}
+			Models.Add(FName(Name), Mesh);
+		}
+		int32 StudioMeshes = 0;
+		int32 NaniteReady = 0;
+		for (const auto& Model : Models)
+		{
+			if (Model.Key.ToString().StartsWith(TEXT("SM_")))
+			{
+				++StudioMeshes;
+				NaniteReady += Model.Value->HasValidNaniteData() ? 1 : 0;
+			}
+		}
+		UE_LOG(LogVoxShow, Display, TEXT("studio: Nanite=%d/%d SM6=%d"), NaniteReady, StudioMeshes,
+			World->GetFeatureLevel() >= ERHIFeatureLevel::SM6 ? 1 : 0);
+		Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSuperficie.M_VoxSuperficie"));
+		Wool = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxPanno.M_VoxPanno"));
+		CoverCloth = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFodera.M_VoxFodera"));
+		Timber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLegno.M_VoxLegno"));
+		Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxVetro.M_VoxVetro"));
+		Film = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFotogramma.M_VoxFotogramma"));
+		ScreenUI = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxRegia.M_VoxRegia"));
+		Print = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxStampa.M_VoxStampa"));
+		Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
+		PanelFabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFono.M_VoxFono"));
+		Ceiling = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Cielo.MI_Cielo"));
+		if (!PanelFabric || !Ceiling || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
+		{
+			return false;
+		}
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		Stage = World->SpawnActor<AActor>(Origin, FRotator::ZeroRotator, Params);
+		if (!Stage)
+		{
+			return false;
+		}
+		USceneComponent* Root = NewObject<USceneComponent>(Stage, NAME_None, RF_Transient);
+		Stage->SetRootComponent(Root);
+		Root->SetWorldLocation(Origin);
+		Root->RegisterComponent();
+		return true;
+	}
+
+	UMaterialInstanceDynamic* Finish(FLinearColor Color, float Glow = 0.f, float Roughness = .82f) const
+	{
+		auto* Mat = UMaterialInstanceDynamic::Create(Surface, Stage);
+		Mat->SetVectorParameterValue(TEXT("Tint"), Color);
+		Mat->SetScalarParameterValue(TEXT("Glow"), Glow);
+		Mat->SetScalarParameterValue(TEXT("Roughness"), Roughness);
+		return Mat;
+	}
+
+	UMaterialInstanceDynamic* Grain(UMaterialInterface* Base, FLinearColor Color, float U, float V) const
+	{
+		auto* Mat = UMaterialInstanceDynamic::Create(Base, Stage);
+		Mat->SetVectorParameterValue(TEXT("Tint"), Color);
+		Mat->SetVectorParameterValue(TEXT("RepeatUV"), FLinearColor(U, V, 0.f));
+		Mat->SetScalarParameterValue(TEXT("Roughness"), (Base == Wool || Base == CoverCloth) ? .92f : .56f);
+		return Mat;
+	}
+
+	UStaticMeshComponent* Prop(FName Name, FVector Position, float Yaw = 0, bool bSolid = false,
+		FVector Scale = FVector::OneVector, UMaterialInterface* Mat = nullptr) const
+	{
+		auto* Part = NewObject<UStaticMeshComponent>(Stage, NAME_None, RF_Transient);
+		Part->SetupAttachment(Stage->GetRootComponent());
+		Part->SetStaticMesh(Models.FindChecked(Name));
+		Part->SetRelativeTransform(FTransform(FRotator(0, Yaw, 0), Position, Scale));
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		Part->SetCollisionResponseToAllChannels(ECR_Ignore);
+		// La sonda della camera si ferma prima dei mobili solidi anche guardando verso l'alto.
+		if (bSolid)
+		{
+			Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+			Part->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+			Part->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+			Part->CanCharacterStepUpOn = ECB_No;
+		}
+		if (Mat)
+		{
+			Part->SetMaterial(0, Mat);
+			Part->SetCastShadow(bSolid);
+		}
+		Part->RegisterComponent();
+		return Part;
+	}
+
+	UStaticMeshComponent* Block(FVector Position, FVector Size, UMaterialInterface* Mat, bool bSolid = false) const
+	{
+		return Prop(TEXT("Cube"), Position, 0, bSolid, Size / 100., Mat);
+	}
+
+
+	UPointLightComponent* Light(FVector Position, FLinearColor Color, float Lumens, float Radius) const
+	{
+		auto* Bulb = NewObject<UPointLightComponent>(Stage, NAME_None, RF_Transient);
+		Bulb->SetupAttachment(Stage->GetRootComponent());
+		Bulb->SetRelativeLocation(Position);
+		Bulb->SetIntensityUnits(ELightUnits::Lumens);
+		Bulb->SetLightColor(Color);
+		Bulb->SetIntensity(Lumens);
+		Bulb->SetAttenuationRadius(Radius);
+		Bulb->SetSourceRadius(FMath::Min(28.f, Radius * .1f));
+		// Il rimbalzo dei LED non deve disegnare una sorgente circolare sulla vetrata.
+		Bulb->SetSpecularScale(.045f);
+		Bulb->SetCastShadows(false);
+		Bulb->RegisterComponent();
+		return Bulb;
+	}
+
+	// Ampie sorgenti diffuse, per simulare il rimbalzo della luce sul pavimento e sulle pareti.
+	URectLightComponent* Softbox(FVector Position, FVector Target, FLinearColor Color, float Lumens, float Radius,
+		float Width, float Height, bool bShadow = false) const
+	{
+		auto* Panel = NewObject<URectLightComponent>(Stage, NAME_None, RF_Transient);
+		Panel->SetupAttachment(Stage->GetRootComponent());
+		Panel->SetRelativeLocationAndRotation(Position, (Target - Position).Rotation());
+		Panel->SetIntensityUnits(ELightUnits::Lumens);
+		Panel->SetIntensity(Lumens);
+		Panel->SetLightColor(Color);
+		Panel->SetAttenuationRadius(Radius);
+		Panel->SetSourceWidth(Width);
+		Panel->SetSourceHeight(Height);
+		Panel->SetSpecularScale(bShadow ? .88f : .19f);
+		Panel->SetCastShadows(bShadow);
+		// Ombra corta in centimetri mondo, adatta alle pinze e ai bordi del tessuto.
+		// Il contributo indiretto di Lumen proviene soprattutto dalle luci principali.
+		if (bShadow)
+		{
+			Panel->ContactShadowLengthInWS = true;
+			Panel->ContactShadowLength = 3.8f;
+			Panel->SetShadowBias(.35f);
+			Panel->SetIndirectLightingIntensity(1.24f);
+		}
+		Panel->RegisterComponent();
+		return Panel;
+	}
+
+	UTextRenderComponent* Label(const TCHAR* Message, FVector Position, float Yaw, float Size, float MaxWidth) const
+	{
+		auto* Text = NewObject<UTextRenderComponent>(Stage, NAME_None, RF_Transient);
+		Text->SetupAttachment(Stage->GetRootComponent());
+		Text->SetRelativeLocationAndRotation(Position, FRotator(0, Yaw, 0));
+		Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Text->SetCastShadow(false);
+		Text->SetHorizontalAlignment(EHTA_Center);
+		Text->SetVerticalAlignment(EVRTA_TextCenter);
+		Text->SetText(FText::FromString(Message));
+		Text->SetWorldSize(Size);
+		const double Width = Text->GetTextLocalSize().Y;
+		if (Width > MaxWidth)
+		{
+			Text->SetWorldSize(Size * MaxWidth / Width);
+		}
+		Text->RegisterComponent();
+		return Text;
+	}
+};
+
+// Il telaio è opaco e resta in Nanite. Il telo, visibile dai due lati,
+// segue la testata senza una seconda collisione sullo stesso piano.
+inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
+{
+	auto* Fabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxAntipop.M_VoxAntipop"));
+	if (!Fabric) { return false; }
+	auto* Mesh = NewObject<UProceduralMeshComponent>(Boom->GetOwner(), NAME_None, RF_Transient);
+	Mesh->SetupAttachment(Boom);
+	Mesh->SetRelativeLocation(FVector(-29.1, 7.5, 86));
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	Mesh->SetMaterial(0, Fabric);
+	constexpr int32 Sides = 96;
+	TArray<FVector> Vertices {FVector::ZeroVector};
+	TArray<FVector2D> UV {FVector2D(.5,.5)};
+	TArray<int32> Indices;
+	for (int32 I = 0; I < Sides; ++I)
+	{
+		const double A = I * 2. * UE_DOUBLE_PI / Sides;
+		const double U = FMath::Cos(A), V = FMath::Sin(A);
+		Vertices.Emplace(6.24*U, 0., 6.24*V);
+		UV.Emplace(.5+.5*U, .5-.5*V);
+		Indices.Append({0, I+1, 1+(I+1)%Sides});
+	}
+	TArray<FVector> Normals;
+	Normals.Init(FVector(0,1,0), Vertices.Num());
+	Mesh->CreateMeshSection(0, Vertices, Indices, Normals, UV, {}, {}, false);
+	Mesh->RegisterComponent();
+	return true;
+}
+
+bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);

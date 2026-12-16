@@ -1,0 +1,477 @@
+"""Materiali generati dal 007. Colori lineari e parametri fisici per slot."""
+from pathlib import Path
+
+import unreal as ue
+
+ROOT = "/Game/VoxShow/Materiali"
+LIB = ue.MaterialEditingLibrary
+ASSETS = ue.EditorAssetLibrary
+# Colore lineare, ruvidità, metallicità, emissione. I parametri sono modificabili per istanza.
+SURFACES = {
+    "MI_Foglia": ((0.082, 0.37, 0.147), 0.46, 0, 0),
+    "MI_Lamina": ((0.035, 0.199, 0.092), 0.5, 0, 0),
+    "MI_Germoglio": ((0.236, 0.476, 0.084), 0.438, 0, 0),
+    "MI_Stelo": ((0.099, 0.28, 0.058), 0.49, 0, 0),
+    "MI_Costa": ((0.283, 0.48, 0.104), 0.49, 0, 0),
+    "MI_Sepalo": ((0.96, 0.233, 0.02), 0.42, 0, 0),
+    "MI_Indaco": ((0.115, 0.049, 0.46), 0.39, 0, 0),
+    "MI_Ceramica": ((0.853, 0.704, 0.492), 0.4, 0, 0),
+    "MI_Smalto": ((0.02, 0.178, 0.188), 0.23, 0, 0),
+    "MI_Miele": ((0.87, 0.337, 0.044), 0.32, 0, 0),
+    "MI_Argilla": ((0.411, 0.118, 0.043), 0.6, 0, 0),
+    "MI_Terra": ((0.106, 0.037, 0.012), 0.97, 0, 0),
+    "MI_Torba": ((.041, .018, .009), .78, 0, 0),
+    "MI_FibraSecca": ((.405, .199, .078), .88, 0, 0),
+    "MI_Corteccia": ((0.301, 0.116, 0.032), 0.88, 0, 0),
+    "MI_Fono": ((0.052, 0.124, 0.144), 0.87, 0, 0),
+    "MI_Cielo": ((0.234, 0.21, 0.184), 0.9, 0, 0),
+    "MI_Parquet": ((0.254, 0.111, 0.048), 0.53, 0, 0),
+    "MI_Passatoia": ((0.186, 0.161, 0.141), 0.87, 0, 0),
+    "MI_Legno": ((.39, .186, .072), .57, 0, 0),
+    "MI_Metallo": ((.065, .065, .073), .39, .78, 0),
+    "MI_Alluminio": ((.51, .52, .55), .32, .94, 0),
+    "MI_Ottone": ((.62, .315, .069), .36, .86, 0),
+    "MI_Petrolio": ((.028, .114, .121), .9, 0, 0),
+    "MI_Parete": ((.061, .091, .184), .88, 0, 0),
+    "MI_Opale": ((.82, .652, .41), .58, 0, .35),
+    "MI_LED": ((.446, .292, 1.), .42, 0, 1.8),
+    "MI_InOnda": ((.74, .023, .010), .4, 0, 2.4),
+    "MI_Schermo": ((.018, .026, .035), .46, 0, 0),
+    "MI_Pelle": ((.53, .252, .146), .71, 0, 0),
+    "MI_Labbra": ((.393, .131, .076), .62, 0, 0),
+    "MI_Bocca": ((.044, .011, .009), .78, 0, 0),
+    "MI_Capelli": ((.064, .029, .019), .775, 0, 0),
+    "MI_Ocra": ((.463, .219, .046), .91, 0, 0),
+    "MI_Avorio": ((.715, .608, .443), .8, 0, 0),
+    "MI_Tela": ((.038, .037, .042), .95, 0, 0),
+    "MI_Risvolto": ((.103, .096, .105), .89, 0, 0),
+    "MI_Toppa": ((.078, .071, .063), .89, 0, 0),
+    "MI_Noce": ((.114, .047, .020), .55, 0, 0),
+    "MI_Camoscio": ((.30, .161, .076), .9, 0, 0),
+    "MI_Suola": ((.105, .062, .045), .83, 0, 0),
+}
+WEAVE = {"MI_Ocra", "MI_Avorio", "MI_Tela", "MI_Risvolto"}
+
+
+def instance_name(name, model):
+    if model == "SM_Cuffie":
+        return name+"_Cuffie"
+    return name+"_03" if model == "SK_Persona" and name in WEAVE else name
+
+
+def save(asset):
+    if not ASSETS.save_loaded_asset(asset, only_if_is_dirty=False):
+        raise RuntimeError(f"salvataggio fallito per {asset.get_name()}")
+
+
+def get_or_create(name, cls, factory):
+    path = f"{ROOT}/{name}"
+    if ASSETS.does_asset_exist(path):
+        obj = ue.load_asset(path)
+    else:
+        obj = ue.AssetToolsHelpers.get_asset_tools().create_asset(name, ROOT, cls, factory)
+    if not isinstance(obj, cls):
+        raise RuntimeError(f"tipo di asset inatteso per {path}")
+    return obj
+
+
+def texture(folder, name, normal):
+    task = ue.AssetImportTask()
+    for key, value in dict(filename=str(folder/(name+".png")), destination_path=ROOT, destination_name=name,
+                           automated=True, save=False, replace_existing=True, replace_existing_settings=True).items():
+        task.set_editor_property(key, value)
+    ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    tex = ue.load_asset(f"{ROOT}/{name}")
+    if not isinstance(tex, ue.Texture2D) or not task.get_editor_property("imported_object_paths"):
+        raise RuntimeError(f"importazione di {name} fallita")
+    mode = ue.TextureCompressionSettings
+    rough = name.endswith("_Ruvido")
+    compression = mode.TC_NORMALMAP if normal else mode.TC_MASKS if rough else mode.TC_DEFAULT
+    tex.set_editor_property("compression_settings", compression)
+    tex.set_editor_property("srgb", not normal and not rough)
+    if normal:
+        tex.set_editor_property("flip_green_channel", False)
+    save(tex)
+    return tex
+
+
+def _leaf_offset(base, expr, connect, multiply):
+    """Spostamento in cm mondo di ogni stelo e della sua lamina. UV0 resta alla tinta."""
+    limit = "max_world_position_offset_displacement"
+    try:
+        base.get_editor_property(limit)
+    except Exception:
+        ue.log_warning("M_VoxLamina: limite di spostamento Nanite non esposto in Python")
+    else:
+        base.set_editor_property(limit, 28.)
+
+    def components(index, x, y):
+        coords = expr(ue.MaterialExpressionTextureCoordinate, x, y, coordinate_index=index)
+        parts = []
+        for i in range(2):
+            part = expr(ue.MaterialExpressionComponentMask, x+250, y+i*170,
+                        r=i == 0, g=i == 1, b=False, a=False)
+            connect(coords, part, "")
+            parts.append(part)
+        return parts
+
+    # UV1 in Unreal contiene il numero dello stelo e il peso della flessione.
+    # L'arrotondamento evita che la quantizzazione delle UV muova anche il vicino.
+    index, weight = components(1, -3860, 900)
+    identity = expr(ue.MaterialExpressionRound, -3380, 900)
+    connect(index, identity, "")
+    offsets = []
+    for leaf in range(1, 19):
+        y = 1380 + (leaf-1)*520
+        # saturate(1 - abs(ID - numero)) seleziona un solo vettore, zero per ID 0.
+        delta = expr(ue.MaterialExpressionSubtract, -3100, y, const_b=float(leaf))
+        distance = expr(ue.MaterialExpressionAbs, -2860, y)
+        inverse = expr(ue.MaterialExpressionOneMinus, -2640, y)
+        mask = expr(ue.MaterialExpressionSaturate, -2440, y)
+        connect(identity, delta, "A")
+        connect(delta, distance, "")
+        connect(distance, inverse, "")
+        connect(inverse, mask, "")
+        # La stessa selezione alimenta il passaggio colore e quello delle velocità.
+        switch = expr(ue.MaterialExpressionPreviousFrameSwitch, -2560, y+175)
+        for prefix, pin, dy in (("Leaf", "Current Frame", 110), ("PrevLeaf", "Previous Frame", 305)):
+            vector = expr(ue.MaterialExpressionVectorParameter, -3080, y+dy,
+                          parameter_name=f"{prefix}{leaf:02d}", default_value=ue.LinearColor(0., 0., 0., 0.))
+            connect(vector, switch, pin)
+        offsets.append((multiply(switch, mask, y+50, -2180), y+50))
+
+    # Somma ad albero per contenere la profondità del grafo.
+    x = -1970
+    while len(offsets) > 1:
+        pairs = []
+        for (left, top), (right, bottom) in zip(offsets[::2], offsets[1::2]):
+            y = (top+bottom)//2
+            total = expr(ue.MaterialExpressionAdd, x, y)
+            connect(left, total, "A")
+            connect(right, total, "B")
+            pairs.append((total, y))
+        offsets = pairs + (offsets[-1:] if len(offsets) % 2 else [])
+        x += 205
+    motion = multiply(offsets[0][0], weight, 1380, -900)
+
+    # UV2 contiene distanza dalla base e scarto laterale con segno. Il seno
+    # si annulla alle due estremità, la costa e lo stelo non si torcono.
+    length, side = components(2, -1740, 1740)
+    wave = expr(ue.MaterialExpressionSine, -1230, 1740, period=2.)
+    connect(length, wave, "")
+    edge = multiply(side, wave, 1810, -1010)
+    direction = expr(ue.MaterialExpressionConstant3Vector, -960, 1550,
+                     constant=ue.LinearColor(.15, -.13, 0., 0.))
+    torque = expr(ue.MaterialExpressionDotProduct, -690, 1520)
+    connect(motion, torque, "A")
+    connect(direction, torque, "B")
+    twist = multiply(torque, edge, 1710, -475)
+    up = expr(ue.MaterialExpressionConstant3Vector, -510, 1890, constant=ue.LinearColor(0., 0., 1., 0.))
+    displacement = expr(ue.MaterialExpressionAdd, -80, 1400)
+    connect(motion, displacement, "A")
+    connect(multiply(twist, up, 1790, -260), displacement, "B")
+    return displacement
+
+
+def master(name, maps=None, tiling=False):
+    base = get_or_create(name, ue.Material, ue.MaterialFactoryNew())
+    LIB.delete_all_material_expressions(base)
+    for flag in ("used_with_skeletal_mesh", "used_with_morph_targets"):
+        base.set_editor_property(flag, True)
+    # L'importazione senza renderer non può dedurre gli usi dalle mesh.
+    # Salviamoli sul materiale padre anche per le istanze create in gioco.
+    if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
+        base.set_editor_property("used_with_nanite", True)
+
+    def expr(cls, x, y, **props):
+        node = LIB.create_material_expression(base, cls, x, y)
+        for key, value in props.items():
+            node.set_editor_property(key, value)
+        return node
+
+    def link(node, prop):
+        if not LIB.connect_material_property(node, "", prop):
+            raise RuntimeError(f"collegamento a {prop} fallito per {name}")
+
+    def multiply(left, right, y, x=-275):
+        product = expr(ue.MaterialExpressionMultiply, x, y)
+        for source, pin in ((left, "A"), (right, "B")):
+            if not LIB.connect_material_expressions(source, "", product, pin):
+                raise RuntimeError(f"collegamento a {pin} fallito per {name}")
+        return product
+
+    def connect(source, target, pin, output=""):
+        if not LIB.connect_material_expressions(source, output, target, pin):
+            raise RuntimeError(f"manca {pin} in {name}")
+
+    def coordinates():
+        # Le scatole della pianta hanno facce assiali di misure diverse. Unità in cm,
+        # origine comune anche quando una porta o un vetro dividono la stessa parete.
+        size = {"M_VoxFono": 160., "M_VoxCielo": 120., "M_VoxPassatoia": 400., "M_VoxParquet": 320.}.get(name)
+        if not size:
+            return expr(ue.MaterialExpressionTextureCoordinate, -1540, -180)
+        unit = 1. / size
+        axes = ((unit, unit, 0.), (0., 0., -unit)) if name == "M_VoxFono" else (
+            (unit, 0., 0.), (0., -unit, 0.))
+        position = expr(ue.MaterialExpressionWorldPosition, -2340, -460)
+        uv = expr(ue.MaterialExpressionAppendVector, -1540, -180)
+        for axis, pin, y in zip(axes, ("A", "B"), (-300, -70)):
+            vector = expr(ue.MaterialExpressionConstant3Vector, -2150, y, constant=ue.LinearColor(*axis, 1.))
+            dot = expr(ue.MaterialExpressionDotProduct, -1810, y)
+            connect(position, dot, "A")
+            connect(vector, dot, "B")
+            connect(dot, uv, pin)
+        return uv
+
+    prop = ue.MaterialProperty
+    default_tint = (.082, .154, .19) if name == "M_VoxVetro" else (1., 1., 1.)
+    tint = expr(ue.MaterialExpressionVectorParameter, -820, -450, parameter_name="Tint",
+                default_value=ue.LinearColor(*default_tint, 1.))
+    if name in {"M_VoxFotogramma", "M_VoxRegia", "M_VoxStampa"}:
+        color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
+                     sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        if name == "M_VoxStampa":
+            link(multiply(tint, color, -160), prop.MP_BASE_COLOR)
+        else:
+            link(multiply(tint, color, -160), prop.MP_EMISSIVE_COLOR)
+            link(expr(ue.MaterialExpressionConstant, -520, -420, r=.009), prop.MP_BASE_COLOR)
+    elif name == "M_VoxVetro":
+        base.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+        base.set_editor_property("translucency_lighting_mode", ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        link(tint, prop.MP_BASE_COLOR)
+        edge = expr(ue.MaterialExpressionFresnel, -775, -190, exponent=3., base_reflect_fraction=.094)
+        link(edge, prop.MP_OPACITY)
+    elif maps:
+        color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
+                     sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        relief = expr(ue.MaterialExpressionTextureSample, -340, 580, texture=maps[1],
+                      sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        if tiling:
+            coord = coordinates()
+            rough_map = expr(ue.MaterialExpressionTextureSample, -990, 275, texture=maps[2],
+                             sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_MASKS)
+            scale = expr(ue.MaterialExpressionVectorParameter, -1540, 50, parameter_name="RepeatUV",
+                         default_value=ue.LinearColor(1., 1., 0., 0.))
+            mask = expr(ue.MaterialExpressionComponentMask, -1280, 50, r=True, g=True, b=False, a=False)
+            if not LIB.connect_material_expressions(scale, "", mask, ""):
+                raise RuntimeError(f"manca la scala di {name}")
+            product = multiply(coord, mask, -175, -1070)
+            if name == "M_VoxLegno":
+                shift = expr(ue.MaterialExpressionVectorParameter, -1540, -465, parameter_name="OffsetUV",
+                             default_value=ue.LinearColor(0., 0., 0., 0.))
+                offset = expr(ue.MaterialExpressionComponentMask, -1280, -465, r=True, g=True, b=False, a=False)
+                connect(shift, offset, "")
+                moved = expr(ue.MaterialExpressionAdd, -1020, -390)
+                connect(product, moved, "A")
+                connect(offset, moved, "B")
+                product = moved
+            for node in (color, relief, rough_map):
+                if not LIB.connect_material_expressions(product, "", node, "UVs"):
+                    raise RuntimeError(f"coordinate mancanti per {name}")
+        albedo = multiply(tint, color, -160)
+        if name in {"M_VoxPanno", "M_VoxFodera"}:
+            # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
+            rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
+            gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=.54)
+            add = expr(ue.MaterialExpressionAdd, -10, -580, const_b=1.)
+            if not (LIB.connect_material_expressions(rim, "", gain, "A") and
+                    LIB.connect_material_expressions(gain, "", add, "A")):
+                raise RuntimeError("profilo del tessuto mancante")
+            albedo = multiply(albedo, add, -220, 210)
+        if name == "M_VoxFodera":
+            # UV0 resta alla trama. Gli altri canali contengono i due scarti dal punto
+            # medio fra le pose, in centimetri mondo. La matrice del componente
+            # fornisce già al renderer traslazione e rotazione della parte rigida.
+            current_xy, both_z, previous_xy = [
+                expr(ue.MaterialExpressionTextureCoordinate, -1540, 800+i*180, coordinate_index=i+1)
+                for i in range(3)]
+            switch = expr(ue.MaterialExpressionPreviousFrameSwitch, -565, 950)
+
+            for xy, previous, y in ((current_xy, False, 800), (previous_xy, True, 1150)):
+                z = expr(ue.MaterialExpressionComponentMask, -1200, y, r=not previous, g=previous, b=False, a=False)
+                offset = expr(ue.MaterialExpressionAppendVector, -890, y)
+                connect(both_z, z, "")
+                connect(xy, offset, "A")
+                connect(z, offset, "B")
+                connect(offset, switch, "Previous Frame" if previous else "Current Frame")
+            link(switch, prop.MP_WORLD_POSITION_OFFSET)
+        elif name == "M_VoxLamina":
+            link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
+        elif name.startswith("M_VoxArchetto_"):
+            link(_bow(expr, connect), prop.MP_WORLD_POSITION_OFFSET)
+        link(albedo, prop.MP_BASE_COLOR)
+        link(relief, prop.MP_NORMAL)
+    else:
+        link(tint, prop.MP_BASE_COLOR)
+        emission = expr(ue.MaterialExpressionScalarParameter, -820, -120, parameter_name="Glow", default_value=0.)
+        link(multiply(tint, emission, -90), prop.MP_EMISSIVE_COLOR)
+    for y, param, value, target in [(110, "Roughness", .8, prop.MP_ROUGHNESS),
+                                    (260, "Metallic", 0., prop.MP_METALLIC),
+                                    (410, "Specular", .26, prop.MP_SPECULAR)]:
+        if name == "M_VoxVetro" and param == "Roughness":
+            value = .14
+        node = expr(ue.MaterialExpressionScalarParameter, -530, y, parameter_name=param, default_value=value)
+        if tiling and param == "Roughness":
+            # La mappa lineare varia intorno al valore dell'istanza. 128 è neutro.
+            delta = expr(ue.MaterialExpressionSubtract, -685, 16, const_b=128./255.)
+            gain = expr(ue.MaterialExpressionMultiply, -467, 16, const_b=.55)
+            total = expr(ue.MaterialExpressionAdd, -218, 112)
+            connect(rough_map, delta, "A", "R")
+            connect(delta, gain, "A")
+            connect(node, total, "A")
+            connect(gain, total, "B")
+            node = total
+        link(node, target)
+    # La generazione usa -nullrhi. La prima foto compila gli shader col renderer attivo.
+    save(base)
+    return base
+
+
+def _bow(expr, connect):
+    """Sposta rigidamente i padiglioni e piega la lamina in coordinate del modello."""
+    local = expr(ue.MaterialExpressionPreSkinnedPosition, -1960, 900)
+    pin = ue.CustomInput()
+    pin.set_editor_property("input_name", "RestCM")
+    weights = expr(ue.MaterialExpressionCustom, -1550, 900, inputs=[pin],
+                   output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                   description="Apertura e freccia dell'archetto", code="""
+        float h = dot(float2(20.969778,8.400353) - RestCM.yz, float2(.979198,.202907));
+        float bend = smoothstep(22.9,29.5,h);
+        float u = clamp(RestCM.x/8.46,-1.,1.);
+        float sag = .65*bend*(1.-u*u);
+        return float3(lerp(sign(RestCM.x),u,bend),.979198*sag,.202907*sag);
+    """)
+    connect(local, weights, "")
+    previous = expr(ue.MaterialExpressionPreviousFrameSwitch, -1360, 1300)
+    for i, (name, entry) in enumerate((("Spread", "Current Frame"), ("LastSpread", "Previous Frame"))):
+        amount = expr(ue.MaterialExpressionScalarParameter, -1780, 1250+200*i, parameter_name=name, default_value=0.)
+        connect(amount, previous, entry)
+    shift = expr(ue.MaterialExpressionMultiply, -930, 1000)
+    connect(weights, shift, "A")
+    connect(previous, shift, "B")
+    world = expr(ue.MaterialExpressionTransform, -660, 1000,
+                 transform_source_type=ue.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                 transform_type=ue.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    connect(shift, world, "")
+    return world
+
+
+def headphones():
+    # Varianti locali. I materiali del personaggio e degli altri arredi restano invariati.
+    for prefix, slots in (("Studio_Satinato", ("MI_Metallo", "MI_Alluminio", "MI_Ottone", "MI_Opale", "MI_Suola")),
+                          ("Vena", ("MI_Legno",)), ("Fibra", ("MI_Tela",))):
+        maps = tuple(ue.load_asset(f"{ROOT}/T_{prefix}_{kind}") for kind in ("Tinta", "Rilievo", "Ruvido"))
+        if not all(maps):
+            raise RuntimeError(f"mancano le finiture {prefix} per le cuffie")
+        parent = master(f"M_VoxArchetto_{prefix}", maps, tiling=True)
+        for slot in slots:
+            mi = get_or_create(instance_name(slot, "SM_Cuffie"), ue.MaterialInstanceConstant,
+                               ue.MaterialInstanceConstantFactoryNew())
+            LIB.set_material_instance_parent(mi, parent)
+            rgb, rough, metal, _ = SURFACES[slot]
+            repeat = 4. if slot == "MI_Tela" else 1.
+            if slot == "MI_Suola":
+                rgb, rough = (.079, .043, .028), .55
+            for key, value in (("Tint", ue.LinearColor(*rgb, 1.)), ("RepeatUV", ue.LinearColor(repeat, repeat, 0., 0.))):
+                if not LIB.set_material_instance_vector_parameter_value(mi, key, value):
+                    raise RuntimeError(f"manca {key} per {slot}")
+            for key, value in (("Roughness", rough), ("Metallic", metal), ("Specular", .29)):
+                if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                    raise RuntimeError(f"manca {key} per {slot}")
+            LIB.update_material_instance(mi)
+            save(mi)
+
+
+def pop_screen():
+    """Telo a trama fitta. La larghezza del pixel determina quanta trama si distingue."""
+    base = get_or_create("M_VoxAntipop", ue.Material, ue.MaterialFactoryNew())
+    LIB.delete_all_material_expressions(base)
+    base.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+    base.set_editor_property("two_sided", True)
+    base.set_editor_property("translucency_lighting_mode",
+                             ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    uv = LIB.create_material_expression(base, ue.MaterialExpressionTextureCoordinate, -760, 0)
+    fabric = LIB.create_material_expression(base, ue.MaterialExpressionCustom, -440, 0)
+    pin = ue.CustomInput()
+    pin.set_editor_property("input_name", "WeaveUV")
+    fabric.set_editor_property("inputs", [pin])
+    fabric.set_editor_property("output_type", ue.CustomMaterialOutputType.CMOT_FLOAT1)
+    fabric.set_editor_property("description", "Copertura del tulle")
+    # 138 fili sul diametro da 124,8 mm. Oltre il limite di risoluzione si vede
+    # la copertura media di ciascun filo. Il bordo è rinforzato sotto la ghiera.
+    fabric.set_editor_property("code", """
+        float2 p = (WeaveUV - 0.5) * 138;
+        p = float2(0.96*p.x + 0.28*p.y, 0.96*p.y - 0.28*p.x);
+        float2 w = max(fwidth(p), 0.001);
+        float2 d = abs(frac(p) - 0.5);
+        float2 strand = saturate((0.102 + 0.5*w - d)/w)
+                      - saturate((-0.102 + 0.5*w - d)/w);
+        strand = lerp(strand, 0.204, smoothstep(0.28, 0.58, w));
+        float edge = smoothstep(66.0, 68.5, length(p));
+        return lerp(0.04 + 0.86 * (1.0 - (1.0-strand.x)*(1.0-strand.y)), 0.86, edge);
+    """)
+    tint = LIB.create_material_expression(base, ue.MaterialExpressionConstant3Vector, -440, -240)
+    tint.set_editor_property("constant", ue.LinearColor(.017, .021, .026, 1.))
+    rough = LIB.create_material_expression(base, ue.MaterialExpressionConstant, -440, 300)
+    rough.set_editor_property("r", .93)
+    if not (LIB.connect_material_expressions(uv, "", fabric, "WeaveUV")
+            and LIB.connect_material_property(fabric, "", ue.MaterialProperty.MP_OPACITY)
+            and LIB.connect_material_property(tint, "", ue.MaterialProperty.MP_BASE_COLOR)
+            and LIB.connect_material_property(rough, "", ue.MaterialProperty.MP_ROUGHNESS)):
+        raise RuntimeError("collegamenti mancanti nel tessuto dell'antipop")
+    save(base)
+
+
+def prepare(items):
+    plain = master("M_VoxSuperficie")
+    folder = Path(items[0]["fbx"]).parent
+    master("M_VoxVetro")
+    master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
+    master("M_VoxRegia", (texture(folder, "T_Studio_Regia", False),))
+    master("M_VoxStampa", (texture(folder, "T_Studio_Stampa", False),))
+    finishes = {}
+    for kind, prefix, slots in (("Legno", "Vena", ("MI_Legno", "MI_Noce")),
+                                ("Satinato", "Studio_Satinato", ("MI_Metallo", "MI_Alluminio", "MI_Ottone")),
+                                ("Panno", "Fibra", ("MI_Ocra", "MI_Petrolio", "MI_Parete", "MI_Tela")),
+                                ("Lamina", "Lamina", ("MI_Foglia", "MI_Lamina", "MI_Germoglio", "MI_Stelo", "MI_Costa",
+                                                      "MI_Sepalo", "MI_Indaco")),
+                                ("Smalto", "Smalto", ("MI_Ceramica", "MI_Smalto", "MI_Miele", "MI_Argilla")),
+                                ("Humus", "Humus", ("MI_Terra", "MI_Corteccia", "MI_Torba", "MI_FibraSecca")),
+                                ("Fono", "Fono", ("MI_Fono",)),
+                                ("Cielo", "Cielo", ("MI_Cielo",)),
+                                ("Parquet", "Parquet", ("MI_Parquet",)),
+                                ("Passatoia", "Passatoia", ("MI_Passatoia",))):
+        maps = (texture(folder, f"T_{prefix}_Tinta", False), texture(folder, f"T_{prefix}_Rilievo", True),
+                texture(folder, f"T_{prefix}_Ruvido", False))
+        surface = master(f"M_Vox{kind}", maps, tiling=True)
+        if kind == "Panno":
+            master("M_VoxFodera", maps, tiling=True)
+        for slot in slots:
+            finishes[slot] = surface
+    model = next((item for item in items if item["nome"] == "SK_Persona"), None)
+    if model:
+        folder = Path(model["fbx"]).parent
+        fabric = master("M_VoxTessuto", (texture(folder, "T_03_Tinta", False), texture(folder, "T_03_Rilievo", True)))
+    for slot, (rgb, rough, metal, glow) in SURFACES.items():
+        for woven in ([False, True] if model and slot in WEAVE else [False]):
+            name = instance_name(slot, "SK_Persona" if woven else "")
+            mi = get_or_create(name, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+            LIB.set_material_instance_parent(mi, fabric if woven else finishes.get(slot, plain))
+            tint = (1., 1., 1.) if woven else rgb
+            values = {"Roughness": rough, "Metallic": metal, "Specular": .17 if woven else .29}
+            if not woven and slot not in finishes:
+                values["Glow"] = glow
+            if not LIB.set_material_instance_vector_parameter_value(mi, "Tint", ue.LinearColor(*tint, 1.)):
+                raise RuntimeError(f"tinta assente in {name}")
+            if not woven and slot in finishes:
+                frequency = {"MI_Tela": 4., "MI_Ceramica": 3., "MI_Smalto": 3., "MI_Miele": 3.,
+                             "MI_Argilla": 3., "MI_Terra": 4.1, "MI_Corteccia": 4.1,
+                             "MI_Torba": 4.1, "MI_FibraSecca": 4.1}.get(slot, 1.)
+                repeat = ue.LinearColor(frequency, frequency, 0., 0.)
+                if not LIB.set_material_instance_vector_parameter_value(mi, "RepeatUV", repeat):
+                    raise RuntimeError(f"scala assente in {name}")
+            for key, value in values.items():
+                if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                    raise RuntimeError(f"{key} assente in {name}")
+            LIB.update_material_instance(mi)
+            save(mi)

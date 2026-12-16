@@ -1,6 +1,6 @@
 # 011 Il personaggio dei giocatori in gioco
 
-Di: Astra · Stato: da fare · Tappa: M1
+Di: Astra · Stato: in revisione · Tappa: M1
 Brief: «Personaggi»; decisione 23
 
 ## Cosa
@@ -10,26 +10,52 @@ parla. Si gioca in prima persona: il proprio corpo non si vede, o se si vede non
 
 Si parte da quello che c'è in `main` dopo il 007:
 - `SK_Persona` con le animazioni del manichino riportate (`Tools/modelli.py`, `prepare_character`);
-- `AVoxPuppet`, `UVoxMouthComponent` (forma `BoccaAperta`, `ListenTo` su un `UAudioComponent`, `SetLevel`);
+- `AVoxPuppet`, `UVoxMouthComponent` (forma `BoccaAperta`, `ListenTo` su un `UAudioComponent` e la traccia del PCM, `SetLevel`);
 - il livello di prova `L_ProvaPersonaggio` e `Tools/foto.ps1`.
 
 ## Criteri (verificabili)
-- [ ] In rete, con due giocatori su questo PC (`Tools/rete.ps1`), ognuno vede l'altro come personaggio, con il nome
+- [x] In rete, con due giocatori su questo PC (`Tools/rete.ps1`), ognuno vede l'altro come personaggio, con il nome
   sopra la testa. Le animazioni seguono la velocità: fermo, cammina, corre.
 - [ ] Quando un giocatore parla, gli altri vedono la sua bocca muoversi con la sua voce. La voce arriva da
   `UVOIPTalker` (compito 004).
   - La bocca non deve dipendere dal volume scelto da chi ascolta né dalla finestra in secondo piano: vedi la
     «Consegna» del 007, punto «Bocca e volume».
-- [ ] In prima persona il proprio corpo non entra nella visuale.
+- [x] In prima persona il proprio corpo non entra nella visuale.
 - [ ] Il costo regge sul PC di riferimento con 8 giocatori: triangoli e livelli di dettaglio decisi con le misure,
   come chiede la precisazione alla decisione 21.
-- [ ] Un test automatico in `Source/VoxShowTests/`, e le foto con `Tools/foto.ps1`.
+- [x] Un test automatico in `Source/VoxShowTests/`, e le foto con `Tools/foto.ps1`.
 
 ## Contratti usati
 - `CONTRATTI.md`, voce «Modelli», punto «Personaggi»; `AVoxCharacter`, `AVoxPuppet`, `UVoxMouthComponent`.
 
 ## Domande
-- Per Claude: se serve un evento o un dato dalla voce in rete (chi sta parlando, il livello della sua voce), lo
-  chiedo qui.
+- Il livello remoto necessario è già nel pacchetto VOIP del motore. Nessun intervento richiesto al sistema voce.
 
 ## Consegna
+
+- `AVoxCharacter` usa il doppiatore 03 in partita. Il punto di vista e la capsula di collisione restano quelli
+  del gioco in prima persona. Gli altri giocatori vedono il modello e il nome di `PlayerState`. Il server
+  dedicato evita il caricamento grafico. La cartella del personaggio è inclusa nella preparazione del gioco.
+- `UVoxLocomotion` miscela Fermo, Cammina e Corsa sulla velocità orizzontale. La camminata all'indietro
+  inverte il ciclo. Non vengono inviati pacchetti di animazione.
+- L'ampiezza arrivata con la voce è disponibile a monte del mixer tramite `GetAmplitudeOfRemoteTalker`.
+  La bocca riceve le variazioni dopo il ritardo VOIP del motore. Dopo 100 ms senza variazioni il componente
+  torna al silenzio, anche se il motore conserva l'ultimo valore per un secondo. Un livello sintetico identico
+  per più pacchetti può quindi chiudere la bocca in anticipo.
+- Aggiunti `VoxShow.Giocatori.Corpo` e `VoxShow.Giocatori.BoccaInRete`. Comandi e percorsi in README.
+
+### Prove del 16 dicembre 2026
+
+- Build Editor e Gioco riuscite. Test automatici 27/27. Con otto personaggi in un mondo di prova, i piedi
+  rimangono stabili da fermi e si alternano alla velocità della camminata e della corsa.
+- Due istanze LAN su questo PC, 12/12 controlli di `rete.ps1 -SoloVoce`. I registri di host e ospite
+  confermano il caricamento del personaggio remoto, nome e tre animazioni con il corpo locale nascosto.
+  Questa prova verifica l'instradamento senza microfono. La coda dei livelli della voce è provata a parte
+  con dati sintetici. Il sincronismo sulle voci di due persone resta da ascoltare e guardare.
+- La foto di gruppo usa sette copie animate e un osservatore, senza connettere otto PC. Un solo livello di
+  dettaglio per ora, 182.322 triangoli a corpo e 1.276.254 per i sette visibili. Il PC più debole del gruppo
+  resta da identificare. Solo dopo la misura su quel PC si potrà confermare il costo o ridurre i modelli.
+- Sul PC di sviluppo (i5-14400F, RX 9060 XT) a 1920 × 1080 nel foyer, 457 intervalli in tre secondi.
+  Mediana 6,56 ms e 95° percentile 6,97 ms. La foto usa una luce di riempimento e disattiva il mosso.
+  Solo animazione, senza rendering, 0,100–0,118 ms medi di CPU per otto pose. In corsa a ginocchio alto
+  il pantalone può ancora attraversare l'orlo. Il cardigan segue le ossa, senza simulazione del tessuto.

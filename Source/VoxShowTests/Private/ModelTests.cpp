@@ -312,6 +312,8 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 	// Senza i due flag, in gioco la faccia diventa grigia appena la bocca si apre (Tools/modelli.py li accende).
 	for (const FSkeletalMaterial& Slot : Persona->GetMaterials())
 	{
+		TestTrue(FString::Printf(TEXT("lo slot %s usa i materiali definitivi"), *Slot.MaterialSlotName.ToString()),
+			Slot.MaterialInterface && Slot.MaterialInterface->GetPathName().StartsWith(TEXT("/Game/VoxShow/Materiali/")));
 		const UMaterial* Base = Slot.MaterialInterface ? Slot.MaterialInterface->GetMaterial() : nullptr;
 		TestTrue(FString::Printf(TEXT("il materiale %s segue ossa e forme"), *Slot.MaterialSlotName.ToString()),
 			Base && Base->GetUsageByFlag(MATUSAGE_SkeletalMesh) && Base->GetUsageByFlag(MATUSAGE_MorphTargets));
@@ -370,6 +372,9 @@ bool FVoxCharacterAnimationTest::RunTest(const FString& Parameters)
 		}
 	}
 	const double PelvisRest = RestHeight(Pelvis);
+	TestTrue(TEXT("radice senza scala di conversione FBX"),
+		Skeleton.GetRefBonePose()[0].GetScale3D().Equals(FVector::OneVector, 0.001));
+	TestTrue(TEXT("bacino di SK_Persona a 85 cm nella posa di riferimento"), FMath::IsNearlyEqual(PelvisRest, 85.0, 0.1));
 	const double FootRest = FMath::Min(RestHeight(TEXT("foot_l")), RestHeight(TEXT("ball_l")));
 
 	FPuppetWorld Place(TEXT("VoxProvaPersonaggio"));

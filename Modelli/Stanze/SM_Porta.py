@@ -88,6 +88,17 @@ def build(name):
     m.face(outer, WOOD)
     for side in (-1, 1):
         hardware(m, w-8.5, -depth if side < 0 else 0, side)
+        # Bordo intarsiato e raccordo in ottone alla base della leva.
+        y = -depth if side < 0 else 0
+        m.collar("MI_Ottone",(w-8.5,y+side*1.57,103.5),(0,1,0),1.23,.93,.32,30)
+        for k in (-1,1):
+            m.box("MI_Noce", (w/2+k*(w/2-4.9),y+side*.012,gap+h/2),(.61,.07,h-9.16))
+            m.box("MI_Ottone", (w/2+k*(w/2-4.9),y+side*.049,gap+h/2),(.16,.047,h-9.16))
+            m.box("MI_Noce",(w/2,y+side*.012,gap+h/2+k*(h/2-4.9)),(w-10.41,.07,.61))
+            m.box("MI_Ottone",(w/2,y+side*.049,gap+h/2+k*(h/2-4.9)),(w-10.41,.047,.16))
+        for i in range(-4,5):
+            height = (1.4,2.8,4.6,2.2,6.6,2.2,4.6,2.8,1.4)[i+4]
+            m.box("MI_Ottone",(w/2+i*1.52,y+side*.06,gap+22),(.68,height,.14),.32,rotation=FRONT)
         # Una battuta salva il legno alla base, arretrata sui due bordi.
         m.box(METAL, (w/2, -depth/2+side*(depth/2+.03), gap+1.34),
               (w-1.28, 1.57, .14), .34, rotation=FRONT)
@@ -104,7 +115,7 @@ def build(name):
     for dx in (-3.3, 0, 3.3):
         m.box(METAL, (w/2+dx, -depth-.11, .803*h), (1.48, 5.52, .32), .69, .1, 3, FRONT)
     m.collision((w/2, -depth/2, gap+h/2), (w, depth, h))
-    return m.finish(name, 5000)
+    return m.finish(name, 7200)
 
 
 if __name__ == "__main__":

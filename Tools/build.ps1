@@ -1,5 +1,5 @@
 ﻿# Compila VoxShow e dice in una riga se è andata bene. Poi rifà i modelli di Astra cambiati (Tools\modelli.ps1) e la
-# mappa grezza, se la pianta o i modelli della porta sono più nuovi.
+# mappa grezza, se la pianta o i modelli di porte e finestre sono più nuovi.
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File Tools\build.ps1            l'editor (serve per giocare dall'editor e per i test)
 #   powershell -ExecutionPolicy Bypass -File Tools\build.ps1 -Gioco     anche il gioco da solo (target Game)
@@ -59,12 +59,16 @@ if (-not $SenzaModelli) {
     if ($esitoModelli -notmatch 'niente da rifare') { $riga += '; ' + ($esitoModelli -replace '^modelli: OK, ', 'modelli ') }
 }
 
-# La mappa grezza si rifà se manca o se la pianta, lo script o i modelli che mette (anta e telaio) sono più nuovi.
+# La mappa grezza si rifà se manca o se la pianta, lo script o i modelli di porte e finestre sono più nuovi.
 if (-not $SenzaMappa) {
     $mappa = Join-Path $Progetto 'Content\VoxShow\Mappa\L_Casa.umap'
     $fonti = @((Join-Path $Progetto 'Data\pianta.json'), (Join-Path $PSScriptRoot 'genera_mappa.py')) +
-        @('SM_Porta', 'SM_Telaio' | ForEach-Object { Join-Path $Progetto "Content\VoxShow\Modelli\Stanze\$_.uasset" } |
+        @('SM_Porta', 'SM_Telaio', 'SM_Finestra', 'SM_Piega' | ForEach-Object { Join-Path $Progetto "Content\VoxShow\Modelli\Stanze\$_.uasset" } |
             Where-Object { Test-Path $_ })
+    foreach ($finitura in 'MI_Parquet','MI_Passatoia','MI_Fono','MI_Cielo') {
+        $file = Join-Path $Progetto "Content\VoxShow\Materiali\$finitura.uasset"
+        if (Test-Path -LiteralPath $file) { $fonti += $file }
+    }
     $vecchia = -not (Test-Path $mappa)
     if (-not $vecchia) {
         $quando = (Get-Item $mappa).LastWriteTime

@@ -37,7 +37,7 @@ Steam Audio come spazializzatore. Due stanze, un corridoio, una porta a tre stat
     passaggi): una porta aperta toglie 7 dB e taglia sopra i 2.500 Hz, un'apertura senza porta toglie 1,4 dB e
     taglia sopra i 9.000 Hz;
   - porta chiusa o chiusa a chiave: niente;
-  - chi è ON AIR non sente nessuno (si accende con `Vox.InOnda`; il compito 012 lo collegherà alla registrazione).
+  - chi è ON AIR non sente nessuno (si accende con `Vox.InOnda`; il compito 010 lo collega alla registrazione della take).
 - **La voce nello spazio.** Per ogni altro giocatore c'è una voce posizionata (`UVOIPTalker` del motore) che parte
   dalla bocca o dal passaggio da cui arriva. Resonance Audio la rende in binaurale (HRTF) con il riverbero della
   stanza in cui sei.

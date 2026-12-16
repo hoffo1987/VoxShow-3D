@@ -99,7 +99,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - `AVoxPlayerState` ha `bOnAir` (replicato): chi è ON AIR non sente nessuno. Si chiede con `RequestOnAir`, dal PC
     del giocatore: lì le voci tacciono subito, senza dissolvenza e senza aspettare l'host, e l'host smette subito di
     mandargliele. La take comincia solo quando `UVoxVoiceSubsystem::IsQuietForTake()` è vero (voci a zero da un
-    decimo di secondo, sull'orologio dell'audio).
+    decimo di secondo, sull'orologio dell'audio); se non lo diventa, niente take (vedi «Take»).
   - A chi bussa apre solo chi è nella stanza (`AVoxDoor::AnswerKnock` controlla luogo e lato); il colpo vale finché la
     porta non cambia stato.
   - Il VOIP del motore a 24 kHz (`VoiPSampleRate`), Resonance Audio per spazializzatore e riverbero
@@ -161,7 +161,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     - volumi di partenza di VoxShow 2D: musica 0,8, originali 0,9, take 1;
     - il video convertito, muto. Una clip che non si legge è un avviso, non un errore.
   - `FVoxAudio` porta ogni suono a WAV 48 kHz stereo 16 bit con ffmpeg. Cache in `Saved/Cache/Audio/`:
-    `<impronta BLAKE3, 40 cifre>_48k16s.wav`, e `.muto` per i video senza audio.
+    `<impronta BLAKE3, 40 cifre>_48k16s.wav`, e `.muto` per i video senza audio. Un WAV già a 48 kHz e 16 bit, mono
+    (le take) o stereo, si legge così com'è, senza ffmpeg e senza cache (compito 010).
   - `AVoxScreen` è lo schermo: `OpenVideo(mp4, quadro d'attacco)`, `SetMix`, `StartAt(secondo)`, `StopScene`.
     L'orologio è il suono (`GetScenePosition`, `FVoxSceneClock`: un blocco audio di una partenza vecchia non lo
     tocca); il video lo insegue saltando (`FVoxVideoFollow`, misure in `FVoxDriftMeter`). Lettore
@@ -169,3 +170,39 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Il suono della scena per ora non sta nello spazio: si sente uguale ovunque.
   - Le righe del registro cominciano con `schermo:` e `scena-prova:`. Comando della console:
     `Vox.ProvaScena [numero o chiave] [secondi=20] [da=<s>] [muta] [esci]`; lo lancia `Tools/scena.ps1`.
+- **Take** (compito 010).
+  - Una take è un WAV PCM mono, 16 bit, 48 kHz (`FVoxTake::SaveWav`). Comincia dove comincia la battuta: si mette
+    nella scena con `FVoxSceneRequest::Takes` (id della clip → file) al tempo della clip, come in VoxShow 2D.
+  - Si registra fuori dalla chat vocale (decisione 22): `FVoxMic`, il microfono di sistema dal plugin AudioCapture
+    (WASAPI), mono, alla frequenza della scheda; la take passa a 48 kHz dopo.
+  - `FVoxTakeRecording::Start` fa la registrazione come `recStart`/`recStop` di VoxShow 2D:
+    - chi gioca su questo PC va ON AIR (`AVoxPlayerState::RequestOnAir`) e si aspetta
+      `UVoxVoiceSubsystem::IsQuietForTake`, al massimo 2 s: se una voce suona ancora, niente scena e niente
+      microfono, ON AIR si spegne e `OnDone` porta l'errore «Nella stanza si sentono ancora delle voci…: riprova tra
+      poco.»;
+    - la scena riparte sullo schermo un secondo prima della battuta (`FVoxTake::PreRoll`, meno se la battuta è
+      all'inizio), con la battuta di chi doppia muta (`FVoxSceneRequest::Muted`);
+    - si registra fino alla fine dell'originale più 0,5 s (8 s dopo la battuta se l'originale non si legge), mai più
+      di 60 s in tutto; `Stop` ferma prima, `Cancel` lascia perdere;
+    - il tempo del microfono si porta su quello della scena con l'orologio dello schermo (il punto che si sente);
+    - alla fine ON AIR si spegne e la take si rifinisce in un altro thread; `OnDone` arriva sul thread del gioco,
+      sempre e una volta sola: con la take, o con l'errore da far leggere (stanza che non tace, microfono che non
+      parte, scena chiusa, «Take annullata.»). Un risultato che arriva dopo `Cancel` si scarta; dopo la chiamata
+      `OnDone` si lascia andare (chi lo passa può tenere la registrazione senza fare un giro).
+  - Le prove col microfono finto scrivono in `Saved/Prove/Take`; `Saved/Take` è solo per le take vere.
+  - `FVoxTake::Finish` rifinisce come `finalizeTake` e `recStop` di VoxShow 2D (0.9.6), con gli stessi numeri:
+    - il pre-roll si azzera fino a 0,35 s prima della battuta;
+    - si tolgono i silenzi (finestre da 10 ms, soglia adattiva, 60 ms prima e 150 ms dopo la voce), dissolvenze di
+      8 ms;
+    - il picco va a 0,89 (-1 dBFS), alzando al massimo 3 volte, misurato sulla take che resta (una coda tagliata non
+      conta); `RawPeak`, il picco di tutta la voce registrata, resta per gli avvisi;
+    - l'attacco della voce va dove attacca l'originale. La correzione arriva al massimo a 0,75 s. Il ritardo si
+      misura dal più vicino tra attacco e nucleo dell'originale (`refStarts`);
+    - la take non supera l'originale più 0,25 s (`FVoxScene::PlayTail`), con 60 ms di dissolvenza;
+    - «Troppo forte: abbassa il guadagno.» sopra 0,98 di picco, «Troppo basso: alza il guadagno.» sotto 0,07.
+  - `FVoxVoiceAnalysis` è il rilevatore dell'attacco di `analysis.js` (16 kHz, fotogrammi da 10 ms: `voiceStart`,
+    `voiceOnset`). Dà gli stessi tempi del 2D: se cambia di là, cambia di qui, e i valori in `TakeTests.cpp` si
+    rigenerano con `test/onset-check.mjs`.
+  - Le righe del registro cominciano con `take:` e `take-prova:`. Comando della console:
+    `Vox.Take [numero o chiave] [battuta=<numero o id>] [finto=<ritardo in s>] [ascolta] [muta] [esci]`; lo lancia
+    `Tools/take.ps1`, che mette la take in `Saved/Take/<pack>/<battuta>.wav`.

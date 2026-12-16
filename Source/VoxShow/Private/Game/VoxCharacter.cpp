@@ -54,6 +54,9 @@ AVoxCharacter::AVoxCharacter()
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, Floor - Gap), FRotator(0, -90, 0));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetMesh()->SetOwnerNoSee(true);
+	// In corsa le scarpe escono dalla posa di riferimento. Aggiornare anche le ombre dei passi precedenti.
+	GetMesh()->SetBoundsScale(3.2f);
+	GetMesh()->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Always;
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Mouth = CreateDefaultSubobject<UVoxMouthComponent>(TEXT("Bocca"));
 

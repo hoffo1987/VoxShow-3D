@@ -22,6 +22,7 @@
 #include "Sound/SoundWave.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
+#include "VoxShoe.h"
 #include "World/VoxRoom.h"
 
 namespace VoxGaitProbe
@@ -221,19 +222,13 @@ namespace VoxGaitProbe
 			{
 				const FName Foot = Bones[5+Side], Ball = Bones[7+Side];
 				const FTransform Ankle = Reference(Foot), Joint = Reference(Ball);
-				const FVector O = Ankle.GetLocation();
-				const FVector D = (Joint.GetLocation()-O).GetSafeNormal2D();
-				const FVector Out = FVector(D.Y,-D.X,0.) * FMath::Sign(O.X);
-				auto Skin = [&](double Distance, double Rise, double Inset, double Weight)
-				{
-					const FVector P = O + Distance * D - Inset * Out + FVector(0,0,Rise-O.Z);
-					return FMath::Lerp(Mesh->GetBoneTransform(Foot).TransformPosition(Ankle.InverseTransformPosition(P)),
-						Mesh->GetBoneTransform(Ball).TransformPosition(Joint.InverseTransformPosition(P)), Weight);
-				};
-				Samples[0][Side] = Skin(-3.96, 0., 0., 0.);
-				Samples[1][Side] = Skin(20.52, .603, .27, 1.);
-				Samples[2][Side] = Skin(12., 0., .4, .5);
-				Samples[3][Side] = Skin(-7.9, .242, 0., 0.);
+				FVoxShoe Shoe;
+				Shoe.Bind(Ankle, Joint);
+				const auto Points = Shoe.Sample(Mesh->GetBoneTransform(Foot), Mesh->GetBoneTransform(Ball));
+				Samples[0][Side] = Points.Heel;
+				Samples[1][Side] = Points.Toe;
+				Samples[2][Side] = Points.Sole;
+				Samples[3][Side] = Points.Rear;
 			}
 			for (const auto& Pair : Samples) { Point(Pair[0]); Point(Pair[1]); }
 			const auto Local = Mesh->GetBoneSpaceTransformsView();

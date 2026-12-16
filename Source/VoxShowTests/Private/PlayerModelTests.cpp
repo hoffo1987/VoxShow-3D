@@ -98,7 +98,7 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		CheckPose(Jumper, FVector(0, 0, 300), .12f, TEXT("Salto"), .12f);
 		CheckPose(Jumper, FVector(0, 0, -250), .12f, TEXT("Caduta"), .24f);
 		Jumper->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-		CheckPose(Jumper, FVector::ZeroVector, .08f, TEXT("Atterraggio"), .08f);
+		CheckPose(Jumper, FVector::ZeroVector, .11f, TEXT("Atterraggio"), .11f);
 
 		// Una direzione per giocatore, partendo con la fase a zero. Il primo deve
 		// aver abbandonato l'atterraggio dopo 400 ms ed essere tornato al passo.
@@ -111,13 +111,14 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 			constexpr float Start[] = {0.f, .2605f, .2400f, .4160f, .0200f, .176333f, .224667f, .065333f};
 			const float Step = Index == 0 ? .4f : .12f;
 			const FVector Velocity = Directions[Index % 4] * (Index < 4 ? 155.f : 350.f);
-			CheckPose(Players[Index], Velocity, Step, Labels[Index], Step, Start[Index]);
+			const float Rate = Index < 4 ? 155.f / 204.f : 350.f / 410.f;
+			CheckPose(Players[Index], Velocity, Step, Labels[Index], Step * Rate, Start[Index]);
 		}
 
 		// In prossimità di 180° il cambio di settore non deve cambiare la durata del passo.
 		// Lo scarto laterale è di appena 0,001 cm/s rispetto alla marcia all'indietro.
-		CheckPose(Players[2], FVector(-155., .001, 0), .26f, TEXT("Indietro"), .38f, .24f);
-		CheckPose(Players[2], FVector(-155., -.001, 0), .26f, TEXT("Indietro"), .64f, .24f);
+		CheckPose(Players[2], FVector(-155., .001, 0), .26f, TEXT("Indietro"), .38f * 155.f / 204.f, .24f);
+		CheckPose(Players[2], FVector(-155., -.001, 0), .26f, TEXT("Indietro"), .64f * 155.f / 204.f, .24f);
 
 		const FSkeletalMeshRenderData* Render = Players[0]->GetMesh()->GetSkeletalMeshAsset()->GetResourceForRendering();
 		if (Render)

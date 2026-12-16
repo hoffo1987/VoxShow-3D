@@ -18,7 +18,11 @@ foreach ($vista in $Viste) {
     if ((Test-Path -LiteralPath $cartella) -or (Test-Path -LiteralPath $log)) {
         throw "Ripresa $Nome/$id già presente. Scegli un altro nome."
     }
+    # Anche prima del primo cl.exe UnrealBuildTool può tenere occupato Build.bat.
     Stop-VoxSeEditorAperto 'passo' 'una sola istanza di Unreal'
+    $build = @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe' OR Name='UnrealBuildTool.exe'" |
+        Where-Object { $_.CommandLine -match 'UnrealBuildTool|AutomationTool' })
+    if ($build.Count) { throw 'Attendere la fine della compilazione Unreal prima di registrare.' }
     if ((Get-VoxRamLibera) -lt 3) { throw 'Memoria disponibile sotto 3 GB.' }
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -VoxGait=$Nome -VoxView=$id " +
         '-UseFixedTimeStep -FPS=30 -windowed -ResX=1280 -ResY=720 -nosplash -NoP4 -nosteam -nosound -unattended ' +
@@ -26,6 +30,7 @@ foreach ($vista in $Viste) {
         '"-ExecCmds=r.ScreenPercentage 100,r.MotionBlurQuality 0,r.TSR.ShadingRejection.Mode 0,r.TSR.ShadingRejection.SampleCount 1" ' +
         "`"-abslog=$log`""
     $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
+    $null = $p.Handle  # Per leggere il codice di uscita anche in Windows PowerShell 5.1.
     if (-not $p.WaitForExit(480000)) { throw "Ripresa ancora aperta dopo 8 minuti. Vedi $log" }
     $esito = Select-String -LiteralPath $log -Pattern 'passo: OK' -Encoding UTF8 | Select-Object -Last 1
     $totale = if ($id -in 'face','cloth') { 90 } else { 255 }

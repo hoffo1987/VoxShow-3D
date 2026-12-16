@@ -45,7 +45,10 @@ def read_sequence(path):
                 if abs(norm - 1) > 0.01:
                     raise ValueError(f"{path}, fotogramma {number}, rotazione non valida in {bone}")
                 pose[bone] = tuple(x / norm for x in q)
-            frames.append((row["phase"], time, feet, pose))
+            root = vector("root", "xyz") + (float(row["speed"]), float(row["yaw"]))
+            if not all(map(math.isfinite, root)):
+                raise ValueError(f"{path}, moto non valido al fotogramma {number}")
+            frames.append((row["phase"], time, feet, pose, root))
 
     if len(frames) < 3 or frames[-1][1] <= frames[0][1]:
         raise ValueError(f"{path}, durata insufficiente")
@@ -79,13 +82,13 @@ def contact(before, after, threshold):
 def analyze(frames, step, threshold):
     samples = []
     last = {}
-    for i, (phase, _, feet, pose) in enumerate(frames):
+    for i, (phase, _, feet, pose, _) in enumerate(frames):
         depth = max(0.0, -min(p[2] for s in SIDES for p in feet[s]))
         slip = {}
         turns = {}
         changes = {}
         if i:
-            _, _, old_feet, old_pose = frames[i-1]
+            _, _, old_feet, old_pose, _ = frames[i-1]
             for side in SIDES:
                 a, b = old_feet[side], feet[side]
                 index = contact(a, b, threshold)
@@ -142,6 +145,8 @@ def compare(paths, threshold):
     for path, (current, dt) in zip(paths, runs):
         if abs(dt - step) > 0.00001 or [f[0] for f in current] != [f[0] for f in frames]:
             raise ValueError("Il confronto richiede stessa frequenza, stessi fotogrammi e stesse fasi")
+        if any(math.dist(a[4], b[4]) > .001 for a, b in zip(frames, current)):
+            raise ValueError("Il confronto richiede la stessa traiettoria, velocità e rotazione dell'attore")
         samples = analyze(current, dt, threshold)
         measurements.append(samples)
         reports.append({"file": str(path), "fps": rounded(1 / dt), "soglia_cm": threshold,

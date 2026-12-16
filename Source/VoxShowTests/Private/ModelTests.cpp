@@ -309,6 +309,7 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	TestNotNull(TEXT("SK_Persona ha la forma BoccaAperta"), Persona->FindMorphTarget(TEXT("BoccaAperta")));
+	TestEqual(TEXT("il doppiatore conserva le 32 forme facciali"), Persona->GetMorphTargets().Num(), 32);
 	// Senza i due flag, in gioco la faccia diventa grigia appena la bocca si apre (Tools/modelli.py li accende).
 	for (const FSkeletalMaterial& Slot : Persona->GetMaterials())
 	{
@@ -335,6 +336,38 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("col volume la forma si apre (%.2f)"), Body->GetMorphTarget(TEXT("BoccaAperta"))),
 		Body->GetMorphTarget(TEXT("BoccaAperta")) > 0.9f);
+	TestTrue(TEXT("l'accento muove commessure e sopracciglio"),
+		Body->GetMorphTarget(TEXT("Sorriso_L")) > Body->GetMorphTarget(TEXT("Sorriso_R")) &&
+		Body->GetMorphTarget(TEXT("SopracciglioAlto_L")) > 0.f);
+
+	// Gli occhi si muovono anche in silenzio. Bloccare la posa durante la chiusura
+	// controlla che la foto non conservi un battito a metà.
+	Mouth->SetLevel(0.f);
+	bool bLooked = false, bBlinked = false;
+	for (int32 TickIndex = 0; TickIndex < 120; ++TickIndex)
+	{
+		Mouth->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+		const float Left = Body->GetMorphTarget(TEXT("Sguardo_L"));
+		const float Right = Body->GetMorphTarget(TEXT("Sguardo_R"));
+		bLooked |= FMath::Max(Left, Right) > .01f;
+		if (Body->GetMorphTarget(TEXT("OcchiChiusi")) > .99f)
+		{
+			bBlinked = true;
+			TestTrue(TEXT("sguardo neutro durante la chiusura"), Left + Right < .01f);
+			break;
+		}
+	}
+	TestTrue(TEXT("il doppiatore cambia sguardo e batte le palpebre"), bLooked && bBlinked);
+	Mouth->Hold(.7f);
+	Mouth->SetLevel(.5f);
+	Mouth->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+	TestEqual(TEXT("la foto resta alla posa richiesta"), Body->GetMorphTarget(TEXT("BoccaAperta")), .7f, .001f);
+	for (FName Name : { FName(TEXT("OcchiChiusi")), FName(TEXT("Sguardo_L")), FName(TEXT("Sguardo_R")),
+		FName(TEXT("SguardoSu")), FName(TEXT("SguardoGiu")), FName(TEXT("Sorriso_L")), FName(TEXT("Sorriso_R")),
+		FName(TEXT("SopracciglioAlto_L")), FName(TEXT("SopracciglioAlto_R")) })
+	{
+		TestEqual(FString::Printf(TEXT("foto, %s a riposo"), *Name.ToString()), Body->GetMorphTarget(Name), 0.f);
+	}
 	return true;
 }
 

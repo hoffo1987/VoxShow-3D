@@ -2,6 +2,7 @@
 
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/Actor.h"
 #include "Sound/SoundWave.h"
 #include "VoxShow.h"
@@ -10,6 +11,16 @@ namespace
 {
 	// Un volume che nessuno rinnova vale questo tempo, poi è silenzio: una voce in rete che smette non manda zeri.
 	constexpr double MouthLevelHold = 0.1;
+
+	namespace VoxExpression
+	{
+		const FName Blink(TEXT("OcchiChiusi"));
+		const FName Left(TEXT("Sguardo_L")), Right(TEXT("Sguardo_R"));
+		const FName Up(TEXT("SguardoSu")), Down(TEXT("SguardoGiu"));
+		const FName SmileL(TEXT("Sorriso_L")), SmileR(TEXT("Sorriso_R"));
+		const FName BrowL(TEXT("SopracciglioAlto_L")), BrowR(TEXT("SopracciglioAlto_R"));
+		const FName Channels[] = { Blink, Left, Right, Up, Down, SmileL, SmileR, BrowL, BrowR };
+	}
 }
 
 float FVoxMouthFollower::Target(float Level) const
@@ -107,14 +118,95 @@ void UVoxMouthComponent::BeginPlay()
 	Super::BeginPlay();
 	if (!Face.IsValid() && GetOwner())
 	{
-		Face = GetOwner()->FindComponentByClass<USkeletalMeshComponent>();
+		SetFace(GetOwner()->FindComponentByClass<USkeletalMeshComponent>());
 	}
 }
 
 void UVoxMouthComponent::SetFace(USkeletalMeshComponent* InFace)
 {
+	ResetExpression();
 	Face = InFace;
+	const USkeletalMesh* Model = InFace ? InFace->GetSkeletalMeshAsset() : nullptr;
+	bHasExpression = Model && MorphName == TEXT("BoccaAperta");
+	if (bHasExpression)
+	{
+		for (FName Name : VoxExpression::Channels)
+		{
+			if (!Model->FindMorphTarget(Name))
+			{
+				bHasExpression = false;
+				break;
+			}
+		}
+		UE_LOG(LogVoxShow, Verbose, TEXT("viso: %s, %d forme, mimica=%d"),
+			*Model->GetName(), Model->GetMorphTargets().Num(), int32(bHasExpression));
+		ExpressionRandom.Initialize(GetOwner() ? GetOwner()->GetFName() : InFace->GetFName());
+		BlinkTime = -1.f - 1.4f * ExpressionRandom.FRand();
+		FixationTime = .3f + .5f * ExpressionRandom.FRand();
+	}
 	Apply();
+}
+
+void UVoxMouthComponent::ResetExpression()
+{
+	if (bHasExpression && Face.IsValid())
+	{
+		for (FName Name : VoxExpression::Channels) { Face->SetMorphTarget(Name, 0.f); }
+	}
+	Gaze = GazeTarget = FVector2f::ZeroVector;
+	Emphasis = 0.f;
+	BlinkTime = -1.f;
+	FixationTime = .5f;
+}
+
+void UVoxMouthComponent::UpdateExpression(float DeltaTime)
+{
+	USkeletalMeshComponent* Mesh = Face.Get();
+	if (!bHasExpression || !Mesh || Held >= 0.f) { return; }
+
+	// Palpebre veloci in discesa, brevemente a contatto, più lente nella riapertura.
+	BlinkTime += DeltaTime;
+	if (BlinkTime >= .23f) { BlinkTime -= 2.6f + 2.8f * ExpressionRandom.FRand(); }
+	const float Closure = FMath::SmoothStep(0.f, .073f, BlinkTime) *
+		(1.f - FMath::SmoothStep(.112f, .23f, BlinkTime));
+	Mesh->SetMorphTarget(VoxExpression::Blink, Closure);
+
+	// Fissazioni separate da brevi spostamenti di entrambi gli occhi. La forma verticale
+	// muove anche il bordo della palpebra, quindi si annulla mentre l'occhio si chiude.
+	FixationTime -= DeltaTime;
+	if (FixationTime <= 0.f)
+	{
+		if (GazeTarget.IsNearlyZero())
+		{
+			const float Side = ExpressionRandom.FRand() < .5f ? -1.f : 1.f;
+			GazeTarget.X = Side * (.1f + .22f * ExpressionRandom.FRand());
+			GazeTarget.Y = -.2f + .31f * ExpressionRandom.FRand();
+			FixationTime = .32f + .57f * ExpressionRandom.FRand();
+		}
+		else
+		{
+			GazeTarget = FVector2f::ZeroVector;
+			FixationTime = .64f + 1.18f * ExpressionRandom.FRand();
+		}
+	}
+	Gaze += (GazeTarget - Gaze) * (1.f - FMath::Exp(-38.f * DeltaTime));
+	const FVector2f Look = Gaze * (1.f - Closure);
+	Mesh->SetMorphTarget(VoxExpression::Left, FMath::Max(0.f, Look.X));
+	Mesh->SetMorphTarget(VoxExpression::Right, FMath::Max(0.f, -Look.X));
+	Mesh->SetMorphTarget(VoxExpression::Up, FMath::Max(0.f, Look.Y));
+	Mesh->SetMorphTarget(VoxExpression::Down, FMath::Max(0.f, -Look.Y));
+
+	// L'inviluppo non identifica fonemi. Le commessure accompagnano l'accento con
+	// un po' di ritardo e si distendono quando la mandibola è alla massima apertura.
+	const float Opening = Follower.GetOpening();
+	const float Rate = Opening > Emphasis ? 11.f : 4.f;
+	Emphasis += (Opening - Emphasis) * (1.f - FMath::Exp(-Rate * DeltaTime));
+	const float Corner = Emphasis * (1.f - .58f * Opening);
+	const float Brow = FMath::SmoothStep(.12f, .82f, Emphasis);
+	Mesh->SetMorphTarget(VoxExpression::SmileL, .26f * Corner);
+	Mesh->SetMorphTarget(VoxExpression::SmileR, .14f * Corner);
+	Mesh->SetMorphTarget(VoxExpression::BrowL, .19f * Brow);
+	Mesh->SetMorphTarget(VoxExpression::BrowR, .08f * Brow);
 }
 
 void UVoxMouthComponent::SetLevel(float InLevel)
@@ -158,6 +250,7 @@ void UVoxMouthComponent::OnProgress(const UAudioComponent* Audio, const USoundWa
 
 void UVoxMouthComponent::Hold(float InOpening)
 {
+	if (InOpening >= 0.f && Held < 0.f) { ResetExpression(); }
 	Held = InOpening;
 	Apply();
 }
@@ -180,6 +273,7 @@ void UVoxMouthComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	const bool bFresh = LevelTime >= 0.0 && FPlatformTime::Seconds() - LevelTime <= MouthLevelHold;
 	Follower.Update(bFresh ? Level : 0.f, DeltaTime);
 	Apply();
+	UpdateExpression(DeltaTime);
 }
 
 void UVoxMouthComponent::Apply()

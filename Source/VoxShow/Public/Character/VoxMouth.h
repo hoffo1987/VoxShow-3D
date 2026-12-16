@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Math/RandomStream.h"
 #include "VoxMouth.generated.h"
 
 class UAudioComponent;
@@ -79,7 +80,7 @@ public:
 	void SetLevel(float InLevel);
 	/** Chiamare prima di Play. Con nullptr interrompe la lettura e torna a SetLevel. */
 	void ListenTo(UAudioComponent* Audio, const FVoxMouthTrack& Track);
-	/** Tiene la bocca aperta così, senza seguire niente (le foto); un valore negativo torna a seguire il volume. */
+	/** Per le foto tiene la bocca aperta così e il resto del viso a riposo. Un valore negativo riprende la mimica. */
 	void Hold(float InOpening);
 	float GetOpening() const { return Follower.GetOpening(); }
 	/** L'ultimo volume arrivato dall'audio (0..1), e da quanti secondi; -1 se non è mai arrivato niente. */
@@ -96,6 +97,17 @@ protected:
 private:
 	void OnProgress(const UAudioComponent* Audio, const USoundWave* Wave, float Percent);
 	void Apply();
+	void ResetExpression();
+	void UpdateExpression(float DeltaTime);
+
+	// Solo sul viso 03. Il ritmo di palpebre e sguardo è locale e ripetibile per personaggio.
+	FRandomStream ExpressionRandom;
+	FVector2f Gaze = FVector2f::ZeroVector;
+	FVector2f GazeTarget = FVector2f::ZeroVector;
+	float BlinkTime = 0.f;
+	float FixationTime = 0.f;
+	float Emphasis = 0.f;
+	bool bHasExpression = false;
 
 	TWeakObjectPtr<UAudioComponent> Voice;
 	FVoxMouthTrack Playback;

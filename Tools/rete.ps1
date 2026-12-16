@@ -17,6 +17,7 @@
 #   7. La serata (compito 015): un host e un ospite (Vox.ProvaSerata) con un pack finto in Saved\Temp\serata-pack.
 #      L'host sceglie la scena, ognuno prende un personaggio, l'host dà il via; una battuta dell'host mandata
 #      dall'ospite è rifiutata; ognuno manda le sue take e finisce; tutti e due vedono lo stesso rullo con 4 take.
+#      Poi l'host apre da solo una seconda serata: il suo «ho finito» di prima non deve chiuderne il primo giro.
 #   8. La scena a chi non ce l'ha (compito 016, Vox.ProvaScenaRete): l'host scrive un pack vero (video Theora fatto con
 #      ffmpeg, una battuta lunga da 10 MB) e lo sceglie; ognuno ha le sue cartelle. Un ospite che non ce l'ha la riceve
 #      dall'host, esce a un terzo, rientra e riprende da dove era; rientra di nuovo e la trova già lì; con un pack quasi
@@ -222,6 +223,7 @@ try {
             @($hostT, 'take-rete-prova: da solo, serata .+ nello stato 0 take', "l'host da solo non ha le take della serata"),
             @($hostT, 'take-rete-prova: serata nuova .+ nello stato dell''host 0 take', "la serata nuova allo stesso indirizzo non eredita le take"),
             @($ospiteT, 'take-rete-prova: nella serata nuova .+ resta ferma .+ nello stato 0 take', 'una take della serata di prima non va alla nuova'),
+            @($ospiteT, 'take-rete-prova: take in viaggio: sì in tutto, no verso la serata nuova', "e non blocca «ho finito» nella serata nuova"),
             @($ospiteT, 'take-rete-prova: battuta dentro-b arrivata identica', 'una take nuova arriva alla serata nuova'),
             @($hostT, 'take-rete-prova: FATTO host', "per l'host è tutto a posto")
         )
@@ -237,7 +239,7 @@ try {
     if (-not $dueSole -or $SoloSerata) {
     $cartellaPack = Join-Path $Saved 'Temp\serata-pack'
     Remove-Item $cartellaPack -Recurse -Force -ErrorAction SilentlyContinue
-    $hostS = Start-VoxIstanza 'serata-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Ospita, Vox.ProvaSerata host`""
+    $hostS = Start-VoxIstanza 'serata-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Ospita, Vox.ProvaSerata host seconda`""
     $apertaS = Wait-VoxRiga $hostS 'rete: serata aperta'
     if (Test-Passo "serata: l'host apre la serata" $apertaS $hostS.Log) {
         $ospiteS = Start-VoxIstanza 'serata-ospite' "-nosteam -VoxLan `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaSerata esci`""
@@ -245,6 +247,8 @@ try {
         $null = Test-Passo "serata: la prova dell'ospite arriva in fondo" ($(if ($fineS -match 'FATTO') { $fineS })) $ospiteS.Log
         $fineH = Wait-VoxRiga $hostS 'serata-prova: (FATTO|FALLITO)' 30
         $null = Test-Passo "serata: e quella dell'host" ($(if ($fineH -match 'FATTO') { $fineH })) $hostS.Log
+        $secondaS = Wait-VoxRiga $hostS 'serata-prova: (FATTO|FALLITO) seconda serata' 120
+        $null = Test-Passo "serata: in una seconda serata il primo giro non si chiude da solo" ($(if ($secondaS -match 'FATTO') { $secondaS })) $hostS.Log
         $passiS = @(
             @($hostS, "serata: l'host ha scelto «Prova serata»", "l'host sceglie la scena"),
             @($ospiteS, "serata: qui: la scena è «Prova serata», su questo PC c'è", "l'ospite la trova sul suo PC"),

@@ -71,6 +71,9 @@ public:
 	/** Se ci sono take ancora in viaggio (anche in attesa di rientrare). */
 	bool IsSending() const { return Outbox.Num() > 0; }
 
+	/** Se ci sono take in viaggio verso questa serata: quelle rimaste a metà in un'altra non contano. */
+	bool IsSendingTo(const FString& Evening) const;
+
 	/** Chi è l'host della via di adesso: il suo indirizzo, o «locale» se è questo PC. Vuoto se non c'è la via. */
 	FString GetLinkHost() const;
 

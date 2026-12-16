@@ -45,8 +45,11 @@ public:
 	/** Manda una richiesta all'host. Falso se non c'è una partita. */
 	bool Ask(EVoxEveningAsk What, const FString& A = FString(), const FString& B = FString(), int32 N = 0);
 
-	/** «Ho finito»: parte appena le take di questo PC sono tutte all'host. */
+	/** «Ho finito»: parte appena le take di questo PC per questa serata sono tutte all'host (FVoxDoneIntent). */
 	void RequestDone();
+
+	/** «Non ho finito»: l'host riapre il doppiaggio, e un «ho finito» ancora in attesa non parte più. */
+	void RequestNotDone();
 
 	/** L'ultima fase che questo PC ha scritto nel registro («serata: qui: …»). */
 	EVoxEveningPhase GetReportedPhase() const { return LastPhase; }
@@ -58,10 +61,9 @@ private:
 	void Report(const FVoxEveningView& View);
 
 	FTSTicker::FDelegateHandle Ticker;
-	/** Il giro in cui si è chiesto «ho finito»; -1 nessuno. Un giro nuovo lo annulla. */
-	int32 WantDoneRound = -1;
+	/** «Ho finito», per una serata e un giro. */
+	FVoxDoneIntent Done;
 	double LastHaveSent = 0.0;
-	double LastDoneSent = 0.0;
 	FString LastSceneLine;
 	int32 LastRev = -1;
 	EVoxEveningPhase LastPhase = EVoxEveningPhase::Attesa;

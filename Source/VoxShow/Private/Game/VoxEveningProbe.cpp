@@ -5,6 +5,9 @@
 // L'host sceglie la scena e prende Due; l'ospite prende Uno; l'host dà il via. L'ospite prova a mandare una battuta
 // dell'host (deve essere rifiutata), poi ognuno manda le sue e dice di aver finito; tutti e due devono vedere il rullo
 // pronto con quattro take. Ogni passo scrive una riga «serata-prova:», alla fine FATTO o FALLITO.
+// Con «seconda» l'host, uscito l'ospite, chiude la serata e ne apre un'altra da solo: scena, Due, via. Il suo «ho
+// finito» della serata di prima non deve valere qui: dopo qualche secondo la serata nuova è ancora in doppiaggio.
+// Alla fine «FATTO seconda serata» o «FALLITO seconda serata».
 
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
@@ -94,12 +97,17 @@ namespace VoxEveningProbe
 	public:
 		bool bHost = false;
 		bool bQuit = false;
+		bool bSecond = false;
 
 		/** Falso quando ha finito. */
 		bool Tick()
 		{
 			const double Now = FPlatformTime::Seconds();
 			UWorld* World = GameWorld();
+			if (Step >= SecondStart)
+			{
+				return SecondTick(World, Now);
+			}
 			UVoxEveningClient* Client = UVoxEveningClient::Get(World);
 			UVoxTakeMail* Mail = UVoxTakeMail::Get(World);
 			UVoxPackSubsystem* Packs = UVoxPackSubsystem::Get(World);
@@ -229,9 +237,17 @@ namespace VoxEveningProbe
 							Failure = FString::Printf(TEXT("nel rullo la battuta %s non ha la take mandata"), *Clip);
 						}
 					}
-					return End(Failure.IsEmpty()
+					const FString Verdict = Failure.IsEmpty()
 						? FString::Printf(TEXT("FATTO %s: battute mie %s, rullo con %d take"), bHost ? TEXT("host") : TEXT("ospite"), *FString::Join(Mine, TEXT(", ")), WithTake)
-						: FString::Printf(TEXT("FALLITO (%s)"), *Failure));
+						: FString::Printf(TEXT("FALLITO (%s)"), *Failure);
+					if (bHost && bSecond && Failure.IsEmpty())
+					{
+						Report(Verdict);
+						Step = SecondStart;
+						StepStart = Now;
+						return true;
+					}
+					return End(Verdict);
 				}
 			default:
 				return End(TEXT("FALLITO (passo sconosciuto)"));
@@ -242,6 +258,92 @@ namespace VoxEveningProbe
 		double StepStart = FPlatformTime::Seconds();
 
 	private:
+		static constexpr int32 SecondStart = 100;
+
+		/** La seconda serata dell'host, da solo (revisione di Astra, #18). */
+		bool SecondTick(UWorld* World, double Now)
+		{
+			if (Now - StepStart > 90.0)
+			{
+				return End(FString::Printf(TEXT("FALLITO seconda serata (fermo al passo %d)"), Step - SecondStart));
+			}
+			UVoxEveningClient* Client = UVoxEveningClient::Get(World);
+			UVoxPackSubsystem* Packs = UVoxPackSubsystem::Get(World);
+			const FVoxEveningView* View = Client ? Client->GetView() : nullptr;
+			const FString Me = Client ? Client->GetMyKey() : FString();
+			const bool bListening = World && World->HasBegunPlay() && World->GetNetMode() == NM_ListenServer && View && !Me.IsEmpty();
+			switch (Step - SecondStart)
+			{
+			case 0:
+				// Prima che esca l'ospite (dopo il suo FATTO), la serata resta aperta.
+				if (!View || View->Players.ContainsByPredicate([&Me](const FVoxEveningPlayer& P) { return P.bHere && P.Key != Me; }))
+				{
+					return true;
+				}
+				Report(TEXT("l'ospite è uscito: chiudo la serata e ne apro un'altra da solo"));
+				GEngine->Exec(World, TEXT("Vox.Lascia"));
+				Next(Now);
+				return true;
+			case 1:
+				if (!World || !World->HasBegunPlay() || World->GetNetMode() != NM_Standalone)
+				{
+					return true;
+				}
+				GEngine->Exec(World, TEXT("Vox.Ospita"));
+				Next(Now);
+				return true;
+			case 2:
+			{
+				if (!bListening || !Packs || Packs->IsScanning())
+				{
+					return true;
+				}
+				const FVoxDubPack* Pack = Packs->GetPacks().FindByPredicate([](const FVoxDubPack& P) { return P.Title == PackTitle; });
+				if (!Pack)
+				{
+					return End(TEXT("FALLITO seconda serata (il pack non si legge)"));
+				}
+				Client->Ask(EVoxEveningAsk::Scena, Pack->Key);
+				Next(Now);
+				return true;
+			}
+			case 3:
+			{
+				const FVoxEveningPlayer* MyEntry = bListening ? View->FindPlayer(Me) : nullptr;
+				if (!MyEntry || !View->Scene.IsSet() || !MyEntry->bHasScene)
+				{
+					return true;
+				}
+				Client->Ask(EVoxEveningAsk::Prendo, HostCharacter);
+				Next(Now);
+				return true;
+			}
+			case 4:
+				if (!bListening || View->Phase != EVoxEveningPhase::Attesa || View->ClaimOf(HostCharacter) != Me)
+				{
+					return true;
+				}
+				Report(FString::Printf(TEXT("seconda serata: via, giro %d"), View->Round + 1));
+				Client->Ask(EVoxEveningAsk::Via);
+				Next(Now);
+				return true;
+			case 5:
+				if (!bListening || View->Phase == EVoxEveningPhase::Attesa)
+				{
+					return true;
+				}
+				if (Now - StepStart < 6.0 && View->Phase == EVoxEveningPhase::Doppiaggio)
+				{
+					return true;
+				}
+				return End(View->Phase == EVoxEveningPhase::Doppiaggio
+					? FString::Printf(TEXT("FATTO seconda serata: giro %d ancora in doppiaggio dopo 6 s, nessun «ho finito» dalla serata di prima"), View->Round)
+					: FString::Printf(TEXT("FALLITO seconda serata: il giro %d è passato da solo a «%s»"), View->Round, FVoxEveningView::PhaseName(View->Phase)));
+			default:
+				return End(TEXT("FALLITO seconda serata (passo sconosciuto)"));
+			}
+		}
+
 		void Next(double Now)
 		{
 			++Step;
@@ -277,7 +379,7 @@ namespace VoxEveningProbe
 	};
 
 	FAutoConsoleCommandWithWorldAndArgs EveningProbeCommand(TEXT("Vox.ProvaSerata"),
-		TEXT("La prova della serata in rete (Tools/rete.ps1 -SoloSerata), con -VoxPacks=<cartella>: Vox.ProvaSerata host, o [esci] sull'ospite."),
+		TEXT("La prova della serata in rete (Tools/rete.ps1 -SoloSerata), con -VoxPacks=<cartella>: Vox.ProvaSerata host [seconda], o [esci] sull'ospite."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			FString Root;
@@ -298,6 +400,7 @@ namespace VoxEveningProbe
 			TSharedRef<FProbe> Probe = MakeShared<FProbe>();
 			Probe->bHost = Args.Contains(TEXT("host"));
 			Probe->bQuit = Args.Contains(TEXT("esci"));
+			Probe->bSecond = Args.Contains(TEXT("seconda"));
 			Report(Probe->bHost ? TEXT("host: aspetto la serata e un ospite") : TEXT("ospite: aspetto di entrare"));
 			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Probe](float)
 			{

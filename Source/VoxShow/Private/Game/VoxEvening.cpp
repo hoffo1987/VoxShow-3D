@@ -91,6 +91,38 @@ FString FVoxEveningView::NameOf(const FString& Key) const
 	return Player ? Player->Name : Key;
 }
 
+void FVoxDoneIntent::Request(const FString& InEvening, int32 InRound)
+{
+	if (bWant && Evening == InEvening && Round == InRound)
+	{
+		return;
+	}
+	Evening = InEvening;
+	Round = InRound;
+	bWant = true;
+	LastSent = -1000.0;
+}
+
+bool FVoxDoneIntent::Poll(const FString& InEvening, int32 InRound, bool bConfirmed, bool bSending, double Now)
+{
+	if (!bWant)
+	{
+		return false;
+	}
+	// Di un'altra serata o di un altro giro: non vale più. Confermato dall'host: fatto.
+	if (InEvening != Evening || InRound != Round || bConfirmed)
+	{
+		bWant = false;
+		return false;
+	}
+	if (bSending || Now - LastSent < ResendSeconds)
+	{
+		return false;
+	}
+	LastSent = Now;
+	return true;
+}
+
 const TCHAR* FVoxEveningView::PhaseName(EVoxEveningPhase Phase)
 {
 	switch (Phase)

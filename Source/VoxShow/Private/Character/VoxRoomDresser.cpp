@@ -128,6 +128,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		}
 		Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby);
 		if (N==1) { continue; }
+		Set.StudioBounds = Places.FindChecked(Id);
 		const bool bEven = N%2==0;
 		const double Side = bEven ? 1. : -1.;
 		// Il tavolo occupa una nicchia sul fondo. Il lettore guarda trasversalmente,
@@ -216,13 +217,14 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		Furniture(TEXT("SM_Nuvola"),Center+FVector(0,0,316));
 		Set.Block(Center+Back+FVector(0,-2*Sign,283),{865,7,9},Oak);
 		Set.Block(Center+Back+FVector(0,-6*Sign,281),{858,2,2},Mark);
-		Set.Softbox(Center+FVector(0,Sign*165,266),Center+Back+FVector(0,0,144),Tone,219,379,224,68);
+		Set.Softbox(Center+FVector(0,Sign*75,245),Center+Back+FVector(0,0,144),Tone,219,225,224,68);
 		Set.Light(Desk+FVector(0,-Sign*29,160),Amber,85,236);
-		Set.Softbox(Center+FVector(Side*390,0,190),Center+FVector(Side*110,0,138),
-			{1.f,.66f,.49f},202,481,287,156);
+		Set.Softbox(Center+FVector(Side*212,0,190),Center+FVector(Side*110,0,138),
+			{1.f,.66f,.49f},202,228,206,132);
 		Set.Light(Center+FVector(Side*322,0,264),Tone,84,266);
-		Set.Softbox(Center+FVector(0,-Sign*132,236),Center+FVector(Side*116,0,143),
-			Amber,132,279,116,76);
+		Set.Softbox(Center+FVector(0,-Sign*92,220),Center+FVector(Side*116,0,143),
+			Amber,132,208,116,76);
+		Set.StudioBounds.Init();
 	}
 
 	// Il foyer si legge dal centro del corridoio attraverso l'intero varco da 4 m.

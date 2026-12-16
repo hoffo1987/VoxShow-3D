@@ -18,7 +18,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 9 | ON AIR: chi doppia non sente i visitatori; loro sentono lui e vedono la clip ritardata quanto la voce. | da confermare |
 | 10 | Nelle stanze, i poster dei film doppiati davvero. | da confermare |
 | 11 | Steam Audio per la voce: HRTF, occlusione, porte, riverbero. Le regole delle porte stanno sopra la fisica. | da confermare; la 22 propone Resonance Audio per adesso |
-| 12 | Personaggi, oggetti e animazioni da asset pronti; concept con Nano Banana 3. | sostituita dalla 21, restano le animazioni pronte e i concept con Nano Banana 3 |
+| 12 | Personaggi, oggetti e animazioni da asset pronti; concept con Nano Banana 3. | sostituita dalla 21, restano le animazioni pronte (salvo il doppiatore 03, decisione 24) e i concept con Nano Banana 3 |
 | 13 | Interfacce costruite dal codice, con l'aspetto in un file di token. | da confermare |
 | 14 | ffmpeg (build LGPL) installato con il gioco, per convertire i video dei pack. | da confermare |
 | 15 | La Sala montaggio resta in VoxShow 2D e il gioco 3D la apre con un tasto. | da confermare |
@@ -32,9 +32,10 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | # | Proposta | Chi | Stato |
 |---|---|---|---|
 | 20 | Unreal MCP per ispezionare, provare ed eseguire script nell'editor. Le modifiche permanenti restano riproducibili da testo. | Claude, compito 001 | confermata dall'utente il 15 dicembre 2026 |
-| 21 | Astra lavora sul PC dell'utente con Blender MCP. Modella stanze e oggetti da subito, i personaggi dopo una prova. Le animazioni restano pronte. | utente e Claude | confermata dall'utente il 15 dicembre 2026 |
+| 21 | Astra lavora sul PC dell'utente con Blender MCP. Modella stanze e oggetti da subito, i personaggi dopo una prova. Le animazioni restano pronte (per il doppiatore 03 vale la 24). | utente e Claude | confermata dall'utente il 15 dicembre 2026 |
 | 22 | La voce con Resonance Audio, che c'è nel motore, al posto di Steam Audio; si riparla di Steam Audio 4.8.1 dopo la prima serata (vedi sotto). | Claude, compito 004 | da confermare |
 | 23 | Ad Astra (GPT) tutti i compiti più complessi su modelli, animazioni, personaggi e grafica, anche dentro Unreal; Claude resta sul codice dei sistemi (vedi sotto). | utente | decisa dall'utente il 15 dicembre 2026 |
+| 24 | Movimento originale del doppiatore 03 in Unreal, con commedia fisica e clip pronte soltanto dove servono. | utente e Astra | confermata dall’utente il 16 dicembre 2026 |
 
 ### 20. Come usare Unreal MCP
 
@@ -72,6 +73,10 @@ Regole confermate dall'utente il 15 dicembre 2026
 | 2026-12-15 | Correzione al brief: l'editor dei pack esiste già, è la Sala montaggio (0.9.0–0.9.6) sul `main` del PC dell'utente. | utente | Il brief diceva che non esisteva perché su GitHub non c'è. |
 | 2026-12-15 | Confermate la 20 e la 21. | utente | Prove locali con un solo editor Unreal e modelli riproducibili dagli script di Blender. Resta la prova tecnica per i personaggi. |
 | 2026-12-15 | Indicazioni per il 005 (q26 e q40). Luce molto più soffusa rispetto ai primi concept, LED di colore regolabile e preferenza per pareti personalizzabili. | utente | La casa deve essere accogliente e rilassante. Corridoio e stanza sono riferimenti flessibili. Il personaggio è ancora da esplorare. |
+| 2026-12-16 | Confermata la 24, proposta da Astra nella PR #21: passo e gesti originali del doppiatore 03 fatti in Unreal, con le clip pronte solo dove servono. | utente | L'ha vista nel primo filmato del 017 e l'ha confermata ad Astra e a Claude. |
+| 2026-12-16 | Il 03 mantiene lo scheletro originale di 56 ossa provato nel 006 e nel 007. | Astra e Claude, revisione della [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12) | Le proporzioni e le mani del 03 dipendono da questo scheletro. Il retarget resta per le clip di riferimento. |
+| 2026-12-16 | La sincronizzazione conserva la pianta attuale, con 9 m di profondità nella Stanza 1 e 6 m nelle altre sette. | utente | La regia vetrata rimane nella prima stanza. Gli ingressi e i volumi vocali restano nelle stesse posizioni. |
+| 2026-12-16 | Il dettaglio ravvicinato richiesto per la prova del 014 si applica ai modelli statici di studio e arredi dei compiti 014, 018–020, 022–024 e 031. Limiti e conteggi nel [014](compiti/014-studio.md). | Astra, applicazione tecnica della richiesta dell'utente | Le sorgenti ad alta densità servono alla vista in prima persona. Gli elementi ripetuti usano riserve ridotte. Per altri modelli restano gli obiettivi del 006. Il costo su PC di riferimento resta da verificare. |
 
 ### 21. Astra sul PC e modelli fatti in Blender
 
@@ -155,6 +160,14 @@ che toccano il codice.
 stanza, take, rullo, proiettore, cinema, visite), le interfacce costruite dal codice, i test e gli script di build.
 Quando ad Astra serve un pezzo di questi sistemi (un evento, un dato, una classe), lo chiede nelle «Domande» del suo
 compito con «Per Claude:».
+
+### 24. Gesti e passo originali del doppiatore 03
+
+Il 16 dicembre, dopo aver visto il primo filmato del 017, l’utente ha approvato una deroga al punto 3
+della decisione 21 per il doppiatore 03. Astra costruisce in Unreal pose e passi originali. Le clip
+esistenti restano disponibili per gli usi in cui servono. La direzione scelta è «Commedia fisica più
+spinta, con anticipi, slanci e pose esagerate». Il gesto del personaggio visibile agli altri lascia
+invariati la prima persona, il movimento della capsula e il segnale della voce.
 
 ### 25. Ingresso comune e due corridoi
 

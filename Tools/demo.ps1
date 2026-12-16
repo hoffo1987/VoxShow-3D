@@ -40,7 +40,6 @@ try {
         'Content\VoxShow\Materiali\M_VoxTessuto.uasset'
         'Content\VoxShow\Materiali\M_VoxFotogramma.uasset'
         'Content\VoxShow\Materiali\M_VoxVetro.uasset'
-        'Content\VoxShow\Materiali\M_VoxAntipop.uasset'
         'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Seduta.uasset'

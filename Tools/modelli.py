@@ -2,7 +2,7 @@
 
     UnrealEditor-Cmd VoxShow.uproject "-ExecutePythonScript=Tools/modelli.py --lista <lista.json> --esito <esito.json> --esci"
 
-La lista è [{"nome": "SM_Porta", "area": "Stanze", "fbx": "C:/.../SM_Porta.fbx"}, ...]. Ogni modello va in
+La lista contiene nome, area, percorso fbx e triangoli_fonte contati in Blender prima della riduzione. Ogni modello va in
 /Game/VoxShow/Modelli/<area>/<nome>. Gli slot di materiale si chiamano come i materiali di Unreal (CONTRATTI.md,
 «Modelli»): li genera Tools/materiali.py. Per la stoffa del doppiatore si usa il suffisso _03.
 
@@ -27,6 +27,7 @@ import random
 import struct
 import sys
 import wave
+from pathlib import Path
 
 ROOT = "/Game/VoxShow/Modelli"
 MATERIALS = "/Game/VoxShow/Materiali"
@@ -61,6 +62,43 @@ STUDIO_UCX = {
     "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
     "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1,
 }
+
+
+# Obiettivi per istanza nel percorso senza Nanite. Sono triangoli della riserva,
+# calcolati sulla sorgente Blender senza le collisioni UCX, mai sul LOD già ridotto.
+FALLBACK_BUDGET = {
+    # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
+    "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
+    "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,
+    # Arredi che si ripetono anche nel foyer e al ristoro.
+    "SM_Scrivania": 9000, "SM_Sedia": 9000, "SM_Archivio": 12000, "SM_Tavolino": 5000,
+    "SM_Tappeto": 8000, "SM_Lettura": 12000, "SM_Divano": 16000, "SM_Tazza": 4500,
+    "SM_Banco": 24000, "SM_Rack": 24000,
+    # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
+    "SM_Leggio": 5000, "SM_BaseLeggio": 3500, "SM_SteloLeggio": 3500, "SM_Fogli": 5000,
+    "SM_Telaio": 5000, "SM_Cuffie": 32000, "SM_Asta": 5000,
+    "SM_Avambraccio": 5000, "SM_Bilanciere": 5000, "SM_Morsetto": 4000,
+    "SM_Computer": 9000, "SM_Schermo": 5000,
+}
+
+
+def fallback_fraction(name, triangles):
+    if triangles <= 0:
+        raise ValueError(f"{name}: modello senza triangoli")
+    if name in FALLBACK_BUDGET:
+        return min(1., FALLBACK_BUDGET[name] / triangles)
+    if name == "SM_Pianta":
+        # Le sonde sui 18 getti usano le UV1 e UV2 della riserva.
+        return .15
+    if name == "SM_Microfono":
+        # 60 fili da 72 tratti a sezione esagonale, oltre 51.000 facce solo sul cestello.
+        return .75
+    # Fodere ricostruite sulla CPU e piccoli dettagli da leggere da vicino.
+    if name in {"SM_Cuscino", "SM_Guanciale", "SM_Stampe", "SM_Seduta",
+                "SM_Listelli", "SM_Tastiera", "SM_Libro",
+                "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina", "SM_Faro"}:
+        return 1.
+    return .62
 
 
 def _arg(argv, name):
@@ -159,6 +197,9 @@ def import_one(item):
 
     name, area, fbx = item["nome"], item["area"], item["fbx"]
     skeletal = name.startswith("SK_")
+    source = item["triangoli_fonte"]
+    if source <= 0:
+        raise ValueError(f"{name}: modello senza triangoli")
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", fbx)
     task.set_editor_property("destination_path", f"{ROOT}/{area}")
@@ -186,34 +227,29 @@ def import_one(item):
     if not isinstance(mesh, wanted):
         return {"nome": name, "ok": False, "errore": f"l'importazione non ha fatto {path}"}
     slots, hooked = _hook_materials(mesh, skeletal)
-    result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked}
+    result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked,
+              "triangoli_fonte": source}
     if not skeletal and area in {"Stanze", "Ingresso"}:
-        # La modalità Auto taglia anche il 99% delle facce su una maglia sottile.
-        # Conserva i dettagli ravvicinati e le sagome usate dai riflessi.
+        fraction = 1. if area == "Ingresso" else fallback_fraction(name, source)
+        result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled", True)
         settings.set_editor_property("explicit_tangents", True)
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
-        full = area == "Ingresso" or name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
-                        "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta", "SM_Seduta",
-                        "SM_Bilanciere", "SM_Avambraccio", "SM_Morsetto",
-                        "SM_BaseLeggio", "SM_SteloLeggio", "SM_Fogli", "SM_Cuffie",
-                        "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
-                        "SM_Divano", "SM_Lettura", "SM_Scrivania", "SM_Pannello", "SM_Faro",
-                        "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
-        if name == "SM_Pianta":
-            # Campiona una volta le lamine effettive dal LOD di riserva.
+        if name in {"SM_Pianta", "SM_Cuscino", "SM_Guanciale"}:
             mesh.set_editor_property("allow_cpu_access", True)
-        if name in {"SM_Cuscino", "SM_Guanciale"}:
-            # La fodera elastica legge una volta posizioni, tangenti e UV anche nel gioco cotto.
-            mesh.set_editor_property("allow_cpu_access", True)
-            full = True
-        settings.set_editor_property("fallback_percent_triangles", 1.0 if full else .62)
+        settings.set_editor_property("fallback_percent_triangles", fraction)
         mesh.set_editor_property("nanite_settings", settings)
         result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
         if not result["nanite"]:
             raise RuntimeError(f"Nanite non attivato per {name}")
     result.update(_measure(mesh, skeletal))
+    if "obiettivo_riserva" in result:
+        if result["triangoli"] <= 0:
+            raise RuntimeError(f"{name}: riserva senza triangoli")
+        if result["triangoli"] > result["obiettivo_riserva"] * 1.1:
+            unreal.log_warning(f"{name}: riserva di {result['triangoli']} triangoli, "
+                               f"obiettivo {result['obiettivo_riserva']}")
     if name in STUDIO_UCX and result["collisioni"] != STUDIO_UCX[name]:
         raise RuntimeError(f"{name}: {result['collisioni']} collisioni, attese {STUDIO_UCX[name]}")
     # Si salva tutto quello che l'importazione ha toccato: il modello e lo scheletro.
@@ -401,15 +437,19 @@ def main(argv):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import materiali
         if "--riusa-materiali" not in argv:
-            materiali.prepare(items)
+            # Anche se nessuna mesh è cambiata, le finiture possono essere scadute.
+            materiali.prepare(items, None if items else Path(folder_out) / "fbx")
+            if not items:
+                results.append({"nome": "Finiture", "ok": True})
         elif any(not item["nome"].startswith("SM_") for item in items):
             raise ValueError("Il riuso dei materiali è previsto solo per gli arredi")
-        if any(item["nome"] == "SM_Microfono" for item in items):
-            materiali.pop_screen()
-        if any(item["nome"] == "SM_Cuffie" for item in items):
-            materiali.headphones()
         for item in items:
             try:
+                # Un errore sulle finiture di un solo oggetto non ferma gli altri FBX.
+                if item["nome"] == "SM_Microfono":
+                    materiali.pop_screen()
+                elif item["nome"] == "SM_Cuffie":
+                    materiali.headphones()
                 result = import_one(item)
                 if result["ok"] and result["nome"].startswith("SK_"):
                     anims, skeleton, warnings = prepare_character(result["nome"], result["asset"], folder_out)
@@ -440,4 +480,19 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    if "--finiture" in sys.argv:
+        # Processo Blender indipendente dagli FBX, anche quando manca una sola texture.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Modelli"))
+        from finiture import generate
+        generate(Path(_arg(sys.argv, "--finiture")))
+    elif "--esporta" in sys.argv:
+        # Blender esegue questo secondo script dopo quello del modello, nella stessa scena.
+        import bpy
+        count = 0
+        for obj in bpy.context.scene.objects:
+            if obj.type == "MESH" and not obj.name.startswith("UCX_"):
+                obj.data.calc_loop_triangles()
+                count += len(obj.data.loop_triangles)
+        print(f"VOX_TRIANGOLI={count}", flush=True)
+    else:
+        main(sys.argv[1:])

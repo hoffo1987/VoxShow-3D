@@ -103,7 +103,7 @@ void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Chargin
 {
 	// Molla torsionale smorzata. Vicino ai padiglioni la forcella trasla con tutta
 	// la coppa. Fra le cerniere il materiale incurva la lamina e le sue cuciture.
-	if (!bHeld && Spread == 0. && LastSpread == 0. && FlexSpeed == 0.) { return; }
+	if (!bHeld && !bHeadbandActive && FlexSpeed == 0.) { return; }
 	const double Target = bHeld ? .37 - .64*FMath::Max(0.f, Charging) : 0.;
 	const double Start = Spread;
 	double Time = FMath::Clamp(DeltaSeconds,0.,.1);
@@ -125,6 +125,14 @@ void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Chargin
 		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),float(Start));
 		LastSpread = Start;
 	}
+	// La prima posa a zero conserva ancora il movimento del fotogramma precedente.
+	// Dopo l'ultima coppia di zeri basta un nuovo urto o la presa per riattivare la fascia.
+	const bool bActive = bHeld || Spread != 0. || LastSpread != 0. || FlexSpeed != 0.;
+	if (bActive != bHeadbandActive)
+	{
+		Body->SetEvaluateWorldPositionOffset(bActive);
+		bHeadbandActive = bActive;
+	}
 }
 
 void AVoxStudioProp::PutBack()
@@ -134,11 +142,13 @@ void AVoxStudioProp::PutBack()
 	Body->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
 	Body->PutRigidBodyToSleep();
 	if (Cover) { Cover->Restore(); }
-	if (bHeadphones && (Spread != 0. || LastSpread != 0. || FlexSpeed != 0.))
+	if (bHeadphones && (bHeadbandActive || FlexSpeed != 0.))
 	{
 		Spread = LastSpread = FlexSpeed = 0.;
 		Body->SetScalarParameterValueOnMaterials(TEXT("Spread"),0.f);
 		Body->SetScalarParameterValueOnMaterials(TEXT("LastSpread"),0.f);
+		Body->SetEvaluateWorldPositionOffset(false);
+		bHeadbandActive = false;
 	}
 	LastHit = -1.;
 	LastSeatContact = -1.;

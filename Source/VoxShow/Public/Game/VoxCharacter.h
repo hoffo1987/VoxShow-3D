@@ -6,6 +6,7 @@
 #include "VoxCharacter.generated.h"
 
 class UCameraComponent;
+class IOnlineVoice;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 class UVoxMouthComponent;
@@ -32,7 +33,7 @@ class VOXSHOW_API AVoxCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	AVoxCharacter();
+	AVoxCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -61,5 +62,6 @@ private:
 	FString ShownName;
 	FUniqueNetIdRepl Speaker;
 	FVoxRemoteLipSync Lips;
-	bool bReportedRemote = false;
+	TWeakPtr<IOnlineVoice, ESPMode::ThreadSafe> RemoteVoice;
+	bool bReportRemote = false;
 };

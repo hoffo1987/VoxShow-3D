@@ -288,7 +288,9 @@ class Model:
         if name in {"SM_TV", "SM_Schermo", "SM_Computer"}:
             # La superficie video copre 0..1, con l'angolo inferiore sinistro in (0,0).
             video = slots.index("MI_Schermo")
-            corners = [i for p in data.polygons if p.material_index == video for i in p.loop_indices]
+            # Sui bordi dello schermo la proiezione XZ schiaccerebbe le UV in una linea.
+            corners = [i for p in data.polygons if p.material_index == video and abs(p.normal.y) > .99
+                       for i in p.loop_indices]
             coords = {i: data.vertices[data.loops[i].vertex_index].co for i in corners}
             x = min(v.x for v in coords.values())
             z = min(v.z for v in coords.values())

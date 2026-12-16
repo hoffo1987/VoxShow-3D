@@ -12,11 +12,33 @@ void FVoxSceneClock::Restart(double FromScene, double InLatency, double Now)
 	Base = FromScene - InLatency;
 	Time = Now;
 	bStarted = false;
+	bAnchorPending = false;
 }
 
-FVoxSceneClock::FBlock FVoxSceneClock::BeginBlock(int32 Frames)
+void FVoxSceneClock::RestartAt(double LocalStart, double InLatency, double Now)
 {
 	FScopeLock Guard(&Lock);
+	++Generation;
+	Latency = InLatency;
+	Anchor = LocalStart;
+	bAnchorPending = true;
+	// Fino al primo blocco la scena è dove deve essere adesso.
+	NextFrame = FMath::RoundToInt64((Now + InLatency - LocalStart) * FVoxPcm::Rate);
+	Base = Now - LocalStart;
+	Time = Now;
+	bStarted = false;
+}
+
+FVoxSceneClock::FBlock FVoxSceneClock::BeginBlock(int32 Frames, double Now)
+{
+	FScopeLock Guard(&Lock);
+	if (bAnchorPending)
+	{
+		// Questo blocco si sentirà tra Latency secondi: a quell'istante la scena deve essere a (istante - Anchor).
+		bAnchorPending = false;
+		const double At = Now >= 0.0 ? Now : FPlatformTime::Seconds();
+		NextFrame = FMath::RoundToInt64((At + Latency - Anchor) * FVoxPcm::Rate);
+	}
 	FBlock Block;
 	Block.Generation = Generation;
 	Block.First = NextFrame;
@@ -56,6 +78,12 @@ double FVoxSceneClock::GetPosition(double Now) const
 	return bStarted ? Base + (Now - Time) : Base;
 }
 
+bool FVoxSceneClock::HasStarted() const
+{
+	FScopeLock Guard(&Lock);
+	return bStarted;
+}
+
 double FVoxSceneClock::GetLatency() const
 {
 	FScopeLock Guard(&Lock);
@@ -84,17 +112,30 @@ void UVoxSceneSound::SetMix(TSharedPtr<const FVoxSceneMix, ESPMode::ThreadSafe> 
 	Mix = MoveTemp(InMix);
 }
 
-void UVoxSceneSound::StartAt(double FromScene)
+double UVoxSceneSound::EstimateLatency() const
 {
-	// Il ritardo: i buffer della scheda audio, più un blocco del sintetizzatore.
 	double Latency = 0.0;
 	if (FAudioDevice* Device = GetAudioDevice())
 	{
 		const double DeviceRate = FMath::Max(1.f, Device->GetSampleRate());
 		Latency = Device->GetBufferLength() * FMath::Max(1, Device->GetNumBuffers()) / DeviceRate;
 	}
-	Latency += FMath::Max(PreferredBufferLength, 256) / static_cast<double>(FVoxPcm::Rate);
-	Clock.Restart(FromScene, Latency, FPlatformTime::Seconds());
+	return Latency + FMath::Max(PreferredBufferLength, 256) / static_cast<double>(FVoxPcm::Rate);
+}
+
+void UVoxSceneSound::StartAt(double FromScene)
+{
+	Clock.Restart(FromScene, EstimateLatency(), FPlatformTime::Seconds());
+	bRunning.store(true);
+	if (!IsPlaying())
+	{
+		Start();
+	}
+}
+
+void UVoxSceneSound::StartAtTime(double LocalStart)
+{
+	Clock.RestartAt(LocalStart, EstimateLatency(), FPlatformTime::Seconds());
 	bRunning.store(true);
 	if (!IsPlaying())
 	{
@@ -139,7 +180,7 @@ int32 UVoxSceneSound::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 	// Se la scena riparte mentre il blocco si calcola, lo si rifà dal punto nuovo: niente suono né orologio vecchi.
 	for (int32 Attempt = 0; Attempt < 3; ++Attempt)
 	{
-		const FVoxSceneClock::FBlock Block = Clock.BeginBlock(Frames);
+		const FVoxSceneClock::FBlock Block = Clock.BeginBlock(Frames, FPlatformTime::Seconds());
 		Current->Render(Block.First, Frames, OutAudio);
 		if (Clock.EndBlock(Block, FPlatformTime::Seconds()))
 		{

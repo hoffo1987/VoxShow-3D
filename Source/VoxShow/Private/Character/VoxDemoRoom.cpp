@@ -45,6 +45,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	{
 		return false;
 	}
+	Set.StudioBounds = Bounds;
 
 	// Spegni la luce puntiforme di servizio nella sola copia di gioco.
 	for (TActorIterator<APointLight> It(World); It; ++It)
@@ -139,7 +140,11 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		auto* Skin = Item->Body.Get();
 		Item->bHeadphones = Model == TEXT("SM_Cuffie");
 		if (!Item->bHeadphones) { SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass); }
-		else { Skin->SetBoundsScale(1.08f); }
+		else
+		{
+			Skin->SetBoundsScale(1.08f);
+			Skin->SetEvaluateWorldPositionOffset(false);
+		}
 		if (Matter == EVoxMatter::Fabric)
 		{
 			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Set.Grain(Set.CoverCloth,Cream,1,1));
@@ -258,7 +263,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	auto* Cloth = UMaterialInstanceDynamic::Create(Set.Film, Set.Stage);
 	Projection = Cloth;
 	SetVoxDemoSlot(Bind(Furnish(TEXT("SM_Schermo"), {427,0,62},90,false,FVector(1.42)), EVoxControl::Screen), TEXT("MI_Schermo"), Cloth);
-	Graphics.Add(Set.Softbox({410,0,168}, {100,0,122}, {1.f,.49f,.31f}, 158, 550, 316, 161));
+	Graphics.Add(Set.Softbox({260,0,168}, {100,0,122}, {1.f,.49f,.31f}, 158, 180, 236, 133));
 	auto* Red = Set.Finish(FLinearColor::Black);
 	Tally = Red;
 	SetVoxDemoSlot(Furnish(TEXT("SM_OnAir"), {433,0,266},90,false,FVector(1.47)), TEXT("MI_InOnda"), Red);
@@ -466,8 +471,10 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	if (!Lectern.Assemble(*Column,*Board,*Sheets)) { return false; }
 	auto Script = [&](double X, double Y, const TCHAR* First, const TCHAR* Second, float Size, bool bMark = false)
 	{
-		auto* Front = Set.Label(First,Foot,180,Size,17.8f);
-		auto* Backup = Set.Label(Second,Foot,180,Size,17.8f);
+		Lectern.Scenes[0].Add(FText::FromString(First));
+		Lectern.Scenes[1].Add(FText::FromString(Second));
+		auto* Front = Set.Label(TEXT(""),Foot,180,Size,17.8f);
+		auto* Backup = Set.Label(TEXT(""),Foot,180,Size,17.8f);
 		const FColor Color = bMark ? FColor(39,7,3) : FColor(3,3,4);
 		Front->SetTextRenderColor(Color);
 		Backup->SetTextRenderColor(Color);
@@ -486,6 +493,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Script(11, -3, TEXT("Guarda il molo."), TEXT("Sì. Ti vedo."), 1.71f);
 	Script(11, -5.3, TEXT("Sono qui."), TEXT("Bentornato."), 1.71f);
 	Script(11, -10.6, TEXT("2   /   2"), TEXT("2   /   2"), 1.f, true);
+	if (!Lectern.SetLines(Lectern.Scenes[0])) { return false; }
 	auto* Boom = Set.Prop(TEXT("SM_Microfono"), {108, 30, 68.5}, 90);
 	// Vernice a polvere, abbastanza opaca da leggere il filtro senza riflessi bianchi su ogni filo.
 	auto* Charcoal = Set.Grain(Set.Satin, {.018f,.021f,.026f}, 3.1f, 3.1f);
@@ -544,23 +552,17 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 84, 453, 304, 108);
 	// La superficie chiara dello schermo si riflette sulla capsula. L'ampia sorgente
 	// laterale separa il telaio dal fondo senza rivolgere un faretto verso il lettore.
-	Set.Softbox({349,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 387, 84, 117)->SetSpecularScale(.62f);
-	Set.Softbox({-350,152,196}, {-71,52,101}, {.75f,.8f,1.f}, 94, 542, 186, 168);
+	Set.Softbox({222,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 218, 84, 117)->SetSpecularScale(.62f);
 	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
-	Set.Softbox({-88,-276,244}, {12,-418,128}, {.77f,.83f,1.f}, bLight ? 112.f : 54.f, 405, 146, 115)->SetSpecularScale(.09f);
-	if (bLight)
-	{
-		// Senza Lumen il lato rivolto alla parete di fondo perde il rimbalzo della sala.
-		Set.Softbox({-202,15,192},{94,34,130},{.74f,.79f,1.f},76,735,243,156)->SetSpecularScale(.04f);
-		// Il legno del banco rimanda luce verso il feltro sotto la finestra della regia.
-		Set.Softbox({64,-409,132},{32,-207,90},{1.f,.78f,.61f},154,528,253,118)->SetSpecularScale(.025f);
-	}
+	// Senza Lumen rinforziamo le stesse sorgenti, evitando due softbox aggiuntive.
+	Set.Softbox({-116,42,196}, {81,32,115}, {.75f,.8f,1.f}, bLight ? 136.f : 94.f, 324, 186, 168);
+	Set.Softbox({-88,-241,228}, {12,-398,128}, {.77f,.83f,1.f}, bLight ? 133.f : 54.f, 269, 146, 115)->SetSpecularScale(.09f);
 	Set.Softbox({0,0,12}, {0,0,210}, {1.f,.72f,.51f}, bLight ? 32.f : 14.f, 492, 412, 310);
 	for (double Side : {-1.,1.})
 	{
-		for (double X : {-371.,371.})
+		for (double X : {-258.,258.})
 		{
-			Set.Softbox({X,Side*194,281}, {X*1.17,Side*238,104}, Warm, 113, 324, 58, 42);
+			Set.Softbox({X,Side*194,246}, {X*1.49,Side*238,154}, Warm, 113, 182, 58, 42);
 		}
 		Set.Softbox({308*Side,-340,197}, {408*Side,-402,115}, Warm, 70, 265, 105, 107);
 		Washes.Add(Set.Light({370*Side,0,255}, FLinearColor::White, 148, 352));
@@ -584,6 +586,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetLighting(0);
 	SetScreen(true);
 	SetOnAir(false);
+	Set.StudioBounds.Init();
 	return bReady && (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima")) || DressVoxHouse(Set,World,Red));
 }
 
@@ -667,7 +670,7 @@ void FVoxDemoRoom::ToggleLamp()
 
 void FVoxDemoRoom::TurnPage()
 {
-	if (Lectern.TurnPage(!bSecondPage)) { bSecondPage = !bSecondPage; }
+	if (Lectern.BeginTurn(Lectern.Scenes[bSecondPage ? 0 : 1])) { bSecondPage = !bSecondPage; }
 }
 
 void FVoxDemoRoom::SetMaster(int32 Step)
@@ -796,6 +799,7 @@ void FVoxDemoRoom::ResetItems()
 	Cable.Reset();
 	Arm.Reset();
 	Lectern.Reset();
+	Lectern.SetLines(Lectern.Scenes[0]);
 	bSecondPage = false;
 	Foliage.Restore();
 	for (const auto& Ref : Items)

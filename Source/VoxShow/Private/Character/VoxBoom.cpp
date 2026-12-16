@@ -6,6 +6,9 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
 
 namespace VoxBoom
 {
@@ -50,7 +53,18 @@ namespace VoxBoom
 		}
 	}
 
-	double Route(UProceduralMeshComponent& Cable, const FVector& Joint, const FVector& End)
+	FVector SolveElbow(const FVector& Span)
+	{
+		// Intersezione dei cerchi di raggio AB e BC, gomito sopra la congiungente.
+		const double D = Span.Size();
+		const double AB2 = (Hinge-Base).SizeSquared();
+		const double BC2 = (Wrist-Hinge).SizeSquared();
+		const double Along = (D*D+AB2-BC2)/(2.*D);
+		const double Rise = FMath::Sqrt(AB2-Along*Along);
+		return Base + (Span*Along+FVector(Span.Z,0,-Span.X)*Rise)/D;
+	}
+
+	TArray<FVector> Route(const FVector& Joint, const FVector& End)
 	{
 		// La porzione diritta attraversa le due fascette a 8,2 cm dai fulcri.
 		// Ne prolunghiamo l'asse di 9 mm oltre ciascun foro prima della curva.
@@ -76,7 +90,7 @@ namespace VoxBoom
 		Bend(Path,End + FVector(-3,-3.7,-5.55),End + FVector(-5,0,-6.3),End + FVector(-5,0,-3.4));
 		Path.Add(End + FVector(-5,0,-1));
 
-		return VoxCable::Tube(Cable,Path,.32);
+		return Path;
 	}
 }
 
@@ -101,15 +115,8 @@ void FVoxBoom::Assemble(UStaticMeshComponent& Clamp, UStaticMeshComponent& Rocke
 void FVoxBoom::Pose(bool bReset)
 {
 	if (!Lower.IsValid() || !Upper.IsValid() || !Head.IsValid() || !Cable.IsValid()) { return; }
-	// Intersezione dei cerchi di raggio AB e BC. Il gomito resta sempre sopra la
-	// congiungente dei due estremi. La corsa esclude l'allineamento delle bielle.
 	const FVector Span(-Position.X,0,Position.Y);
-	const double D = Span.Size();
-	const double AB2 = (VoxBoom::Hinge-VoxBoom::Base).SizeSquared();
-	const double BC2 = (VoxBoom::Wrist-VoxBoom::Hinge).SizeSquared();
-	const double Along = (D*D+AB2-BC2)/(2.*D);
-	const double Rise = FMath::Sqrt(AB2-Along*Along);
-	const FVector Joint = VoxBoom::Base + (Span*Along+FVector(Span.Z,0,-Span.X)*Rise)/D;
+	const FVector Joint = VoxBoom::SolveElbow(Span);
 	const FVector End = VoxBoom::Base + Span;
 	const ETeleportType Mode = bReset ? ETeleportType::TeleportPhysics : ETeleportType::None;
 	auto Fit = [&](UStaticMeshComponent& Part, FVector A, FVector B, FVector NewA, FVector NewB)
@@ -122,7 +129,7 @@ void FVoxBoom::Pose(bool bReset)
 	Fit(*Lower.Get(),VoxBoom::Base,VoxBoom::Hinge,VoxBoom::Base,Joint);
 	Fit(*Upper.Get(),VoxBoom::Hinge,VoxBoom::Wrist,Joint,End);
 	Head->SetRelativeTransform(bReset ? Rest : FTransform(End-VoxBoom::Wrist)*Rest,false,nullptr,Mode);
-	Length = VoxBoom::Route(*Cable.Get(),Joint,End);
+	Length = VoxCable::Tube(*Cable.Get(),VoxBoom::Route(Joint,End),.32);
 }
 
 FVector FVoxBoom::VoiceTarget() const
@@ -184,3 +191,39 @@ void FVoxBoom::Reset()
 	Release();
 	Pose(true);
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxBoomGeometryTest, "VoxShow.Studio.Braccio",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxBoomGeometryTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxBoom;
+	const FVector RestSpan(-Home.X,0,Home.Y);
+	TestTrue(TEXT("il riposo ritrova entrambi i perni"), SolveElbow(RestSpan).Equals(Hinge,1.e-6)
+		&& (Base+RestSpan).Equals(Wrist,1.e-6));
+	const double AB = FVector::Dist(Base,Hinge), BC = FVector::Dist(Hinge,Wrist);
+	double Worst = 0.;
+	for (int32 X = 46; X <= 62; ++X)
+	{
+		for (int32 Z = 16; Z <= 36; ++Z)
+		{
+			const FVector Span(-X,0,Z);
+			const FVector Joint = SolveElbow(Span), End = Base+Span;
+			if (Span.Size() <= FMath::Abs(AB-BC) || Span.Size() >= AB+BC || Joint.ContainsNaN()
+				|| !FMath::IsNearlyEqual(FVector::Dist(Base,Joint),AB,1.e-6)
+				|| !FMath::IsNearlyEqual(FVector::Dist(Joint,End),BC,1.e-6))
+			{
+				AddError(FString::Printf(TEXT("snodo fuori portata a %d × %d cm"),X,Z));
+				return false;
+			}
+			const TArray<FVector> Path = Route(Joint,End);
+			double Total = 0.;
+			for (int32 I=1; I<Path.Num(); ++I) { Total += FVector::Distance(Path[I],Path[I-1]); }
+			Worst = FMath::Max(Worst,FMath::Abs(Total-133.33));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("cavo da 133,33 cm, errore massimo %.5f cm"),Worst), Worst <= .01);
+	return true;
+}
+#endif

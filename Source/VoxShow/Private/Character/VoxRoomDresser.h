@@ -150,8 +150,22 @@ struct FVoxRoomDresser
 	}
 
 
+	// Le luci di riempimento senza ombre non devono illuminare lo studio accanto.
+	// I muri sono quelli di AVoxRoom in spazio mondo, la posizione è locale al palco.
+	FBox StudioBounds = FBox(ForceInit);
+	float FillRadius(FVector Position, float Requested) const
+	{
+		if (!StudioBounds.IsValid) { return Requested; }
+		const FVector P = Stage->GetActorTransform().TransformPosition(Position);
+		const FVector ToMin = P - StudioBounds.Min;
+		const FVector ToMax = StudioBounds.Max - P;
+		const double Limit = FMath::Min(FMath::Min(ToMin.X,ToMin.Y),FMath::Min(ToMax.X,ToMax.Y));
+		return FMath::Clamp(Requested,1.f,FMath::Max(1.f,float(Limit)));
+	}
+
 	UPointLightComponent* Light(FVector Position, FLinearColor Color, float Lumens, float Radius) const
 	{
+		Radius = FillRadius(Position,Radius);
 		auto* Bulb = NewObject<UPointLightComponent>(Stage, NAME_None, RF_Transient);
 		Bulb->SetupAttachment(Stage->GetRootComponent());
 		Bulb->SetRelativeLocation(Position);
@@ -177,7 +191,7 @@ struct FVoxRoomDresser
 		Panel->SetIntensityUnits(ELightUnits::Lumens);
 		Panel->SetIntensity(Lumens);
 		Panel->SetLightColor(Color);
-		Panel->SetAttenuationRadius(Radius);
+		Panel->SetAttenuationRadius(bShadow ? Radius : FillRadius(Position,Radius));
 		Panel->SetSourceWidth(Width);
 		Panel->SetSourceHeight(Height);
 		Panel->SetSpecularScale(bShadow ? .88f : .19f);
@@ -220,8 +234,13 @@ struct FVoxRoomDresser
 // segue la testata senza una seconda collisione sullo stesso piano.
 inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 {
-	auto* Fabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxAntipop.M_VoxAntipop"));
-	if (!Fabric) { return false; }
+	auto* Fabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxAntipop.M_VoxAntipop"),
+		nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Fabric)
+	{
+		UE_LOG(LogVoxShow, Warning, TEXT("sala: manca M_VoxAntipop, resta il telaio senza tessuto"));
+		return true;
+	}
 	auto* Mesh = NewObject<UProceduralMeshComponent>(Boom->GetOwner(), NAME_None, RF_Transient);
 	Mesh->SetupAttachment(Boom);
 	Mesh->SetRelativeLocation(FVector(-29.1, 7.5, 86));

@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Character/VoxBodyMesh.h"
 #include "Character/VoxLocomotion.h"
 #include "Character/VoxMouth.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -31,7 +32,8 @@ namespace
 	constexpr float WalkSpeed = 350.f;
 }
 
-AVoxCharacter::AVoxCharacter()
+AVoxCharacter::AVoxCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UVoxBodyMesh>(ACharacter::MeshComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bUseControllerRotationYaw = true;
@@ -87,8 +89,17 @@ void AVoxCharacter::BeginPlay()
 		return;
 	}
 
+	bReportRemote = FParse::Param(FCommandLine::Get(), TEXT("VoxLan"));
+	if (IOnlineSubsystem* System = Online::GetSubsystem(GetWorld()))
+	{
+		RemoteVoice = System->GetVoiceInterface();
+	}
 	NamePlate->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-	NamePlate->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Schermo.MI_Schermo")));
+	if (UMaterialInterface* Background = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/VoxShow/Materiali/MI_Schermo.MI_Schermo"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		NamePlate->SetMaterial(0, Background);
+	}
 	SetNameLabel(NameTag->Text);
 
 	// Il generatore può avviare l'editor prima che esista il modello. Lo carichiamo solo in partita.
@@ -102,7 +113,25 @@ void AVoxCharacter::BeginPlay()
 	}
 	else
 	{
-		UE_LOG(LogVoxShow, Warning, TEXT("personaggio: manca SK_Persona, generarlo con Tools/modelli.ps1"));
+		// Le forme del motore sono incluse nel pacchetto anche senza gli asset di Blender.
+		// Solo la capsula deve bloccare il movimento e determinare gli urti.
+		auto AddShape = [this](UStaticMesh* Shape, FVector Location, FVector Size)
+		{
+			auto* Part = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+			Part->SetupAttachment(GetCapsuleComponent());
+			Part->SetStaticMesh(Shape);
+			Part->SetRelativeLocation(Location);
+			Part->SetRelativeScale3D(Size / 100.);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetCanEverAffectNavigation(false);
+			Part->SetOwnerNoSee(true);
+			Part->RegisterComponent();
+		};
+		AddShape(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")),
+			FVector(0,0,85.-CapsuleHalfHeight), FVector(60,60,170));
+		AddShape(NamePlate->GetStaticMesh(), FVector(30,0,BaseEyeHeight), FVector(20,36,10));
+		Mouth->SetComponentTickEnabled(false);
+		UE_LOG(LogVoxShow, Warning, TEXT("personaggio: manca SK_Persona, uso il segnaposto. Generare con Tools/modelli.ps1"));
 	}
 	RefreshName();
 }
@@ -139,16 +168,15 @@ void AVoxCharacter::Tick(float DeltaSeconds)
 		NameTag->SetWorldRotation(FRotator(0.f, ToCamera.Rotation().Yaw, 0.f));
 
 		// In Tools/rete.ps1 si verifica la presenza del modello anche senza scheda video.
-		if (!bReportedRemote && Local->GetPawn() && Local->GetPawn() != this && Local->PlayerState
-			&& GetPlayerState() && Local->PlayerState != GetPlayerState() && !ShownName.IsEmpty()
-			&& FParse::Param(FCommandLine::Get(), TEXT("VoxLan")))
+		if (bReportRemote && Local->GetPawn() && Local->GetPawn() != this && Local->PlayerState
+			&& GetPlayerState() && Local->PlayerState != GetPlayerState() && !ShownName.IsEmpty())
 		{
 			const UVoxLocomotion* Anim = Cast<UVoxLocomotion>(GetMesh()->GetAnimInstance());
-			if (Anim && Anim->HasClips() && GetMesh()->GetSkeletalMeshAsset() && !NameTag->Text.IsEmpty())
+			if (Anim && GetMesh()->GetSkeletalMeshAsset() && !NameTag->Text.IsEmpty())
 			{
 				UE_LOG(LogVoxShow, Display, TEXT("personaggio: remoto %s, nome presente, animazioni direzionali, corpo proprio nascosto=%d"),
 					*GetMesh()->GetSkeletalMeshAsset()->GetName(), int32(GetMesh()->bOwnerNoSee && NameTag->bOwnerNoSee));
-				bReportedRemote = true;
+				bReportRemote = false;
 			}
 		}
 	}
@@ -214,9 +242,7 @@ void AVoxCharacter::UpdateRemoteVoice()
 	{
 		return;
 	}
-	IOnlineSubsystem* System = Online::GetSubsystem(GetWorld());
-	IOnlineVoicePtr Voice = System ? System->GetVoiceInterface() : nullptr;
-	if (Voice)
+	if (IOnlineVoicePtr Voice = RemoteVoice.Pin())
 	{
 		// Valore trasmesso dal microfono nello stesso pacchetto della voce, prima del mixer locale.
 		const float Level = Voice->GetAmplitudeOfRemoteTalker(*Id);

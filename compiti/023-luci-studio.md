@@ -1,6 +1,6 @@
 # 023 Luci della Stanza 1
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -22,6 +22,38 @@ Stanza locale del 014 con postazione 018–022. Nessuna modifica alla mappa o al
 Nessuna.
 
 ## Consegna
+
+### Integrazione con `main`
+
+L'integrazione con la casa limita il raggio di ogni sorgente senza ombre negli
+otto studi al muro laterale più vicino, usando i volumi di `AVoxRoom`. Il profilo
+leggero riutilizza le sorgenti di riempimento esistenti con intensità diverse ed
+elimina le due sorgenti supplementari della prova originale.
+
+Come obiettivo di verifica su GPU di riferimento a 1080p e dettagli medi, la stanza
+con la casa visibile ha a disposizione 12 ms di GPU al 95° percentile. Restano
+4,67 ms su 16,67 ms per gli altri sette corpi, lo schermo in riproduzione e il margine
+di variazione. Questo valore è un obiettivo tecnico da verificare sulla macchina
+di riferimento. La prova locale usa la RX 9060 XT e le impostazioni della demo.
+Il vecchio confronto sul tempo di gioco al 95° percentile non isolava il carico
+degli altri processi e non permette di attribuire la differenza alle luci.
+
+Il 16 dicembre ho ripetuto la misura sulla casa integrata con il 03 e gli arredi
+del 031. Vista 6 al microfono, 1920 × 1080, RX 9060 XT. Ho usato
+`Tools\demo.ps1 -Verifica -SoloMicrofono` e la variante `-Leggera`, 180 intervalli per profilo,
+prima della scrittura dei fotogrammi. Mediana e 95° percentile in millisecondi.
+Le colonne si sovrappongono nel tempo.
+
+| Profilo | Gioco | Rendering | GPU | Intervallo |
+|---|---:|---:|---:|---:|
+| Alto, risoluzione interna 100% | 1,91 / 3,20 | 16,70 / 17,95 | 15,30 / 15,57 | 16,70 / 18,06 |
+| Leggero, risoluzione interna 80% | 1,63 / 2,04 | 7,54 / 8,26 | 6,34 / 6,69 | 7,57 / 8,28 |
+
+Il profilo alto supera i 16,67 ms al 95° percentile dell'intervallo fra fotogrammi.
+Il leggero resta sotto il limite nella vista provata. Una sola postazione con voce
+simulata lascia aperta la verifica di otto giocatori su GTX 1660.
+
+### Prova sul ramo di sviluppo
 
 Ramo `astra/023-luci-studio`.
 

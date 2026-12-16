@@ -30,14 +30,20 @@ FVoxSceneAssets FVoxScene::PrepareNow(const FVoxSceneRequest& Request)
 	// Il video si converte intanto, muto: l'audio della scena suona tutto sullo stesso orologio.
 	FVoxVideoOptions VideoOptions;
 	VideoOptions.bKeepAudio = false;
-	TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> Video = FVoxVideo::ConvertAsync(Pack.VideoPath, VideoOptions);
+	// Una scena ricevuta dall'host ha il video già pronto (compito 016).
+	TSharedRef<FVoxVideoJob, ESPMode::ThreadSafe> Video = Pack.bVideoReady ? FVoxVideo::Ready(Pack.VideoPath)
+		: FVoxVideo::ConvertAsync(Pack.VideoPath, VideoOptions);
 
 	TSharedRef<FVoxSceneMix, ESPMode::ThreadSafe> Mix = MakeShared<FVoxSceneMix, ESPMode::ThreadSafe>();
-	// La musica; senza, l'audio del video (che allora fa da musica, come vtrack in watch.js).
+	// La musica; senza, l'audio del video (che allora fa da musica, come vtrack in watch.js). In una scena ricevuta il
+	// video è muto e il suo audio è a parte; se non c'è, il video non ne aveva.
 	{
 		FString Error;
-		const FString Music = Pack.BackingPath.IsEmpty() ? Pack.VideoPath : Pack.BackingPath;
-		if (FPcmRef Pcm = LoadPcm(Music, Error))
+		const FString Music = !Pack.BackingPath.IsEmpty() ? Pack.BackingPath : Pack.bVideoReady ? Pack.VideoSoundPath : Pack.VideoPath;
+		if (Music.IsEmpty())
+		{
+		}
+		else if (FPcmRef Pcm = LoadPcm(Music, Error))
 		{
 			Mix->Add({ Pcm, 0.0, BackingGain, 0.0 });
 		}

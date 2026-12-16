@@ -309,6 +309,11 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	TestNotNull(TEXT("SK_Persona ha la forma BoccaAperta"), Persona->FindMorphTarget(TEXT("BoccaAperta")));
+	for (const TCHAR* Name : {TEXT("HairFringe"),TEXT("HairCrest"),TEXT("HairNape"),TEXT("HairSide")})
+	{
+		TestNotNull(FString::Printf(TEXT("ciocche del 03, %s"),Name),Persona->FindMorphTarget(Name));
+	}
+	TestEqual(TEXT("32 forme facciali e 4 movimenti dei capelli"), Persona->GetMorphTargets().Num(), 36);
 	// Senza i due flag, in gioco la faccia diventa grigia appena la bocca si apre (Tools/modelli.py li accende).
 	for (const FSkeletalMaterial& Slot : Persona->GetMaterials())
 	{
@@ -329,17 +334,68 @@ bool FVoxMouthTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("tenuta a 0,7 la forma vale 0,7"), Body->GetMorphTarget(TEXT("BoccaAperta")), 0.7f, 0.001f);
 	Mouth->Hold(-1.f);
 	Mouth->SetLevel(0.5f);
+	FVoxMouthFollower ReferenceVoice;
 	for (int32 i = 0; i < 6; ++i)
 	{
 		Mouth->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
+		TestEqual(TEXT("la mimica lascia l'apertura originale"), Body->GetMorphTarget(TEXT("BoccaAperta")),
+			ReferenceVoice.Update(.5f, 1.f / 60.f), .001f);
+		if (i == 0)
+		{
+			TestTrue(TEXT("gli occhi anticipano il sopracciglio"), Body->GetMorphTarget(TEXT("Sguardo_L")) > .2f &&
+				Body->GetMorphTarget(TEXT("SopracciglioAlto_L")) < .1f);
+		}
 	}
 	TestTrue(FString::Printf(TEXT("col volume la forma si apre (%.2f)"), Body->GetMorphTarget(TEXT("BoccaAperta"))),
 		Body->GetMorphTarget(TEXT("BoccaAperta")) > 0.9f);
+	TestTrue(TEXT("l'accento muove commessure, zigomo e sopracciglia"),
+		Body->GetMorphTarget(TEXT("Sorriso_L")) > Body->GetMorphTarget(TEXT("Sorriso_R")) &&
+		Body->GetMorphTarget(TEXT("Zigomo_L")) > 0.f && Body->GetMorphTarget(TEXT("SopracciglioAlto_L")) > .3f &&
+		Body->GetMorphTarget(TEXT("SopracciglioBasso_R")) > 0.f);
+
+	// Gli occhi si muovono anche in silenzio. Bloccare la posa durante la chiusura
+	// controlla che la foto non conservi un battito a metà.
+	Mouth->SetLevel(0.f);
+	bool bLooked = false, bBlinked = false;
+	for (int32 TickIndex = 0; TickIndex < 120; ++TickIndex)
+	{
+		Mouth->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+		const float Left = Body->GetMorphTarget(TEXT("Sguardo_L"));
+		const float Right = Body->GetMorphTarget(TEXT("Sguardo_R"));
+		bLooked |= FMath::Max(Left, Right) > .01f;
+		if (Body->GetMorphTarget(TEXT("OcchiChiusi")) > .99f)
+		{
+			bBlinked = true;
+			TestTrue(TEXT("sguardo neutro durante la chiusura"), Left + Right < .01f);
+			break;
+		}
+	}
+	TestTrue(TEXT("il doppiatore cambia sguardo e batte le palpebre"), bLooked && bBlinked);
+	Mouth->Hold(.7f);
+	Mouth->SetLevel(.5f);
+	Mouth->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+	TestEqual(TEXT("la foto resta alla posa richiesta"), Body->GetMorphTarget(TEXT("BoccaAperta")), .7f, .001f);
+	for (FName Name : { FName(TEXT("OcchiChiusi")), FName(TEXT("Sguardo_L")), FName(TEXT("Sguardo_R")),
+		FName(TEXT("SguardoSu")), FName(TEXT("SguardoGiu")), FName(TEXT("Sorriso_L")), FName(TEXT("Sorriso_R")),
+		FName(TEXT("SopracciglioAlto_L")), FName(TEXT("SopracciglioAlto_R")), FName(TEXT("SopracciglioBasso_R")),
+		FName(TEXT("OcchioSpalancato_L")), FName(TEXT("OcchioSpalancato_R")), FName(TEXT("Zigomo_L")), FName(TEXT("Zigomo_R")) })
+	{
+		TestEqual(FString::Printf(TEXT("foto, %s a riposo"), *Name.ToString()), Body->GetMorphTarget(Name), 0.f);
+	}
+	// Un tono continuo non deve generare un accento a ogni intervallo.
+	Mouth->Hold(-1.f);
+	for (int32 i = 0; i < 33; ++i)
+	{
+		Mouth->SetLevel(.5f);
+		Mouth->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+	}
+	TestTrue(TEXT("ritorno alla posa di parlato sul tono costante"),
+		Body->GetMorphTarget(TEXT("SopracciglioAlto_L")) < .2f && Body->GetMorphTarget(TEXT("Zigomo_L")) < .13f);
 	return true;
 }
 
-// Il personaggio usa le animazioni del manichino di UE5, riportate sul suo scheletro da Tools/modelli.py: ferma,
-// cammina e corre senza esplodere, coi piedi a terra e il bacino alla sua altezza, e camminando i piedi si alternano.
+// Verifica le clip di riferimento riportate sullo scheletro da Tools/modelli.py.
+// In partita il corpo usa la posa procedurale, verificata in VoxShow.Giocatori.Corpo.
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxCharacterAnimationTest, "VoxShow.Modelli.Personaggio",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)

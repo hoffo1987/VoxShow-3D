@@ -1,6 +1,6 @@
 # 020 Leggio e voltapagina
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -23,6 +23,16 @@ Generazione 006 e 007. Stanza 014 e braccio 019. Uso esclusivo nella prova local
 Nessuna.
 
 ## Consegna
+
+### Integrazione con `main`
+
+Per il 027 il leggio espone `SetLines` e `BeginTurn`. Entrambi ricevono una pagina
+come vista di testi. In caso di righe in eccesso o giro in corso rifiutano il comando.
+I posti liberi vengono svuotati. Il testo si trasferisce dal foglio sottostante a quello
+superiore a metà del movimento. Le due scene e il tasto F appartengono alla demo.
+La prova automatica gira tre pagine e interrompe un giro con il ripristino.
+
+### Prova sul ramo di sviluppo
 
 Ramo `astra/020-leggio`.
 

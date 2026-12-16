@@ -41,7 +41,8 @@ def build(name):
     mesh = obj.data
     uv = mesh.uv_layers.active
     for polygon in mesh.polygons:
-        if mesh.materials[polygon.material_index].name != "MI_Schermo":
+        # Mantieni la proiezione del lato sui bordi, che in XZ non hanno area.
+        if mesh.materials[polygon.material_index].name != "MI_Schermo" or abs(polygon.normal.y) <= .99:
             continue
         for index in polygon.loop_indices:
             p = mesh.vertices[mesh.loops[index].vertex_index].co

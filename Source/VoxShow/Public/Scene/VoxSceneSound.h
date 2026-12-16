@@ -25,13 +25,22 @@ public:
 
 	/** Riparte dal secondo FromScene; Latency è il ritardo tra il suono calcolato e quello che si sente. */
 	void Restart(double FromScene, double InLatency, double Now);
-	/** Il thread dell'audio prende il prossimo blocco di Frames fotogrammi. */
-	FBlock BeginBlock(int32 Frames);
+	/**
+	 * Riparte agganciato a un istante (compito 021): all'istante LocalStart di FPlatformTime si sente lo zero della
+	 * scena, prima i secondi negativi, dopo quelli che seguono. Il punto da cui calcolare si decide solo al primo
+	 * blocco, quando si sa quando la scheda audio lo chiede: così il ritardo tra la richiesta e il primo blocco non
+	 * sposta la scena.
+	 */
+	void RestartAt(double LocalStart, double InLatency, double Now);
+	/** Il thread dell'audio prende il prossimo blocco di Frames fotogrammi; Now serve a una ripartenza agganciata. */
+	FBlock BeginBlock(int32 Frames, double Now = -1.0);
 	/** Il blocco è calcolato: l'orologio segue. Falso se intanto la scena è ripartita (il blocco va rifatto). */
 	bool EndBlock(const FBlock& Block, double Now);
 	/** Il secondo della scena che si sente a Now. */
 	double GetPosition(double Now) const;
 	double GetLatency() const;
+	/** Se dall'ultima partenza la scheda audio ha già chiesto un blocco (l'orologio va). */
+	bool HasStarted() const;
 
 private:
 	mutable FCriticalSection Lock;
@@ -42,6 +51,9 @@ private:
 	double Base = 0.0;
 	double Time = 0.0;
 	bool bStarted = false;
+	/** Agganciato a un istante e non ancora partito: il primo blocco decide da dove. */
+	bool bAnchorPending = false;
+	double Anchor = 0.0;
 };
 
 /**
@@ -61,6 +73,9 @@ public:
 
 	/** Parte dal secondo FromScene della scena. */
 	void StartAt(double FromScene);
+
+	/** Parte in modo che all'istante LocalStart (FPlatformTime) si senta lo zero della scena (compito 021). */
+	void StartAtTime(double LocalStart);
 	void StopScene();
 	bool IsRunning() const { return bRunning.load(); }
 
@@ -70,6 +85,9 @@ public:
 	/** Il ritardo stimato tra il suono calcolato e quello che si sente. */
 	double GetLatency() const { return Clock.GetLatency(); }
 
+	/** Se la scheda audio sta chiedendo il suono (senza scheda, o con -nosound, l'orologio resta fermo). */
+	bool IsClockRunning() const { return bRunning.load() && Clock.HasStarted(); }
+
 	/** Il picco del suono uscito dall'ultima lettura (0–1): per le prove, visto che non si sente. */
 	float TakePeak();
 
@@ -78,6 +96,9 @@ protected:
 	virtual int32 OnGenerateAudio(float* OutAudio, int32 NumSamples) override;
 
 private:
+	/** Il ritardo stimato: i buffer della scheda audio, più un blocco del sintetizzatore. */
+	double EstimateLatency() const;
+
 	FCriticalSection MixLock;
 	TSharedPtr<const FVoxSceneMix, ESPMode::ThreadSafe> Mix;
 	std::atomic<bool> bRunning { false };

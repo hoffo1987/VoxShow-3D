@@ -1,6 +1,6 @@
 # 024 Arredi della sala e della regia
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 

@@ -38,34 +38,48 @@ bool FVoxLectern::Assemble(UStaticMeshComponent& Column, UStaticMeshComponent& D
 		&& Sheets.AttachToComponent(&Desk,FAttachmentTransformRules::KeepWorldTransform);
 }
 
-void FVoxLectern::AddLine(double U, double V, UTextRenderComponent& First, UTextRenderComponent& Second)
+void FVoxLectern::AddLine(double U, double V, UTextRenderComponent& Front, UTextRenderComponent& Back)
 {
 	FLine& Line = Lines.AddDefaulted_GetRef();
 	Line.At = FVector2D(U,V);
-	Line.Top = &First;
-	Line.Under = &Second;
-	Line.Scenes[0] = First.Text;
-	Line.Scenes[1] = Second.Text;
-	// Il limite di 17,8 cm vale separatamente per le due battute.
-	Line.Sizes[0] = First.WorldSize;
-	Line.Sizes[1] = Second.WorldSize;
+	Line.Top = &Front;
+	Line.Under = &Back;
+	Line.Size = Front.WorldSize;
 	auto Mount = [&](UTextRenderComponent& Text, UStaticMeshComponent* Parent, double Surface)
 	{
 		Text.AttachToComponent(Parent,FAttachmentTransformRules::KeepWorldTransform);
 		Text.SetRelativeLocationAndRotation(VoxLectern::Local(U,V,Surface+VoxLectern::Clearance),
 			FRotator(90.-VoxLectern::Rest,90.,0.));
 	};
-	Mount(First,Paper.Get(),VoxLectern::Top);
-	Mount(Second,Board.Get(),VoxLectern::Under);
-	Second.SetVisibility(false);
+	Mount(Front,Paper.Get(),VoxLectern::Top);
+	Mount(Back,Board.Get(),VoxLectern::Under);
+	Back.SetVisibility(false);
 }
 
-void FVoxLectern::FLine::Print(UTextRenderComponent* Surface, bool bSecond) const
+bool FVoxLectern::Print(TConstArrayView<FText> Page, bool bTop)
 {
-	if (!Surface) { return; }
-	const int32 Scene = bSecond ? 1 : 0;
-	Surface->SetWorldSize(Sizes[Scene]);
-	Surface->SetText(Scenes[Scene]);
+	if (IsTurning() || !Paper.IsValid() || !Board.IsValid() || !Stem.IsValid() ||
+		Lines.IsEmpty() || Page.Num() > Lines.Num()) { return false; }
+	for (const FLine& Line : Lines)
+	{
+		if (!Line.Top.IsValid() || !Line.Under.IsValid()) { return false; }
+	}
+	for (int32 I = 0; I < Lines.Num(); ++I)
+	{
+		const FLine& Line = Lines[I];
+		auto* Text = bTop ? Line.Top.Get() : Line.Under.Get();
+		Text->SetText(I < Page.Num() ? Page[I] : FText::GetEmpty());
+		// Riparti dal corpo originale, anche se la battuta precedente era più lunga.
+		Text->SetWorldSize(Line.Size);
+		const double Width = Text->GetTextLocalSize().Y;
+		if (Width > 17.8) { Text->SetWorldSize(float(Line.Size * 17.8 / Width)); }
+	}
+	return true;
+}
+
+bool FVoxLectern::SetLines(TConstArrayView<FText> Page)
+{
+	return Print(Page, true);
 }
 
 void FVoxLectern::Adjust(int32 Wheel, int32 Tilt, double Seconds)
@@ -82,13 +96,11 @@ void FVoxLectern::Pose(bool bReset)
 	Board->SetRelativeTransform(VoxLectern::Pivot(VoxLectern::Axle,VoxLectern::Rest-Position.Y),false,nullptr,Mode);
 }
 
-bool FVoxLectern::TurnPage(bool bShowSecond)
+bool FVoxLectern::BeginTurn(TConstArrayView<FText> Page)
 {
-	if (IsTurning() || !Paper.IsValid()) { return false; }
+	if (!Print(Page, false)) { return false; }
 	Target = Position;
 	Time = 0.;
-	bDestination = bShowSecond;
-	for (const FLine& Line : Lines) { Line.Print(Line.Under.Get(),bDestination); }
 	return true;
 }
 
@@ -123,7 +135,15 @@ void FVoxLectern::Step(double Seconds)
 	}
 	if (Previous < Duration*.5 && Time >= Duration*.5)
 	{
-		for (const FLine& Line : Lines) { Line.Print(Line.Top.Get(),bDestination); }
+		// Il foglio sottostante contiene già la nuova stampa, compresa la misura del testo.
+		for (const FLine& Line : Lines)
+		{
+			if (Line.Top.IsValid() && Line.Under.IsValid())
+			{
+				Line.Top->SetWorldSize(Line.Under->WorldSize);
+				Line.Top->SetText(Line.Under->Text);
+			}
+		}
 	}
 	Angle = Next;
 	if (Time >= Duration) { Time = -1.; }
@@ -133,14 +153,12 @@ void FVoxLectern::Reset()
 {
 	if (!Board.IsValid() || !Stem.IsValid() || !Paper.IsValid()) { return; }
 	Position = Target = FVector2D(0.,VoxLectern::Rest);
-	bDestination = false;
 	Time = -1.;
 	Angle = 0.;
 	Paper->SetRelativeTransform(FTransform::Identity,false,nullptr,ETeleportType::TeleportPhysics);
 	Pose(true);
 	for (const FLine& Line : Lines)
 	{
-		Line.Print(Line.Top.Get(),false);
 		if (auto* Text = Line.Under.Get()) { Text->SetVisibility(false); }
 	}
 }
@@ -179,11 +197,13 @@ double FVoxLectern::TextError() const
 	return Error;
 }
 
-bool FVoxLectern::IsSecondPrinted() const
+bool FVoxLectern::IsPrinted(TConstArrayView<FText> Page) const
 {
-	for (const FLine& Line : Lines)
+	if (Page.Num() > Lines.Num()) { return false; }
+	for (int32 I = 0; I < Lines.Num(); ++I)
 	{
-		if (!Line.Top.IsValid() || !Line.Top->Text.EqualTo(Line.Scenes[1])) { return false; }
+		const auto* Top = Lines[I].Top.Get();
+		if (!Top || !Top->Text.EqualTo(I < Page.Num() ? Page[I] : FText::GetEmpty())) { return false; }
 	}
 	return !Lines.IsEmpty();
 }

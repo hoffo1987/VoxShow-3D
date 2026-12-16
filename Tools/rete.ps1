@@ -8,6 +8,31 @@
 #      poi la riapre, poi mette l'ospite ON AIR (Vox.ProvaVoceRete). L'host deve smettere di mandare la sua voce
 #      all'ospite e ricominciare, tutti e due devono smettere di sentirsi a porta chiusa, chi è ON AIR non sente
 #      nessuno. Senza microfono: si prova chi sente chi; il suono lo prova Tools\voce.ps1.
+#   6. Le take in rete (compito 012): un host e un ospite (Vox.ProvaTakeRete). L'ospite manda una take che deve
+#      arrivare identica; ne manda un'altra, la via cade a un terzo e finisce una take a via caduta; esce, da solo
+#      nessuna delle due manda un byte, rientra e riprendono nella loro serata; manda una battuta che l'host rifiuta,
+#      un WAV vuoto e uno troncato (rifiutati); rifà la prima take. Poi l'host chiude e riapre la serata allo stesso
+#      indirizzo: non eredita le take, e una take della serata di prima non gli arriva. La linea dell'ospite non deve
+#      mai saturarsi (il motore butterebbe la voce).
+#   7. La serata (compito 015): un host e un ospite (Vox.ProvaSerata) con un pack finto in Saved\Temp\serata-pack.
+#      L'host sceglie la scena, ognuno prende un personaggio, l'host dà il via; una battuta dell'host mandata
+#      dall'ospite è rifiutata; ognuno manda le sue take e finisce; tutti e due vedono lo stesso rullo con 4 take.
+#      Poi l'host apre da solo una seconda serata: il suo «ho finito» di prima non deve chiuderne il primo giro.
+#   8. La scena a chi non ce l'ha (compito 016, Vox.ProvaScenaRete): l'host scrive un pack vero (video Theora fatto con
+#      ffmpeg, una battuta lunga da 10 MB) e lo sceglie; ognuno ha le sue cartelle. Un ospite che non ce l'ha la riceve
+#      dall'host, esce a un terzo, rientra e riprende da dove era; rientra di nuovo e la trova già lì; con un pack quasi
+#      uguale (un tempo cambiato) prende quasi tutto dal suo PC e converte il video da sé; se l'host passa a una scena
+#      che l'ospite ha già mentre un'altra arriva, quella si ferma. Ogni file con la sua impronta, nella scena solo i
+#      file dell'elenco (gli appunti dell'host restano a casa, una musica vecchia lasciata in arrivo non entra); la
+#      linea non deve saturarsi.
+#   9. Il rullo e il cinema (compito 021, Vox.ProvaCinema): un host e un ospite con il suono acceso ma muto (l'orologio
+#      della scena è la scheda audio), ognuno la sua cartella delle take e dei pack. L'host ha un pack con un video
+#      vero e una sua variante con le stesse battute e una musica, e sceglie la variante; l'ospite ha solo il primo:
+#      tutti e due devono preparare la scena con la musica dell'host. Al rullo l'host lo monta subito: l'ospite prende
+#      dall'host le due take che non ha e la proiezione parte solo quando le ha. Lo zero della scena deve essere lo
+#      stesso sui due (stesso PC, stesso orologio), la scena non deve allontanarsi dall'orologio dell'host; l'ospite
+#      esce e rientra al punto giusto; senza il collegamento dei file il rullo aspetta e arriva appena c'è; l'host
+#      rivede da capo e ferma.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -18,9 +43,15 @@
 #   ... -ConSteam                                                         anche la lobby di Steam
 #   ... -Pacchetto                                                        con il gioco di Saved\Pacchetto
 #   ... -SoloVoce                                                         solo la 5 (due istanze invece di tre)
+#   ... -SoloTake                                                         solo la 6 (due istanze)
+#   ... -SoloSerata                                                       solo la 7 (due istanze)
+#   ... -SoloScena                                                        solo la 8 (due istanze)
+#   ... -SoloCinema                                                       solo la 9 (due istanze)
+#   ... -ConVideo                                                         nella 9 l'host ha la scheda video (una finestra
+#                                                                         piccola): si misura anche il video a tempo
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$ConVideo, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -49,9 +80,11 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$ramServe = if ($SoloVoce) { 3 } else { 4 }
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema | Where-Object { $_ }).Count
+$dueSole = $solo1 -gt 0
+$ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
-    $quante = if ($SoloVoce) { 'due' } else { 'tre' }
+    $quante = if ($dueSole) { 'due' } else { 'tre' }
     Write-Output "rete: FERMO, ci sono solo $ram GB di RAM liberi e ne servono circa $ramServe per $quante istanze del gioco. Chiudi qualcosa e rilancia."
     exit 2
 }
@@ -66,11 +99,15 @@ $quale = if ($Pacchetto) { 'con il pacchetto' } else { "con l'editor" }
 $righe.Add("Prova di rete di VoxShow $quale, $(Get-Date -Format 'dd/MM/yyyy HH:mm')")
 $righe.Add('')
 
-# Avvia il gioco senza finestra. Gli argomenti con spazi vanno già tra virgolette.
-function Start-VoxIstanza([string]$Nome, [string]$Argomenti) {
+# Avvia il gioco senza finestra. Gli argomenti con spazi vanno già tra virgolette. Con -ConSuono il suono resta acceso
+# (il cinema ha l'orologio nella scheda audio): la prova lo rende muto da sé.
+function Start-VoxIstanza([string]$Nome, [string]$Argomenti, [switch]$ConSuono, [switch]$ConVideo) {
     $log = Join-Path $Logs "rete-$Nome.log"
     Remove-Item $log -ErrorAction SilentlyContinue
-    $riga = "$base-nullrhi -nosound -nosplash -unattended -NoP4 -multihome=127.0.0.1 `"-abslog=$log`" $Argomenti"
+    $suono = if ($ConSuono) { '' } else { '-nosound ' }
+    # Senza scheda video il lettore non decodifica il video: con -ConVideo una finestra piccola.
+    $video = if ($ConVideo) { '-windowed -ResX=640 -ResY=360 ' } else { '-nullrhi ' }
+    $riga = "$base$video$suono-nosplash -unattended -NoP4 -multihome=127.0.0.1 `"-abslog=$log`" $Argomenti"
     $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
     $i = [pscustomobject]@{ Nome = $Nome; Processo = $p; Log = $log }
     $istanze.Add($i)
@@ -120,7 +157,7 @@ function Test-Passo([string]$Cosa, $Riga, [string]$Registro) {
 $inizio = Get-Date
 try {
     # 1-3. Host, un ospite che entra, un ospite che resta fuori.
-    if (-not $SoloVoce) {
+    if (-not $dueSole) {
     $host1 = Start-VoxIstanza 'host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita"'
     $aperta = Wait-VoxRiga $host1 'rete: serata aperta'
     if (Test-Passo "l'host apre la serata (2 posti)" $aperta $host1.Log) {
@@ -145,6 +182,7 @@ try {
     }
 
     # 5. La voce in rete. Prima della 4, che lascia il gioco in «Doppia da solo».
+    if (-not $dueSole -or $SoloVoce) {
     $hostV = Start-VoxIstanza 'voce-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaVoceRete"'
     $apertaV = Wait-VoxRiga $hostV 'rete: serata aperta'
     if (Test-Passo "voce: l'host apre la serata" $apertaV $hostV.Log) {
@@ -174,9 +212,212 @@ try {
         $null = Test-Passo "voce: l'ospite ha una voce sola, quella dell'host (ne ha $($voci.Count))" $sola $ospiteV.Log
     }
     Stop-VoxIstanze
+    }
+
+    # 6. Le take in rete.
+    if (-not $dueSole -or $SoloTake) {
+    $hostT = Start-VoxIstanza 'take-host' '-nosteam -VoxLan -VoxMaxGiocatori=2 "-ExecCmds=Vox.Ospita, Vox.ProvaTakeRete host"'
+    $apertaT = Wait-VoxRiga $hostT 'rete: serata aperta'
+    if (Test-Passo "take: l'host apre la serata" $apertaT $hostT.Log) {
+        $ospiteT = Start-VoxIstanza 'take-ospite' '-nosteam -VoxLan "-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaTakeRete esci"'
+        $fineT = Wait-VoxRiga $ospiteT 'take-rete-prova: (FATTO|FALLITO)' $Attesa
+        $null = Test-Passo "take: la prova dell'ospite arriva in fondo" ($(if ($fineT -match 'FATTO') { $fineT })) $ospiteT.Log
+        $passiT = @(
+            @($ospiteT, 'take-rete-prova: linea ferma: ', 'la linea prima delle take'),
+            @($ospiteT, 'take-rete-prova: battuta prova-a arrivata identica', "la prima take arriva identica e lo stato la dice"),
+            @($hostT, 'take-rete: arrivata la battuta prova-a ', "l'host la tiene"),
+            @($hostT, 'take-rete-prova: la take dell''host è arrivata all''host stesso', "la take dell'host arriva all'host stesso"),
+            @($ospiteT, 'take-rete-prova: esco dalla serata con .+ per la serata ', "la via cade a metà della seconda e una take finisce lì: è della serata"),
+            @($ospiteT, 'take-rete-prova: da soli .+ restano ferme', 'da soli le take della serata non mandano un byte'),
+            @($hostT, 'take-rete: .+ è rientrato, l''host ha ancora le sue take \(1\)', "quando rientra l'host gli ridà le sue take"),
+            @($ospiteT, 'take-rete-prova: battuta prova-b arrivata identica', 'la seconda arriva identica dopo il rientro'),
+            @($ospiteT, 'take-rete-prova: ripresa: ', 'ed è ripresa da dove era'),
+            @($ospiteT, 'take-rete-prova: la take finita a via caduta è arrivata', 'la take finita a via caduta arriva alla sua serata'),
+            @($hostT, 'take-rete: rifiutata la battuta rifiutata ', "l'host rifiuta una battuta non sua"),
+            @($ospiteT, 'take-rete-prova: battuta rifiutata: ferma subito', "l'ospite si ferma subito"),
+            @($ospiteT, 'take-rete-prova: WAV vuoto e troncato: rifiutati', "l'host rifiuta un WAV vuoto e uno troncato"),
+            @($ospiteT, 'take-rete-prova: take rifatta: nello stato 3 take', 'una take rifatta prende il posto della vecchia'),
+            @($hostT, 'take-rete-prova: da solo, serata .+ nello stato 0 take', "l'host da solo non ha le take della serata"),
+            @($hostT, 'take-rete-prova: serata nuova .+ nello stato dell''host 0 take', "la serata nuova allo stesso indirizzo non eredita le take"),
+            @($ospiteT, 'take-rete-prova: nella serata nuova .+ resta ferma .+ nello stato 0 take', 'una take della serata di prima non va alla nuova'),
+            @($ospiteT, 'take-rete-prova: take in viaggio: sì in tutto, no verso la serata nuova', "e non blocca «ho finito» nella serata nuova"),
+            @($ospiteT, 'take-rete-prova: battuta dentro-b arrivata identica', 'una take nuova arriva alla serata nuova'),
+            @($hostT, 'take-rete-prova: FATTO host', "per l'host è tutto a posto")
+        )
+        foreach ($passo in $passiT) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "take: $($passo[2])" $trovata $passo[0].Log
+        }
+    }
+    Stop-VoxIstanze
+    }
+
+    # 7. La serata: scena, cast, via, take, rullo.
+    if (-not $dueSole -or $SoloSerata) {
+    $cartellaPack = Join-Path $Saved 'Temp\serata-pack'
+    Remove-Item $cartellaPack -Recurse -Force -ErrorAction SilentlyContinue
+    $hostS = Start-VoxIstanza 'serata-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Ospita, Vox.ProvaSerata host seconda`""
+    $apertaS = Wait-VoxRiga $hostS 'rete: serata aperta'
+    if (Test-Passo "serata: l'host apre la serata" $apertaS $hostS.Log) {
+        $ospiteS = Start-VoxIstanza 'serata-ospite' "-nosteam -VoxLan `"-VoxPacks=$cartellaPack`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaSerata esci`""
+        $fineS = Wait-VoxRiga $ospiteS 'serata-prova: (FATTO|FALLITO)' $Attesa
+        $null = Test-Passo "serata: la prova dell'ospite arriva in fondo" ($(if ($fineS -match 'FATTO') { $fineS })) $ospiteS.Log
+        $fineH = Wait-VoxRiga $hostS 'serata-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "serata: e quella dell'host" ($(if ($fineH -match 'FATTO') { $fineH })) $hostS.Log
+        $secondaS = Wait-VoxRiga $hostS 'serata-prova: (FATTO|FALLITO) seconda serata' 120
+        $null = Test-Passo "serata: in una seconda serata il primo giro non si chiude da solo" ($(if ($secondaS -match 'FATTO') { $secondaS })) $hostS.Log
+        $passiS = @(
+            @($hostS, "serata: l'host ha scelto «Prova serata»", "l'host sceglie la scena"),
+            @($ospiteS, "serata: qui: la scena è «Prova serata», su questo PC c'è", "l'ospite la trova sul suo PC"),
+            @($hostS, 'serata: .+ prende Uno', "l'ospite prende Uno"),
+            @($hostS, 'serata: .+ prende Due', "l'host prende Due"),
+            @($hostS, "serata: si comincia «Prova serata»", "l'host dà il via"),
+            @($ospiteS, 'serata: qui: doppiaggio, giro 1, le mie battute: 2 \(01_Uno, 03_Uno\)', "all'ospite le battute di Uno"),
+            @($hostS, 'serata: qui: doppiaggio, giro 1, le mie battute: 2 \(02_Due, 04_Due\)', "all'host quelle di Due"),
+            @($hostS, 'take-rete: rifiutata la battuta 02_Due .+: questa battuta non è tua', "una battuta dell'host mandata dall'ospite è rifiutata"),
+            @($hostS, 'serata: .+ ha finito: 2 take su 2 battute', 'chi ha finito lo dice con le take già arrivate'),
+            @($hostS, 'serata: il rullo è pronto: 4 take, 0 battute originali', "l'host ha il rullo con le 4 take")
+        )
+        foreach ($passo in $passiS) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "serata: $($passo[2])" $trovata $passo[0].Log
+        }
+        $rulloH = Wait-VoxRiga $hostS 'serata: qui: rullo pronto, 4 take' 5
+        $rulloO = Wait-VoxRiga $ospiteS 'serata: qui: rullo pronto, 4 take' 5
+        $impH = if ($rulloH -match 'impronta del rullo (\w+)') { $Matches[1] }
+        $impO = if ($rulloO -match 'impronta del rullo (\w+)') { $Matches[1] }
+        $stesso = if ($impH -and $impH -eq $impO) { "stesso rullo su tutti e due: $impH" }
+        $null = Test-Passo 'serata: host e ospite vedono lo stesso rullo' $stesso $ospiteS.Log
+    }
+    Stop-VoxIstanze
+    }
+
+    # 8. La scena a chi non ce l'ha.
+    if (-not $dueSole -or $SoloScena) {
+    $provaScena = Join-Path $Saved 'Temp\scena-prova'
+    Remove-Item $provaScena -Recurse -Force -ErrorAction SilentlyContinue
+    $packHost = Join-Path $provaScena 'pack-host'
+    $packOspite = Join-Path $provaScena 'pack-ospite'
+    $sceneHost = Join-Path $provaScena 'scene-host'
+    $sceneOspite = Join-Path $provaScena 'scene-ospite'
+    $null = New-Item -ItemType Directory -Force -Path $packHost, $packOspite
+    $hostC = Start-VoxIstanza 'scena-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packHost`" `"-VoxSceneDir=$sceneHost`" `"-ExecCmds=Vox.Ospita, Vox.ProvaScenaRete host`""
+    $pronta = Wait-VoxRiga $hostC 'scena-rete-prova: (scena pronta per gli ospiti|FALLITO)'
+    $pronta = if ($pronta -match 'scena pronta per gli ospiti: .+ video sì, suono a parte sì, impronta del video di partenza sì, appunti fuori dall''elenco sì, il file vuoto sì') { $pronta }
+    if (Test-Passo "scena: l'host prepara la scena per chi non ce l'ha (video convertito, suono a parte, solo i file del pack)" $pronta $hostC.Log) {
+        $modi = @(
+            @('cade', "chi non ce l'ha la riceve dall'host, esce a un terzo, rientra e riprende da dove era"),
+            @('gia', 'chi rientra con la scena già arrivata non scarica niente'),
+            @('simile', 'con un pack quasi uguale prende quasi tutto dal suo PC e converte il video da sé'),
+            @('cambia', "se l'host passa a una scena che l'ospite ha già, quella che arrivava si ferma")
+        )
+        $ospiti = @{}
+        foreach ($m in $modi) {
+            $modo = $m[0]
+            if ($modo -eq 'simile') {
+                # Lo stesso pack con un tempo cambiato: un'altra scena, con quasi tutti i file uguali.
+                Remove-Item $sceneOspite -Recurse -Force -ErrorAction SilentlyContinue
+                $simile = Join-Path $packOspite 'prova-scena-simile'
+                Copy-Item (Join-Path $packHost 'prova-scena') $simile -Recurse
+                $txt = Join-Path $simile '01_Uno.txt'
+                $testo = (Get-Content $txt -Raw -Encoding UTF8) -replace 'dub_timestamps=\[[\d.]+\]', 'dub_timestamps=[0.5]'
+                [IO.File]::WriteAllText($txt, $testo)
+            }
+            if ($modo -eq 'cambia') {
+                # L'host lo vede, sceglie una seconda scena e, quando l'ospite l'ha presa al 10%, torna alla prima.
+                [IO.File]::WriteAllText((Join-Path $packHost 'cambia.txt'), 'cambia')
+            }
+            $ospiteC = Start-VoxIstanza "scena-ospite-$modo" "-nosteam -VoxLan `"-VoxPacks=$packOspite`" `"-VoxSceneDir=$sceneOspite`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaScenaRete $modo esci`""
+            $ospiti[$modo] = $ospiteC
+            $fineC = Wait-VoxRiga $ospiteC 'scena-rete-prova: (FATTO|FALLITO)' $Attesa
+            $null = Test-Passo "scena: $($m[1])" ($(if ($fineC -match 'FATTO') { $fineC })) $ospiteC.Log
+            $null = $ospiteC.Processo.WaitForExit(30000)
+        }
+        $passiC = @(
+            @($hostC, 'scena-rete: a .+ mancano \d+ file della scena, .+ \(\d+ riprendono\)', "al rientro l'host riprende i file a metà"),
+            @($hostC, 'scena-rete: a .+ è arrivata tutta la scena: ', "l'host misura la linea verso l'ospite"),
+            @($ospiti['cade'], 'scena-rete: tolti \d+ file rimasti da prima che non sono di ', "una musica vecchia lasciata in arrivo non entra nella scena"),
+            @($ospiti['cambia'], 'scena-rete: «Prova scena 2» non serve più', "l'ospite ferma la scena che non serve più"),
+            @($hostC, 'scena-rete-prova: un ospite ha la scena \(1 volte\); .+ linea satura in 0 giri', "la linea verso l'ospite non si satura mai")
+        )
+        foreach ($passo in $passiC) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "scena: $($passo[2])" $trovata $passo[0].Log
+        }
+    }
+    Stop-VoxIstanze
+    }
+
+    # 9. Il rullo e il cinema.
+    if (-not $dueSole -or $SoloCinema) {
+    $provaCinema = Join-Path $Saved 'Temp\cinema-prova'
+    Remove-Item $provaCinema -Recurse -Force -ErrorAction SilentlyContinue
+    $packCinema = Join-Path $provaCinema 'pack'
+    $packCinemaOspite = Join-Path $provaCinema 'pack-ospite'
+    $takeHost = Join-Path $provaCinema 'take-host'
+    $takeOspite = Join-Path $provaCinema 'take-ospite'
+    # Le scene ricevute di ognuno: si comincia da capo, e quelle vere in Saved/Serata non si toccano.
+    $sceneHostK = Join-Path $provaCinema 'scene-host'
+    $sceneOspiteK = Join-Path $provaCinema 'scene-ospite'
+    $muto = 'au.LinearGainScalarForFinalOutut 0'
+    $hostK = Start-VoxIstanza 'cinema-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeHost`" `"-VoxSceneDir=$sceneHostK`" `"-ExecCmds=$muto, Vox.Ospita, Vox.ProvaCinema host`"" -ConSuono -ConVideo:$ConVideo
+    $prontoK = Wait-VoxRiga $hostK 'cinema-prova: (host: pack pronto|FALLITO)'
+    $prontoK = if ($prontoK -match 'pack pronto') { $prontoK }
+    if (Test-Passo "cinema: l'host scrive il pack con un video vero e la sua variante, e apre la serata" $prontoK $hostK.Log) {
+        # All'ospite solo il primo pack: le stesse battute della variante, senza la sua musica.
+        New-Item -ItemType Directory -Force $packCinemaOspite | Out-Null
+        Copy-Item (Join-Path $packCinema 'prova-cinema') $packCinemaOspite -Recurse -Force
+        $ospiteK = Start-VoxIstanza 'cinema-ospite' "-nosteam -VoxLan `"-VoxPacks=$packCinemaOspite`" `"-VoxTakeDir=$takeOspite`" `"-VoxSceneDir=$sceneOspiteK`" `"-ExecCmds=$muto, Vox.Entra 127.0.0.1, Vox.ProvaCinema esci`"" -ConSuono
+        $fineKO = Wait-VoxRiga $ospiteK 'cinema-prova: (FATTO|FALLITO)' ($Attesa + 120)
+        $null = Test-Passo "cinema: l'ospite prende le take, guarda, esce, rientra al punto giusto, rivede e si ferma con l'host" ($(if ($fineKO -match 'FATTO') { $fineKO })) $ospiteK.Log
+        $fineKH = Wait-VoxRiga $hostK 'cinema-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "cinema: e l'host, con la scena a tempo" ($(if ($fineKH -match 'FATTO') { $fineKH })) $hostK.Log
+        $passiK = @(
+            @($ospiteK, 'scena-rete: del rullo \w+ ho 2 take, le altre 2 le chiedo all''host', "l'ospite ha già le sue take e chiede all'host le altre due"),
+            @($hostK, 'scena-rete: a .+ sono arrivate tutte le take del rullo: 2 file su 2', "l'host gli manda le due take"),
+            @($hostK, 'la proiezione di «Prova cinema B» parte tra 3\.5 s \(tutti sono pronti\)', 'la proiezione parte quando tutti hanno il rullo'),
+            @($ospiteK, 'cinema: entro in corsa a ', "al rientro l'ospite entra in corsa"),
+            @($ospiteK, 'cinema-prova: senza collegamento il rullo aspetta \(da chiedere all''host\)', "senza il collegamento dei file il rullo aspetta, non va in errore"),
+            @($ospiteK, 'cinema-prova: il rullo è arrivato [\d.]+ s dopo il collegamento \(2 take', "e arriva appena c'è il collegamento"),
+            @($hostK, 'l''host ha fermato la proiezione', "l'host ferma la proiezione")
+        )
+        foreach ($passo in $passiK) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "cinema: $($passo[2])" $trovata $passo[0].Log
+        }
+        # La stessa scena: la musica della variante dell'host, sull'host e sull'ospite (revisione di Astra, #25).
+        $musicaH = Select-String -Path $hostK.Log -Pattern 'cinema-prova: la scena del cinema è «Prova cinema B», sottofondo: ([0-9a-f]{12})' -Encoding UTF8 | Select-Object -First 1
+        $musicaO = Select-String -Path $ospiteK.Log -Pattern 'cinema-prova: la scena del cinema è rimessa insieme dall''host, sottofondo: ([0-9a-f]{12})' -Encoding UTF8 | Select-Object -First 1
+        $musicaOk = if ($musicaH -and $musicaO -and $musicaH.Matches[0].Groups[1].Value -eq $musicaO.Matches[0].Groups[1].Value) { "sottofondo $($musicaH.Matches[0].Groups[1].Value) su tutti e due" }
+        $null = Test-Passo "cinema: host e ospite preparano la variante scelta, con la stessa musica" $musicaOk $ospiteK.Log
+        # Lo stesso PC, lo stesso orologio: lo zero di ogni giro deve essere lo stesso sull'host e sull'ospite.
+        $cultura = [Globalization.CultureInfo]::InvariantCulture
+        $zeri = @{}
+        foreach ($i in @($hostK, $ospiteK)) {
+            $z = @{}
+            foreach ($r in @(Select-String -Path $i.Log -Pattern 'cinema-prova: zero del giro (\d+) a ([\d.]+)' -Encoding UTF8)) {
+                $giro = $r.Matches[0].Groups[1].Value
+                if (-not $z.ContainsKey($giro)) { $z[$giro] = [double]::Parse($r.Matches[0].Groups[2].Value, $cultura) }
+            }
+            $zeri[$i.Nome] = $z
+        }
+        $scarti = @()
+        foreach ($giro in $zeri['cinema-host'].Keys) {
+            if ($zeri['cinema-ospite'].ContainsKey($giro)) {
+                $scarti += [math]::Round(($zeri['cinema-ospite'][$giro] - $zeri['cinema-host'][$giro]) * 1000.0, 1)
+            }
+        }
+        $zeriOk = if ($scarti.Count -ge 2 -and @($scarti | Where-Object { [math]::Abs($_) -ge 40 }).Count -eq 0) { "giri confrontati: $($scarti.Count), scarti dello zero (ms): $($scarti -join ', ')" }
+        $null = Test-Passo "cinema: la scena parte nello stesso istante sui due PC (meno di 40 ms)" $zeriOk $ospiteK.Log
+        $orologi = @(Select-String -Path $ospiteK.Log -Pattern 'orologio: l''host è ([+-]?[\d.]+) ms' -Encoding UTF8 | ForEach-Object { [double]::Parse($_.Matches[0].Groups[1].Value, $cultura) })
+        $orologioOk = if ($orologi.Count -gt 0 -and @($orologi | Where-Object { [math]::Abs($_) -ge 40 }).Count -eq 0) { "l'ospite stima l'orologio dell'host (ms): $($orologi -join ', ')" }
+        $null = Test-Passo "cinema: l'ospite conosce l'orologio dell'host (meno di 40 ms)" $orologioOk $ospiteK.Log
+    }
+    Stop-VoxIstanze
+    }
 
     # 4. Senza Steam: «Doppia da solo».
-    if (-not $SoloVoce) {
+    if (-not $dueSole) {
     $comeSenza = if ($steamAperto) { '-nosteam' } else { '' }
     $solo = Start-VoxIstanza 'senza-steam' $comeSenza
     $detto = Wait-VoxRiga $solo "rete: Steam non c'è"

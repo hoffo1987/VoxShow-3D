@@ -1,6 +1,6 @@
 # 018 Postazione di doppiaggio · Microfono e antipop
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato in `main` · Tappa: M1
 
 ## Cosa
 
@@ -26,6 +26,14 @@ La separazione delle articolazioni del braccio richiede un compito successivo.
 Nessuna.
 
 ## Consegna
+
+### Integrazione con `main`
+
+Il tessuto dell'antipop è facoltativo. Se manca `M_VoxAntipop`, la sala e
+le altre sette postazioni conservano la testata e il telaio. Il registro segnala
+l'assenza. La prova delle geometrie ridotte è nel [014](014-studio.md).
+
+### Prova sul ramo di sviluppo
 
 Ramo `astra/018-postazione-doppiaggio` da `astra/014-studio` a `fcb63ad`.
 

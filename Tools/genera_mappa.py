@@ -401,7 +401,7 @@ def _spawn_in_editor(pieces):
         if unreal.EditorAssetLibrary.does_asset_exist(WINDOW_GLASS):
             materials["glass"] = unreal.load_asset(WINDOW_GLASS)
         else:
-            warnings.append(f"{WINDOW_GLASS} non c'è, vetri invisibili in gioco con collisione attiva")
+            warnings.append(f"{WINDOW_GLASS} non c'è, pannelli opachi provvisori al posto dei vetri")
     door_models = {}
     for prop, path in DOOR_MODELS.items():
         if unreal.EditorAssetLibrary.does_asset_exist(path):
@@ -430,9 +430,8 @@ def _spawn_in_editor(pieces):
             actor.set_actor_scale3d(unreal.Vector(*(s / 100 for s in p["size"])))
             if p["material"] == "glass":
                 comp.set_cast_shadow(False)
+                # Senza materiale trasparente resta visibile la superficie del cubo.
                 comp.set_collision_profile_name("BlockAll")
-                if not materials.get("glass"):
-                    comp.set_hidden_in_game(True)
         elif p["type"] == "window":
             if not window_model:
                 continue

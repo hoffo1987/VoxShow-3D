@@ -422,9 +422,9 @@ def pop_screen():
     save(base)
 
 
-def prepare(items):
+def prepare(items, folder=None):
     plain = master("M_VoxSuperficie")
-    folder = Path(items[0]["fbx"]).parent
+    folder = Path(folder) if folder is not None else Path(items[0]["fbx"]).parent
     master("M_VoxVetro")
     master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
     master("M_VoxRegia", (texture(folder, "T_Studio_Regia", False),))

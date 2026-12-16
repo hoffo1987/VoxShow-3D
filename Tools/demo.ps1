@@ -3,13 +3,16 @@
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
-      [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta)
+      [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
+      [switch]$ControllaCasa, [switch]$CasaPrima)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
+    if ($CasaPrima -and -not $ControllaCasa) { throw 'Usa -CasaPrima con -Verifica -ControllaCasa.' }
+    if ($ControllaCasa -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or -not $Verifica)) { throw 'Usa -Verifica -ControllaCasa separatamente.' }
     if ($FilmSeduta -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or -not $Verifica)) { throw 'Usa -Verifica -FilmSeduta separatamente.' }
     if ($ControllaArredi -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or -not $Verifica)) { throw 'Usa -Verifica -ControllaArredi separatamente.' }
     if ($ControllaLuci -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or -not $Verifica)) { throw 'Usa -Verifica -ControllaLuci separatamente.' }
@@ -38,6 +41,9 @@ try {
         'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Seduta.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Proiettore.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Poltrona.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_Rullo.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Morsetto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Bilanciere.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Avambraccio.uasset'
@@ -67,6 +73,7 @@ try {
     if ($ControllaLuci) { $prova = 'luci' }
     if ($ControllaArredi) { $prova = 'arredi' }
     if ($FilmSeduta) { $prova = 'seduta' }
+    if ($ControllaCasa) { $prova = if ($CasaPrima) { 'casa-prima' } else { 'casa' } }
     if ($FilmCuffie) { $prova = 'cuffie' }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
@@ -77,10 +84,12 @@ try {
     # Quando un bordo chiaro scopre lo sfondo scuro, scarta più rapidamente i vecchi campioni.
     # Conserva la risoluzione e la storia completa di TSR nelle zone stabili.
     $qualita += ',r.TSR.ShadingRejection.Mode 0,r.TSR.ShadingRejection.SampleCount 1'
-    if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2' }
+    # Fuori dalle stanze le sei facce d'ombra di ogni lampada puntiforme
+    # costano soprattutto con le mesh di riserva. Sfuma le luci entro 10,44 m.
+    if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2,r.LightMaxDrawDistanceScale 0.6' }
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
-    $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
+    $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or $ControllaCasa) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
@@ -98,6 +107,8 @@ try {
         if ($ControllaLuci) { $riga += ' -VoxControllaLuci -UseFixedTimeStep -FPS=30' }
         if ($ControllaArredi) { $riga += ' -VoxControllaArredi -UseFixedTimeStep -FPS=30' }
         if ($FilmSeduta) { $riga += ' -VoxFilmSeduta -UseFixedTimeStep -FPS=30' }
+        if ($ControllaCasa) { $riga += ' -VoxControllaCasa' }
+        if ($CasaPrima) { $riga += ' -VoxCasaPrima' }
         if ($FilmCuffie) { $riga += ' -VoxFilmCuffie' }
         if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono -or $FilmBraccio -or $FilmLeggio -or $FilmCuffie) {
             $riga += ' -UseFixedTimeStep -FPS=30'
@@ -171,6 +182,16 @@ try {
         if ($FilmSeduta) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SedutaLeggera' } else { 'Foto\Seduta' })
             $viste = 0..134 | ForEach-Object { 'seduta-{0:D3}' -f $_ }
+        }
+        if ($ControllaCasa) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CasaLeggera' } else { 'Foto\Casa' })
+            $viste = 'corridoio','targa','ingresso','foyer','accoglienza','ristoro','ristoro-tavolo','stanza-2','stanza-3','stanza-4','stanza-5','stanza-6','stanza-7','stanza-8','cabina'
+            if ($CasaPrima) { $cartella += 'Prima' }
+            else { $viste += 'rampa','platea','proiezione','poltrone' }
+            $misure = Select-String -Path $log -Pattern '(corridoio|foyer|ristoro|stanza-2|proiezione): 180 campioni,'
+            $attese = if ($CasaPrima) { 4 } else { 5 }
+            if ($misure.Count -ne $attese) { throw "Misure della casa incomplete. Vedi $log" }
+            $misure | ForEach-Object { Write-Output ($_.Line -replace '^.*Display: ', '') }
         }
         foreach ($vista in $viste) {
             $foto = Get-Item -LiteralPath (Join-Path $cartella "$vista.png") -ErrorAction SilentlyContinue

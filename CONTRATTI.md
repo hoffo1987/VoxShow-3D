@@ -50,6 +50,13 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   partenza di editor e gioco: corridoio, stanze, un `AVoxDoor` per ogni apertura (con l'anta se `entrance` è `door`)
   e un `AVoxRoom` per ogni luogo, corridoio compreso. Ogni pezzo generato ha il tag `VoxGenerato` e a ogni giro si rifà. La mappa non si salva
   nel repository e non si tocca a mano: si cambia la pianta (o lo script) e si rigenera.
+  - **Visita locale del 031.** In `-VoxDemo`, `DressVoxHouse` usa le origini di
+    `AVoxRoom` e lascia in sede i passaggi. Solo per la prova sostituisce in memoria
+    il pavimento della cabina da 600 × 700 cm con tre parti e la scala.
+    Il piano della platea è 360 cm più in basso. L'attore transitorio con tag
+    `VoxCinemaSchermo` guarda verso le poltrone con l'asse X e indica in scala X
+    la larghezza utile del telo in metri (4,32). I volumi vocali e i passaggi del
+    piano inferiore nella mappa condivisa restano al compito della prima serata.
 - **Modelli** (decisioni 21 e 23). Astra genera i modelli e i materiali a partire dagli script.
   - **Lo script.** Ogni modello ha uno script Python di Blender in `Modelli/<Area>/<Nome>.py` (aree: `Stanze`,
     `Personaggi`); i pezzi in comune stanno in `Modelli/comune.py`.

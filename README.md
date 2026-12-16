@@ -286,6 +286,41 @@ La prova completa verifica la quota degli occhi e la presa della rivista
 da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
 carico dalla parte del tavolino, poi lascia cadere il libro.
 
+### Visitare la casa
+
+Avvia `Prova-Sala.cmd` o `Prova-Sala-Leggera.cmd`. Esci dalla Stanza 1 con
+**WASD** e usa **E** vicino alle porte. Guardando verso il foyer dal corridoio,
+il ristoro è a destra e la cabina del proiettore a sinistra. Nella cabina vai
+oltre il proiettore, aggira il parapetto dal lato della scritta **CINEMA** e
+scendi fino al varco della platea. **R** ti riporta allo studio.
+
+Il 031 è una visita in `-VoxDemo`. Le altre sette postazioni e il proiettore
+sono allestimenti statici. La prova della voce sintetica, le regolazioni e i
+19 oggetti mobili restano nella Stanza 1. Il telo mostra il porto.
+
+Se la copia conserva i tre modelli del cinema importati prima di Nanite, blocca
+con Git LFS `SM_Poltrona.uasset`, `SM_Proiettore.uasset` e `SM_Rullo.uasset` sotto
+`Content/VoxShow/Modelli/Stanze/`. Con i materiali dello studio già presenti
+esegui `.\Tools\modelli.ps1 -Modello SM_Poltrona,SM_Proiettore,SM_Rullo -RiusaMateriali`
+e rilascia i tre blocchi.
+
+Con mappa e modelli aggiornati, questi comandi confrontano 15 viste, aggiungono
+4 foto del piano inferiore e verificano il passaggio della capsula del giocatore.
+Per la resa leggera ripeti i due comandi della demo con `-Leggera`.
+
+```powershell
+.\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
+.\Tools\demo.ps1 -Verifica -ControllaCasa -CasaPrima
+.\Tools\demo.ps1 -Verifica -ControllaCasa
+```
+
+Le immagini sono in `Saved/Foto/CasaPrima` e `Saved/Foto/Casa`, oppure in
+`CasaLeggeraPrima` e `CasaLeggera`. La versione di confronto salta l'allestimento
+031 a parità di build, profilo, posizione e direzione della camera. Prima
+di salvare la foto del corridoio, del foyer, del ristoro, della Stanza 2 e del
+cinema, il controllo misura 180 fotogrammi in tempo reale a 1080p. Per la
+vista 6 della Stanza 1 usa `-Verifica -SoloMicrofono`.
+
 ### Controllare i giocatori
 
 ```powershell

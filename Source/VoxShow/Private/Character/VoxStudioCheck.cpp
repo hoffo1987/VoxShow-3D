@@ -1,6 +1,9 @@
 #include "VoxStudioPreview.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EngineUtils.h"
+#include "World/VoxDoor.h"
 #include "ChartCreation.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -22,8 +25,10 @@ namespace
 {
 	// Il motore campiona separatamente i due thread CPU e il tempo GPU del dispositivo.
 	// Le durate possono sovrapporsi. Un contatore assente non viene stimato dagli altri.
-	struct FVoxMicTimings final : IPerformanceDataConsumer
+	struct FVoxViewTimings final : IPerformanceDataConsumer
 	{
+		explicit FVoxViewTimings(const TCHAR* Where) : View(Where) {}
+		FString View;
 		TArray<double> Game, Render, GPU, Frames;
 		void StartCharting() override {}
 		void ProcessFrame(const FFrameData& Sample) override
@@ -42,8 +47,8 @@ namespace
 				const int32 N = Times.Num();
 				return FString::Printf(TEXT("%.2f/%.2f"), (Times[(N-1)/2] + Times[N/2]) * .5, Times[(95*N-1)/100]);
 			};
-			UE_LOG(LogVoxShow, Display, TEXT("microfono: %d campioni, mediana/p95 ms, gioco %s, rendering %s, GPU %s (%d validi), intervallo %s"),
-				Frames.Num(), *Summary(Game), *Summary(Render), *Summary(GPU), GPU.Num(), *Summary(Frames));
+			UE_LOG(LogVoxShow, Display, TEXT("%s: %d campioni, mediana/p95 ms, gioco %s, rendering %s, GPU %s (%d validi), intervallo %s"),
+				*View, Frames.Num(), *Summary(Game), *Summary(Render), *Summary(GPU), GPU.Num(), *Summary(Frames));
 		}
 	};
 }
@@ -98,7 +103,7 @@ void UVoxStudioPreview::CheckMicrophone()
 		if (CheckSeconds < 1.5f) { return; }
 		if (bSpeaking) { FinishCheck(false,TEXT("arresto voce al microfono")); return; }
 		// Inquadratura ferma prima dei PNG, a luci stabili e senza interfaccia.
-		MicSamples = MakeShared<FVoxMicTimings>();
+		MicSamples = MakeShared<FVoxViewTimings>(TEXT("microfono"));
 		GEngine->AddPerformanceDataConsumer(MicSamples);
 		Next();
 		break;
@@ -316,6 +321,158 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 147:
+	{
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxDoorClearance),false,Player.Get());
+		const FCollisionShape Body = Player->GetCapsuleComponent()->GetCollisionShape();
+		int32 Thresholds = 0;
+		for (TActorIterator<AVoxDoor> It(GetWorld()); It; ++It)
+		{
+			if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
+			const FVector Crossing = It->GetActorForwardVector()*95.;
+			const FVector At = It->GetActorLocation()+FVector(0,0,92);
+			FHitResult Hit;
+			if (GetWorld()->SweepSingleByChannel(Hit,At-Crossing,At+Crossing,FQuat::Identity,ECC_Pawn,Body,Query))
+			{
+				UE_LOG(LogVoxShow,Display,TEXT("casa: %s passaggio ostruito da %s a %s"),
+					*GetNameSafe(*It),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString());
+				Fail(TEXT("varco della casa")); return;
+			}
+			++Thresholds;
+		}
+		UE_LOG(LogVoxShow,Display,TEXT("casa: %d varchi attraversabili"),Thresholds);
+		if (Thresholds != 11) { Fail(TEXT("numero di passaggi nella casa")); return; }
+		bShowControls = false;
+		PropFrame = 0;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Next();
+		break;
+	}
+	case 148:
+	{
+		// Inquadrature in coordinate di pianta. La cabina è il limite del 030.
+		struct FHouseView { const TCHAR* File; FVector From; FVector To; };
+		static const FHouseView Views[] = {
+			{TEXT("corridoio"), {493,0,162}, {1935,0,169}},
+			{TEXT("targa"), {474,-37,160}, {509,-180,163}},
+			{TEXT("ingresso"), {2400,88,162}, {2400,668,142}},
+			{TEXT("foyer"), {2150,340,162}, {2450,724,146}},
+			{TEXT("accoglienza"), {2412,492,162}, {2390,765,123}},
+			{TEXT("ristoro"), {-105,-40,162}, {-570,155,105}},
+			{TEXT("ristoro-tavolo"), {-496,-94,162}, {-565,-264,90}},
+			{TEXT("stanza-2"), {1256,-312,162}, {1549,-540,131}},
+			{TEXT("stanza-3"), {3544,-312,162}, {3251,-540,131}},
+			{TEXT("stanza-4"), {3956,-312,162}, {4249,-540,131}},
+			{TEXT("stanza-5"), {844,312,162}, {551,540,131}},
+			{TEXT("stanza-6"), {1256,312,162}, {1549,540,131}},
+			{TEXT("stanza-7"), {3544,312,162}, {3251,540,131}},
+			{TEXT("stanza-8"), {3956,312,162}, {4249,540,131}},
+			{TEXT("cabina"), {4894,130,162}, {5203,-60,127}},
+			{TEXT("rampa"), {5341,295,159}, {5344,-89,-117}},
+			{TEXT("platea"), {5212,-214,-198}, {4856,37,-215}},
+			{TEXT("proiezione"), {5172,49,-219}, {4858,0,-184}},
+			{TEXT("poltrone"), {4885,-198,-196}, {5115,71,-291}},
+		};
+		const bool bBefore = FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"));
+		const int32 Shot = PropFrame/48;
+		if (Shot >= int32(UE_ARRAY_COUNT(Views)) - (bBefore ? 4 : 0))
+		{
+			if (bBefore) { FinishCheck(true,TEXT("casa prima degli arredi")); return; }
+			SetFirstPerson(true);
+			// Il collaudo usa il normale movimento della capsula, compresa la risalita.
+			Player->GetCharacterMovement()->StopMovementImmediately();
+			Player->SetActorLocation(FVector(5340,294,90),false,nullptr,ETeleportType::TeleportPhysics);
+			PC->SetControlRotation(FRotator(-26,-90,0));
+			Next();
+			break;
+		}
+		const auto& View = Views[Shot];
+		Lens->SetWorldLocationAndRotation(View.From,(View.To-View.From).Rotation());
+		if (PropFrame%48 != 47) { ++PropFrame; return; }
+		// 47 fotogrammi di assestamento e 180 campioni in tempo reale. Salva
+		// il PNG solo quando il motore ha smesso di misurare questa vista.
+		if (Shot==0 || Shot==3 || Shot==5 || Shot==7 || Shot==17)
+		{
+			if (!MicSamples)
+			{
+				FVector2D Size;
+				GetWorld()->GetGameViewport()->GetViewportSize(Size);
+				if (Size != FVector2D(1920,1080)) { Fail(TEXT("risoluzione della casa")); return; }
+				MicFrame = 0;
+				MicSamples = MakeShared<FVoxViewTimings>(View.File);
+				GEngine->AddPerformanceDataConsumer(MicSamples);
+				return;
+			}
+			if (++MicFrame < 180) { return; }
+			GEngine->RemovePerformanceDataConsumer(MicSamples);
+			MicSamples.Reset();
+		}
+		++PropFrame;
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			FString::Printf(TEXT("Foto/Casa%s%s"),bLight ? TEXT("Leggera") : TEXT(""),bBefore ? TEXT("Prima") : TEXT("")));
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		PendingPhoto = Folder / (FString(View.File)+TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
+	case 149:
+		if (CheckSeconds>.45f) { Key(EKeys::W,true); Next(); }
+		break;
+	case 150:
+	case 151:
+	{
+		const FVector Pos = Player->GetActorLocation();
+		const bool bDown = Phase == 150;
+		if (CheckSeconds>7.f || Pos.Z < -328.)
+		{
+			Key(EKeys::W,false);
+			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, posizione %s"),Phase,*Pos.ToString());
+			Fail(TEXT("percorrenza della scala"));
+			return;
+		}
+		if ((bDown && Pos.Y < -272. && Pos.Z < -249.) || (!bDown && Pos.Y > 266. && Pos.Z > 80.))
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, tempo %.2f s, posizione %s"),Phase,CheckSeconds,*Pos.ToString());
+			if (bDown)
+			{
+				PC->SetControlRotation(FRotator(0,180,0));
+				Phase = 152;
+				CheckSeconds = 0.f;
+			}
+			else
+			{
+				Key(EKeys::W,false);
+				FinishCheck(true,TEXT("casa, cinema e scala nei due sensi"));
+			}
+		}
+		break;
+	}
+	case 152:
+	case 153:
+	{
+		const FVector Pos = Player->GetActorLocation();
+		if (CheckSeconds>4.f || Pos.Z < -328.)
+		{
+			Key(EKeys::W,false);
+			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, posizione %s"),Phase,*Pos.ToString());
+			Fail(TEXT("accesso alla platea")); return;
+		}
+		if (Phase==152 && Pos.X < 5120.)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("scala: in platea %s"),*Pos.ToString());
+			PC->SetControlRotation(FRotator(0,0,0));
+			Next();
+		}
+		if (Phase==153 && Pos.X > 5333.)
+		{
+			PC->SetControlRotation(FRotator(24,90,0));
+			Phase = 151;
+			CheckSeconds = 0.f;
+		}
+		break;
+	}
 	case 145:
 		bShowControls = false;
 		PropFrame = 0;

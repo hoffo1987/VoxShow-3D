@@ -856,6 +856,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaLuci"))) { Phase=140; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaArredi"))) { Phase=143; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmSeduta"))) { Phase=145; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaCasa"))) { Phase=147; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }

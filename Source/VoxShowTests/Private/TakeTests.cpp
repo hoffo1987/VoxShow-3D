@@ -277,6 +277,24 @@ bool FVoxTakeFinishTest::RunTest(const FString& Parameters)
 		Quiet.bOk && Quiet.Advice.StartsWith(TEXT("Troppo basso")) && FMath::IsNearlyEqual(Quiet.Gain, 3.f));
 	const FVoxTakeResult Loud = Take(Rate, 0.0, 0.0);
 	TestTrue(FString::Printf(TEXT("voce che satura: «%s»"), *Loud.Advice), Loud.bOk && Loud.Advice.StartsWith(TEXT("Troppo forte")));
+	// Un colpo forte dopo la fine dell'originale più 0,25 s: si taglia via, e non deve abbassare la voce che resta.
+	{
+		FVoxTakeInput Input;
+		Input.Samples = Recording(Rate, 3.5, -60.0, { { 1.30, 2.60, -9.0 } }, 0.15);
+		const int32 BangAt = FMath::RoundToInt32(3.30 * Rate);
+		for (int32 I = 0; I < Rate / 100; ++I)
+		{
+			Input.Samples[BangAt + I] += (I % 2 ? -0.95f : 0.95f);
+		}
+		Input.SampleRate = Rate;
+		Input.PreRoll = 1.0;
+		Input.Reference = Ref;
+		const FVoxTakeResult Bang = FVoxTake::Finish(MoveTemp(Input));
+		const float Kept = PeakOf(Bang.Pcm, 0, Bang.Pcm.Num());
+		AddInfo(FString::Printf(TEXT("colpo nella coda: picco grezzo %.2f, alzata %.2f, picco della take %.2f, %.2f s"), Bang.RawPeak, Bang.Gain, Kept, Bang.Duration));
+		TestTrue(TEXT("colpo nella coda: il picco grezzo lo conta (per gli avvisi)"), Bang.RawPeak > 0.9f);
+		TestTrue(TEXT("colpo nella coda: la voce che resta va verso -1 dBFS"), Bang.bOk && FMath::Abs(Kept - 0.89f) < 0.01f);
+	}
 	const FVoxTakeResult Free = Take(Rate, 0.3, -6.0, false);
 	TestTrue(TEXT("senza originale: la take resta dov'è, tagliata 60 ms prima della voce"),
 		Free.bOk && !Free.bAligned && FMath::Abs(Free.TrimStart - (1.0 + 0.30 + 0.3 - 0.06)) < 0.015);

@@ -26,6 +26,11 @@ struct FVoxTakeRecordingStats
 	int32 SampleRate = 0;
 	/** Fermata da chi doppia prima della fine. */
 	bool bStoppedEarly = false;
+	/** Lasciata perdere (Cancel): niente take, anche se la rifinitura era già partita. */
+	bool bCancelled = false;
+	/** Partite davvero: la scena sullo schermo e il microfono. Senza silenzio nella stanza restano spente. */
+	bool bSceneStarted = false;
+	bool bMicStarted = false;
 };
 
 /** Cosa serve per registrare una take. */
@@ -41,17 +46,24 @@ struct FVoxTakeRecordingSetup
 	FVoxTakeReference Reference;
 	TSharedPtr<FVoxMic> Mic;
 	float Gate = FVoxTake::DefaultGate;
-	/** Quanto aspettare al massimo il silenzio dopo ON AIR. */
+	/** Quanto aspettare al massimo il silenzio dopo ON AIR: dopo, niente take e un errore («riprova»). */
 	double QuietTimeout = 2.0;
-	/** La take finita, sul thread del gioco. */
+	/** Per le prove: dice se nella stanza tace tutto. Senza, UVoxVoiceSubsystem::IsQuietForTake. */
+	TFunction<bool()> IsQuiet;
+	/**
+	 * Com'è finita, una volta sola e sul thread del gioco: la take, oppure un errore da far leggere (anche quando si
+	 * annulla, si chiude la scena o il microfono non parte). Dopo la chiamata la registrazione la lascia andare.
+	 */
 	TFunction<void(const FVoxTakeResult&, const FVoxTakeRecordingStats&)> OnDone;
 };
 
 /**
  * Una take che si registra, come recStart e recStop di VoxShow 2D: chi doppia va ON AIR, si aspetta che nella sua
- * stanza non suoni più nessuna voce (UVoxVoiceSubsystem::IsQuietForTake), la scena riparte sullo schermo un secondo
- * prima della battuta, il microfono registra e si ferma da solo alla fine dell'originale più mezzo secondo (o prima,
- * con Stop). Poi la take si rifinisce in un altro thread (FVoxTake::Finish) e ON AIR si spegne.
+ * stanza non suoni più nessuna voce (UVoxVoiceSubsystem::IsQuietForTake; se dopo QuietTimeout suona ancora qualcosa,
+ * niente take), la scena riparte sullo schermo un secondo prima della battuta, il microfono registra e si ferma da solo
+ * alla fine dell'originale più mezzo secondo (o prima, con Stop). Poi la take si rifinisce in un altro thread
+ * (FVoxTake::Finish) e ON AIR si spegne. OnDone arriva sempre e una volta sola; un risultato che arriva dopo Cancel si
+ * scarta.
  *
  * Il tempo del microfono si porta su quello della scena con l'orologio dello schermo (il punto che si sente); il ritardo
  * del microfono stesso (pochi millisecondi con WASAPI) non si conta: la take va comunque sull'attacco dell'originale.
@@ -64,11 +76,12 @@ public:
 
 	/** Chi doppia ha finito prima: si ferma qui. */
 	void Stop();
-	/** Si lascia perdere: niente take, ON AIR si spegne. */
+	/** Si lascia perdere: niente take, ON AIR si spegne, OnDone con l'errore «Take annullata.». */
 	void Cancel();
 
 	bool IsWaiting() const { return State == EState::WaitingQuiet; }
 	bool IsRecording() const { return State == EState::Recording; }
+	bool IsFinishing() const { return State == EState::Finishing; }
 	bool IsDone() const { return State == EState::Done; }
 	/** Quanto si registra in tutto e quanto si è registrato. */
 	double GetLength() const { return Length; }
@@ -83,6 +96,10 @@ private:
 	void SetOnAir(bool bOnAir) const;
 	bool IsOnAir() const;
 	void Finish(bool bEarly);
+	/** L'unica fine: spegne quello che è acceso, poi OnDone (che si lascia andare). */
+	void Conclude(const FVoxTakeResult& Result);
+	void Fail(const FString& Error);
+	void StopDevices();
 
 	FVoxTakeRecordingSetup Setup;
 	FVoxTakeRecordingStats Stats;

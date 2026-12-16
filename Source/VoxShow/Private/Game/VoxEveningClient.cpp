@@ -112,7 +112,17 @@ bool UVoxEveningClient::Ask(EVoxEveningAsk What, const FString& A, const FString
 void UVoxEveningClient::RequestDone()
 {
 	const FVoxEveningView* View = GetView();
-	WantDoneRound = View ? View->Round : -1;
+	const UVoxTakeMail* Mail = GetGameInstance()->GetSubsystem<UVoxTakeMail>();
+	if (View && Mail)
+	{
+		Done.Request(Mail->GetSendEvening(), View->Round);
+	}
+}
+
+void UVoxEveningClient::RequestNotDone()
+{
+	Done.Cancel();
+	Ask(EVoxEveningAsk::NonFinito);
 }
 
 bool UVoxEveningClient::Tick(float DeltaTime)
@@ -146,20 +156,23 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 		}
 	}
 	LastRound = View->Round;
-	const bool bOpen = View->Phase == EVoxEveningPhase::Doppiaggio || View->Phase == EVoxEveningPhase::Montaggio;
-	if (!bOpen || Me->Lines == 0 || Me->bDone)
+	const UVoxTakeMail* Mail = GetGameInstance()->GetSubsystem<UVoxTakeMail>();
+	if (!Mail)
 	{
 		return true;
 	}
+	// «Ho finito» vale solo per questa serata e questo giro, e conta solo le take che vanno a questa serata: una take
+	// rimasta a metà in un'altra serata non lo blocca.
+	const FString Evening = Mail->GetSendEvening();
+	const bool bOpen = View->Phase == EVoxEveningPhase::Doppiaggio || View->Phase == EVoxEveningPhase::Montaggio;
+	const bool bNothingToDo = !bOpen || Me->Lines == 0 || Me->bDone;
 	// A doppiaggio chiuso si finisce da soli, appena le take in viaggio sono arrivate.
-	if (View->Phase == EVoxEveningPhase::Montaggio)
+	if (!bNothingToDo && View->Phase == EVoxEveningPhase::Montaggio && !Done.IsWanted())
 	{
-		WantDoneRound = View->Round;
+		Done.Request(Evening, View->Round);
 	}
-	const UVoxTakeMail* Mail = GetGameInstance()->GetSubsystem<UVoxTakeMail>();
-	if (WantDoneRound == View->Round && Mail && !Mail->IsSending() && Now - LastDoneSent > 2.0)
+	if (Done.Poll(Evening, View->Round, bNothingToDo, Mail->IsSendingTo(Evening), Now))
 	{
-		LastDoneSent = Now;
 		Ask(EVoxEveningAsk::Finito);
 	}
 	return true;
@@ -312,7 +325,7 @@ namespace VoxEveningCommands
 			{
 				if (Args.Num() > 0 && Args[0] == TEXT("no"))
 				{
-					Client->Ask(EVoxEveningAsk::NonFinito);
+					Client->RequestNotDone();
 				}
 				else
 				{

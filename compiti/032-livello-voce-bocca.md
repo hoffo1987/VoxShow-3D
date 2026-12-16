@@ -80,6 +80,13 @@ nelle PR #29 e #30. Provato sul PC dell'utente il 16 dicembre 2026, con Unreal a
   - A porta chiusa, chiusa a chiave e ON AIR nessuna lettura.
 - `Tools/rete.ps1`, tutta: 78 su 78. In rete non c'è un microfono: lì si prova che la voce non si è rotta.
 
+**Riallineato al `main` del 034** (e8273a3, i rami di Astra integrati), sempre il 16 dicembre. Conflitto solo in
+`STATO.md`. Ricompilato, con i 55 modelli e la mappa rigenerati dalla pianta nuova.
+- `Tools/test.ps1`: 55 su 55.
+- `Tools/voce.ps1`: 10 su 10. Dalla porta aperta la voce ora si sente 18 dB più piano. Il picco per la bocca resta
+  -15,6 dB da vicino e -15,9 dB dalla porta, come il segnale mandato.
+- `Tools/rete.ps1 -SoloVoce`: 12 su 12.
+
 **Cosa ho cambiato strada facendo**
 - La prova del suono confronta il picco delle sillabe, non la mediana delle letture. Nella prima prova la mediana
   cambiava di 3,4 dB tra vicino e porta aperta, con il picco uguale. Ogni lettura è il blocco più forte di un

@@ -44,9 +44,11 @@
 #   ... -SoloSerata                                                       solo la 7 (due istanze)
 #   ... -SoloScena                                                        solo la 8 (due istanze)
 #   ... -SoloCinema                                                       solo la 9 (due istanze)
+#   ... -ConVideo                                                         nella 9 l'host ha la scheda video (una finestra
+#                                                                         piccola): si misura anche il video a tempo
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$ConVideo, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -96,11 +98,13 @@ $righe.Add('')
 
 # Avvia il gioco senza finestra. Gli argomenti con spazi vanno già tra virgolette. Con -ConSuono il suono resta acceso
 # (il cinema ha l'orologio nella scheda audio): la prova lo rende muto da sé.
-function Start-VoxIstanza([string]$Nome, [string]$Argomenti, [switch]$ConSuono) {
+function Start-VoxIstanza([string]$Nome, [string]$Argomenti, [switch]$ConSuono, [switch]$ConVideo) {
     $log = Join-Path $Logs "rete-$Nome.log"
     Remove-Item $log -ErrorAction SilentlyContinue
     $suono = if ($ConSuono) { '' } else { '-nosound ' }
-    $riga = "$base-nullrhi $suono-nosplash -unattended -NoP4 -multihome=127.0.0.1 `"-abslog=$log`" $Argomenti"
+    # Senza scheda video il lettore non decodifica il video: con -ConVideo una finestra piccola.
+    $video = if ($ConVideo) { '-windowed -ResX=640 -ResY=360 ' } else { '-nullrhi ' }
+    $riga = "$base$video$suono-nosplash -unattended -NoP4 -multihome=127.0.0.1 `"-abslog=$log`" $Argomenti"
     $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
     $i = [pscustomobject]@{ Nome = $Nome; Processo = $p; Log = $log }
     $istanze.Add($i)
@@ -349,7 +353,7 @@ try {
     $takeHost = Join-Path $provaCinema 'take-host'
     $takeOspite = Join-Path $provaCinema 'take-ospite'
     $muto = 'au.LinearGainScalarForFinalOutut 0'
-    $hostK = Start-VoxIstanza 'cinema-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeHost`" `"-ExecCmds=$muto, Vox.Ospita, Vox.ProvaCinema host`"" -ConSuono
+    $hostK = Start-VoxIstanza 'cinema-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packCinema`" `"-VoxTakeDir=$takeHost`" `"-ExecCmds=$muto, Vox.Ospita, Vox.ProvaCinema host`"" -ConSuono -ConVideo:$ConVideo
     $prontoK = Wait-VoxRiga $hostK 'cinema-prova: (host: pack pronto|FALLITO)'
     $prontoK = if ($prontoK -match 'pack pronto') { $prontoK }
     if (Test-Passo "cinema: l'host scrive il pack con un video vero e apre la serata" $prontoK $hostK.Log) {

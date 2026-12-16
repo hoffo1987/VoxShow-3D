@@ -1,70 +1,31 @@
 #include "VoxStudioProp.h"
 
-#include "Components/AudioComponent.h"
+#include "VoxCushionComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/PhysicsHandleComponent.h"
-#include "Sound/SoundAttenuation.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "VoxShow.h"
 
 namespace
 {
 	struct FVoxResponse
 	{
-		float Grip, Bounce, Drag, SpinDrag, Pitch, Decay, Noise;
+		float Grip, Bounce, Drag, SpinDrag;
 	};
 
 	FVoxResponse StudioResponse(EVoxMatter Kind)
 	{
 		switch (Kind)
 		{
-		case EVoxMatter::Fabric:  return {.87f, .046f, .62f, 2.45f, 83.f, 25.f, .75f};
-		case EVoxMatter::Paper:   return {.51f, .09f, .17f, 1.12f, 175.f, 37.f, .58f};
-		case EVoxMatter::Ceramic: return {.42f, .29f, .07f, .43f, 1460.f, 16.f, .14f};
-		case EVoxMatter::Metal:   return {.31f, .22f, .08f, .53f, 658.f, 13.f, .23f};
-		case EVoxMatter::Biscuit: return {.49f, .17f, .29f, 1.2f, 430.f, 45.f, .47f};
-		default:                  return {.54f, .18f, .12f, .84f, 364.f, 31.f, .33f};
-		}
-	}
-
-	// Brevi transitori mono originali. Il riverbero della stanza resta separato dalla voce.
-	void PlayStudioImpact(AVoxStudioProp* Item, const FVector& Position, float Gain)
-	{
-		if (!Item->GetWorld()->AllowAudioPlayback()) { return; }
-		const FVoxResponse R = StudioResponse(Item->Matter);
-		constexpr int32 Rate = 24000;
-		const int32 Count = FMath::CeilToInt(Rate*6.f/R.Decay);
-		TArray<int16> Samples;
-		Samples.SetNumUninitialized(Count);
-		FRandomStream Random(Item->Hits * 487);
-		float Rustle = 0.f;
-		for (int32 I = 0; I < Count; ++I)
-		{
-			const float T = static_cast<float>(I)/Rate;
-			const float Phase = 2.f*PI*T*R.Pitch;
-			const float Tone = .66f*FMath::Sin(Phase) + .34f*FMath::Sin(Phase*2.39f);
-			Rustle += (Random.FRandRange(-1.f,1.f)-Rustle)*(Item->Matter == EVoxMatter::Fabric ? .12f : .65f);
-			Samples[I] = static_cast<int16>(29000.f * FMath::Min(1.f,T*1600.f) * FMath::Exp(-T*R.Decay)
-				* FMath::Lerp(Tone, Rustle, R.Noise));
-		}
-		auto* Wave = NewObject<USoundWaveProcedural>(Item);
-		Wave->SetSampleRate(Rate);
-		Wave->NumChannels = 1;
-		Wave->Duration = static_cast<float>(Count)/Rate;
-		Wave->bLooping = false;
-		Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()), Count*sizeof(int16));
-		auto* Range = NewObject<USoundAttenuation>(Wave);
-		Range->Attenuation.AttenuationShapeExtents = FVector(90.,0.,0.);
-		Range->Attenuation.FalloffDistance = 670.f;
-		if (auto* Player = UGameplayStatics::SpawnSoundAtLocation(Item, Wave, Position, FRotator::ZeroRotator,
-			Gain, Random.FRandRange(.93f,1.08f), 0.f, Range))
-		{
-			Player->StopDelayed(Wave->Duration*1.1f+.06f);
+		case EVoxMatter::Fabric:  return {.87f, .046f, .62f, 2.45f};
+		case EVoxMatter::Paper:   return {.51f, .09f, .17f, 1.12f};
+		case EVoxMatter::Ceramic: return {.42f, .29f, .07f, .43f};
+		case EVoxMatter::Metal:   return {.31f, .22f, .08f, .53f};
+		case EVoxMatter::Biscuit: return {.49f, .17f, .29f, 1.2f};
+		default:                  return {.54f, .18f, .12f, .84f};
 		}
 	}
 }
@@ -116,18 +77,20 @@ bool AVoxStudioProp::Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter M
 	Body->OnComponentHit.AddDynamic(this, &AVoxStudioProp::Impact);
 	Body->SetSimulatePhysics(true);
 	if (!Body->IsSimulatingPhysics()) { return false; }
-	if (Matter == EVoxMatter::Fabric)
-	{
-		// Deformare solo il rivestimento, senza ricreare la collisione a ogni rimbalzo.
-		Body->SetVisibility(false);
-		Cover = NewObject<UStaticMeshComponent>(this);
-		Cover->SetStaticMesh(Model);
-		Cover->SetupAttachment(Body);
-		Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Cover->SetCanEverAffectNavigation(false);
-		Cover->RegisterComponent();
-	}
 	PutBack();
+	return true;
+}
+
+bool AVoxStudioProp::FitCover()
+{
+	Cover = NewObject<UVoxCushionComponent>(this);
+	Cover->SetupAttachment(Body);
+	Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Cover->SetCanEverAffectNavigation(false);
+	if (!Cover->Fit(*Body)) { return false; }
+	Cover->RegisterComponent();
+	Body->SetVisibility(false);
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 	return true;
 }
 
@@ -142,8 +105,8 @@ void AVoxStudioProp::PutBack()
 	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
 	Body->PutRigidBodyToSleep();
-	if (Cover) { Cover->SetRelativeTransform(FTransform::Identity); }
-	Compression = 0.;
+	if (Cover) { Cover->Restore(); }
+	LastHit = -1.;
 	SetActorTickEnabled(false);
 }
 
@@ -158,20 +121,18 @@ void AVoxStudioProp::Throw(FVector Direction, FVector InheritedVelocity, float C
 	if (Matter == EVoxMatter::Paper) { SetActorTickEnabled(true); }
 }
 
-void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent* Part,
+void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent*,
 	FVector Impulse, const FHitResult& Contact)
 {
-	const float Speed = Impulse.Size()/Mass;
+	// Il pavimento sostiene il peso anche a riposo. Evitare impulsi artificiali a pochi fps.
+	const double Support = FMath::Abs(Contact.ImpactNormal.Z*GetWorld()->GetGravityZ())*GetWorld()->GetDeltaSeconds();
+	const double Speed = Impulse.Size()/Mass-Support;
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Speed < 58.f || Now - LastSound < .11) { return; }
-	LastSound = Now;
-	++Hits;
-	const bool bSoft = Part && Part->ComponentHasTag(TEXT("VoxImbottito"));
-	PlayStudioImpact(this, Contact.ImpactPoint, FMath::Clamp(Speed*.00085f,.045f,.51f)*(bSoft ? .28f : 1.f));
+	if (Speed < 15.f) { return; }
+	if (Speed >= 58.f && Now - LastHit > .11) { LastHit = Now; ++Hits; }
 	if (Cover)
 	{
-		SqueezeAxis = GetActorQuat().UnrotateVector(Contact.ImpactNormal).GetAbs();
-		Compression = FMath::Min(.205, Speed*.00034);
+		Cover->Push(Contact, Speed);
 		SetActorTickEnabled(true);
 	}
 }
@@ -181,11 +142,7 @@ void AVoxStudioProp::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Cover)
 	{
-		Compression *= FMath::Exp(-DeltaSeconds*13.);
-		if (Compression < .003) { Compression = 0.; SetActorTickEnabled(false); }
-		const FVector Size = FVector(1.+Compression*.31) - SqueezeAxis*(Compression*1.31);
-		Cover->SetRelativeScale3D(Size);
-		Cover->SetRelativeLocation((FVector::OneVector-Size)*Body->GetStaticMesh()->GetBounds().Origin);
+		if (!Cover->Advance(*Body, DeltaSeconds)) { SetActorTickEnabled(false); }
 	}
 	else
 	{
@@ -209,13 +166,18 @@ void FVoxStudioHands::Create(AActor* Owner)
 	Handle = Grip;
 }
 
-void FVoxStudioHands::Take(AVoxStudioProp* Item)
+void FVoxStudioHands::Take(AVoxStudioProp* Item, const FHitResult& Hit)
 {
 	if (!Handle.IsValid() || Held.IsValid() || !Item) { return; }
 	Item->Body->WakeAllRigidBodies();
 	Handle->GrabComponentAtLocationWithRotation(Item->Body, NAME_None, Item->Center(), Item->GetActorRotation());
 	if (Handle->GetGrabbedComponent() != Item->Body) { return; }
 	Held = Item;
+	if (Item->Cover)
+	{
+		Item->Cover->Pinch(Hit.ImpactPoint);
+		Item->SetActorTickEnabled(true);
+	}
 	if (Item->Matter == EVoxMatter::Paper) { Item->SetActorTickEnabled(false); }
 	Charge = -1.f;
 	Twist = 0.f;
@@ -228,6 +190,7 @@ void FVoxStudioHands::Take(AVoxStudioProp* Item)
 void FVoxStudioHands::Release()
 {
 	if (Handle.IsValid() && Handle->GetGrabbedComponent()) { Handle->ReleaseComponent(); }
+	if (Held.IsValid() && Held->Cover) { Held->Cover->LetGo(); }
 	Held.Reset();
 	Charge = -1.f;
 }
@@ -250,6 +213,7 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 {
 	if (!Held.IsValid() || !Handle.IsValid()) { Release(); return; }
 	if (Charge >= 0.f) { Charge = FMath::Min(1.f, Charge + DeltaTime/.82f); }
+	if (Held->Cover) { Held->Cover->Tension = FMath::Max(0.f, Charge); }
 	Reach = FMath::Clamp(Reach+Wheel*9.f, 41.f, 120.f);
 	Twist += Turn*DeltaTime*108.f;
 	const FQuat View = Look.Quaternion();
@@ -257,7 +221,8 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 	// Un po' a destra, sotto la mira. La copertina si inclina verso il lettore.
 	const FVector Offset(Reach - FMath::Max(0.f,Charge)*9.f, Reach*.17, -Reach*.183);
 	const double Tilt = Held->Matter == EVoxMatter::Ceramic ? 0. : Look.Pitch + (bBook ? 65. : 0.);
-	const FRotator Carry(0., Look.Yaw+90.+Twist, Tilt);
+	const double Hang = Held->Cover ? Held->Cover->HangingAngle() : 0.;
+	const FRotator Carry(Hang, Look.Yaw+90.+Twist, Tilt);
 	const FVector Target = Eye+View.RotateVector(Offset);
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxHands), false, Held.Get());
 	Query.AddIgnoredActor(Handle->GetOwner());

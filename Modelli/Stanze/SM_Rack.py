@@ -113,11 +113,17 @@ def patch(m):
             m.box(tint, (mid, -22.53, z+1.98), (10.84, .74, .11), .16, rotation=FRONT)
             for dx in (-2.8, 0, 2.8):
                 m.box(DARK, (mid+dx, -22.598, z+1.98), (.075, .69, .047), rotation=FRONT)
-            # Tacche sulle strisce adesive per riconoscere le quattro prese di ciascun banco.
+            # Numeri progressivi 01–16. Stessa posizione sulle tre file
+            # per poter seguire i collegamenti anche sotto i cavi.
             for col in range(4):
-                for tick in range(col+1):
-                    u = mid+(col-1.5)*2.8+(tick-col*.5)*.338
-                    m.box(PAPER if tint == TEAL else DARK, (u, -22.59, z+1.98), (.169, .407, .064), rotation=FRONT)
+                u = mid+(col-1.5)*2.8
+                for j, digit in enumerate(f"{4*i+col+1:02}"):
+                    mask = (0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f)[int(digit)]
+                    for k,(dx,dz) in enumerate(((0,2),(1,1),(1,-1),(0,-2),(-1,-1),(-1,1),(0,0))):
+                        if mask & (1 << k):
+                            m.box(PAPER if tint == TEAL else DARK,
+                                  (u+(j-.5)*.544+dx*.155,-22.596,z+1.98+dz*.128),
+                                  (.076,.226,.041) if dx else (.277,.076,.041), rotation=FRONT)
     # Bordi del percorso fissati ai bocchettoni, curva a U più profonda sui ponti lunghi.
     for i, (start, end, drop, color) in enumerate((
             ((0, 0), (3, 0), 9, RUBBER), ((1, 1), (6, 0), 15, "MI_Ocra"),
@@ -181,6 +187,8 @@ def power(m):
     m.collar(GOLD, (0, -22.71, 20.48), (0, 1, 0), 2.32, 2.04, .69, 40)
     m.rod(DARK, (0, -22.46, 20.48), (0, -23.29, 20.48), 1.93, 40)
     m.box(AMBER, (0, -23.32, 21.34), (.21, 1.25, .08), rotation=FRONT)
+    m.tube(AMBER, [(1.26*sin(a),-23.32,20.48+1.26*cos(a),.097)
+                   for a in (.63+(tau-1.26)*i/28 for i in range(29))], 8)
     m.rod(RED, (0, -22.41, 15.26), (0, -22.84, 15.26), .38, 16)
 
 

@@ -101,6 +101,7 @@ def cover(m):
     for y in (-.91,.54,1.99):
         rect(PAPER,-6.32,y,1.81-y*.212,.59,1.188)
     rect(INK,-6.32,3.22,2.74,.34,1.177)
+    print_panel(m,PAPER,1.149,[(-5.65,3.8),(.46,3.87),(.46,4.87),(-5.65,4.08)])
     rect(INK,-6.32,3.91,1.58,1.38,1.176)
     rect(PAPER,-6.32,3.94,1.05,.71,1.19)
     print_panel(m,INK,1.19,[(-7.61,4.48),(-5.03,4.48),(-6.32,5.38)])
@@ -133,7 +134,12 @@ def build(name):
     for i in range(8):
         m.box(PAPER, (.027,.021*sin(i*3),.172+.097*i+.05),
               (21.75+.048*cos(i),28.83,.106), .082,.021,3)
-    m.box(INK, (-10.84,0,.555), (.32,28.98,1.0), .15,.114,4)
+    m.box(INK, (-10.76,0,.555), (.32,28.98,1.0), .15,.114,4)
+    # Due punti metallici tengono insieme i fascicoli sul dorso.
+    for y in (-7.16,7.16):
+        m.tube(PAPER, [(x,y+dy,.56,.052) for x,dy in (
+            (-10.75,-.82),(-10.92,-.79),(-10.946,-.70),
+            (-10.946,.70),(-10.92,.79),(-10.75,.82))], 8)
     # Quarta di copertina. Pellicola e contatore da 3 a 1.
     m.box(SKY, (0,0,.043), (12,28.85,.042))
     for s in (-1,1):
@@ -146,6 +152,13 @@ def build(name):
         for i in range(3-j):
             x = (i-1+j*.5)*1.71
             m.rod(PAPER,(x,y,0),(x,y,.073),.645,32)
+    # Registrazione delle due tracce ottiche della pellicola, ai lati del conto alla rovescia.
+    for side in (-1,1):
+        for i in range(-23,24):
+            y = .573*i
+            power = (.42+.31*sin(.32*i)+.23*sin(.86*i+side*.44))**2
+            m.box(GOLD if power > .52 else SEA, (8.22*side,y,.034),
+                  (.25+power*2.7,.215,.055))
     m.collision((0,0,.6), (22,29,1.2))
     return m.finish(name, 15000)
 

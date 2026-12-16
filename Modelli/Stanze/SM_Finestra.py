@@ -88,6 +88,15 @@ def hardware(m):
         radius = 1.17 - .136*(z-66.6)
         m.rod(DARK, (133.24, -15.56, z), (133.24, -15.56, z+.105), radius, 24)
     # Passacorda e perline di arresto sul cordino che resta a lato del telo.
+    # La guida tiene la coppia di corde nel foro centrale lasciando libero il tirante.
+    m.box(NUT, (133.24, -11.71, 84), (3.68, 9.8, .78), .88, .29, 5, (90, 0, 0))
+    for z in (80.53, 87.47):
+        m.rod(GOLD, (133.24, -12, z), (133.24, -12.38, z), .51, 18)
+        m.rod(DARK, (133.24, -12.36, z), (133.24, -12.44, z), .23, 6)
+    m.tube(DARK, [(133.24, y, 84, r) for y, r in (
+        (-11.96, 1.08), (-12.54, 1.09), (-13.18, .62), (-14.32, .62))], 24)
+    m.collar(GOLD, (133.24, -15.47, 84), (0,0,1), 1.53, 1.05, 1.35, 28)
+    m.collar(DARK, (133.24, -15.47, 84), (0,0,1), 1.12, .89, 1.62, 28)
     for dx in (-.68, .68):
         for z in (117.5, 119.):
             x = 133.24 + dx*.98

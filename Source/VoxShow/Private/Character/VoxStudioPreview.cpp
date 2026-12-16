@@ -285,7 +285,7 @@ void UVoxStudioPreview::Interact()
 	const auto Hit = Aim();
 	if (auto* Object = Cast<AVoxStudioProp>(Hit.GetActor()))
 	{
-		Hands.Take(Object);
+		Hands.Take(Object, Hit);
 		// Risveglia ciò che poggia sul supporto, anche subito dopo il riordino.
 		// Biscotti e occhiali devono poter scivolare senza essere legati all'oggetto.
 		if (!Hands.IsHolding()) { return; }

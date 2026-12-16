@@ -33,6 +33,8 @@ def panel(r, side):
         pinch += .63*min(1,r*7)*exp(-(r/.323)**2)*cos(4*a+side*.37)
         crease = (.5+.5*cos(17*a+side*5*r+1.6*sin(5*a)))**3
         pinch += (.46 + .74*abs(u*v))*exp(-((r-.78)/.148)**2)*crease
+        # L'imbottitura si raccoglie lungo due diagonali ai lati del bottone.
+        pinch += .68*exp(-((r-.19)/.126)**2)*(.5+.5*sin(4*a+2.6*r+.25*side))**5
         loft = (9-pinch)*sqrt(1-r**3)*(1-.59*(u*v)**2)
         points.append(Vector((dx, edge*1.1*sin(2*a+.35) - side*loft, dz)))
     return points
@@ -69,14 +71,19 @@ def build(name):
     m.loft(TEAL, rings)
     for side in (-1, 1):
         button(m, side)
-        # Un punto ogni due lungo l'orlo. Gli echi del tappeto sono intessuti
-        # direttamente nei pannelli e seguono la curvatura anche sul retro.
+        # I punti rientrano nella fodera alle estremità. Seguono la stessa
+        # fila di vertici del tessuto anche dove l'imbottitura si increspa.
+        seam = panel(.862,side)
+        for i in range(0,STEPS,2):
+            a,b = seam[i],seam[i+1]
+            m.tube(LINEN, [(*(a.lerp(b,t)+Vector((0,-side*dy,0))),w)
+                           for t,dy,w in ((.08,-.17,.055),(.21,.045,.089),
+                                          (.71,.045,.089),(.84,-.17,.055))], 5)
+        # Gli echi del tappeto sono intessuti direttamente nei pannelli.
         for j, r in enumerate(radii):
             row = j if side < 0 else len(rings)-2-j
             for i in range(STEPS):
                 slot = None
-                if r == .862 and i%2 == 0:
-                    slot = LINEN
                 if side > 0 and r in (.267,.335,.41) and 7 <= i < 41:
                     slot = OCHRE if r == .267 else LINEN
                 if side < 0 and r == .545 and 60 <= i < 84:
@@ -93,7 +100,7 @@ def build(name):
             v[axis] = span * ((v[axis]-lo)/(hi-lo) - (0 if axis == 2 else .5))
     # Il bordo cede di 5 mm sotto il peso dell'imbottitura.
     m.collision((0,0,19), (38,16,37))
-    return m.finish(name, 18000)
+    return m.finish(name, 20000)
 
 
 if __name__ == "__main__":

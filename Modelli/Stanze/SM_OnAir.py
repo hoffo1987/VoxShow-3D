@@ -80,6 +80,12 @@ def build(name):
         m.box("MI_InOnda", (24.43*sign, .13, 8), (8.47, 2.8, .36), .57, .13, 4, (0, 90, 0))
         for i in range(7):
             m.box("MI_Metallo", (24.58*sign, .13, 4.4+i*1.2), (.74, 3.08, .74), .26, .12, 2)
+    # Due cerniere sotto la cassa trattengono il frontale apribile.
+    for x in (-15, 15):
+        m.box("MI_Metallo", (x, -2.35, .89), (6.28, 1.44, 1.36), .43, .23, 4)
+        m.rod("MI_Ottone", (x-3.39, -2.72, .62), (x+3.39, -2.72, .62), .39, 20)
+        for u, v in ((-3.14,-1.62),(-1.51,1.51),(1.62,3.14)):
+            m.rod("MI_Metallo", (x+u, -2.72, .62), (x+v, -2.72, .62), .57, 20)
     return m.finish(name, 10500)
 
 

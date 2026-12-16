@@ -5,6 +5,7 @@
 #include "VoxStudioProp.generated.h"
 
 class UPhysicsHandleComponent;
+class UVoxCushionComponent;
 
 enum class EVoxMatter : uint8 { Fabric, Paper, Ceramic, Metal, Plastic, Biscuit };
 
@@ -18,6 +19,7 @@ public:
 	AVoxStudioProp();
 	bool Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose);
 	virtual void Tick(float DeltaSeconds) override;
+	bool FitCover();
 	void PutBack();
 	void Throw(FVector Direction, FVector InheritedVelocity, float Charge);
 	FVector Center() const;
@@ -30,23 +32,21 @@ public:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> Cover;
+	TObjectPtr<UVoxCushionComponent> Cover;
 
 private:
 	UFUNCTION()
 	void Impact(UPrimitiveComponent* Self, AActor* Other, UPrimitiveComponent* Part,
 		FVector Impulse, const FHitResult& Contact);
 
-	double LastSound = -1.;
-	double Compression = 0.;
-	FVector SqueezeAxis = FVector::ZeroVector;
+	double LastHit = -1.;
 };
 
 /** Presa elastica e lancio in prima persona. */
 struct FVoxStudioHands
 {
 	void Create(AActor* Owner);
-	void Take(AVoxStudioProp* Item);
+	void Take(AVoxStudioProp* Item, const FHitResult& Hit);
 	void Release();
 	void Update(const FVector& Eye, const FRotator& Look, float DeltaTime, int32 Wheel, float Turn);
 	void BeginThrow();

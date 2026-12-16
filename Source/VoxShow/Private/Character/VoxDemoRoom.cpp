@@ -292,12 +292,13 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 			bReady = false;
 			return;
 		}
-		auto* Skin = Item->Cover ? Item->Cover.Get() : Item->Body.Get();
+		auto* Skin = Item->Body.Get();
 		SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass);
-		if (Item->Cover)
+		if (Matter == EVoxMatter::Fabric)
 		{
 			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Ivory);
 			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Gold);
+			if (!Item->FitCover()) { bReady = false; return; }
 		}
 		Items.Add(Item);
 	};
@@ -487,7 +488,6 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	auto* Couch = Furnish(TEXT("SM_Divano"), {208,317,.3}, 178, true);
 	SetVoxDemoSlot(Couch, TEXT("MI_Ocra"), Rust);
 	SetVoxDemoSlot(Couch, TEXT("MI_Avorio"), Ivory);
-	Couch->ComponentTags.Add(TEXT("VoxImbottito"));
 	Bind(Couch,EVoxControl::Sofa);
 	Loose(TEXT("SM_Cuscino"), TEXT("il cuscino"), EVoxMatter::Fabric, .47f, {-45,14,44.5},-9,Couch);
 	Loose(TEXT("SM_Guanciale"), TEXT("il guanciale"), EVoxMatter::Fabric, .39f, {43,18,44.2},-20,Couch);
@@ -579,7 +579,6 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 
 	Mic = Origin + FVector(108, 1, 154);
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
-	Rug->ComponentTags.Add(TEXT("VoxImbottito"));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);
 	SetVoxDemoSlot(Rug, TEXT("MI_Parete"), Rust);
 	SetVoxDemoSlot(Rug, TEXT("MI_Ocra"), Gold);

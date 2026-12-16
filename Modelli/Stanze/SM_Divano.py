@@ -51,6 +51,9 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False):
                 # Leggero avvallamento di seduta fra due sostegni, fronte teso e continuo.
                 z -= .013*y + .82*exp(-((x/21)**2+(y/18)**2))*max(0, h)
                 z += .15*r*r*sin(3*a+phase)
+                # Il velluto si raccoglie contro il bracciolo.
+                reach = (x*(1 if center[0] > 0 else -1)-26)/8
+                z -= .85*exp(-reach*reach)*max(h,0)*(.5+.5*cos(.48*y+reach+phase))**4
             else:
                 z += .0013*x*x
                 y += .52*r*sin(4*a+phase)
@@ -84,6 +87,9 @@ def cushion(m, center, size, angles=(0, 0, 0), *, seat=False):
             m.tube(VELVET, [(x, 0, button + z, radius)
                    for z, radius in ((-.62,1.3),(.25,1.62),(.57,1.57),(.82,1.21),(.96,.54))], 24)
             m.collar(VELVET, (x,0,button+.58), (0,0,1), 1.62, 1.42, .16, 24)
+            for slope in (-1,1):
+                m.tube(LINEN if slope < 0 else TEAL, [(x+t,slope*t,button+z,.074)
+                             for t,z in ((-.36,.85),(-.25,1),(.26,1),(.37,.85))],6)
     for i in range(start, len(m.vertices)):
         m.vertices[i] = Vector(center) + transform @ m.vertices[i]
 
@@ -143,8 +149,17 @@ def blanket(m):
     for row in range(rows):
         for i in range(count-1):
             selvage = min(row, rows-row-1)
+            slot = None
             if i in (20, 23, 24) or selvage in (1, 4, 5, 6):
                 slot = VELVET if i in (20, 24) and selvage in (4, 5, 6) else TEAL
+            # Un losangato bicolore segue le pieghe sul lembo esterno.
+            if 10 <= row < 44 and 14 <= i < 20:
+                distance = abs(row-26.5)/3 + abs(i-16.5)
+                if 2.2 < distance < 3.2:
+                    slot = TEAL
+                if distance < 1.65:
+                    slot = VELVET
+            if slot:
                 for j in (i, 2*count-2-i):
                     m.surface[start+row*2*count+j] = (slot, True)
     for i in range(1,rows,2):

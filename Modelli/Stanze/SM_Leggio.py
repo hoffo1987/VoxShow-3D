@@ -132,9 +132,17 @@ def build(name):
         for side in (-1, 1):
             m.rod(brass, local(x+side*2.24, 12.4, 6.18),
                   local(x+side*2.62, 12.4, 6.18), .57, 24)
-            for j in range(4):
-                m.collar(steel, local(x+side*(1.60+.16*j), 12.4, 6.18),
-                         (1, 0, 0), .54, .38, .12, 14)
+            # Molla di torsione in un solo filo. Un capo preme sulla
+            # molletta del foglio, l'altro scarica sulla base posteriore.
+            coil = [(*local(x+side*1.39, 11.02, 5.86), .072),
+                    (*local(x+side*1.46, 11.52, 5.98), .072)]
+            for j in range(50):
+                angle = radians(160-j*27)
+                coil.append((*local(x+side*(1.5+.68*j/49), 12.4+.49*cos(angle),
+                                    6.18+.49*sin(angle)), .072))
+            coil.extend([(*local(x+side*2.19, 12.18, 5.66), .072),
+                         (*local(x+side*2.22, 11.82, 5.62), .072)])
+            m.tube(steel, coil, 6)
         # Linguetta di presa e dentellatura per sollevare la pinza.
         board(dark, x, 13.72, 6.17, (3.3, 2.67, .46), .44)
         for y in (13.55, 14.08, 14.61):

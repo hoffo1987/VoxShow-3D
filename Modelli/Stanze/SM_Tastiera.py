@@ -23,7 +23,8 @@ def legend(m, slot, local, x, y, glyph, height=1.255, scale=1):
         "4": "c68 e2", "5": "ec6820", "6": "ec0286", "7": "ce0", "8": "ce20c 68",
         "9": "86ce20", "0": "ce20c",
         "<": "86 963", "^": "1d 9db", ">": "68 b85", "v": "d1 315",
-        "+": "68 a4", "-": "68", "/": "0e",
+        "+": "68 a4", "-": "68", "/": "0e", ",": "40", ".": "14", "'": "da",
+        "[": "dc01", "]": "de21", "=": "9b 35", ";": "da 40",
     }
 
     def point(label):
@@ -67,6 +68,13 @@ def keyboard(m, dark, steel, brass):
         [1.5] + [1]*12 + [1.5, 1, 1],
         [1]*13 + [2, 1, 1],
     )
+    labels = (
+        {0:"CTRL", 1:"FN", 2:"ALT", 4:"ALT", 5:"FN", 6:"CTRL"},
+        {0:"MAIUSC", 8:",", 9:".", 10:"/", 11:"MAIUSC", 13:"MUTO"},
+        {0:"BLOC", 10:";", 11:"'", 12:"INVIO", 13:"INS", 14:"DEL"},
+        {0:"TAB", 11:"[", 12:"]", 13:"=", 14:"PG+", 15:"PG-"},
+        {0:"ESC", 14:"INIZ", 15:"FINE"},
+    )
     for row, widths in enumerate(rows):
         letters = ("", " ZXCVBNM", " ASDFGHJKL", " QWERTYUIOP", " 1234567890")[row]
         x = -sum(widths)*.98
@@ -99,7 +107,13 @@ def keyboard(m, dark, steel, brass):
                 legend(m, "MI_Avorio", local, x+w, y, "^")
             elif row == 4 and key in (11, 12):
                 legend(m, "MI_Avorio", local, x+w, y, "-+"[key-11])
-            elif 1.4 < width < 3:
+            elif key in labels[row]:
+                word = labels[row][key]
+                scale = min(1., (2*w-.76)/(.79*len(word)))
+                for j, char in enumerate(word):
+                    legend(m, dark if slot == brass else "MI_Avorio", local,
+                           x+w+(j-(len(word)-1)*.5)*.79*scale, y, char, scale=scale)
+            elif row == 4 and key == 13:
                 # Scorciatoie di montaggio e tasti di ritorno.
                 length = 1.18
                 m.box("MI_Avorio", local(x+w, y, 1.25), (length, .13, .065), rotation=(tilt, 0, 0))

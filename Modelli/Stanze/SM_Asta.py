@@ -106,6 +106,18 @@ def build(name):
     m.rod("MI_Avorio",(-3.36,1.69,81.09),(-2.59,2.85,81.09),.123,8)
     monitor_keys(m, black, brass, silver)
     patch_lead(m, black, brass, silver)
+    # Uscita cuffie da 6,35 mm sul fianco rivolto al lettore. Il foro
+    # resta arretrato rispetto al bordo e al dado esagonale di fissaggio.
+    m.rod("MI_Schermo", (-11, 2.76, 76.72), (-11.32, 2.76, 76.72), 1.18, 32)
+    m.collar(silver, (-11.48, 2.76, 76.72), (1,0,0), .99, .44, .42, 6)
+    m.collar(brass, (-11.72, 2.76, 76.72), (1,0,0), .56, .318, .34, 24)
+    m.collar(black, (-11.49, 2.76, 76.72), (1,0,0), .43, .314, .46, 24)
+    # I due estremi della scala sono leggibili dal lato del leggio.
+    for sign in (-1, 1):
+        y = .73+sign*2.35
+        m.box("MI_Avorio", (-8.72, y, 78.24), (.14, .91, .062), .058)
+        if sign > 0:
+            m.box("MI_Avorio", (-8.72, y, 78.25), (.91, .14, .063), .058)
     m.collision((0,0,2.1),(36,36,4.2))
     m.collision((0,0,37),(7,7,70))
     m.collision((0,0,72.9),(39,39,4))

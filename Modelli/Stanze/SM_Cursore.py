@@ -16,6 +16,9 @@ def build(name):
     m.box(cap, (x, py, 1.14), (2.19, 3.04, .69), .21, .16, 3)
     m.box(RUBBER, (x, py, 1.49), (2.18, .24, .056))
     for sign in (-1, 1):
+        # L'indice continua sulla costa ed è leggibile di sbieco dalla sedia.
+        m.loft(RUBBER, [[(sign*u, sign*.31, 1.468), (sign*u, -sign*.31, 1.468),
+                         (sign*u, 0, 1.12)] for u in (.94, 1.114)], False)
         m.box(cap, (x, py+sign*.94, 1.48), (2.14, 1.13, .33), .22, .13, 3, (sign*15, 0, 0))
         for i in range(3):
             m.box(cap, (x, py+sign*(.56+i*.32), 1.54+i*.086), (1.81, .093, .082),

@@ -144,6 +144,24 @@ def build(name):
         (303, 30, 58, 61, 8.5, 6.8, 2),
     )):
         leaf(m, index, *parameters)
+    # Germoglio ancora arrotolato nel cuore della strelitzia. Lo spessore
+    # del lembo è reale, così dal lato alto si legge il risvolto a spirale.
+    m.tube(GREEN[0], [(0,0,31,1.14), (-.8,-1.3,59,.98),
+                      (-1.6,-2.1,83,.76), (-2,-2.4,95,.61)], 12)
+    rings = []
+    for j in range(16):
+        t = j/15
+        radius = .61+1.66*sin(pi*t)**.67
+        edge = []
+        for k in range(29):
+            u = k/28
+            a = 1.37*tau*u+1.81*t
+            r = radius*(.42+.58*u)
+            edge.append((-2+11*t*t+r*cos(a), -2.4-6*t+r*sin(a),
+                         93.8+51*t-13*t**4*u*u, a))
+        rings.append([(x, y, z) for x,y,z,a in edge] +
+                     [(x-.093*cos(a), y-.093*sin(a), z) for x,y,z,a in reversed(edge)])
+    m.loft(GREEN[1], rings)
     # L'altezza comprende la costa e il risvolto della foglia più alta.
     factor = (170 - 36) / (max(v.z for v in m.vertices) - 36)
     for v in m.vertices:

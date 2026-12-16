@@ -16,7 +16,8 @@ COCOA = "MI_Capelli"
 def build(name):
     m = Model()
     rings = []
-    for r,z in ((2.24,0), (2.54,.12), (2.71,.42), (2.69,.99), (2.5,1.28), (2.05,1.43), (.96,1.5)):
+    for r,z in ((2.24,0), (2.54,.12), (2.71,.42), (2.69,.99), (2.5,1.28),
+                (2.38,1.36), (2.28,1.26), (2.17,1.39), (2.05,1.43), (.96,1.5)):
         ring = []
         for i in range(80):
             a = tau*i/80
@@ -37,11 +38,17 @@ def build(name):
             (0,-.23,1.17), (0,.034,1), (.02,.104,.71), (.06,.147,.38))], 8)
         if j%3 == 0:
             m.rod(COCOA, (-x,y,-.008), (-x,y,.04), r*.69, 8)
+    # La pasta si screpola dal bordo verso il centro durante la cottura.
+    for j in (1,5,8,11,15):
+        a = j*tau/16+.07*sin(8*j)
+        m.tube(TOAST, [(r*cos(a+t),r*sin(a+t),h+.036*cos(7*(a+t)),w)
+                       for r,h,t,w in ((2.18,1.32,.04,.031), (2.,1.43,.05,.058),
+                                       (1.76,1.45,-.04,.036),(1.54,1.44,.02,.012))], 6)
     body = Model()
     body.loft(HONEY, [[(r*cos(t),r*sin(t),z) for t in (tau*i/16 for i in range(16))]
                       for r,z in ((2.5,0),(2.78,.76),(2.34,1.43),(1.72,1.62))])
     body.finish(f"UCX_{name}_00", 130).data.materials.clear()
-    return m.finish(name, 2500)
+    return m.finish(name, 3000)
 
 
 if __name__ == "__main__":

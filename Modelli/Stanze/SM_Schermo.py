@@ -36,6 +36,12 @@ def build(name):
             m.collar(brass, (side*121.34, -4.55, z), (0, 1, 0), .76, .46, .22, 24)
             m.rod(dark, (side*121.34, -4.48, z), (side*121.34, -4.73, z), .44, 6)
         m.rod(dark, (side*121.6, -3.89, 1.89), (side*121.6, -3.89, 138), .31, 16)
+        # Tenditore con due controdadi, fra il primo e il secondo occhiello.
+        m.tube(dark, [(side*121.6, -3.89, z, r) for z, r in (
+            (14, .43), (14.61, .65), (20.39, .65), (21, .43))], 12)
+        for z in (14.18, 20.82):
+            m.tube(brass, [(side*121.6, -3.89, z+dz, .68)
+                           for dz in (-.41,.41)], 6, smooth=False)
         m.rod(brass, (side*120.27, -3.46, 2.71), (side*120.27, -3.46, 137.29), .12, 10)
         for i in range(7):
             z = 7+21*i

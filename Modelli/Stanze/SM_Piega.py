@@ -1,7 +1,7 @@
 """Una falda della tenda a pacchetto. Il perno è il centro del bordo inferiore."""
 
 import sys
-from math import pi, sin, tau
+from math import hypot, pi, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -14,6 +14,7 @@ def build(name):
     m = Model()
     profile = [(30.65, .21), (29.5, .47), (28, .85), (25, 1.15), (22, 1.47),
                (19, 1.81), (16, 2.26), (13, 2.96), (10, 4.12), (7.5, 5.85),
+               (7.12, 6.15), (6.97, 6.15), (6.82, 6.07), (6.67, 6.34), (6.52, 6.48),
                (5.4, 7.07), (3.8, 7.55), (2.65, 7.53), (2.18, 7.38),
                (2.02, 7.12), (1.83, 7.09), (1.65, 7.19), (1.14, 6.96),
                (.57, 6.29), (.21, 5.52), (.0, 4.26), (.19, 2.88),
@@ -53,12 +54,21 @@ def build(name):
     # Qui la proiezione automatica su tre piani spezzerebbe la trama.
     data = obj.data
     uv = data.uv_layers.active
+    # Sviluppo della pezza in piano, compresa la gola della cucitura.
+    # La trama mantiene il passo anche sul risvolto inferiore.
+    lengths = [profile[0][0]]
+    for (h, d), (next_h, next_d) in zip(profile, profile[1:]):
+        lengths.append(lengths[-1]-hypot(next_h-h, next_d-d))
+    closing = lengths[-1] - hypot(profile[-1][0]-profile[0][0], profile[-1][1]-profile[0][1])
     for face in data.polygons[:-2]:
         for i in face.loop_indices:
             vertex = data.loops[i].vertex_index
             x = data.vertices[vertex].co.x
-            h, d = profile[vertex % len(profile)]
-            uv.data[i].uv = (x/.24, (h - .3*d)/24)
+            index = vertex % len(profile)
+            # La chiusura, nascosta dal sormonto, assorbe la discontinuità UV.
+            end = (face.index % len(profile)) == len(profile)-1
+            along = closing if index == 0 and end else lengths[index]
+            uv.data[i].uv = (x/.24, along/24)
     return obj
 
 

@@ -105,6 +105,14 @@ def interface(m, wood, dark, brass):
         m.rod(brass, (x, -21.73, z), (x, -22.9, z), .062, 6)
     m.rod(rubber, (56.1, -23.11, 81.77), (56.87, -23.11, 80.97), .094, 8)
     m.collar(steel, (57.78, -23.08, 80), (0, 1, 0), 2.59, 2.4, .14, 48)
+    # Polarità del guadagno e pittogramma del ritorno in cuffia.
+    for sign in (-1, 1):
+        u = 57.78+sign*1.83
+        m.box(rubber, (u,-21.184,76.94), (.81,.128,.071), rotation=face)
+        m.box(dark, (38.64+sign*.478,-21.181,77.24), (.238,.54,.07), .095, rotation=face)
+    m.box(rubber, (59.61,-21.191,76.94), (.128,.81,.071), rotation=face)
+    m.tube(dark, [(38.64+.49*cos(tau*i/28), -21.184, 77.35+.55*sin(tau*i/28), .065)
+                  for i in range(15)], 6)
     # Cavo di segnale tra interfaccia e passacavi. Il tratto finale si infila nel tappo.
     lead(m, rubber, ((42, -2.35, 78), (41, .5, 77.5), (37, 3, 76), (35.8, 7, 75.34),
                      (36, 16, 75.31), (36.5, 23, 75.36), (38, 27, 76.34), (40, 28, 76.77),
@@ -147,6 +155,12 @@ def build(name):
     m.box(wood, (-41.5, -12, 65.6), (39, 43, 9.84), 1.25, .55)
     m.box(dark, (-41.5, -33.58, 65.6), (38.72, 9.44, .68), 1.2, rotation=(90, 0, 0))
     m.box(wood, (-41.5, -34, 65.6), (38, 8.82, .76), .96, rotation=(90, 0, 0))
+    # Serratura del cassetto dei copioni, con contropiastra e barilotto a taglio.
+    m.rod(dark, (-26.5,-34.31,65.6), (-26.5,-34.56,65.6), 1.19, 32)
+    m.collar(brass, (-26.5,-34.52,65.6), (0,1,0), 1.06, .82, .19, 32)
+    m.rod(brass, (-26.5,-34.47,65.6), (-26.5,-34.63,65.6), .746, 28)
+    m.box(dark, (-26.5,-34.636,65.6), (.22, 1.12, .063), .09, rotation=(90,0,0))
+    m.rod(dark, (-26.5,-34.61,65.87), (-26.5,-34.69,65.87), .192, 16)
     for x in (-48, -35):
         m.rod(brass, (x, -34.2, 66.3), (x, -36.74, 66.3), .55, 24)
         m.rod(dark, (x, -34.25, 66.3), (x, -34.6, 66.3), .92, 24)

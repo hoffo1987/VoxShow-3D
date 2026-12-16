@@ -103,7 +103,30 @@ def build(name):
     port(m)
     m.collar(BRASS, (6.71, -8.02, 3.89), (0, 1, 0), .54, .31, .49, 24)
     m.rod("MI_LED", (6.71, -7.83, 3.89), (6.71, -8.31, 3.89), .32, 20)
-    m.box(RIM, (0, 8.91, 10.1), (10.4, 12.5, .18), .59, steps=5, rotation=FRONT)
+    # Regolazione fine a sinistra dello sfiato. L'indice resta sotto il
+    # profilo della sospensione in gomma del cono più grande.
+    m.collar("MI_Alluminio", (-6.71, -7.96, 3.89), (0,1,0), .71, .58, .26, 32)
+    m.rod(RIM, (-6.71,-7.83,3.89), (-6.71,-8.51,3.89), .58, 28)
+    m.rod(BRASS, (-6.71,-8.53,4.01), (-6.71,-8.53,4.4), .059, 7)
+    for i in range(-4, 5):
+        x, h = sin(i*.51), cos(i*.51)
+        m.rod("MI_Alluminio", (-6.71+.81*x,-7.89,3.89+.81*h),
+              (-6.71+1.02*x,-7.89,3.89+1.02*h), .041, 6)
+    # Connettori posteriori a filo, dissipatore e sigilli delle viti.
+    m.box(RIM, (0, 8.85, 10.1), (10.4, 12.5, .18), .59, steps=5, rotation=FRONT)
+    for x,r in ((-2.12,1.66),(2.12,1.04)):
+        m.collar("MI_Alluminio", (x,8.955,8), (0,1,0), r, r-.21, .09, 32)
+        m.rod(CONE, (x,8.89,8), (x,8.967,8), r-.18, 32)
+    for i in range(3):
+        t = i*tau/3
+        m.collar(BRASS, (-2.12+.78*sin(t),8.979,8+.78*cos(t)), (0,1,0), .27,.152,.04,12)
+    m.collar(BRASS, (2.12,8.978,8), (0,1,0), .65,.35,.04,6)
+    for i in range(-5,6):
+        m.box(CONE, (i*.665,8.962,13.07), (.381,3.48,.074), .18, steps=3, rotation=FRONT)
+    for x in (-4.42,4.42):
+        for z in (4.71,15.49):
+            m.rod("MI_Alluminio", (x,8.92,z), (x,8.987,z), .29,16)
+            m.rod(CONE, (x,8.976,z), (x,9,z), .15,6)
     m.collision((0, 0, 15.5), (18, 18, 31))
     return m.finish(name, 65000)
 

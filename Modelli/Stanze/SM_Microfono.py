@@ -123,6 +123,21 @@ def capsule(m, dark, gold, steel):
     m.box(gold, (-30.42, -2.74, 74.4), (.68, .55, .28), .15, .076, 4, (90, 0, 0))
     for sign in (-1, 1):
         m.rod(steel, (-30+sign*1.53, -1.65, 74.4), (-30+sign*1.53, -2.02, 74.4), .18, 10)
+    # Filtro passa-alto sul retro, con targa curva a filo del fusto.
+    # Le due serigrafie mostrano il percorso piatto e il taglio dei bassi.
+    def back(u, z, r):
+        return -30+r*sin(u/2.4), r*cos(u/2.4), z
+
+    m.loft(steel, [[back((i-12)*.19, z, r) for z, r in (
+        (73.59, 2.35), (73.59, 2.45), (75.33, 2.45), (75.33, 2.35))]
+        for i in range(25)], smooth=False)
+    m.box(dark, (-30, 2.45, 74.46), (1.72, .87, .28), .37, .1, 4, (90, 0, 0))
+    m.box(gold, (-29.66, 2.65, 74.46), (.74, .66, .32), .19, .09, 4, (90, 0, 0))
+    for x in (-29.79, -29.53):
+        m.rod(dark, (x, 2.81, 74.29), (x, 2.81, 74.63), .037, 6)
+    for points in (((1.13,74.51),(1.54,74.51),(1.95,74.51)),
+                   ((-1.11,74.17),(-1.5,74.63),(-1.92,74.63))):
+        m.tube(dark, [(*back(u,z,2.47), .068) for u, z in points], 8)
     grille(m, dark, gold, steel)
 
 

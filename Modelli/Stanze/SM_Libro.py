@@ -24,13 +24,21 @@ def build(name):
         m.box(PAPER, (.09,.027*cos(3*i),.27+(i+.5)*.194),
               (17.96+.057*sin(i*1.41),22.25,.2), .11,.034,3)
     # Costa tonda, nervature in ottone ripiegate sui due lati e capitello.
-    m.box(TEAL, (-8.94,0,1.43), (1.12,24,2.81), .53,.32,6)
+    m.box(TEAL, (-8.91,0,1.43), (1.12,24,2.81), .53,.32,6)
     for y in (-10.12,-9.65,9.65,10.12):
         m.box(BRASS, (-8.91,y,1.439), (1.18,.216,2.86), .088,.06,3)
     for side in (-1,1):
         m.rod(HONEY, (-8.43,side*11.18,.33), (-8.43,side*11.18,2.55), .129,12)
         for k in range(8):
             m.collar(PAPER, (-8.43,side*11.18,.53+.26*k), (0,0,1), .15,.11,.075,12)
+    # Titolo impresso a caldo sul dorso. Si legge anche a volume chiuso, da sinistra.
+    for side in (-1, 1):
+        m.box(BRASS, (-9.475,2.19+.28*side,1.44), (.048,.21,1.64),
+              rotation=(-side*21,0,0))
+        m.box(BRASS, (-9.475,-2.19,1.44), (.048,.21,1.81), rotation=(side*34,0,0))
+        for bar in range(-2,3):
+            m.box(BRASS, (-9.475,side*6.92+.32*bar,1.44), (.048,.154,1.54-.52*abs(bar)))
+    m.collar(BRASS, (-9.475,0,1.44), (1,0,0), .842,.59,.049,32)
     m.box(HONEY, (5,-10.5,1.43), (1.18,3,.064))
     m.box(INK, (5,-11.71,1.432), (1.19,.14,.08))
 
@@ -40,6 +48,10 @@ def build(name):
             m.box(BRASS, (.83,y,z), (15.16,.11,.04))
         for x in (-6.77,8.43):
             m.box(BRASS, (x,0,z), (.11,21,.04))
+            for y in (-10.45,10.45):
+                cx,cy = x+(.57 if x < 0 else -.57), y+(.57 if y < 0 else -.57)
+                m.collar(BRASS, (cx,cy,z), (0,0,1), .61,.473,.048,16)
+                m.rod(BRASS, (cx,cy,z-.024), (cx,cy,z+.024), .178,12)
 
     # Un'onda incisa nel disco di copertina. Il lato B riprende i solchi e il marchio.
     for sign, z in ((1,2.86), (-1,.027)):
@@ -63,7 +75,7 @@ def build(name):
     for v in m.vertices:
         v.z += .025
     m.collision((0,0,1.5), (19,24,3))
-    return m.finish(name, 17000)
+    return m.finish(name, 18500)
 
 
 if __name__ == "__main__":

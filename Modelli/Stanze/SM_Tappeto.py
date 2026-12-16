@@ -79,7 +79,19 @@ def wave(m, slot, offset, width, height, tail):
     cross = ((-half, .32), (half, .32), (half, .44), (half-.125, height-.045),
              (half-.28, height-.013), (0, height), (-half+.28, height-.013),
              (-half+.125, height-.045), (-half, .44))
-    rings = [[(-2*radius-offset-d, -tail, z) for d, z in cross]]
+    # La ciuffatura termina in una calotta, come un punto girato.
+    # Il raggio è limitato sulle fasce larghe per non accorciare troppo la coda.
+    def end(sign):
+        r = min(half, 3.8)
+        rings = []
+        for i in range(9):
+            # Testata appena piatta per chiudere il filo senza vertici sovrapposti.
+            a = (.05+.95*i/8)*pi/2
+            y = sign*(tail-r+r*cos(a))
+            rings.append([(sign*2*radius-offset-d*sin(a), y, z) for d,z in cross])
+        return rings
+
+    rings = end(-1)
     for sign in (1, -1):
         for i in range(0 if sign > 0 else 1, 97):
             a = pi-sign*i*pi/96
@@ -87,7 +99,7 @@ def wave(m, slot, offset, width, height, tail):
             shift = (.1*sin(a*22+offset)+.12*sin(a*9))*sin(a)
             rings.append([(-sign*radius + (radius+sign*(offset+d+shift))*cos(a),
                            (radius+sign*(offset+d+shift))*sin(a), z) for d, z in cross])
-    rings.append([(2*radius-offset-d, tail, z) for d, z in cross])
+    rings.extend(reversed(end(1)))
     m.loft(slot, rings)
 
 

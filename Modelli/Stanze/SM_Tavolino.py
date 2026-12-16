@@ -65,6 +65,16 @@ def build(name):
             turn(DARK, [(4.2, 2.07), (4.34, 2.11), (4.51, 2.06)])
             turn(BRASS, [(32.18, 3.09), (32.32, 3.25), (32.53, 3.18)])
             turn(BRASS, [(33.18, 3.28), (33.47, 3.47), (36.5, 3.63)])
+            # Innesto svasato, fissato alla fascia con due viti a taglio.
+            turn(DARK, [(34.61,3.54), (34.88,3.85), (35.21,3.88),
+                        (35.47,4.27), (35.68,4.28), (35.96,4.13)])
+            for side in (-1,1):
+                cx,cy,z,_ = leg(x,y,34.06,0)
+                sx,sy = .65*side,.76*y
+                m.tube(DARK, [(cx+sx*d,cy+sy*d,z,r) for d,r in
+                              ((3.28,.37),(3.54,.41),(3.62,.31))],16)
+                m.rod(BRASS, (cx+sx*3.62-.23*sy,cy+sy*3.62+.23*sx,z-.08),
+                             (cx+sx*3.62+.23*sy,cy+sy*3.62-.23*sx,z+.08),.048,6)
             foot = Model()
             foot.loft(WOOD, [[(cx+r*cos(i*tau/10), cy+r*sin(i*tau/10), z) for i in range(10)]
                              for cx,cy,z,r in (leg(x,y,0,1.94), leg(x,y,35.68,3.54))])

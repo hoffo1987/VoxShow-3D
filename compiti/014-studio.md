@@ -68,7 +68,7 @@ Nella seconda passata ho rifinito l'intero insieme per la vista in prima persona
   disattiva questi ultimi tre effetti e abbassa la risoluzione interna. I due profili sono avvii
   dedicati della prova. Le preferenze di una serata restano separate.
 - Il [modello di riserva di Nanite](https://dev.epicgames.com/documentation/unreal-engine/nanite-technical-details)
-  conserva il 100% dei triangoli di 21 oggetti con dettagli fini. Il valore automatico faceva
+  conserva il 100% dei triangoli di 23 oggetti con dettagli fini. Il valore automatico faceva
   sparire fili del filtro, scale del mixer e parti del tappeto. Gli altri statici di Stanze
   hanno un obiettivo del 62%.
 - `Tools/demo.ps1 -Verifica` prova i comandi e fa scorrere una capsula delle dimensioni del
@@ -137,24 +137,58 @@ regola la distanza, Z e X ruotano. Tenere premuto il sinistro fino a 0,82 second
 per tirare. Il destro lascia cadere. Backspace riporta i 19 corpi alla posa di partenza.
 I comandi della seduta e delle postazioni sono nel [README](../README.md#sala-prove-locale).
 
-La presa usa un vincolo elastico di Chaos. Massa, attrito, smorzamento, rimbalzo e suono
-dell'urto dipendono dall'oggetto. Il lancio eredita la velocità del giocatore. La carta offre
-resistenza secondo l'inclinazione. Il cuscino si comprime visivamente sul contatto e recupera
-il volume. Le collisioni sono a corpi rigidi con rilevamento continuo. Sono esclusi rotture,
-simulazione delle singole pagine e tessuto deformabile. La capsula del giocatore ignora i piccoli
-oggetti. La seduta sposta la visuale. Presa e seduta non aggiungono animazioni al personaggio.
+La presa usa un vincolo elastico di Chaos. Massa, attrito, smorzamento e rimbalzo dipendono
+dall'oggetto. Il lancio eredita la velocità del giocatore. La carta offre resistenza secondo
+l'inclinazione. La capsula del giocatore ignora i piccoli oggetti. La seduta sposta la visuale.
+Presa e seduta non aggiungono animazioni al personaggio. Gli urti sono silenziosi su richiesta
+dell'utente. In futuro usare registrazioni reali con licenza libera verificata e crediti dove previsti.
 
 Il banco ha due cursori stereo collegati e un indicatore del segnale. Il rack cambia filtro
 alla voce di prova. Il leggio passa a una seconda scena. Piantana e quadri permettono di
 cambiare luce locale e pareti. Tutto rimane nella prova locale, senza stato replicato.
 
 Per ripetere i controlli si usa `Tools/demo.ps1 -Verifica`. Aggiungere `-SoloOggetti` per
-saltare le verifiche precedenti o `-FilmOggetti` per catturare i due lanci al posto delle foto
-30–33. Le foto successive mostrano lampada, copione, banco, seduta, piattino, cuffie e bobina.
+saltare le verifiche precedenti o `-FilmOggetti` per catturare i lanci dei due cuscini e della rivista
+al posto delle foto 30–33 e 41–44. Le foto successive mostrano lampada, copione, banco, seduta, piattino, cuffie e bobina.
 
 Ho compilato gioco ed editor e verificato i 20 modelli rigenerati. Il primo import manteneva
 una collisione automatica di troppo su computer, cuffie e microfono. Dopo la correzione sono
 rimasti rispettivamente 6, 3 e 19 volumi, tutti quelli previsti. In Unreal la prova completa
 è riuscita sia con Lumen e Nanite (38 mesh su 38 con dati Nanite), sia con il profilo leggero.
 Ho verificato 338 fotogrammi a 30 fps dei lanci e 40 immagini del percorso leggero.
-I test automatici disattivano l'audio. Rimane da ascoltare la resa dei diversi urti.
+
+### Fodere e dettagli ravvicinati
+
+In questa passata ho ripreso i 38 modelli dello studio. Nella cabina ci sono il selettore del
+microfono, il pressacavo del faretto, le molle delle pinze, le cuciture dei pannelli, i tiranti
+e le guide della tenda. In regia si vedono prese, scale dei canali, impunture della sedia e tasti.
+In salotto ho rivisto l'orlo del plaid, le cerniere degli occhiali, le copertine e le stoviglie.
+
+Il cuscino quadrato usa 405 nodi elastici, il cilindro 225. La presa si calcola dal punto colpito
+dalla mira. Le molle lavorano lungo gli assi e sulle diagonali con passi di al massimo 1/144 s.
+La gravità, l’accelerazione e la rotazione agiscono sulla rete. L'impulso di un urto si distribuisce
+attorno al contatto e la fodera recupera la forma. Il bottone e le cuciture seguono lo stesso campo
+di spostamenti. La superficie aggiorna posizioni, normali e tangenti. A riposo il calcolo si ferma.
+
+Per il volo, la presa e gli urti fra oggetti resta un nucleo rigido Chaos con rilevamento continuo.
+Quando la fodera avanza contro un ostacolo, le sonde applicano una resistenza al nucleo
+nel punto di contatto. Il profilo di collisione è semplificato,
+quindi non si può schiacciare il cuscino fino a farlo passare attraverso un varco stretto.
+Nanite resta attivo sulle risorse statiche. I due rivestimenti mobili usano sezioni dinamiche
+del modulo `ProceduralMeshComponent`. Restano esclusi strappi, rotture e simulazione delle singole pagine.
+
+Ho rigenerato i 38 modelli con Blender e Unreal. L'importazione ha collegato 211 slot di materiale
+e contato 97 volumi di collisione. La ripresa completa con Lumen e Nanite ha prodotto 513 fotogrammi
+a 30 fps. Il controllo misura l’incavo lungo l’asse della presa e lo spostamento massimo dei vertici
+rispetto alla forma di riposo nei 160 ms successivi all’impatto. Valori della ripresa in centimetri.
+
+| Oggetto | Incavo alla presa | Incavo in carica | Spostamento all’urto | Spostamento in appoggio |
+| --- | ---: | ---: | ---: | ---: |
+| Cuscino | 3,18 | 4,35 | 4,49 | 0,68 |
+| Guanciale | 4,79 | 6,04 | 3,93 | 0,69 |
+
+Il test controlla la scala unitaria dei rivestimenti e conta solo gli urti successivi al rilascio.
+Dopo Backspace lo scarto dalla forma originale deve essere inferiore a 0,1 mm.
+Il percorso completo è riuscito anche in modalità leggera con 44 foto. Le due build Development,
+i 27 test VoxShow e i 64 controlli della pianta sono passati. Nella ripresa, a scorrimento lento,
+si nota in qualche fotogramma una scia sottile sopra il cordoncino chiaro durante la carica.

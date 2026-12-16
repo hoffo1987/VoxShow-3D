@@ -36,6 +36,16 @@ def build(name):
     for v in m.vertices[start:]:
         y,z = v.y,v.z+15.19
         v.y,v.z = y*math.cos(a)-z*math.sin(a),y*math.sin(a)+z*math.cos(a)-15.19
+    # Il cavo ha abbastanza gioco per l'inclinazione. I due pressacavi
+    # si attestano sul portalampada e sotto la presa del binario.
+    m.tube(dark, [(0, y, z, .29) for y, z in (
+        (-4.65, -3.76), (-4.65, -5.76), (-4.91, -6.27), (-5.58, -6.62),
+        (-6.73, -6.71), (-7.29, -7.09), (-7.43, -7.65), (-7.31, -8.29),
+        (-6.82, -8.71), (-6.12, -8.82), (-5.37, -8.77), (-5.12, -9.04),
+        (-4.66, -10.59))], 10)
+    m.rod(brass, (0, -4.65, -3.81), (0, -4.65, -4.76), .68, 6)
+    m.rod(dark, (0, -4.65, -4.69), (0, -4.65, -5.54), .53, 14)
+    m.rod(brass, (0, -4.62, -10.55), (0, -4.94, -9.6), .64, 6)
     return m.finish(name, 9600)
 
 

@@ -194,6 +194,10 @@ def import_one(item):
                         "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
                         "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
                         "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
+        if name in {"SM_Cuscino", "SM_Guanciale"}:
+            # La fodera elastica legge una volta posizioni, tangenti e UV anche nel gioco cotto.
+            mesh.set_editor_property("allow_cpu_access", True)
+            full = True
         settings.set_editor_property("fallback_percent_triangles", 1.0 if full else .62)
         mesh.set_editor_property("nanite_settings", settings)
         result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")

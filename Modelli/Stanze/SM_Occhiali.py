@@ -24,6 +24,13 @@ def build(name):
         m.box(BRASS, (6.24*s, .36, .61), (.39, .57, .81), .15, .09, 4)
         m.rod(BRASS, (6.05*s, .36, 1.17), (6.05*s, .36, 1.31), .179, 16)
         m.box(INK, (6.05*s,.36,1.32), (.27,.055,.05), rotation=(0,0,s*34))
+        # Cerniera a tre snodi, con l'asta incastrata nell'anello centrale.
+        axis = (0,1,0)
+        m.rod(INK, (s*6.24,-.078,.36), (s*6.24,.798,.36), .083, 16)
+        for row in (-1,0,1):
+            m.collar(BRASS if row else INK, (s*6.24,.36+.246*row,.36),
+                     axis, .21, .091, .215, 18)
+        m.collar(BRASS, (s*6.24,-.033,.36), axis, .138, .072, .07, 16)
         # Le due aste passano una sopra all'altra. Le punte tornano sul piano.
         z = .36+s*.189
         m.tube(INK, [(s*x,y,h,.109) for x,y,h in (
@@ -32,6 +39,11 @@ def build(name):
             (-2.62,-.60,z,.15), (-3.31,-.76,z,.15), (-3.81,-.93,.28,.16),
             (-4.19,-1.28,.19,.19), (-4.47,-1.81,.18,.18), (-4.65,-2.16,.19,.15),
             (-4.69,-2.27,.20,.09))], 12)
+        # Ghiera fermaguaina e braccetto sagomato del nasello.
+        m.rod(BRASS, (-2.4*s,-.584,z), (-2.8*s,-.639,z), .158, 16)
+        m.tube(BRASS, [(s*x,y,h,.077) for x,y,h in (
+            (1.09,.21,.911), (.92,.17,.89), (.71,.045,.82),
+            (.61,-.182,.71), (.644,-.359,.676), (.81,-.423,.676))], 10)
         m.box(PAPER, (s*.89,-.39,.68), (.35,.97,.45), .159,.13,4, (0,s*22,s*19))
     for y,z,r in ((.8,.95,.135), (.36,.94,.085)):
         m.tube(BRASS, [(x,y+dy,z,r) for x,dy in (

@@ -18,11 +18,13 @@ def build(name):
         section = [(-1.88,-1.34),(-1.88,-3.15),(-1.64,-3.38),(-1.64,-3.7),
                    (-1.88,-3.89),(-1.88,-4.49),(-1.54,-4.91),(1.54,-4.91),
                    (1.88,-4.49),(1.88,-3.89),(1.64,-3.7),(1.64,-3.38),(1.88,-3.15),(1.88,-1.34)]
+        # Rientro del bordo superiore e inferiore, con la costa viva solo sul retro.
         m.loft("MI_Noce" if i in (0,6,11) else "MI_Legno",
-               [[(x+u,v,z) for u,v in section] for z in (.1,269.9)],False)
+               [[(x+u*scale, -1.34+(v+1.34)*scale, z) for u,v in section]
+                for z, scale in ((.1,.89), (.52,1), (269.48,1), (269.9,.89))],False)
     for z in (4, 266):
         m.box("MI_Noce", (0, -5, z), (91.94, .94, 2.28), .28, .12)
-        m.box("MI_Ottone", (0, -5.48, z), (91.94, .33, .47), .14, .09)
+        m.box("MI_Ottone", (0, -5.48, z), (91.94, .33, .47), .14, .09, 1)
         for x in (-43.125,43.125):
             m.rod("MI_Metallo",(x,-5.43,z),(x,-5.79,z),.73,16)
             m.rod("MI_Ottone",(x,-5.72,z),(x,-5.88,z),.42,8)

@@ -22,6 +22,8 @@ def section(x, radius):
         pinch = cos(16*a+.11*x+.31*sin(3*a))
         end = exp(-((19-abs(x))/2.7)**2)
         q = radius*(1-.028*end*pinch + .007*sin(3*a+x*.34))
+        # Pieghe corte dove la fascia stringe l'imbottitura.
+        q -= .38*exp(-((abs(x)-9.9)/2.8)**2)*(.5+.5*cos(9*a+.33*x+sin(2*a)))**3
         # L'ordito della fascia disegna una piccola onda sulla circonferenza.
         fold = min(1, radius/4)*end*.23*pinch
         wave = exp(-((13-abs(x))/2.45)**2)*.57*cos(5*a)
@@ -32,7 +34,8 @@ def section(x, radius):
 def build(name):
     m = Model()
     # La terza colonna colora il tratto fra questo punto e il successivo.
-    half = [(0.,10.33,TEAL), (2.,10.31,TEAL), (5.,10.22,TEAL), (7.5,10.19,TEAL),
+    half = [(0.,10.33,TEAL), (1.,10.33,TEAL), (2.,10.31,TEAL), (3.5,10.27,TEAL),
+            (5.,10.22,TEAL), (6.25,10.20,TEAL), (7.5,10.19,TEAL), (8.35,10.14,TEAL),
             (9.3,10.1,TEAL), (10.45,10.11,LINEN), (10.83,10.11,TEAL), (11.5,10.,OCHRE),
             (12.36,9.99,LINEN), (13.94,9.97,TEAL), (14.84,9.9,LINEN), (15.36,9.87,TEAL),
             (16.15,9.85,TEAL), (17.,9.67,TEAL), (17.52,9.52,TEAL), (17.92,9.33,LINEN),
@@ -46,6 +49,15 @@ def build(name):
         for row in (len(half)-2-i, len(half)-1+i):
             start = row*STEPS
             m.surface[start:start+STEPS] = [(slot, True)]*STEPS
+    # Ribattitura longitudinale e travette di rinforzo ai due capi.
+    inset = next(i for i, (x,_,_) in enumerate(half) if x >= 17)
+    center = len(half)-1
+    seam = [ring[45] for ring in rings[center-inset:center+inset+1]]
+    m.tube(TEAL, [(x,y,z,.139) for x,y,z in seam], 8)
+    for x,y,z in (seam[0],seam[-1]):
+        for dx in (-.18, 0, .18):
+            m.tube(OCHRE, [(x+dx,y+dy,z+dz,.071)
+                           for dy,dz in ((.18,-.36),(-.11,-.23),(-.19,.12),(-.01,.31))],6)
     for side in (-1, 1):
         m.tube(OCHRE, [(x*side, 0, 0, r) for x,r in
                        ((17.77,1.17),(18.46,1.97),(18.95,2.12),(19.31,1.78),(19.46,.86))], 32)

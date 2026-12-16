@@ -26,8 +26,22 @@ def build(name):
         m.rod("MI_Ottone",(s*7,-19,34),(s*7,-21.5,34),1.2)
         m.box("MI_Ottone",(s*32.5,-19.58,29),(18,6.45,.92),.78,.26,3,(90,0,0))
         m.box("MI_Avorio",(s*32.5,-20.07,29),(14,4.7,.16),.32,rotation=(90,0,0))
-        for i in range(3):
-            m.box(dark,(s*32.5,-20.16,30.23-1.11*i),(10-2*i,.09,.28))
+        # Cartellini «VOCI» e «RULLI». Le lettere seguono la griglia 3 × 5
+        # della tastiera, con l'origine in basso a sinistra.
+        inscription = "VOCI" if s < 0 else "RULLI"
+        strokes = {"V": "c1e", "O": "ce20c", "C": "ec02", "I": "d1",
+                   "R": "0ce86 72", "U": "c02e", "L": "c02"}
+        for i, letter in enumerate(inscription):
+            cx = s*32.5+(i-(len(inscription)-1)/2)*2.46
+            for path in strokes[letter].split():
+                for a, b in zip(path, path[1:]):
+                    points = []
+                    for point in (a, b):
+                        row, col = divmod(int(point, 16), 3)
+                        points.append((cx+(col-1)*.71, -20.17, 29+(row-2)*.69))
+                    m.rod(dark, *points, .14, 6)
+        m.collar(dark,(s*7,-19.29,34),(0,1,0),1.93,1.08,.42,24)
+        m.collar("MI_Ottone",(s*7,-19.46,34),(0,1,0),1.77,1.54,.18,24)
         for t in (-1,1):
             x = s*32.5+8*t
             m.rod(dark,(x,-19.97,29),(x,-20.14,29),.43,12)

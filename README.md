@@ -116,14 +116,17 @@ usano una finestra di 1600 × 900.
 Quando due oggetti sono vicini, guarda verso quello che vuoi usare e controlla il suggerimento in basso.
 Prova a lanciare il cuscino verso la regia, a leggere la rivista dal divano o a sollevare il piattino
 con i due biscotti. Anche le bobine dell'archivio, gli occhiali, le cuffie, la tastiera e il mouse si spostano.
-Gli oggetti restano dove cadono fino al riordino o alla chiusura della prova.
+Sul divano prova a prendere il cuscino prima vicino al bottone, poi verso un angolo. Avvicinalo
+con la rotella e ruotalo con Z o X. La stoffa cede nel punto in cui hai mirato e si stringe di più
+caricando il lancio. Prova anche il guanciale a cilindro. Gli oggetti restano dove cadono fino al
+riordino o alla chiusura della prova. Gli urti sono silenziosi.
 La profondità è nella pianta condivisa. Arredi e interazioni vengono creati per la prova locale.
 La voce è sintetica, il microfono resta spento e nessun take viene salvato. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
 e chiude soltanto la propria partita. Con `-Verifica -Leggera` salva le stesse viste in `Saved/Foto/SalaLeggera/`.
 Con `-Verifica -FilmTenda` salva anche la sequenza a 30 fotogrammi al secondo in `Saved/Foto/Tenda/`.
-Con `-Verifica -FilmOggetti` registra i due lanci a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`
-al posto delle foto 30–33. Con `-Verifica -SoloOggetti` passa direttamente alla prova degli oggetti.
+Con `-Verifica -FilmOggetti` registra i lanci dei due cuscini e della rivista a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`
+al posto delle foto 30–33 e 41–44. Con `-Verifica -SoloOggetti` passa direttamente alla prova degli oggetti.
 
 ## Modelli, materiali e foto
 

@@ -160,6 +160,15 @@ def controls(m):
         m.box(BLACK, (7.36, -4.885, CENTER+.15+j*.24),
               (.45, .1, .07), rotation=(90, 0, 0))
     m.rod("MI_Opale", (7.36, -4.58, CENTER-.77), (7.36, -4.69, CENTER-.77), .16, 16)
+    # Presa di ricarica e jack per il cavo opzionale sui lati opposti
+    # ai comandi, all'interno delle forcelle senza toccare i perni.
+    face = (90, 0, 0)
+    m.box(STEEL, (-7.05, 4.473, CENTER), (.78, 1.48, .214), .374, .088, 6, face)
+    m.box(FELT, (-7.05, 4.577, CENTER), (.55, 1.24, .099), .27, steps=6, rotation=face)
+    m.box(BRASS, (-7.05, 4.627, CENTER), (.101, .89, .04), .048, steps=3, rotation=face)
+    m.collar(STEEL, (7.03, 4.496, CENTER), (0,1,0), .432, .25, .261, 24)
+    m.collar(BRASS, (7.03, 4.587, CENTER), (0,1,0), .29, .179, .11, 24)
+    m.rod(FELT, (7.03, 4.44, CENTER), (7.03, 4.56, CENTER), .205, 20)
     for side in (-1, 1):
         x = side*8.46
         # Piccole targhette degli snodi con le iniziali di sinistra e destra.

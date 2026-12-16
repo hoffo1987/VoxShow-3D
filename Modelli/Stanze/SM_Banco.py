@@ -24,6 +24,32 @@ def track(m, x):
             width = .91 if major else .45
             m.box(PAPER, (x+sign*(.61+width*.5), y+.96*i, .229), (width, .101, .053))
         m.rod(STEEL, (x, y+sign*11.16, .15), (x, y+sign*11.16, .27), .16, 8)
+
+
+def master_scale(m, x, sign):
+    """Legenda dei due canali di uscita, esterna alla corsa dei cursori."""
+    for i, label in enumerate(("-60", "-30", "-10", "0", "+6")):
+        mid, h = x+sign*3.23, -27.9+4.8*i
+        for j, char in enumerate(label):
+            cx = mid+(j-(len(label)-1)*.5)*.8
+            if char in "+-":
+                m.box(PAPER, (cx, h, .224), (.55, .096, .056))
+                if char == "+":
+                    m.box(PAPER, (cx, h, .231), (.096, .58, .056))
+                continue
+            segments = {"6":"afgedc", "3":"abgcd", "0":"abcdef", "1":"bc"}[char]
+            for key, (dx, dy) in zip("abcdefg", ((0,2),(1,1),(1,-1),(0,-2),(-1,-1),(-1,1),(0,0))):
+                if key in segments:
+                    m.box(PAPER, (cx+dx*.257, h+dy*.265, .224),
+                          (.096, .494, .056) if dx else (.479, .096, .056))
+    # Iniziali di sinistra e destra tra manopola e strumento.
+    path = ((1,1),(-1,1),(-1,0),(1,0),(1,-1),(-1,-1)) if sign < 0 else (
+        (-1,-1),(-1,1),(.29,1),(1,.49),(1,-.49),(.29,-1),(-1,-1))
+    for a,b in zip(path,path[1:]):
+        m.rod(PAPER, (x+.68*a[0],21.28+.94*a[1],.21),
+              (x+.68*b[0],21.28+.94*b[1],.21), .119, 8)
+
+
 def fader(m, x, fraction, cap):
     track(m, x)
     py = -18.3+fraction*18.85-9.425
@@ -32,6 +58,9 @@ def fader(m, x, fraction, cap):
     m.box(cap, (x, py, 1.14), (2.19, 3.04, .69), .21, .16, 3)
     m.box(RUBBER, (x, py, 1.49), (2.18, .24, .056))
     for sign in (-1, 1):
+        # Come sul cursore mobile, la punta continua la linea sulle due coste.
+        m.loft(RUBBER, [[(x+sign*u, py+sign*.31, 1.468), (x+sign*u, py-sign*.31, 1.468),
+                         (x+sign*u, py, 1.12)] for u in (.94, 1.114)], False)
         m.box(cap, (x, py+sign*.94, 1.48), (2.14, 1.13, .33), .22, .13, 3, (sign*15, 0, 0))
         for i in range(3):
             m.box(cap, (x, py+sign*(.56+i*.32), 1.54+i*.086), (1.81, .093, .082),
@@ -215,6 +244,7 @@ def build(name):
         x = 42.68+sign*4.98
         needle(m, x, .37 if sign < 0 else -.24)
         track(m, x)
+        master_scale(m, x, sign)
         for j in range(4):
             switch(m, x, -4.51+2.67*j, BLUE if j == 0 else STEEL)
         knob(m, x, 16, 2.29, .62*sign, GOLD)

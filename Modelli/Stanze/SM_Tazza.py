@@ -52,6 +52,12 @@ def build(name):
     for k in (-1,0,1):
         m.box(TEAL, (AXIS+k*.41,0,.256), (.215,1.91-.82*abs(k),.073), .096)
 
+    # Il tramonto del piattino si riflette sul fondo della tazza.
+    m.rod(HONEY, (AXIS,.74,.83), (AXIS,.74,.89), .676, 40)
+    for i, width in enumerate((3.72,2.88,1.56,1.07)):
+        m.box(TEAL, (AXIS+.14*sin(i*3.54),-.12-.319*i,.86), (width,.16,.056), .075)
+    m.collar(TEAL, (AXIS,0,7.88), (0,0,1), 4.66, 4.591, .106, 64)
+
     # La massa principale resta decentrata rispetto al manico e rotola sul fianco.
     body = Model()
     spin(body, [(0,2.98), (1.32,4), (3.4,4.65), (5.15,4.91), (8.5,4.99)], 24)

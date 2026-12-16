@@ -70,6 +70,20 @@ def back(m, slot, frame):
     for j in range(len(rings)-1):
         for i in range(steps//2):
             m.surface[start+j*steps+i] = (frame, True)
+    # Impunture nel fondo della trapuntatura. Si interpolano i punti della
+    # scocca già modellata così il filo segue anche l'incavo lombare.
+    for x in (-12.8, -4.21, 4.21, 12.8):
+        seam = []
+        for ring in rings[1:-1]:
+            a,b = next((p,q) for p,q in zip(ring[steps//2:],ring[steps//2+1:])
+                       if p[0] <= x < q[0])
+            y = a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])
+            seam.append((x, y-.014, a[2]))
+        for p,q in zip(seam,seam[1:]):
+            count = max(1, round((q[2]-p[2])/.92))
+            for i in range(count):
+                points = [tuple(a+(b-a)*(i+t)/count for a,b in zip(p,q)) for t in (.15,.72)]
+                m.rod("MI_Camoscio", *points, .047, 5)
     # Bordino a contrasto e inserti di legno curvati sul retro della scocca.
     for side in (-1, 1):
         m.tube("MI_Camoscio", [(side*(w+.026), center-.009*w*w, z, .185)
@@ -134,6 +148,14 @@ def build(name):
     m.box(dark, (0, 2, 38), (39, 38, 6), 8, 1.8, 3)
     m.rod(steel, (17, -4, 36.3), (25, -5, 34.2), .64, 8)
     m.box(dark, (24.5, -7, 34.3), (3.4, 8, 1.8), 1.52, .66)
+    # Freccia a due punte sul comando pneumatico, grip sul lato inferiore.
+    m.rod(steel, (24.5,-8.79,35.22), (24.5,-5.21,35.22), .092, 6)
+    for sign in (-1,1):
+        for side in (-1,1):
+            m.rod(steel, (24.5,-7+sign*1.78,35.22),
+                  (24.5+side*.69,-7+sign*1.04,35.22), .092, 6)
+    for i in range(-3,4):
+        m.rod(teal, (23.62,-7+i*.79,33.41), (25.38,-7+i*.79,33.41), .104, 8)
     seat(m, teal, "MI_Camoscio")
     m.box(dark, (0, 22, 53), (12, 5, 38), 2, 1.5, 3, (-11, 0, 0))
     back(m, teal, dark)

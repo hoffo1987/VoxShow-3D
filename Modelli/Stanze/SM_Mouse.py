@@ -35,6 +35,20 @@ def shell(m):
             if 1 <= i < 31:
                 m.surface[first+j*count+i] = (CREAM, True)
     m.tube(BLACK, [(0, length+dy, h, .069) for h, _, length, dy in sections[9:15]], 10)
+    # Presa in gomma sagomata sotto il pollice e il mignolo. I denti
+    # seguono i profili della scocca e si assottigliano sui bordi.
+    for side in (-1, 1):
+        for ridge in range(7):
+            line = []
+            for h, w, length, offset in sections[9:13]:
+                y = -3.32+ridge*.385+.39*(h-1.17)
+                x = w*(1-((y-offset)/length)**2)**.5
+                line.append((side*(x-.013), y, h, .042 if h in (1.17, 2.78) else .063))
+            m.tube(BLACK, line, 7)
+    # Selettore della sensibilità dietro alla ghiera.
+    m.box(BLACK, (0, .426, 3.927), (.97, 1.09, .152), .42, .067, 5, (-14, 0, 0))
+    m.box(BRASS, (0, .442, 3.998), (.77, .87, .126), .33, .057, 5, (-14, 0, 0))
+    m.box(BODY, (0, .458, 4.063), (.43, .101, .038), rotation=(-14, 0, 0))
     # Pulsanti per il pollice, montati sul fianco sinistro.
     for y, angle in ((.17, -8), (1.54, -13)):
         m.box(BLACK, (-3.03, y, 1.84), (1.38, .67, .49), .32, .14, 4, (90, 0, 90+angle))

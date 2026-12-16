@@ -25,7 +25,15 @@ def build(name):
         for i in range(15):
             d = 3 + ((i*i+j*j+2*i+6*j) % 17)*.9
             slot = ("MI_Noce","MI_Legno","MI_Camoscio","MI_Legno","MI_Legno")[(i*3+j*7+i*j)%5]
-            m.box(slot, ((i-7)*7.1, -1.35-d*.5, 56+(j-7)*7.1), (6.91, d, 6.91), .34, .27, 1)
+            # Smusso sulle quattro coste della testa, poi taglio nel senso della profondità.
+            x, z = (i-7)*7.1, 56+(j-7)*7.1
+            depth = d-.062 if d > 16 else d
+            m.box(slot, (x, -1.35-depth*.5, z), (6.91, 6.91, depth), .42, .25, 1, (90, 0, 0))
+            if d > 16:
+                # I blocchi lunghi sono avvitati al fondo. Un tappo a filo copre la vite.
+                plug = "MI_Legno" if slot == "MI_Noce" else "MI_Noce"
+                m.tube(plug, [(x, -1.35-depth+dy, z, r) for dy, r in (
+                    (.15, .55), (-.025, .55), (-.062, .46))], 12)
     m.collision((0, -8.5, 56), (112, 20, 112))
     return m.finish(name, 27000)
 

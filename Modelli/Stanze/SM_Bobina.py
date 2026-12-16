@@ -35,8 +35,17 @@ def build(name):
         m.rod(dark,(u,-10.2,v),(u,-10.32,v),.47,12)
         m.rod("MI_Ottone",(u,-10.31,v),(u,-10.4,v),.29,12)
     m.box("MI_Avorio",(x+8.54,-10.28,z),(7.41,2.52,.13),.38,rotation=front)
-    for i in range(5):
-        m.box(dark,(x+6.85+i*.83,-10.36,z),(.39,.055,1.23))
+    # Sigla VOX sul raggio e tratto di nastro guida avorio in testa al rotolo.
+    for path in (((5.85,.76),(6.51,-.76),(7.17,.76)),
+                 ((7.88,.76),(9.2,.76),(9.2,-.76),(7.88,-.76),(7.88,.76)),
+                 ((9.91,.76),(11.23,-.76)), ((9.91,-.76),(11.23,.76))):
+        for a,b in zip(path,path[1:]):
+            m.rod(dark,(x+a[0],-10.37,z+a[1]),(x+b[0],-10.37,z+b[1]),.101,6)
+    m.loft("MI_Avorio", [[(r*math.cos(a),y,z+r*math.sin(a))
+                         for r,y in ((13.38,-9.69),(13.54,-9.69),(13.54,-7.31),(13.38,-7.31))]
+                         for a in (1.31,1.44,1.57,1.70,1.83)])
+    for r in (6.,7.1,8.5,9.3,11.1,12.5):
+        m.collar(dark,(x,-7.27,z),(0,1,0),r,r-.105,.055,64)
     for v in m.vertices:
         v.y += 8.5
     # Foro centrale, bordo rullato e doppio fianco visibili anche in mano.

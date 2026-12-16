@@ -76,6 +76,8 @@ def build(name):
     m.rod(brass, (26, -2.9, 12.35), (26, -3.35, 12.35), 1.04, 20)
     m.rod(dark, (26, -3.32, 12.35), (26, -3.47, 12.35), .77, 20)
     m.box(steel, (26, -3.48, 12.63), (.14, .64, .06), rotation=front)
+    m.tube(steel, [(26+.53*sin(t),-3.49,12.35+.53*cos(t),.056)
+                   for t in (.68+(tau-1.36)*i/22 for i in range(23))], 6)
     # Piedistallo, snodo inclinabile e feritoie di raffreddamento.
     m.box(steel, (0, 0, 1.48), (30.4, 19.4, .44), 3.55, .18, 6)
     m.box(dark, (0, 0, 1.7), (29.99, 18.99, .32), 3.45, .12, 6)
@@ -84,6 +86,9 @@ def build(name):
     for x in (-11.6, -8.7):
         m.box(steel, (x, -10.47, .77), (1.97, .83, .17), .26, steps=3, rotation=front)
         m.box("MI_Tela", (x, -10.58, .77), (1.64, .54, .12), .17, steps=3, rotation=front)
+        m.box(dark, (x, -10.64, .856), (1.43, .22, .051), .079, rotation=front)
+        for dx in (-.48, -.16, .16, .48):
+            m.box(brass, (x+dx, -10.67, .821), (.132, .19, .035), rotation=front)
     for x in (-11.8, 11.8):
         m.box("MI_Tela", (x, -.9, 1.876), (3.29, 11.5, .15), .63, steps=4)
         for i in range(12):
@@ -109,6 +114,14 @@ def build(name):
     for i in range(2):
         x = -12.4-3*i
         m.box(dark, (x, 5.61, 20.34), (2.1, 2.84, 3.1), .46, .21, 4)
+        # Passacavo conico flessibile orientato come il cavo in uscita.
+        def boot(t):
+            return (x, 5.26+i*.74+.84*t, 19.52-5.52*t)
+        m.tube("MI_Tela", [(*boot(t),r) for t,r in
+                           ((.09,.61),(.18,.61),(.39,.412),(.46,.363))], 16)
+        for j in range(4):
+            t = .16+.063*j
+            m.rod(dark, boot(t), boot(t+.022), .681-.061*j, 16)
         m.tube("MI_Tela", [(u, v+i*.74, z, .29) for u, v, z in
                           ((x, 5.26, 19.52), (x, 6.1, 14), (x-.7, 7.3, 7.3),
                            (x-2, 10.1, 3.28), (x-4, 12.51, 1.1), (-23, 14, .36),

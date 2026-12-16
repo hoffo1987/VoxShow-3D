@@ -20,6 +20,14 @@ def build(name):
             m.box("MI_Metallo",(x+32.24*s,-1.47,0),(1.48,1.72,82.96),.31,.17)
             m.box("MI_Metallo",(x,-1.47,40.74*s),(63.04,1.72,1.46),.31,.17)
         m.box("MI_Schermo",(x,-1.67,1),(55.5,.16,71.5))
+        # Passepartout in cartoncino. Il bisello scende fino al foglio.
+        # Il bordo inferiore rimane più ampio della fascia sopra la stampa.
+        rings = []
+        for sx, sz in ((-1,-1), (-1,1), (1,1), (1,-1)):
+            rings.append([(x+sx*w, y, center+sz*h) for w,h,center,y in (
+                (27.69,35.69,1,-1.63), (27.69,35.69,1,-1.76),
+                (28.06,36.06,1,-1.99), (30.92,39.32,0,-1.99), (30.92,39.32,0,-1.55))])
+        m.loft("MI_Avorio", rings[::-1], smooth=False, closed=True)
     obj = m.finish(name,3200)
     # Ogni metà della texture conserva un bordo di abbondanza per i livelli mip.
     mesh = obj.data

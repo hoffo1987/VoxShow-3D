@@ -28,8 +28,18 @@ def build(name):
     levels = [(.24, .922, .35), (.48, .956, .66), (1.01, .986, .87),
               (2, .998, .96), (4.4, 1, 1), (88.32, 1, 1), (90.56, .998, .97),
               (91.74, .987, .85), (92.52, .962, .60), (92.84, .928, .31)]
-    m.loft("MI_Parete", [[(x*s, y*t if y < 0 else y, h) for x, y in edge]
-                         for h, s, t in levels])
+    # Il punto di fermatura stringe i sei canali ai capi, senza tirare le cuciture laterali.
+    levels += [(h, 1, 1) for h in (5.8, 6.35, 6.69, 7.24, 11, 45, 80, 85, 85.55, 85.89, 86.44)]
+    rings = []
+    for h, s, t in sorted(levels):
+        ring = []
+        for x, y in edge:
+            loft = max(0, -y-2.1) if abs(x) < 14.22 else 0
+            pinch = max(0, 1-abs(abs(h-46.12)-39.6)/.78)
+            swell = max(0, 1-((h-45)/36)**2)
+            ring.append((x*s, y*t+loft*(.86*pinch-.21*swell) if y < 0 else y, h))
+        rings.append(ring)
+    m.loft("MI_Parete", rings)
     # Il diffusore è visibile dal basso ma schermato dalla visiera quando
     # si guarda frontalmente. La fascia arretrata evita una riga di fuoco.
     m.box("MI_LED", (0, -.54, 94.42), (56.8, 1.91, .94), .79, .18, 6)

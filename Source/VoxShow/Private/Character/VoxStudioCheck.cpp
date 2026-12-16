@@ -12,6 +12,7 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
+#include "VoxCushionComponent.h"
 
 // Prova nella stessa sala e con gli stessi tasti del giocatore. Tempi di simulazione
 // per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.
@@ -43,18 +44,22 @@ void UVoxStudioPreview::CheckProps()
 			*GetNameSafe(Aim().GetActor()), TestItem.IsValid() ? *(TestItem->Center()-Origin).ToString() : TEXT("-"), Hands.IsHolding());
 		FinishCheck(false,Why);
 	};
-	if (bFilmProps && ((Phase >= 68 && Phase <= 72) || (Phase >= 74 && Phase <= 78)))
+	if (bFilmProps && ((Phase >= 68 && Phase <= 72) || (Phase >= 74 && Phase <= 78) || (Phase >= 109 && Phase <= 113)))
 	{
 		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
 			TEXT("Foto/Oggetti") / FString::Printf(TEXT("presa-%03d.png"), PropFrame++));
 		if (PropFrame == 1) { IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true); }
 		FScreenshotRequest::RequestScreenshot(Path,true,false);
 	}
-	const bool Paper = Phase >= 73;
+	const bool Paper = Phase >= 73 && Phase <= 78;
+	const bool Round = Phase >= 108;
+	const FVector StartEye = Paper ? FVector(190,72,162) : (Round ? FVector(138,205,162) : FVector(294,207,162));
+	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
 	case 67:
 	case 73:
+	case 108:
 	{
 		if (Room.Items.Num() != 19) { Fail(TEXT("numero di oggetti")); return; }
 		TestItem.Reset();
@@ -62,56 +67,76 @@ void UVoxStudioPreview::CheckProps()
 		{
 			if (!Ref.IsValid() || !Ref->Body->IsSimulatingPhysics() || Ref->Center().Z < Origin.Z)
 			{ Fail(TEXT("oggetto non simulato o sotto il pavimento")); return; }
-			if (Ref->Body->GetStaticMesh()->GetFName() == (Paper ? TEXT("SM_Rivista") : TEXT("SM_Cuscino"))
+			if (Ref->Body->GetStaticMesh()->GetFName() == (Paper ? TEXT("SM_Rivista") : (Round ? TEXT("SM_Guanciale") : TEXT("SM_Cuscino")))
 				&& Ref->Home.GetLocation().Y > Origin.Y) { TestItem = Ref; }
 		}
 		if (!TestItem.IsValid()) { Fail(TEXT("manca oggetto nella zona divano")); return; }
-		PriorHits = TestItem->Hits;
 		bShowControls = true;
-		Place(Paper ? 190. : 294., Paper ? 72. : 207., TestItem->Center()-Origin);
+		Place(StartEye.X, StartEye.Y, TestItem->Home.TransformPosition(LocalAim)-Origin);
 		Next();
 		break;
 	}
 	case 68:
 	case 74:
+	case 109:
 		if (CheckSeconds < .72f) { return; }
 		if (Aim().GetActor() != TestItem.Get()) { Fail(TEXT("mira sull'oggetto")); return; }
-		if (!bFilmProps) { Foto(Paper ? TEXT("32-rivista.png") : TEXT("30-cuscino.png")); }
+		if (!bFilmProps) { Foto(Paper ? TEXT("32-rivista.png") : (Round ? TEXT("41-guanciale.png") : TEXT("30-cuscino.png"))); }
 		Tap(EKeys::F);
 		Next();
 		break;
 	case 69:
 	case 75:
+	case 110:
 	{
 		const float T = FMath::SmoothStep(.33f,1.51f,CheckSeconds);
-		const FRotator Initial = (TestItem->Home.GetLocation()+FVector(0,0,Paper ? .6 : 19)
-			-Origin-(Paper ? FVector(190,72,162) : FVector(294,207,162))).Rotation();
+		const FRotator Initial = (TestItem->Home.TransformPosition(LocalAim)-Origin-StartEye).Rotation();
 		PC->SetControlRotation(FRotator(FMath::Lerp(Initial.Pitch,-9.,T),
-			FMath::Lerp(Initial.Yaw, Paper ? 78. : 184.,T),0));
+			FMath::Lerp(Initial.Yaw, Paper ? 78. : (Round ? 157. : 184.),T),0));
 		if (CheckSeconds < 1.94f) { return; }
 		if (Hands.Held != TestItem || FVector::Dist(TestItem->Center(), Lens->GetComponentLocation()) > 112.
 			|| TestItem->Center().Z < Origin.Z + 105.) { Fail(TEXT("presa e sollevamento")); return; }
-		if (!bFilmProps) { Foto(Paper ? TEXT("33-lettura.png") : TEXT("31-presa.png")); }
+		if (!Paper)
+		{
+			const auto* Fabric = TestItem->Cover.Get();
+			if (!Fabric || Fabric->Dent < .85 || !Fabric->GetRelativeScale3D().Equals(FVector::OneVector))
+			{ Fail(TEXT("impronta locale sulla fodera")); return; }
+			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s presa %.2f cm"),*TestItem->Label,Fabric->Dent);
+		}
+		if (!bFilmProps) { Foto(Paper ? TEXT("33-lettura.png") : (Round ? TEXT("42-stretta.png") : TEXT("31-presa.png"))); }
 		Key(EKeys::LeftMouseButton,true);
 		Next();
 		break;
 	}
 	case 70:
 	case 76:
+	case 111:
 		if (CheckSeconds < (Paper ? .36f : .76f)) { return; }
 		if (Hands.Charge <= .15f) { Fail(TEXT("carica del lancio")); return; }
+		if (!Paper)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s carica %.2f cm"),*TestItem->Label,TestItem->Cover->Dent);
+			if (!bFilmProps) { Foto(Round ? TEXT("44-carica-rullo.png") : TEXT("43-carica.png")); }
+		}
+		PriorHits = TestItem->Hits;
 		Key(EKeys::LeftMouseButton,false);
 		Next();
 		break;
 	case 71:
 	case 77:
+	case 112:
+		// Il salvataggio del PNG può consumare un frame intero prima del primo passo di Chaos.
 		if (CheckSeconds < .17f) { return; }
 		if (Hands.IsHolding() || FVector::Distance(TestItem->Center(), Lens->GetComponentLocation()) < 112.)
-		{ Fail(TEXT("rilascio e volo")); return; }
+		{
+			if (CheckSeconds > .65f) { Fail(TEXT("rilascio e volo")); }
+			return;
+		}
 		Next();
 		break;
 	case 72:
 	case 78:
+	case 113:
 	{
 		const FVector Point = TestItem->Center()-Origin;
 		auto Look = (TestItem->Center()-Lens->GetComponentLocation()).Rotation();
@@ -123,6 +148,13 @@ void UVoxStudioPreview::CheckProps()
 		if (TestItem->Hits <= PriorHits || Point.Z < -.5 || Point.Z > 92. || Point.ContainsNaN()
 			|| TestItem->Body->GetPhysicsLinearVelocity().Size() > 70.)
 		{ Fail(TEXT("urto o assestamento")); return; }
+		if (!Paper)
+		{
+			const auto* Fabric = TestItem->Cover.Get();
+			UE_LOG(LogVoxShow, Display, TEXT("imbottitura: %s urto %.2f cm, appoggio %.2f cm"),
+				*TestItem->Label,Fabric->ImpactPeak,Fabric->Deflection);
+			if (Fabric->ImpactPeak < .8 || Fabric->Deflection > 3. || Fabric->Deflection >= Fabric->ImpactPeak) { Fail(TEXT("rientro della fodera")); return; }
+		}
 		Next();
 		break;
 	}
@@ -321,10 +353,18 @@ void UVoxStudioPreview::CheckProps()
 		Tap(EKeys::BackSpace);
 		Next();
 		break;
-	case 108:
+	case 114:
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	case 115:
 		if (CheckSeconds < .25f) { return; }
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Cover && Ref->Cover->Deflection > .01) { Fail(TEXT("ripristino dell'imbottitura")); return; }
+		}
 		UE_LOG(LogVoxShow, Display, TEXT("oggetti: %d corpi, %d fotogrammi"), Room.Items.Num(),PropFrame);
-		FinishCheck(true,TEXT("sala, oggetti, lanci, riordino, luce, copione, banco, rack, seduta, piattino, cuffie e bobina"));
+		FinishCheck(true,TEXT("sala, oggetti, lanci, imbottiture, riordino, luce, copione, banco, rack, seduta, piattino, cuffie e bobina"));
 		break;
 	}
 }

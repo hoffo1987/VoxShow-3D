@@ -33,6 +33,16 @@ def build(name):
         m.rod(TEAL, (6.83*cos(a),6.83*sin(a),1.69), (6.83*cos(a),6.83*sin(a),1.77), .087, 10)
     for k in (-1,0,1):
         m.box(TEAL, (k*.46,0,.341), (.23,2.35-abs(k),.093), .1)
+    # Lo stesso tramonto sul mare della copertina, dipinto sul fondo.
+    m.rod(HONEY, (0,1.77,1.665), (0,1.77,1.729), 1.43, 40)
+    for y,width in ((0,3.76),(-.58,2.96),(-1.16,2.09),(-1.74,1.10)):
+        strips = []
+        for i in range(-9,10):
+            t = i/9
+            h = .051+.055*(1-t**4)
+            strips.append([(width*t, y+.13*sin(5*t+y)+d, 1.70+dz)
+                           for d,dz in ((-h,-.025),(h,-.025),(h,.026),(-h,.026))])
+        m.loft(TEAL, strips, False)
     body = Model()
     spin(body, [(4.9,0), (7.94,1.24), (7.94,1.7)], 24)
     body.finish(f"UCX_{name}_00", 150).data.materials.clear()

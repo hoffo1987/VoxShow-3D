@@ -301,7 +301,7 @@ void UVoxStudioPreview::CheckMicrophone()
 // per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.
 void UVoxStudioPreview::CheckProps()
 {
-	// La visita del 033 usa il percorso del 031 per scala e platea.
+	// La visita del 036 usa il percorso del 031 per scala e platea.
 	if ((Phase == 147 && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio"))) ||
 		(Wings && (Phase == 148 || Phase >= 154)))
 	{

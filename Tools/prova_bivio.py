@@ -1,4 +1,4 @@
-"""Controlli geometrici del prototipo 033, anche senza Unreal."""
+"""Controlli geometrici del prototipo 036, anche senza Unreal."""
 
 from collections import defaultdict, deque
 from itertools import combinations

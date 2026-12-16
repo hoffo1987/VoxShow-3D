@@ -1,4 +1,4 @@
-﻿# Genera la mappa grezza senza finestra. Per il 033 usare prepara_bivio.ps1, che gestisce i blocchi.
+﻿# Genera la mappa grezza senza finestra. Per il 036 usare prepara_bivio.ps1, che gestisce i blocchi.
 # Uso:  powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1
 # Serve il progetto già compilato (Tools\build.ps1 lo fa e poi chiama questo script se la mappa è vecchia).
 

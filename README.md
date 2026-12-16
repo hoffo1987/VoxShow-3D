@@ -286,9 +286,9 @@ La prova completa verifica la quota degli occhi e la presa della rivista
 da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
 carico dalla parte del tavolino, poi lascia cadere il libro.
 
-### Ingresso e due ali nella prova 033
+### Ingresso e due ali nella prova 036
 
-Con la base del 034 pronta, segui [i passaggi di preparazione del 033](compiti/033-corridoi.md#avvio).
+Con la base del 034 pronta, segui [i passaggi di preparazione del 036](compiti/036-corridoi.md#avvio).
 Apri **[Prova-Corridoi.cmd](Prova-Corridoi.cmd)** oppure esegui `Prova-Corridoi.cmd -Leggera`.
 Dal foyer segui la tazza a sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta
 agli studi 05–08 e alla scala del cinema. **R** riporta alla partenza, **V** cambia la vista,

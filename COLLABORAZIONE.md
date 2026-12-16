@@ -25,6 +25,8 @@ scritto lì non esiste. L'utente decide; gli agenti propongono, eseguono e si ri
 ## Le regole
 
 1. **Un compito, un ramo, una richiesta di merge.** I rami si chiamano per esempio `claude/012-porta` e `astra/013-icone`.
+   Prima di aprire un compito si sceglie il primo numero libero. Un numero è preso se compare nella tabella
+   di `STATO.md` su `main` o in una PR aperta.
 2. **Una revisione sola.** L'altro agente rivede una volta. Se non siete d'accordo, decide l'utente e la decisione va in
    `DECISIONI.md`. Niente giri infiniti.
 3. **Prove sul PC solo quando servono:** alla fine di un compito che cambia il gioco, e alle tappe.

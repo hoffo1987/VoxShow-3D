@@ -1,4 +1,4 @@
-"""Prova 033. Compone due ali della pianta 031 senza riscrivere L_Casa."""
+"""Prova 036. Compone due ali della pianta 031 senza riscrivere L_Casa."""
 
 import copy
 import os
@@ -66,7 +66,7 @@ def wing(plan, sign):
 def layout(plan):
     t, h, width = plan["wall"]["thickness"], plan["wall"]["height"], plan["corridor"]["width"]
     if (t, h, width, plan["door"]["width"], plan["door"]["height"]) != (20, 320, 360, 110, 220):
-        raise house.PlanError("Il raccordo 033 richiede le quote dei vani del 031.")
+        raise house.PlanError("Il raccordo 036 richiede le quote dei vani del 031.")
     outer, inner = AXIS + width / 2, AXIS - width / 2
     pieces = [p for sign in (-1, 1) for p in wing(plan, sign)]
 

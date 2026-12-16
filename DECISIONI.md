@@ -174,5 +174,5 @@ invariati la prima persona, il movimento della capsula e il segnale della voce.
 16 dicembre 2026. La richiesta sui corridoi sostituisce la proposta 6 per la prova di Astra.
 Dal foyer si guarda il setto. A sinistra quattro studi e il ristoro, a destra quattro studi
 e la cabina con la scala del cinema. Le ali comunicano passando dal foyer.
-La prova locale 033 parte dal 031. Assi paralleli, misure e numerazione sono ipotesi di lavoro.
+La prova locale 036 parte dal 031. Assi paralleli, misure e numerazione sono ipotesi di lavoro.
 La sostituzione della pianta condivisa e il recepimento nel brief restano da confermare.

@@ -1,4 +1,4 @@
-# 033 Ingresso e due corridoi
+# 036 Ingresso e due corridoi
 
 Di: Astra · Stato: in revisione · Tappa: M1
 
@@ -36,7 +36,7 @@ Partenza in prima persona con il campo visivo di gioco e la mira orizzontale.
 
 ## Consegna
 
-Ramo `astra/033-corridoi`, [bozza #33](https://github.com/hoffo1987/VoxShow-3D/pull/33).
+Ramo locale `astra/036-corridoi`, [bozza #33](https://github.com/hoffo1987/VoxShow-3D/pull/33).
 Prima prova dal 031, poi allineamento al 034 entrato
 in `main` con `e8273a3`. La pianta condivisa del 031 è rimasta invariata.
 
@@ -101,7 +101,7 @@ funzioni della serata restano fuori dalla prova locale.
   Verificati anche tenda, presa e lancio, imbottiture, copione, cuffie, riordino, luce,
   mira al microfono e arresto della voce simulata.
 - Le due riprese continue partono dalla stessa posizione e sono senza audio.
-  Ripetute il 17 dicembre sul 033 allineato al 034, dopo aver rigenerato i cinque
+  Ripetute il 17 dicembre sul 036 allineato al 034, dopo aver rigenerato i cinque
   modelli e il livello con il nuovo importatore.
   `Saved/Camminata-sx.mp4` segue la tazza fino al ristoro per 583 fotogrammi (24,29 s).
   `Saved/Camminata-dx.mp4` arriva al pianerottolo della cabina per 623 fotogrammi (25,96 s).
@@ -111,7 +111,7 @@ funzioni della serata restano fuori dalla prova locale.
 
 ### Tempi a 1920 × 1080
 
-Prova del 033 integrato con il 034. Mediana e 95° percentile in millisecondi, 180 fotogrammi
+Prova del 036 integrato con il 034. Mediana e 95° percentile in millisecondi, 180 fotogrammi
 in tempo reale per vista, con 180 campioni GPU validi. L'acquisizione dei PNG inizia
 dopo la misura. Alto al 100% interno con Lumen e Nanite, leggero all'80% senza entrambi.
 Le viste del percorso hanno un limite di 60 fps. Lo studio nella vista 6 è misurato

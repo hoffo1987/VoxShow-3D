@@ -16,7 +16,7 @@
 #include "World/VoxStudioWindow.h"
 
 // Tutte le quote orizzontali sono quelle dei luoghi e delle porte nella partita.
-// I controlli 033 non caricano la pianta, così un errore d'importazione è visibile.
+// I controlli 036 non caricano la pianta, così un errore d'importazione è visibile.
 struct FVoxWingCheck
 {
 	struct FView

@@ -1,7 +1,7 @@
 #include "VoxRoomDresser.h"
 
 // Il piano di riferimento è il piede del setto. Il modello si monta solo
-// nella visita locale del 033. Il livello contiene già tutti i muri solidi.
+// nella visita locale del 036. Il livello contiene già tutti i muri solidi.
 bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places)
 {
 	const FBox* Left = Places.Find(TEXT("corridoio_sx"));

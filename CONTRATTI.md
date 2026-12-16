@@ -100,6 +100,14 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     del giocatore: lì le voci tacciono subito, senza dissolvenza e senza aspettare l'host, e l'host smette subito di
     mandargliele. La take comincia solo quando `UVoxVoiceSubsystem::IsQuietForTake()` è vero (voci a zero da un
     decimo di secondo, sull'orologio dell'audio); se non lo diventa, niente take (vedi «Take»).
+  - La bocca degli altri giocatori (compito 032): `UVoxVoiceSubsystem::GetSpeechLevel(PlayerState, Livello)` dice
+    quanto forte parla adesso un altro giocatore. È il valore efficace della sua voce già decodificata, a blocchi di
+    10 ms come `FVoxMouthTrack`, in ampiezza lineare, senza il volume con cui la sente questo PC: si passa così com'è a
+    `UVoxMouthComponent::SetLevel` a ogni fotogramma, senza ritardo del buffer. Falso se da un decimo di secondo non
+    arriva voce (anche porta chiusa, ON AIR, volume a zero). Lo misura `FVoxSpeechLevel`, un effetto nella catena
+    della voce (`FVoiceSettings::SourceEffectChain`): chi cambia la catena della voce lo lascia per primo. Per la bocca
+    non si usa `GetAmplitudeOfRemoteTalker`, che si chiude in 1,1 s. La prima volta che passa i -50 dB il registro
+    scrive `voce: <nome>, la bocca segue la voce (… dB)`; `Vox.Voce` aggiunge «per la bocca … dB» a chi ne ha uno.
   - A chi bussa apre solo chi è nella stanza (`AVoxDoor::AnswerKnock` controlla luogo e lato); il colpo vale finché la
     porta non cambia stato.
   - Il VOIP del motore a 24 kHz (`VoiPSampleRate`), Resonance Audio per spazializzatore e riverbero

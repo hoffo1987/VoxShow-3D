@@ -75,10 +75,26 @@ namespace
 	constexpr float EarHeight = 160.f;
 	constexpr float SideDistance = 150.f;
 	constexpr float CorridorDistance = 250.f;
+	// Il livello per la bocca (compito 032): letture che servono per caso, e quanto può scostarsi.
+	constexpr int32 MinSpeechReads = 10;
+	constexpr double SpeechSameDb = 1.5;
+	constexpr double SpeechSignalDb = 1.5;
+	constexpr double SpeechSwingMinDb = 12.0;
 
 	double ToDb(double Power)
 	{
 		return Power > 1e-20 ? 10.0 * FMath::LogX(10.0, Power) : -200.0;
+	}
+
+	/** Il valore a quella frazione (0..1) di una serie, dal più piccolo. */
+	double Percentile(TArray<double> Values, double Fraction)
+	{
+		if (Values.IsEmpty())
+		{
+			return -200.0;
+		}
+		Values.Sort();
+		return Values[FMath::Clamp(FMath::RoundToInt(Fraction * (Values.Num() - 1)), 0, Values.Num() - 1)];
 	}
 
 	/** Una voce finta: tono che sale e scende come una frase, con tutte le armoniche, a sillabe. */
@@ -224,6 +240,23 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 	FVoiceSettings Settings;
 	Settings.ComponentToAttachTo = Probe.Anchor;
 	Settings.AttenuationSettings = Voice.GetVoiceAttenuation();
+	Settings.SourceEffectChain = Probe.SpeechChain;
+	{
+		// Quello che la bocca dovrebbe leggere: il segnale mandato, a blocchi di 10 ms, prima di ogni volume.
+		TArray<double> Blocks;
+		const int32 Block = FMath::Max(1, FMath::RoundToInt(VoiceRate * FVoxSpeechMeter::BlockSeconds));
+		for (int32 First = 0; First + Block <= Signal.Num(); First += Block)
+		{
+			double Sum = 0.0;
+			for (int32 Index = First; Index < First + Block; ++Index)
+			{
+				Sum += FMath::Square(Signal[Index] / 32767.0);
+			}
+			Blocks.Add(ToDb(Sum / Block));
+		}
+		ExpectedPeakDb = Percentile(Blocks, 1.0);
+		ExpectedSwingDb = Percentile(Blocks, 0.95) - Percentile(Blocks, 0.05);
+	}
 	if (bPanning)
 	{
 		USoundAttenuation* Plain = DuplicateObject<USoundAttenuation>(Settings.AttenuationSettings, &Voice);
@@ -368,6 +401,19 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 		Capture->bRecording = true;
 		bRecording = true;
 	}
+	// Il livello per la bocca come lo legge il gioco: si conta solo quando ne arriva uno nuovo mentre si registra. Si
+	// segue anche quando non si registra, perché uno arrivato prima non conti dopo.
+	if (const FVoxRemoteVoice* Probe = Voice.Voices.FindByPredicate([](const FVoxRemoteVoice& Candidate) { return Candidate.bFixedMouth; }))
+	{
+		if (Probe->SpeechTime >= 0.0 && Probe->SpeechTime != LastSpeechTime)
+		{
+			LastSpeechTime = Probe->SpeechTime;
+			if (bRecording && !Case.bTransition)
+			{
+				Case.Speech.Add(Probe->SpeechLevel);
+			}
+		}
+	}
 	if (bRecording && Elapsed >= Settle + Length)
 	{
 		{
@@ -427,8 +473,18 @@ void FVoxVoiceProbe::Measure(FCase& Case) const
 	Case.HighSideDb = ToDb(DiffL / N) - ToDb(DiffR / N);
 	// Quanto sono forti le alte rispetto al totale: la differenza tra un campione e il precedente pesa le alte.
 	Case.Brightness = (Left + Right) > 1e-20 ? FMath::Sqrt(Diff / (Left + Right)) : 0.0;
-	VoiceReport(FString::Printf(TEXT("misura %s: sinistra %.1f dB, destra %.1f dB, sinistra meno destra sulle alte %+.1f dB, alte %.3f"),
-		*Case.Name, Case.LeftDb, Case.RightDb, Case.HighSideDb, Case.Brightness));
+	TArray<double> Speech;
+	for (const float Level : Case.Speech)
+	{
+		Speech.Add(ToDb(static_cast<double>(Level) * Level));
+	}
+	Case.SpeechPeakDb = Percentile(Speech, 1.0);
+	Case.SpeechDb = Percentile(Speech, 0.5);
+	Case.SpeechSwingDb = Speech.IsEmpty() ? 0.0 : Percentile(Speech, 0.95) - Percentile(Speech, 0.05);
+	VoiceReport(FString::Printf(TEXT("misura %s: sinistra %.1f dB, destra %.1f dB, sinistra meno destra sulle alte %+.1f dB, alte %.3f; per la bocca %s"),
+		*Case.Name, Case.LeftDb, Case.RightDb, Case.HighSideDb, Case.Brightness,
+		Speech.IsEmpty() ? TEXT("niente") : *FString::Printf(TEXT("picco %.1f dB, mediana %.1f dB, oscilla di %.1f dB (%d letture)"),
+			Case.SpeechPeakDb, Case.SpeechDb, Case.SpeechSwingDb, Speech.Num())));
 }
 
 void FVoxVoiceProbe::MeasureTransition(FCase& Case) const
@@ -470,9 +526,11 @@ bool FVoxVoiceProbe::Judge()
 {
 	const FCase& Left = Cases[0];
 	int32 Passed = 0;
-	auto Check = [&Passed](bool bOk, const FString& Name, const FString& What)
+	int32 Checked = 0;
+	auto Check = [&Passed, &Checked](bool bOk, const FString& Name, const FString& What)
 	{
 		Passed += bOk ? 1 : 0;
+		++Checked;
 		VoiceReport(FString::Printf(TEXT("%s %s: %s"), bOk ? TEXT("OK     ") : TEXT("FALLITO"), *Name, *What));
 	};
 	const bool bHeard = Left.LevelDb > -60.0;
@@ -515,12 +573,42 @@ bool FVoxVoiceProbe::Judge()
 				FString::Printf(TEXT("silenzio: %.1f dB sotto la stessa stanza (serve almeno 50)"), Drop));
 		}
 	}
+	// La bocca (compito 032): il gioco legge il livello della voce mandata, comunque questo PC la senta.
+	double Spread = 0.0;
+	double MinSwing = 1000.0;
+	int32 FewestReads = TNumericLimits<int32>::Max();
+	int32 Leaks = 0;
+	for (const FCase& Case : Cases)
+	{
+		if (Case.bTransition)
+		{
+			continue;
+		}
+		if (Case.bSilent)
+		{
+			Leaks += Case.Speech.Num();
+			continue;
+		}
+		Spread = FMath::Max(Spread, FMath::Abs(Case.SpeechPeakDb - Left.SpeechPeakDb));
+		MinSwing = FMath::Min(MinSwing, Case.SpeechSwingDb);
+		FewestReads = FMath::Min(FewestReads, Case.Speech.Num());
+	}
+	const bool bReads = FewestReads >= MinSpeechReads;
+	const double Offset = Left.SpeechPeakDb - ExpectedPeakDb;
+	Check(bReads && Spread <= SpeechSameDb && FMath::Abs(Offset) <= SpeechSignalDb, TEXT("bocca, livello"),
+		FString::Printf(TEXT("il picco delle sillabe è uguale da vicino e dalla porta aperta (al massimo %.1f dB di differenza, serve al massimo %.1f) e %+.1f dB da quello del segnale mandato (al massimo %.1f), almeno %d letture per caso"),
+			Spread, SpeechSameDb, Offset, SpeechSignalDb, FewestReads == TNumericLimits<int32>::Max() ? 0 : FewestReads));
+	Check(bReads && MinSwing >= SpeechSwingMinDb, TEXT("bocca, sillabe"),
+		FString::Printf(TEXT("con le sillabe il livello oscilla di almeno %.1f dB (serve almeno %.0f; il segnale mandato %.1f)"),
+			MinSwing >= 1000.0 ? 0.0 : MinSwing, SpeechSwingMinDb, ExpectedSwingDb));
+	Check(Leaks == 0, TEXT("bocca, silenzio"),
+		FString::Printf(TEXT("a porta chiusa, chiusa a chiave e ON AIR nessun livello (%d letture)"), Leaks));
 	if (!bHeard)
 	{
 		VoiceReport(FString::Printf(TEXT("FALLITO: nella stessa stanza non si sente niente (%.1f dB): la voce non arriva all'uscita"), Left.LevelDb));
 	}
-	const bool bAll = Passed == Cases.Num();
-	VoiceReport(FString::Printf(TEXT("%s, %d prove su %d; il suono è in Saved/voce-prova.wav"), bAll ? TEXT("FATTO") : TEXT("FALLITO"), Passed, Cases.Num()));
+	const bool bAll = Passed == Checked;
+	VoiceReport(FString::Printf(TEXT("%s, %d prove su %d; il suono è in Saved/voce-prova.wav"), bAll ? TEXT("FATTO") : TEXT("FALLITO"), Passed, Checked));
 	return bAll;
 }
 

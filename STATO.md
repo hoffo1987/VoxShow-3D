@@ -26,13 +26,15 @@ la serata su invito è stata provata con un amico su due PC.
 | 027 Il copione sul leggio | Claude | da fare |
 | 028 Il rullo e il proiettore | Claude | da fare |
 | 029 Le visite e la lampada ON AIR | Claude | da fare |
+| 032 Il livello della voce per la bocca degli altri giocatori | Claude | consegnato, da rivedere su `claude/032-livello-voce`; poi Astra lo collega alla bocca nel 011 |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
-I numeri fino al 029 sono assegnati: il prossimo compito nuovo è il 030. Le dieci PR di Astra dalla #12 alla #27
-(007, 011, 013, 014, 017–020, 022, 023, una sopra l'altra) aspettano la revisione di Claude; con il `main` del
-16 dicembre l'unico conflitto è `STATO.md`.
+I numeri fino al 032 sono assegnati: il prossimo compito nuovo è il 033. Nelle PR dalla #28 alla #30 Astra usa il 024
+(gli arredi; in `main` il 024 è la casa della prima serata), il 030 e il 031: da rimettere in ordine quando entrano. Le
+dieci PR di Astra dalla #12 alla #27 (007, 011, 013, 014, 017–020, 022, 023, una sopra l'altra) sono state rivedute da
+Claude il 16 dicembre; con il `main` del 16 dicembre l'unico conflitto è `STATO.md`.
 
 ## Aspetta l'utente
 

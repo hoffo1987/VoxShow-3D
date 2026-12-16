@@ -1,0 +1,95 @@
+# 032 Il livello della voce per la bocca degli altri giocatori
+
+Di: Claude · Stato: consegnato, da rivedere · Tappa: M1
+Brief: «I personaggi» (la bocca si muove con la voce); revisione di Claude della PR #13 (compito 011), punto 1
+
+## Cosa
+Nel 011 la bocca di chi parla in rete segue `GetAmplitudeOfRemoteTalker`. È l'inviluppo del microfono di chi parla,
+misurato sul suo PC prima della codifica: si apre in 2 ms ma si chiude in 1,1 s (`voice.SilenceDetectionReleaseTime`,
+che fa anche da soglia del silenzio e non si tocca). Tra una sillaba e l'altra scende di 3–4 dB: la bocca si apre a
+inizio frase e resta aperta fino alla fine, come una spia.
+
+Qui il livello si misura sul PC di chi ascolta, sulla voce già decodificata, nel mixer:
+1. ogni altro giocatore ha nella catena degli effetti della sua voce un misuratore (`FVoxSpeechLevel`, un effetto
+   della sorgente che lascia passare il suono com'è);
+2. il misuratore toglie il volume con cui questo PC sente quella voce (vicino, lontano, dalla porta aperta): la bocca
+   si muove uguale per tutti quelli che la vedono;
+3. la misura è quella della bocca di Astra (`FVoxMouthTrack`, compito 007): valore efficace a blocchi di 10 ms,
+   ampiezza lineare da 0 a 1. Così `UVoxMouthComponent::SetLevel` la prende com'è;
+4. il gioco la legge con `UVoxVoiceSubsystem::GetSpeechLevel(PlayerState, Livello)`: il blocco più forte arrivato
+   dall'ultimo fotogramma. È già a tempo con quello che si sente, quindi niente ritardo del buffer da aggiungere. Se da
+   un decimo di secondo non arriva voce, la funzione dice falso.
+
+Chi non riceve la voce (porta chiusa, ON AIR: l'host non la manda) non ha un livello, e la bocca resta chiusa, come
+oggi. Anche una voce a volume zero non dà livello: senza suono il misuratore non sa quanto è forte.
+
+Fuori:
+- collegare il livello alla bocca nel personaggio: è nel 011 di Astra (`VoxCharacter.cpp`), che ora lo chiede a
+  `GetSpeechLevel` al posto di `GetAmplitudeOfRemoteTalker`;
+- la bocca di chi gioca su questo PC (non si vede: `OwnerNoSee`).
+
+## Criteri (verificabili)
+- [x] La misura a blocchi di 10 ms dà il valore efficace del segnale prima del volume, anche con il volume che cambia
+      dentro un buffer e con i blocchi a cavallo di due buffer, con un test automatico.
+- [x] Il passaggio dal mixer al gioco non perde il blocco più forte e non ne inventa, con un test automatico.
+- [x] Su una voce a sillabe (4 al secondo) il livello scende di almeno 15 dB tra una sillaba e l'altra entro 30 ms,
+      con un test automatico.
+- [x] Nella prova del suono (`Tools/voce.ps1`), con la voce finta che passa dalla strada della voce in rete:
+  - il picco delle sillabe letto dal gioco è lo stesso da vicino e dalla porta aperta (entro 1,5 dB), anche se lì si
+    sente più piano, ed è quello del segnale mandato (entro 1,5 dB);
+  - segue le sillabe del segnale (oscilla di almeno 12 dB);
+  - a porta chiusa e ON AIR non c'è livello.
+- [x] `Tools/test.ps1`, `Tools/voce.ps1` e `Tools/rete.ps1 -SoloVoce` passano.
+
+## Contratti usati
+- «Voce»: `UVoxVoiceSubsystem`, le righe `voce:` e `voce-prova:`, `Vox.Voce`.
+- «Personaggi» (compito 007 di Astra): `FVoxMouthTrack` e `UVoxMouthComponent::SetLevel` (ampiezza lineare, valore
+  efficace a 10 ms).
+
+## Domande
+Nessuna.
+
+## Consegna
+
+Ramo `claude/032-livello-voce`, da `main` (012f703). Nato come 030; rinumerato 032 perché Astra usa il 030 e il 031
+nelle PR #29 e #30. Provato sul PC dell'utente il 16 dicembre 2026, con Unreal a turno con Astra.
+
+**Cosa c'è**
+- `FVoxSpeechMeter` (`Voice/VoxSpeechLevel.h`): il valore efficace a blocchi di 10 ms. Toglie a ogni campione il
+  volume del mixer, che cambia in linea retta dentro il buffer come in `Audio::ArrayFade`. I campioni con il volume
+  sotto 1e-4 non contano (non si sa quanto erano forti): un blocco senza campioni non dà livello.
+- `FVoxSpeechCell`: il passaggio dal mixer al gioco, un solo `std::atomic<uint64>` con quanti blocchi sono arrivati e
+  il più forte. Il gioco prende il più forte dall'ultima lettura e la cella riparte da zero. Niente lock sul thread
+  dell'audio.
+- `FVoxSpeechLevel` e `UVoxSpeechLevelPreset`: l'effetto nella catena della voce (`MakeChain`). Lascia il suono com'è;
+  il volume di fine buffer è il `CurrentVolume` del mixer, quello d'inizio è la fine del buffer prima.
+- `UVoxVoiceSubsystem`: ogni voce, anche quella della prova, ha la sua cella e la sua catena; il motore la rimette alla
+  voce ogni volta che quel giocatore ricomincia a parlare (`ApplyVoiceSettings`). Poi `GetSpeechLevel`, la riga
+  `voce: <nome>, la bocca segue la voce` e «per la bocca … dB» in `Vox.Voce`.
+- La prova del suono (`VoxVoiceProbe`) legge il livello come lo legge il gioco, con tre prove nuove: «bocca, livello»,
+  «bocca, sillabe», «bocca, silenzio».
+- Quattro test automatici: `VoxShow.Voce.Livello.Misura`, `.Passaggio` (anche con due thread), `.Sillabe`, `.Effetto`
+  (l'effetto vero, creato dal preset come fa il motore).
+
+**Risultati**
+- `Tools/test.ps1`: 50 su 50, i quattro nuovi compresi.
+- `Tools/voce.ps1`: 10 su 10.
+  - Il picco delle sillabe letto dal gioco è -15,6 dB da vicino, sia a sinistra sia a destra, e -15,9 dB dalla porta
+    aperta, dove la voce si sente 16 dB più piano. Il segnale mandato ha il picco a -15,6 dB.
+  - Il livello oscilla di 14,7–17,2 dB con le sillabe; il segnale mandato di 19,1.
+  - A porta chiusa, chiusa a chiave e ON AIR nessuna lettura.
+- `Tools/rete.ps1`, tutta: 78 su 78. In rete non c'è un microfono: lì si prova che la voce non si è rotta.
+
+**Cosa ho cambiato strada facendo**
+- La prova del suono confronta il picco delle sillabe, non la mediana delle letture. Nella prima prova la mediana
+  cambiava di 3,4 dB tra vicino e porta aperta, con il picco uguale. Ogni lettura è il blocco più forte di un
+  fotogramma e ce ne sono 18–19 per caso: la mediana dipende da dove cadono le letture sulle sillabe, non dal volume.
+- La prova contava una lettura arrivata prima di registrare: a porta chiusa ne trovava una, rimasta dalla porta
+  aperta. Ora le letture si seguono sempre e si contano solo quelle nuove mentre si registra.
+
+**Cosa resta**
+- Astra, nel 011 (`VoxCharacter.cpp`, PR #13): `GetSpeechLevel` al posto di `GetAmplitudeOfRemoteTalker` e del ritardo
+  del buffer in `Lips.Poll`. A ogni fotogramma, se dice vero, `Mouth->SetLevel(Livello)`; se dice falso, niente: la
+  bocca si chiude da sola dopo `MouthLevelHold`.
+- La prova vera tra due PC con il microfono, nella prossima serata con un amico: la bocca dell'altro si muove con le
+  sillabe, anche a volume basso, e si ferma a porta chiusa.

@@ -47,6 +47,10 @@ namespace
 	constexpr float HeardLevel = 0.01f;
 	constexpr double SilenceBeforeOnset = 0.6;
 	constexpr int32 KeptLatencies = 10;
+	// Il livello per la bocca vale un decimo di secondo, come in UVoxMouthComponent; la prima volta che passa i -50 dB
+	// lo scrive il registro.
+	constexpr double SpeechFreshSeconds = 0.1;
+	constexpr float SpeechLogLevel = 0.003f;
 	constexpr int32 KnockSampleRate = 48000;
 
 	/**
@@ -143,6 +147,11 @@ namespace
 	FString Decibels(float Gain)
 	{
 		return Gain <= 0.0001f ? FString(TEXT("muto")) : FString::Printf(TEXT("%+.0f dB"), 20.f * FMath::LogX(10.f, Gain));
+	}
+
+	bool IsFresh(const FVoxRemoteVoice& Voice)
+	{
+		return Voice.SpeechTime >= 0.0 && FPlatformTime::Seconds() - Voice.SpeechTime <= SpeechFreshSeconds;
 	}
 
 	UVoxVoiceSubsystem* VoiceOf(UWorld* World)
@@ -544,10 +553,12 @@ void UVoxVoiceSubsystem::SyncTalkers()
 		Voice.PlayerState = State;
 		Voice.Anchor = MakeAnchor();
 		Voice.Talker = UVOIPTalker::CreateTalkerForPlayer(State);
+		AddSpeechMeter(Voice);
 		if (Voice.Talker)
 		{
 			Voice.Talker->Settings.ComponentToAttachTo = Voice.Anchor;
 			Voice.Talker->Settings.AttenuationSettings = GetVoiceAttenuation();
+			Voice.Talker->Settings.SourceEffectChain = Voice.SpeechChain;
 		}
 		UE_LOG(LogVoxShow, Display, TEXT("voce: %s parla nello spazio, dalla sua bocca"), *NameOf(State));
 	}
@@ -580,6 +591,7 @@ void UVoxVoiceSubsystem::TickLocal(float DeltaTime)
 	for (FVoxRemoteVoice& Voice : Voices)
 	{
 		UpdateVoice(Voice, Listener, DeltaTime);
+		ReadSpeech(Voice);
 		bQuiet &= Voice.Gain <= 0.f;
 	}
 	if (!bQuiet)
@@ -878,6 +890,43 @@ void UVoxVoiceSubsystem::MeasureLatency(FVoxRemoteVoice& Voice)
 	}
 }
 
+void UVoxVoiceSubsystem::AddSpeechMeter(FVoxRemoteVoice& Voice)
+{
+	Voice.SpeechCell = MakeShared<FVoxSpeechCell, ESPMode::ThreadSafe>();
+	Voice.SpeechChain = UVoxSpeechLevelPreset::MakeChain(this, Voice.SpeechCell);
+}
+
+void UVoxVoiceSubsystem::ReadSpeech(FVoxRemoteVoice& Voice)
+{
+	float Level = 0.f;
+	if (!Voice.SpeechCell || !Voice.SpeechCell->Take(Level))
+	{
+		return;
+	}
+	Voice.SpeechLevel = Level;
+	Voice.SpeechTime = FPlatformTime::Seconds();
+	if (!Voice.bSpeechLogged && Level >= SpeechLogLevel)
+	{
+		Voice.bSpeechLogged = true;
+		UE_LOG(LogVoxShow, Display, TEXT("voce: %s, la bocca segue la voce (%.0f dB)"), *NameOf(Voice.PlayerState.Get()),
+			20.f * FMath::LogX(10.f, Level));
+	}
+}
+
+bool UVoxVoiceSubsystem::GetSpeechLevel(const APlayerState* Player, float& OutLevel) const
+{
+	const FVoxRemoteVoice* Voice = Player ? Voices.FindByPredicate([Player](const FVoxRemoteVoice& Candidate)
+		{
+			return !Candidate.bFixedMouth && Candidate.PlayerState.Get() == Player;
+		}) : nullptr;
+	if (!Voice || !IsFresh(*Voice))
+	{
+		return false;
+	}
+	OutLevel = Voice->SpeechLevel;
+	return true;
+}
+
 void UVoxVoiceSubsystem::PlayKnock(const AVoxDoor* Door)
 {
 	UWorld* World = GetWorld();
@@ -926,6 +975,7 @@ FVoxRemoteVoice& UVoxVoiceSubsystem::AddProbeVoice(const FVector& Mouth)
 	Voice.bFixedMouth = true;
 	Voice.FixedMouth = Mouth;
 	Voice.Anchor = MakeAnchor();
+	AddSpeechMeter(Voice);
 	return Voice;
 }
 
@@ -977,6 +1027,10 @@ FString UVoxVoiceSubsystem::Describe() const
 	for (const FVoxRemoteVoice& Voice : Voices)
 	{
 		Text << TEXT("\n  ") << NameOf(Voice.PlayerState.Get()) << TEXT(": ") << Voice.LastLog << TEXT(", ") << Decibels(Voice.Gain);
+		if (IsFresh(Voice))
+		{
+			Text << FString::Printf(TEXT(", per la bocca %.0f dB"), 20.f * FMath::LogX(10.f, FMath::Max(Voice.SpeechLevel, 1e-6f)));
+		}
 		if (Voice.LowpassHz < NoFilterAboveHz)
 		{
 			Text << FString::Printf(TEXT(", alte tagliate a %.0f Hz"), Voice.LowpassHz);

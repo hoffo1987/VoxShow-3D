@@ -85,6 +85,7 @@ private:
 	int32 FilmFrame = 0;
 	TWeakObjectPtr<AVoxStudioProp> TestItem;
 	int32 PriorHits = 0;
+	double MinThickness = 0.;
 	bool bFilmProps = false;
 	int32 PropFrame = 0;
 	float CheckSeconds = 0.f;

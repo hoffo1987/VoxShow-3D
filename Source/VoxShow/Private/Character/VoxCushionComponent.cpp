@@ -62,6 +62,10 @@ bool UVoxCushionComponent::Fit(UStaticMeshComponent& Core)
 		CreateMeshSection(I,P.Rest,Indices,P.Normals,UV,{},P.Basis,false);
 		SetMaterial(I,Core.GetMaterial(Sections[I].MaterialIndex));
 		P.Positions = P.Rest;
+		P.Midpoints.SetNumUninitialized(P.Rest.Num());
+		P.CurrentXY.SetNumUninitialized(P.Rest.Num());
+		P.BothZ.SetNumUninitialized(P.Rest.Num());
+		P.PreviousXY.SetNumUninitialized(P.Rest.Num());
 		P.BentNormals = P.Normals;
 		P.BentBasis = P.Basis;
 		P.Binding.Reserve(P.Rest.Num());
@@ -81,6 +85,8 @@ bool UVoxCushionComponent::Fit(UStaticMeshComponent& Core)
 			}
 		}
 	}
+	LastRotation = Core.GetComponentQuat();
+	SetBoundsScale(1.25f);
 	return !Panels.IsEmpty();
 }
 
@@ -122,14 +128,30 @@ void UVoxCushionComponent::Push(const FHitResult& Hit, double Speed)
 	const FVector Where = Frame.InverseTransformPosition(Hit.ImpactPoint);
 	FVector Normal = Frame.InverseTransformVectorNoScale(Hit.ImpactNormal);
 	if (FVector::DotProduct(Normal,Where-Center) > 0.) { Normal *= -1.; }
-	const double Kick = FMath::Min(238., Speed*.73);
+	// Il nucleo è già stato frenato da Chaos. Il ripieno prosegue nella direzione
+	// d'arrivo. Nell'urto di taglio partecipa meno stoffa che in una caduta di piatto.
+	const double Broadside = bRound ? 1.-FMath::Abs(Normal.X) : FMath::Abs(Normal.Y);
+	// Di piatto la cucitura trascina gli angoli. Un cilindro, invece, appoggia
+	// lungo una linea. L'impulso si propaga più lontano solo lungo il suo asse.
+	const double Spread = FMath::Lerp(11.,bRound ? 16. : 26.,Broadside);
+	const double Kick = FMath::Lerp(177.,208.,Broadside)*(1.-FMath::Exp(-Speed/245.));
+	const FVector Slide = FVector::VectorPlaneProject(Frame.InverseTransformVectorNoScale(LastVelocity),Normal)
+		.GetClampedToMaxSize(Kick*.32);
+	// La posizione di contatto sulle forme semplificate può trovarsi sullo spigolo
+	// della scatola. Ripartire l'urto lungo la zona effettivamente appoggiata.
+	const FVector Patch = FMath::Lerp(Where,Center+Normal*FVector::DotProduct(Where-Center,Normal),.76*Broadside);
 	for (auto& N : Nodes)
 	{
-		const FVector D = N.Home-Where;
+		const FVector D = N.Home-Patch;
 		const FVector Out = FVector::VectorPlaneProject(D,Normal);
-		const double Falloff = FMath::Exp(-D.SizeSquared()/154.);
-		N.Speed += (Normal+Out*.031)*Kick*Falloff;
-		N.Speed = N.Speed.GetClampedToMaxSize(250.);
+		const double DepthIn = FMath::Max(0.,FVector::DotProduct(D,Normal));
+		const double AcrossSq = Out.SizeSquared() - (bRound ? .56*Broadside*Out.X*Out.X : 0.);
+		const double Weight = FMath::Exp(-AcrossSq/(Spread*Spread)-FMath::Square(DepthIn/36.));
+		const double Propagation = FMath::SmoothStep(0.,12.,DepthIn);
+		const FVector Approach = -Normal*(.38+.62*Propagation);
+		const FVector Bulge = Out*(.049*FMath::Exp(-FMath::Square((DepthIn-7.)/13.)));
+		N.Speed += ((Approach+Bulge)*Kick+Slide*Propagation)*Weight;
+		N.Speed = N.Speed.GetClampedToMaxSize(220.);
 	}
 	if (Speed > 58.) { SinceImpact = 0.; }
 	Idle = 0.;
@@ -151,7 +173,7 @@ void UVoxCushionComponent::FindContacts(UStaticMeshComponent& Core)
 		N.ContactNormal = FVector::ZeroVector;
 		if (!bNear) { continue; }
 		const FVector Ray = N.Surface+N.Offset-Center;
-		const FVector End = From + Frame.TransformVector(Ray+Ray.GetSafeNormal()*3.);
+		const FVector End = From + Frame.TransformVector(Ray+Ray.GetSafeNormal()*6.);
 		FHitResult Hit;
 		if (GetWorld()->LineTraceSingleByChannel(Hit,From,End,ECC_PhysicsBody,Query,Response) && !Hit.bStartPenetrating)
 		{
@@ -191,11 +213,14 @@ void UVoxCushionComponent::Integrate(double Step, const FVector& Load, const FVe
 		auto& B = Nodes[S.B];
 		const FVector Shear = B.Offset-A.Offset;
 		const FVector Link = S.Axis*S.Length+Shear;
-		const FVector Pull = (Link-Link.GetSafeNormal()*S.Length)*214. + Shear*48.;
+		// Un piccolo smorzatore fra nodi adiacenti assorbe le increspature più rapide.
+		const FVector Pull = (Link-Link.GetSafeNormal()*S.Length)*214. + Shear*48.
+			+ (B.Speed-A.Speed)*.64;
 		A.Force += Pull;
 		B.Force -= Pull;
 	}
-	const double Damping = FMath::Exp(-Step*19.);
+	// Il velluto dissipa il ritorno più rapidamente della prima compressione.
+	const double Damping = FMath::Exp(-Step*(SinceImpact < .055 ? 14. : 21.));
 	for (auto& N : Nodes)
 	{
 		N.Speed = (N.Speed+N.Force*Step)*Damping;
@@ -206,7 +231,10 @@ void UVoxCushionComponent::Integrate(double Step, const FVector& Load, const FVe
 			if (DepthIn > 0.)
 			{
 				N.Offset += N.ContactNormal*FMath::Min(DepthIn,1.25);
-				N.Speed -= N.ContactNormal*FMath::Min(0.,FVector::DotProduct(N.Speed,N.ContactNormal));
+				const double Incoming = FMath::Min(0.,FVector::DotProduct(N.Speed,N.ContactNormal));
+				N.Speed -= N.ContactNormal*Incoming;
+				const FVector Slip = FVector::VectorPlaneProject(N.Speed,N.ContactNormal);
+				N.Speed -= Slip.GetClampedToMaxSize(-Incoming*.46);
 			}
 		}
 	}
@@ -232,16 +260,19 @@ bool UVoxCushionComponent::Advance(UStaticMeshComponent& Core, double Seconds)
 	const FVector Gravity(0.,0.,GetWorld()->GetGravityZ());
 	const FVector Apparent = Gravity-(Speed-LastVelocity)/Seconds;
 	LastVelocity = Speed;
-	const FVector Load = Orientation.UnrotateVector(Apparent.GetClampedToMaxSize(3400.))*(bHeld ? .83 : .24);
+	// L'urto entra già da Push. Evitare di contarlo anche come accelerazione uniforme.
+	const double Response = bHeld ? .83 : (SinceImpact < .04 ? .08 : .24);
+	const FVector Load = Orientation.UnrotateVector(Apparent.GetClampedToMaxSize(3400.))*Response;
 	const FVector Spin = Orientation.UnrotateVector(Core.GetPhysicsAngularVelocityInRadians());
 	FindContacts(Core);
 	const int32 Steps = FMath::CeilToInt(Dt*144.);
 	for (int32 I = 0; I < Steps; ++I) { Integrate(Dt/Steps,Load,Spin); }
-	Skin();
+	const bool bMoving = bHeld || Core.IsAnyRigidBodyAwake();
+	Idle = bMoving ? 0. : Idle+Dt;
+	Skin(Idle >= .65);
 	SinceImpact += Dt;
-	if (SinceImpact < .16) { ImpactPeak = FMath::Max(ImpactPeak,Deflection); }
+	if (SinceImpact < .18) { ImpactPeak = FMath::Max(ImpactPeak,Deflection); }
 	// Conserva l'appoggio raggiunto senza aggiornare i buffer di una fodera ferma.
-	Idle = bHeld || Core.IsAnyRigidBodyAwake() ? 0. : Idle+Dt;
 	return Idle < .65;
 }
 
@@ -252,11 +283,12 @@ void UVoxCushionComponent::Restore()
 	ImpactPeak = Idle = 0.;
 	SinceImpact = 1.;
 	for (auto& N : Nodes) { N.Offset = N.Speed = FVector::ZeroVector; }
-	Skin();
+	Skin(true);
 }
 
-void UVoxCushionComponent::Skin()
+void UVoxCushionComponent::Skin(bool bClearHistory)
 {
+	const FQuat CurrentRotation = GetOwner()->GetActorQuat();
 	// Derivate centrate ai nodi. La stessa trasformazione per tutte le isole UV
 	// mantiene le normali continue lungo le cuciture e le bande colorate.
 	const int32 Height = Nodes.Num()/FoamLayer;
@@ -294,7 +326,17 @@ void UVoxCushionComponent::Skin()
 			const FVector Delta = Sample(&FPoint::Offset);
 			const FVector X = Sample(&FPoint::Dx), Y = Sample(&FPoint::Dy), Z = Sample(&FPoint::Dz);
 			const FVector N = P.Normals[J], T = P.Basis[J].TangentX;
-			P.Positions[J] = P.Rest[J]+Delta;
+			// Il buffer cambia in loco. Senza la posa precedente il filtro temporale
+			// riutilizza il bordo chiaro dove la fodera non c'è più.
+			const FVector Position = P.Rest[J]+Delta;
+			const FVector HalfStep = bClearHistory ? FVector::ZeroVector : (Position-P.Positions[J])*.5;
+			P.Positions[J] = Position;
+			P.Midpoints[J] = Position-HalfStep;
+			const FVector Now = CurrentRotation.RotateVector(HalfStep);
+			const FVector Before = LastRotation.RotateVector(-HalfStep);
+			P.CurrentXY[J] = FVector2D(Now.X,Now.Y);
+			P.BothZ[J] = FVector2D(Now.Z,Before.Z);
+			P.PreviousXY[J] = FVector2D(Before.X,Before.Y);
 			P.BentNormals[J] = ((Y^Z)*N.X+(Z^X)*N.Y+(X^Y)*N.Z).GetSafeNormal();
 			P.BentBasis[J].TangentX = (X*T.X+Y*T.Y+Z*T.Z).GetSafeNormal();
 			Deflection = FMath::Max(Deflection,Delta.Size());
@@ -308,6 +350,21 @@ void UVoxCushionComponent::Skin()
 				}
 			}
 		}
-		UpdateMeshSection(I,P.Positions,P.BentNormals,{},{},P.BentBasis);
+		UpdateMeshSection(I,P.Midpoints,P.BentNormals,{},P.CurrentXY,P.BothZ,P.PreviousXY,{},P.BentBasis);
 	}
+	LastRotation = CurrentRotation;
+}
+
+double UVoxCushionComponent::Thickness() const
+{
+	double MinY = UE_BIG_NUMBER, MaxY = -UE_BIG_NUMBER;
+	for (const auto& Panel : Panels)
+	{
+		for (const auto& Vertex : Panel.Positions)
+		{
+			MinY = FMath::Min(MinY, Vertex.Y);
+			MaxY = FMath::Max(MaxY, Vertex.Y);
+		}
+	}
+	return MaxY-MinY;
 }

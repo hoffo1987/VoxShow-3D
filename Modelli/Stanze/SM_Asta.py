@@ -93,8 +93,11 @@ def build(name):
     m.box(black,(-4,-2,76.66),(14.34,19.24,2.9),1.74,.44,5)
     m.box("MI_Schermo",(-4,-2,78.12),(13.5,18.43,.2),1.53,.08,4)
     turn("MI_Tela",[(78.19,3.66),(78.48,3.66)],-4,.73,48)
-    turn(brass,[(78.38,3.12),(80.86,3.12),(81.11,2.88)],-4,.73,64)
-    turn("MI_Schermo",[(81.08,2.67),(81.15,2.58)],-4,.73,48)
+    # L'ottone è una ghiera attorno a un inserto opaco. Il fondo arretrato
+    # evita che il metallo riappaia sulla faccia scura quando ci si allontana.
+    turn(brass,[(78.38,3.12),(80.65,3.12),(80.74,2.93)],-4,.73,64)
+    m.collar(brass, (-4,.73,80.86), (0,0,1), 2.98, 2.51, .41, 64)
+    turn(black,[(80.61,2.59),(81.02,2.59),(81.11,2.42)],-4,.73,48)
     for i in range(40):
         a = math.tau*i/40
         x,y = -4+3.1*math.cos(a),.73+3.1*math.sin(a)
@@ -103,7 +106,16 @@ def build(name):
         a = math.radians(30+300*i/22)
         p = [(-4-r*math.cos(a),.73+r*math.sin(a),78.25) for r in (3.93,4.67 if i%2==0 else 4.32)]
         m.rod("MI_Avorio",*p,.077,6)
-    m.rod("MI_Avorio",(-3.36,1.69,81.09),(-2.59,2.85,81.09),.123,8)
+    m.rod("MI_Avorio",(-3.49,1.5,81.09),(-2.68,2.71,81.09),.123,8)
+    # Il controllo è in un incasso di noce con una battuta morbida sui lati.
+    for sign in (-1, 1):
+        x = -4+sign*7.72
+        # Le due guance lasciano liberi la presa cuffie e il jack del cavo.
+        spans = ((-11.08,1.25),(4.27,7.08)) if sign < 0 else ((-11.08,.7),(3.3,7.08))
+        for start, end in spans:
+            y = (start+end)*.5
+            m.box("MI_Noce", (x,y,76.21), (1.42,end-start,2.58), .65, .49, 5)
+            m.box(brass, (x,y,75.44), (1.51,end-start-.24,.32), .69, .14, 4)
     monitor_keys(m, black, brass, silver)
     patch_lead(m, black, brass, silver)
     # Uscita cuffie da 6,35 mm sul fianco rivolto al lettore. Il foro

@@ -72,13 +72,23 @@ def build(name):
             points.append((r*cos(a+twist), r*sin(a+twist), z))
         return points
 
+    # Un gallone di rombi nel bordo inferiore. Ogni punta arriva alla cresta
+    # di una piega. Il profilo rientra insieme alla seta, anche in controluce.
+    start = len(m.surface)
     m.loft(SILK, [ring(z, r, fold) for z, r, fold in (
         (121, 24.7, 0), (121.45, 24.98, .23), (122.53, 24.83, .91), (123.8, 24.63, 1),
+        (124.6,24.48,1), (125.4,24.34,1), (126.2,24.19,1), (127,24.04,1),
+        (127.8,23.90,1), (128.6,23.75,1),
         (131, 23.31, 1), (141, 21.49, 1), (152, 19.48, 1),
         (159, 18.2, 1), (160.28, 18, .86), (161.5, 17.8, .16), (161.9, 17.6, 0),
         (161.9, 17.36, 0), (161.3, 17.34, .10), (160, 17.62, .7), (159, 17.82, 1),
         (152, 19.10, 1), (141, 21.11, 1), (131, 22.93, 1),
         (123.8, 24.25, 1), (122.6, 24.42, .77), (121.38, 24.44, 0), (121, 24.38, 0))], closed=True)
+    for row in range(6):
+        for i in range(72*8):
+            d = abs(i%32-15.5)/4+abs(row-2.5)
+            if d <= 3.2:
+                m.surface[start+(3+row)*72*8+i] = (WOOD if d < 1.7 else BRASS,True)
     trim(m, 122, 25.59)
     trim(m, 160.95, 18.93)
 

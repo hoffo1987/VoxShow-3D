@@ -32,10 +32,11 @@ def build(name):
     for slot,z,r,h in ((TEAL,7.99,4.99,.29), (TEAL,7.59,4.96,.102), (HONEY,5.62,4.88,.18),
                        (TEAL,.35,3.11,.16), (TEAL,.26,1.56,.061)):
         m.collar(slot, (AXIS,0,z), (0,0,1), r,r-.17,h,80)
-    # Sottile greca di onde intorno alla tazza, interrotta alla radice del manico.
+    # Coste smaltate a ritmo di quattro, interrotte alla radice del manico.
     for i in range(2,31):
         a = i*tau/32
-        m.tube(IVORY, [(AXIS+r*cos(a),r*sin(a),h,w) for r,h,w in (
+        glaze = TEAL if i % 4 == 0 else IVORY
+        m.tube(glaze, [(AXIS+r*cos(a),r*sin(a),h,w) for r,h,w in (
             (3.51,1.04,.105), (3.97,1.88,.24), (4.39,3.52,.27),
             (4.55,4.33,.24), (4.71,5.02,.16), (4.75,5.22,.05))], 8)
     for s in (-1,1):
@@ -44,11 +45,16 @@ def build(name):
     for i in range(1,12):
         a = tau*i/12
         m.rod(HONEY, (AXIS+4.8*cos(a),4.8*sin(a),6.56), (AXIS+4.94*cos(a),4.94*sin(a),6.56), .154, 12)
-    m.tube(IVORY, [(AXIS+x,0,z,r) for x,z,r in (
+    # L'ansa immersa nello stesso smalto del labbro termina con due filetti ocra.
+    handle = len(m.surface)
+    m.tube(TEAL, [(AXIS+x,0,z,r) for x,z,r in (
         (4.77,6.58,.78), (5.19,6.64,.63), (5.86,6.93,.55), (6.56,6.99,.51),
         (7.10,6.78,.5), (7.43,6.32,.48), (7.56,5.69,.44), (7.48,5.04,.44),
         (7.16,4.37,.44), (6.72,3.86,.45), (6.09,3.36,.47), (5.32,2.91,.54),
         (4.76,2.71,.66), (4.23,2.61,.71))], 24)
+    for band in (1,11):
+        begin = handle+band*24
+        m.surface[begin:begin+24] = [(HONEY,True)]*24
     for k in (-1,0,1):
         m.box(TEAL, (AXIS+k*.41,0,.256), (.215,1.91-.82*abs(k),.073), .096)
 

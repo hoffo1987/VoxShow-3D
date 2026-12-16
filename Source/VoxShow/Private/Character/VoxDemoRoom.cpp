@@ -24,6 +24,7 @@ namespace
 		TMap<FName, UStaticMesh*> Models;
 		UMaterialInterface* Surface = nullptr;
 		UMaterialInterface* Wool = nullptr;
+		UMaterialInterface* CoverCloth = nullptr;
 		UMaterialInterface* Timber = nullptr;
 		UMaterialInterface* Glass = nullptr;
 		UMaterialInterface* Film = nullptr;
@@ -67,13 +68,14 @@ namespace
 				World->GetFeatureLevel() >= ERHIFeatureLevel::SM6 ? 1 : 0);
 			Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSuperficie.M_VoxSuperficie"));
 			Wool = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxPanno.M_VoxPanno"));
+			CoverCloth = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFodera.M_VoxFodera"));
 			Timber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLegno.M_VoxLegno"));
 			Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxVetro.M_VoxVetro"));
 			Film = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFotogramma.M_VoxFotogramma"));
 			ScreenUI = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxRegia.M_VoxRegia"));
 			Print = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxStampa.M_VoxStampa"));
 			Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
-			if (!Surface || !Wool || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
+			if (!Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 			{
 				return false;
 			}
@@ -105,7 +107,7 @@ namespace
 			auto* Mat = UMaterialInstanceDynamic::Create(Base, Stage);
 			Mat->SetVectorParameterValue(TEXT("Tint"), Color);
 			Mat->SetVectorParameterValue(TEXT("RepeatUV"), FLinearColor(U, V, 0.f));
-			Mat->SetScalarParameterValue(TEXT("Roughness"), Base == Wool ? .92f : .56f);
+			Mat->SetScalarParameterValue(TEXT("Roughness"), (Base == Wool || Base == CoverCloth) ? .92f : .56f);
 			return Mat;
 		}
 
@@ -296,8 +298,9 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass);
 		if (Matter == EVoxMatter::Fabric)
 		{
-			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Ivory);
-			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Gold);
+			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Set.Grain(Set.CoverCloth,Cream,1,1));
+			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Set.Grain(Set.CoverCloth,{.64f,.30f,.067f},1,1));
+			SetVoxDemoSlot(Skin,TEXT("MI_Petrolio"),Set.Grain(Set.CoverCloth,{.028f,.114f,.121f},1,1));
 			if (!Item->FitCover()) { bReady = false; return; }
 		}
 		Items.Add(Item);
@@ -469,11 +472,10 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	// Un indicatore di uscita per la prova di ascolto sul bordo del banco.
 	auto* Peak = Set.Finish({1.f,.045f,.007f},2.4f);
-	Set.Block({-129.4,-410.65,74.9},{55,1,3.8},Ink)->SetRelativeRotation(FRotator(0,-4,0));
 	for (int32 I=0; I<16; ++I)
 	{
 		const double X = (I-7.5)*3.;
-		auto* Segment = Set.Block({-129.4+X,-410.04-X*.0699,74.9},{2.48,.5,1.14},I<12 ? Neon : I<15 ? Opal : Peak);
+		auto* Segment = Set.Block({-129.43+X,-411.25-X*.0699,74.9},{2.48,.5,1.14},I<12 ? Neon : I<15 ? Opal : Peak);
 		Segment->SetRelativeRotation(FRotator(0,-4,0));
 		Meters.Add(Segment);
 	}

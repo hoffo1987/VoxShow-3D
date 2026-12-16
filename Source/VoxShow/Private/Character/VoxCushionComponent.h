@@ -25,6 +25,7 @@ public:
 	double Deflection = 0.;
 	double Dent = 0.;
 	double ImpactPeak = 0.;
+	double Thickness() const;
 
 private:
 	struct FCell
@@ -35,6 +36,8 @@ private:
 	struct FPanel
 	{
 		TArray<FVector> Rest, Normals, Positions, BentNormals;
+		TArray<FVector> Midpoints;
+		TArray<FVector2D> CurrentXY, BothZ, PreviousXY;
 		TArray<FProcMeshTangent> Basis, BentBasis;
 		TArray<FCell> Binding;
 	};
@@ -62,5 +65,6 @@ private:
 
 	void FindContacts(UStaticMeshComponent& Core);
 	void Integrate(double Step, const FVector& Load, const FVector& Spin);
-	void Skin();
+	FQuat LastRotation = FQuat::Identity;
+	void Skin(bool bClearHistory = false);
 };

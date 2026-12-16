@@ -37,9 +37,16 @@ def pot(m):
             a = tau*i/224
             r = base - .65*flute*(.5+.5*cos(32*a+.20*sin(3*a)))**3
             r += .103*sin(a*3+z*.13) + .061*cos(a*8-z*.06)
-            ring.append((r*cos(a), r*sin(a), z+.11*sin(4*a+z*.15)))
+            # La linea di immersione dello smalto segue le gole del vaso.
+            glaze = .49*sin(2*a+.63)+.21*cos(5*a) if z == 7.7 else 0
+            ring.append((r*cos(a), r*sin(a), z+.11*sin(4*a+z*.15)+glaze))
         rings.append(ring)
+    start = len(m.faces)
     m.loft(POT, rings)
+    # Il piede smaltato riprende il filo verde appena sotto il labbro.
+    n = len(rings[0])
+    for i in range(start+n, start+4*n):
+        m.surface[i] = (GREEN[1], True)
     turn(RIM, [(30.96,18.8), (31.22,19.31), (32.94,19.38), (33.15,18.82)], True)
     turn(GREEN[1], [(31.65,19.2), (31.73,19.42), (32.31,19.46), (32.4,19.2)], True)
     turn(SOIL, [(30.13, 16.93), (31.77, 17.45), (32, 16.22), (32.57, 8.6), (32.61, 6.05)])
@@ -129,6 +136,28 @@ def leaf(m, index, angle, reach, start, end, lift, width, tint):
             m.tube(slot, path, 5)
 
 
+def bloom(m):
+    """Un'infiorescenza laterale con la spata verde e tre sepali color miele."""
+    m.tube(GREEN[0], [(-3,-4,31,1.36), (-4,-6,50,1.13), (-7,-11,75,.9),
+                      (-10,-16,93,.83), (-12,-19,109,.75), (-14,-21,115,1.13)], 12)
+    # La sezione della spata si apre a barca. Il becco si assottiglia
+    # ben prima del profilo esterno delle foglie.
+    rings = []
+    for x,z,w,h in ((-12.5,114,.43,.72), (-14.4,115,1.75,2.1),
+                    (-17,115.5,2.67,2.92), (-21,116.3,2.46,2.7),
+                    (-27,118.5,1.47,1.68), (-34.3,122,.14,.23)):
+        rings.append([(x, -21+w*cos(a), z-h*sin(a)) for a in (j*tau/12 for j in range(12))])
+    m.loft(GREEN[1], rings)
+    for i, (dx, height) in enumerate(((5,14), (-2,18), (-10,12))):
+        rings = []
+        for t, w in ((0,.45), (.24,1.44), (.53,1.88), (.72,1.37), (.91,.66), (1,.08)):
+            x = -16-2*i+dx*t
+            y = -21+1.6*sin(t*pi+i)
+            rings.append([(x+w*cos(a), y+.43*w*sin(a), 116+t*height)
+                          for a in (j*tau/10 for j in range(10))])
+        m.loft(RIM, rings)
+
+
 def build(name):
     m = Model()
     pot(m)
@@ -162,6 +191,7 @@ def build(name):
         rings.append([(x, y, z) for x,y,z,a in edge] +
                      [(x-.093*cos(a), y-.093*sin(a), z) for x,y,z,a in reversed(edge)])
     m.loft(GREEN[1], rings)
+    bloom(m)
     # L'altezza comprende la costa e il risvolto della foglia più alta.
     factor = (170 - 36) / (max(v.z for v in m.vertices) - 36)
     for v in m.vertices:

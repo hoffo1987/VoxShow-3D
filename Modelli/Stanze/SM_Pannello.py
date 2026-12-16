@@ -64,12 +64,16 @@ def build(name):
     for side in (-1, 1):
         for i, depth in enumerate((.95, 1.43, 1.13)):
             x = side*(24.5-i*3.86)
-            height = (83.5, 76, 64.5)[i]
-            m.box("MI_Metallo", (x, -2.37, 46.5), (2.91, height+.84, .53), .91, .19, 4, front)
-            m.box("MI_Legno", (x, -2.51-depth/2, 46.5), (2.54, height, depth), 1.12, .36, 5, front)
+            # Il profilo scende da una parte e risale dall'altra come
+            # l'onda delle isole. I tre listelli si assottigliano verso il feltro.
+            height = (81, 64, 46)[i]
+            center = 46.5+side*(0,3.8,8.5)[i]
+            width = (3.09, 2.77, 2.29)[i]
+            m.box("MI_Metallo", (x, -2.37, center), (width+.58, height+.84, .53), 1.22, .19, 4, front)
+            m.box("MI_Legno", (x, -2.51-depth/2, center), (width, height, depth), width*.49, .36, 5, front)
             for end in (-1, 1):
-                z = 46.5+end*(height/2-2.1)
-                m.rod("MI_Ottone", (x, -2.41-depth, z), (x, -2.59-depth, z), .48, 16)
+                z = center+end*(height/2-2.1)
+                m.rod("MI_Ottone", (x, -2.41-depth, z), (x, -2.59-depth, z), .68, 16)
                 m.rod("MI_Metallo", (x, -2.54-depth, z), (x, -2.68-depth, z), .23, 6)
     return m.finish(name, 18000)
 

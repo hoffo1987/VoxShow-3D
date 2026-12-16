@@ -22,11 +22,14 @@ def build(name):
         for i in range(80):
             a = tau*i/80
             radius = r + .089*sin(16*a) + .051*cos(5*a) + .045*sin(3*a)
-            ring.append((radius*cos(a), radius*sin(a), z + (.036*cos(7*a) if z else 0)))
+            # La pressione dello stampo scava sedici tacche tra le creste dorate.
+            scallop = .082*(1-sin(16*a)) if 2.38 <= r <= 2.5 and z > 1 else 0
+            ring.append((radius*cos(a), radius*sin(a), z + (.036*cos(7*a) if z else 0)-scallop))
         rings.append(ring)
     m.loft(HONEY, rings)
     for i in range(80):
         m.surface[i] = (TOAST, True)
+        m.surface[5*80+i] = (TOAST, True)
     m.surface[-2] = (TOAST, False)
     # Spirale irregolare sul dorso e qualche frammento affiorante sul fondo.
     for j in range(13):

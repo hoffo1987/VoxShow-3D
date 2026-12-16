@@ -68,10 +68,12 @@ def build(name):
     m.box("MI_Metallo", (0, -3.18, 8), (46.74, 13.82, 1.21), 1.93, .26, 9, front)
     m.box("MI_Ottone", (0, 1.8, 8), (49.1, 15.93, .29), 2.74, .11, 9, front)
     for sign in (-1, 1):
-        # Le tre tacche sulla lente richiamano i livelli della regia.
-        for i, height in enumerate((3.31, 5.86, 2.08)):
-            m.box("MI_Ottone", (sign*(20.06+i*.81), -4, 8),
-                  (.38, height, .16), .17, .053, 3, front)
+        # Due spie circolari incassate ai lati del testo: la stessa lente
+        # dell'insegna affiora dal pozzetto di metallo.
+        x = sign*21.02
+        m.collar("MI_Metallo", (x,-3.96,8), (0,1,0), 1.32, .91, .27, 32)
+        m.collar("MI_Ottone", (x,-4.06,8), (0,1,0), 1.11, .87, .12, 32)
+        m.rod("MI_InOnda", (x,-3.93,8), (x,-4.11,8), .81, 32)
         for z in (4.4, 11.6):
             x = 23.26 * sign
             m.rod("MI_Ottone", (x, -3.55, z), (x, -3.88, z), .36, 18)

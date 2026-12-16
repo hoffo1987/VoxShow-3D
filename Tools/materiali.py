@@ -79,7 +79,7 @@ def master(name, maps=None, tiling=False):
         base.set_editor_property(flag, True)
     # L'importazione senza renderer non può dedurre gli usi dalle mesh.
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
-    if name not in ("M_VoxVetro", "M_VoxTessuto"):
+    if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
         base.set_editor_property("used_with_nanite", True)
 
     def expr(cls, x, y, **props):
@@ -134,7 +134,7 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
-        if name == "M_VoxPanno":
+        if name in {"M_VoxPanno", "M_VoxFodera"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
             gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=.54)
@@ -143,6 +143,27 @@ def master(name, maps=None, tiling=False):
                     LIB.connect_material_expressions(gain, "", add, "A")):
                 raise RuntimeError("profilo del tessuto mancante")
             albedo = multiply(albedo, add, -220, 210)
+        if name == "M_VoxFodera":
+            # UV0 resta alla trama. Gli altri canali contengono i due scarti dal punto
+            # medio fra le pose, in centimetri mondo. La matrice del componente
+            # fornisce già al renderer traslazione e rotazione della parte rigida.
+            current_xy, both_z, previous_xy = [
+                expr(ue.MaterialExpressionTextureCoordinate, -1540, 800+i*180, coordinate_index=i+1)
+                for i in range(3)]
+            switch = expr(ue.MaterialExpressionPreviousFrameSwitch, -565, 950)
+
+            def connect(source, target, pin):
+                if not LIB.connect_material_expressions(source, "", target, pin):
+                    raise RuntimeError(f"manca {pin} in {name}")
+
+            for xy, previous, y in ((current_xy, False, 800), (previous_xy, True, 1150)):
+                z = expr(ue.MaterialExpressionComponentMask, -1200, y, r=not previous, g=previous, b=False, a=False)
+                offset = expr(ue.MaterialExpressionAppendVector, -890, y)
+                connect(both_z, z, "")
+                connect(xy, offset, "A")
+                connect(z, offset, "B")
+                connect(offset, switch, "Previous Frame" if previous else "Current Frame")
+            link(switch, prop.MP_WORLD_POSITION_OFFSET)
         link(albedo, prop.MP_BASE_COLOR)
         link(relief, prop.MP_NORMAL)
     else:
@@ -180,6 +201,8 @@ def prepare(items):
                                 ("Panno", "Fibra", ("MI_Ocra", "MI_Petrolio", "MI_Parete", "MI_Tela"))):
         maps = (texture(folder, f"T_{prefix}_Tinta", False), texture(folder, f"T_{prefix}_Rilievo", True))
         surface = master(f"M_Vox{kind}", maps, tiling=True)
+        if kind == "Panno":
+            master("M_VoxFodera", maps, tiling=True)
         for slot in slots:
             finishes[slot] = surface
     model = next((item for item in items if item["nome"] == "SK_Persona"), None)

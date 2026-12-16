@@ -32,8 +32,13 @@ def shell(m):
         m.surface[first+5*count+i] = (BRASS, True)
         m.surface[first+7*count+i] = (BLACK, True)
         for j in range(9, 14):
-            if 1 <= i < 31:
+            # La giunta fra la scocca e le palette arretra verso la
+            # rotella. Un listello d'ottone separa le due finiture.
+            inset = (2,2,3,4,6)[j-9]
+            if inset <= i < 32-inset:
                 m.surface[first+j*count+i] = (CREAM, True)
+            elif i in (inset-1,32-inset):
+                m.surface[first+j*count+i] = (BRASS, True)
     m.tube(BLACK, [(0, length+dy, h, .069) for h, _, length, dy in sections[9:15]], 10)
     # Presa in gomma sagomata sotto il pollice e il mignolo. I denti
     # seguono i profili della scocca e si assottigliano sui bordi.
@@ -49,6 +54,17 @@ def shell(m):
     m.box(BLACK, (0, .426, 3.927), (.97, 1.09, .152), .42, .067, 5, (-14, 0, 0))
     m.box(BRASS, (0, .442, 3.998), (.77, .87, .126), .33, .057, 5, (-14, 0, 0))
     m.box(BODY, (0, .458, 4.063), (.43, .101, .038), rotation=(-14, 0, 0))
+    # Tre posizioni per la sensibilità sul dorso convesso. Le tacche
+    # seguono i profili della calotta senza sporgere oltre il colmo.
+    a,b = sections[14:16]
+    for j in range(3):
+        path = []
+        t = .79-.307*j
+        for i in range(-4,5):
+            x = i*(.093+.041*j)
+            coords = [off-length*(1-(x/w)**2)**.5 for h,w,length,off in (a,b)]
+            path.append((x,coords[0]*(1-t)+coords[1]*t,a[0]*(1-t)+b[0]*t,.079))
+        m.tube(BRASS if j == 1 else BLACK,path,6)
     # Pulsanti per il pollice, montati sul fianco sinistro.
     for y, angle in ((.17, -8), (1.54, -13)):
         m.box(BLACK, (-3.03, y, 1.84), (1.38, .67, .49), .32, .14, 4, (90, 0, 90+angle))

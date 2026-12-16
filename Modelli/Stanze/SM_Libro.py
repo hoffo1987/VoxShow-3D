@@ -72,6 +72,14 @@ def build(name):
         m.box(BRASS, (6.34,-7.16+(j-2)*.73,2.86), (2.72,.13,.062), .06)
     for i in range(13):
         m.box(BRASS, (i*.67-3.18,-7,.016), (.36,.76+2.42*cos(i*.77)**2,.044), .16)
+    # Cantonali sul taglio libero, con borchia in smalto.
+    for side in (-1,1):
+        outline = [(7.04,11.98),(9.05,9.97),(9.48,9.97),(9.48,11.65),
+                   (9.17,11.98)]
+        for z, sign in ((2.869,1),(.017,-1)):
+            m.loft(BRASS, [[(x,y*side,h) for x,y in outline[::side]]
+                           for h in (z-.029,z+.029)],False)
+            m.rod(TEAL,(8.83,11.30*side,z),(8.83,11.30*side,z+sign*.042),.146,16)
     for v in m.vertices:
         v.z += .025
     m.collision((0,0,1.5), (19,24,3))

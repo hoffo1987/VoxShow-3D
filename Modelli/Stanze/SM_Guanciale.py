@@ -49,6 +49,12 @@ def build(name):
         for row in (len(half)-2-i, len(half)-1+i):
             start = row*STEPS
             m.surface[start:start+STEPS] = [(slot, True)]*STEPS
+            # Losanghe a due colori tessute nel nastro, fra i due filetti chiari.
+            if half[i][0] in (10.83,11.5,12.36,13.94):
+                inner = half[i][0] in (11.5,12.36)
+                for j in range(STEPS):
+                    if j % 8 in ((2,3,4,5) if inner else (3,4)):
+                        m.surface[start+j] = (OCHRE if slot == LINEN else LINEN, True)
     # Ribattitura longitudinale e travette di rinforzo ai due capi.
     inset = next(i for i, (x,_,_) in enumerate(half) if x >= 17)
     center = len(half)-1

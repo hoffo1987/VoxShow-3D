@@ -43,6 +43,13 @@ def build(name):
             strips.append([(width*t, y+.13*sin(5*t+y)+d, 1.70+dz)
                            for d,dz in ((-h,-.025),(h,-.025),(h,.026),(-h,.026))])
         m.loft(TEAL, strips, False)
+    # Petali a pennellata larga. Restano visibili anche con entrambi i biscotti.
+    for i in range(16):
+        a = tau*i/16
+        points = [(r*cos(a+t), r*sin(a+t)) for r,t in
+                  ((4.85,0),(5.89,-.067),(6.24,0),(5.89,.067))]
+        m.loft(HONEY if i%2 else TEAL,
+               [[(x,y,h) for x,y in points] for h in (1.675,1.733)], False)
     body = Model()
     spin(body, [(4.9,0), (7.94,1.24), (7.94,1.7)], 24)
     body.finish(f"UCX_{name}_00", 150).data.materials.clear()

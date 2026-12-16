@@ -152,6 +152,14 @@ def blanket(m):
             slot = None
             if i in (20, 23, 24) or selvage in (1, 4, 5, 6):
                 slot = VELVET if i in (20, 24) and selvage in (4, 5, 6) else TEAL
+            # Sul dorso piegato del plaid il rombo torna come spina di pesce,
+            # intrecciato nei pannelli stessi per seguire le pieghe senza stacchi.
+            if 8 <= selvage and 5 <= i <= 12:
+                stripe = selvage-2*abs(i-8.5)
+                if 8 <= stripe < 11 or 16 <= stripe < 19:
+                    slot = TEAL
+                elif 12 <= stripe < 15:
+                    slot = VELVET
             # Un losangato bicolore segue le pieghe sul lembo esterno.
             if 10 <= row < 44 and 14 <= i < 20:
                 distance = abs(row-26.5)/3 + abs(i-16.5)

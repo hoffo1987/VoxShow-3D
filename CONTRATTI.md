@@ -93,7 +93,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     ad `AVoxStudioProp`. Il corpo blocca il canale `ECC_PhysicsBody` usato anche dalla mira, ignora la
     capsula del giocatore e rimane simulato durante la presa. Stato e comandi restano locali a `-VoxDemo`.
     Per `SM_Cuscino` e `SM_Guanciale` conservare l’accesso CPU e il 100% del LOD di riserva.
-    `UVoxCushionComponent` ne legge le sezioni, con gli stessi materiali e UV0, per deformare i vertici.
+    `UVoxCushionComponent` ne legge le sezioni e conserva UV0 per la trama. Tutti gli slot della
+    fodera mobile usano `M_VoxFodera` con i propri colori. Per ogni vertice il buffer contiene il
+    punto medio fra le ultime due pose locali. UV1 e UV3 contengono gli scarti XY attuale e precedente
+    in centimetri mondo, UV2 i due scarti Z nello stesso ordine. `PreviousFrameSwitch` seleziona
+    lo scarto nel materiale. La trasformazione del componente fornisce il moto rigido.
+    A riposo e al riordino gli scarti si azzerano.
     L'asse dello spessore del quadrato è Y. Il cilindro si sviluppa lungo X. La rete si adatta agli
     ingombri locali. La mesh statica resta il nucleo con collisione UCX.
   - **Triangoli.** Primo obiettivo di 1.000 per oggetto piccolo, 5.000 per oggetto grande e 20.000 per personaggio.

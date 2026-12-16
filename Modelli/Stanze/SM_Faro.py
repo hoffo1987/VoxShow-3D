@@ -27,10 +27,15 @@ def build(name):
         a = j*math.tau/30
         m.box("MI_Tela",(6.46*math.cos(a),6.46*math.sin(a),-20.15),(.26,.64,3.95),
               .1,.07,1, (0,0,j*12))
+    # Paraluce a imbuto. La superficie inclinata espone il riflettore
+    # quando si guarda il faretto dal basso, anche da fuori asse.
     m.collar(dark,(0,0,-25),(0,0,1),6.45,5.2,3,48)
     m.collar(brass,(0,0,-26.4),(0,0,1),6.49,5.2,.5,48)
-    m.collar(steel,(0,0,-25.94),(0,0,1),5.24,4.6,.47,48)
-    m.tube("MI_Opale",[(0,0,z,r) for z,r in [(-26.5,1.2),(-26.3,3.6),(-25.8,4.85),(-24,5.3)]],48)
+    m.loft(steel, [[(r*math.cos(a),r*math.sin(a),z) for a in (i*math.tau/48 for i in range(48))]
+                   for z,r in ((-26.53,5.16), (-26.44,5.28), (-24.29,5.27),
+                               (-24.25,3.46), (-24.69,3.49), (-25.45,3.98),
+                               (-26.19,4.82))], closed=True)
+    m.tube("MI_Opale",[(0,0,z,r) for z,r in [(-25.94,.97),(-25.66,2.4),(-25.21,3.51),(-24,3.73)]],48)
     # Inclina solo la testa attorno ai due perni laterali.
     a = math.radians(21.)
     for v in m.vertices[start:]:

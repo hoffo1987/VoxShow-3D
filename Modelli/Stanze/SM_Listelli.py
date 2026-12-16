@@ -19,8 +19,12 @@ def build(name):
                    (-1.88,-3.89),(-1.88,-4.49),(-1.54,-4.91),(1.54,-4.91),
                    (1.88,-4.49),(1.88,-3.89),(1.64,-3.7),(1.64,-3.38),(1.88,-3.15),(1.88,-1.34)]
         # Rientro del bordo superiore e inferiore, con la costa viva solo sul retro.
-        m.loft("MI_Noce" if i in (0,6,11) else "MI_Legno",
-               [[(x+u*scale, -1.34+(v+1.34)*scale, z) for u,v in section]
+        # Le coppie di profili esterni incorniciano il campo di rovere.
+        # Il salto di profondità fa leggere una pausa fra moduli affiancati.
+        edge = min(i, 15-i)
+        depth = (.62, .8, .91, 1)[min(edge, 3)]
+        m.loft("MI_Noce" if edge < 2 else "MI_Legno",
+               [[(x+u*scale, -1.34+(v+1.34)*scale*depth, z) for u,v in section]
                 for z, scale in ((.1,.89), (.52,1), (269.48,1), (269.9,.89))],False)
     for z in (4, 266):
         m.box("MI_Noce", (0, -5, z), (91.94, .94, 2.28), .28, .12)

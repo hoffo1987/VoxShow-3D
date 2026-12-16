@@ -1,7 +1,7 @@
 """Tappeto da studio con un'onda a due lobi che gira attorno a un sole di lana."""
 
 import sys
-from math import cos, pi, sin, tau
+from math import asin, cos, pi, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -108,7 +108,21 @@ def sun(m):
         m.loft(slot, [[(x+radius*cos(a), y+radius*sin(a), z) for a in (i*tau/96 for i in range(96))]
                       for radius, z in ((r,.32), (r,.5), (r-.08,.58))], False)
 
-    disc(62, 55, 33, RUST)
+    # Il tramonto delle stampe si riflette sull'acqua. Ogni fascia
+    # è intarsiata nel fondo, così la lana resta alla stessa quota.
+    for low, high, slot in ((-33,-25,OCHRE), (-21,-14,OCHRE),
+                            (-11,-4,RUST), (-2,33,RUST)):
+        def segment(radius, z):
+            bottom = asin(max(-1, low/radius))
+            top = asin(min(1, high/radius))
+            steps = 32 if high == 33 else 12
+            edge = [(62+radius*cos(a), 55+radius*sin(a), z)
+                    for a in (bottom+(top-bottom)*j/steps for j in range(steps+1))]
+            # Un solo vertice alle due tangenti orizzontali.
+            reflected = edge[int(low == -33):len(edge)-int(high == 33)]
+            return edge+[(124-x, y, z) for x,y,z in reversed(reflected)]
+
+        m.loft(slot, [segment(33,.32), segment(33,.5), segment(32.92,.58)], False)
     for k in range(4):
         # Echi concentrici intorno al sole.
         r = 37.5+4.1*k

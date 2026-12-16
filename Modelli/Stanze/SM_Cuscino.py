@@ -74,11 +74,24 @@ def build(name):
         # I punti rientrano nella fodera alle estremità. Seguono la stessa
         # fila di vertici del tessuto anche dove l'imbottitura si increspa.
         seam = panel(.862,side)
-        for i in range(0,STEPS,2):
-            a,b = seam[i],seam[i+1]
-            m.tube(LINEN, [(*(a.lerp(b,t)+Vector((0,-side*dy,0))),w)
-                           for t,dy,w in ((.08,-.17,.055),(.21,.045,.089),
-                                          (.71,.045,.089),(.84,-.17,.055))], 5)
+        seam.append(seam[0])
+        lengths = [0.]
+        for a,b in zip(seam,seam[1:]):
+            lengths.append(lengths[-1]+(b-a).length)
+        # Passo costante anche girando l'angolo, con una travetta colorata
+        # ogni quarto di giro. La distanza è misurata sul tessuto in 3D.
+        index = 0
+        for stitch in range(48):
+            thread = []
+            accent = stitch % 12 == 6
+            for t,dy,w in ((.07,-.19,.06),(.17,.064,.092),(.63,.064,.092),(.73,-.19,.06)):
+                distance = lengths[-1]*(stitch+t)/48
+                while distance > lengths[index+1]:
+                    index += 1
+                u = (distance-lengths[index])/(lengths[index+1]-lengths[index])
+                pt = seam[index].lerp(seam[index+1],u)
+                thread.append((pt.x,pt.y-side*dy,pt.z,w*(1.3 if accent else 1)))
+            m.tube(OCHRE if accent else LINEN,thread,5)
         # Gli echi del tappeto sono intessuti direttamente nei pannelli.
         for j, r in enumerate(radii):
             row = j if side < 0 else len(rings)-2-j

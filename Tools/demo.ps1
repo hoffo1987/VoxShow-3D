@@ -35,7 +35,7 @@ try {
     foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
         $necessari += "Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_$clip.uasset"
     }
-    foreach ($materiale in 'M_VoxLegno','M_VoxPanno','T_Fibra_Tinta','T_Fibra_Rilievo','T_Vena_Tinta','T_Vena_Rilievo',
+    foreach ($materiale in 'M_VoxLegno','M_VoxPanno','M_VoxFodera','T_Fibra_Tinta','T_Fibra_Rilievo','T_Vena_Tinta','T_Vena_Rilievo',
         'M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa','M_VoxSatinato','T_Studio_Satinato_Tinta','T_Studio_Satinato_Rilievo') {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
@@ -54,6 +54,9 @@ try {
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
     $nanite = [int](-not ($Leggera -or $SenzaNanite))
     $qualita = "t.MaxFPS 60,r.Nanite $nanite,r.Shadow.Virtual.Enable $nanite,r.Lumen.DiffuseIndirect.Allow $lumen,r.Lumen.Reflections.Allow $lumen"
+    # Quando un bordo chiaro scopre lo sfondo scuro, scarta più rapidamente i vecchi campioni.
+    # Conserva la risoluzione e la storia completa di TSR nelle zone stabili.
+    $qualita += ',r.TSR.ShadingRejection.Mode 0,r.TSR.ShadingRejection.SampleCount 1'
     if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2' }
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.

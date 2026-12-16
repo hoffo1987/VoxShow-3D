@@ -21,14 +21,20 @@ def build(name):
         for t in (-1,1):
             m.rod("MI_Metallo", (87*s, 42*t, -12), (87*s, 42*t, 0), .4)
             m.rod("MI_Metallo", (87*s, 42*t, -3), (87*s, 42*t, 0), 2)
+    # Una sola onda larga. Alle estremità la curva si spegne prima
+    # del cordoncino. La costa in noce raccoglie la luce radente.
     for i in range(-7,8):
         x = i*13.4
-        length = 57+42*math.cos(.55*i)**2
-        y = 4*math.sin(.8*i)
-        for z, width, slot in ((-26.46,4.26,"MI_Tela"),(-27.06,3.54,"MI_Legno")):
-            m.box(slot, (x, y, z), (width,length,1.52),width*.476,.45,4)
+        amplitude = math.cos(i*math.pi/14)**2
+        length = 38+57*amplitude
+        y = 13*math.sin(i*math.pi/7)*(1-amplitude*.64)
+        face = 3.84+2.36*amplitude
+        wood = "MI_Noce" if abs(i) >= 5 else "MI_Legno"
+        for z, width, slot in ((-26.46,face+1.48,"MI_Tela"),(-27.06,face,wood)):
+            m.box(slot, (x, y, z), (width,length,1.52),width*.476,.61,4)
         for s in (-1,1):
-            m.rod("MI_Ottone",(x,y+s*(length*.5-2),-27.76),(x,y+s*(length*.5-2),-27.95),.71,12)
+            end = y+s*(length-face)*.5
+            m.rod("MI_Ottone",(x,end,-27.76),(x,end,-27.95),.91,12)
     # Bussola e dado di registro a vista alla radice di ogni tirante.
     for x in (-87, 87):
         for y in (-42, 42):

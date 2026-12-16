@@ -17,7 +17,12 @@ def build(name):
     # Tamburo sopra il bordo, chiuso da flange e viti. Due staffe a L sulla parete.
     m.box(dark, (0, -.16, 138.76), (242, 7.72, 2.48), 2.1, 1.04, 8)
     m.rod(dark, (-121.2, -3.44, 138.67), (121.2, -3.44, 138.67), 1.12, 32)
-    m.box(brass, (0, -4.53, 139.04), (238, .26, .21), .12, .07, 4, front)
+    # Frontale ad arco rialzato sui terminali. La scanalatura scura
+    # separa la carenatura dal sottile bordo di passaggio della tela.
+    m.box(brass, (0, -4.33, 139.17), (238, .82, .68), .38, .22, 4, front)
+    for sign in (-1, 1):
+        m.box(dark, (116.6*sign,-4.18,138.79), (8.48,2.11,1.19), .96, .44, 5, front)
+        m.rod(brass, (116.6*sign,-4.71,138.79), (116.6*sign,-4.88,138.79), .57, 16)
     # Listello antiriflesso inclinato sopra la tela.
     m.box(dark, (0, -4.28, 137.93), (240, .45, .72), .16, .11, 3, (109, 0, 0))
     for side in (-1, 1):
@@ -54,7 +59,7 @@ def build(name):
         m.tube(dark, [(side*121, -3.23, 1.74, .82), (side*122.1, -3.23, 1.74, .82),
                       (side*122.5, -3.23, 1.74, .53)], 16)
     m.rod(dark, (-121.1, -3.23, 1.55), (121.1, -3.23, 1.55), .94, 32)
-    m.rod(brass, (-119, -4.15, 1.72), (119, -4.15, 1.72), .15, 12)
+    m.rod(brass, (-119, -4.15, 1.72), (119, -4.15, 1.72), .25, 16)
     for sign in (-1, 1):
         for x in (4.38, 114, 117):
             m.collar(brass, (sign*x, -3.23, 1.45), (1, 0, 0), 1.04, .83, 1.19, 20)

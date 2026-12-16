@@ -49,10 +49,31 @@ def port(m):
         m.box(RIM, (i*1.34, -8, 3.48), (.107, .63, 1.29))
 
 
+def cabinet(m):
+    """I filetti d'ottone sono parte della cassa. Il legno si interrompe
+    sotto di loro anche sui quattro raccordi arrotondati."""
+    rings = []
+    for y,r in ((8.9,.9),(8.766,1.2),(8.48,1.32),
+                (7.81,1.32),(7.52,1.32),(7.31,1.32),(7.17,1.32),
+                (-6.01,1.32),(-6.19,1.32),(-6.43,1.32),(-6.79,1.32),
+                (-7.26,1.32),(-7.546,1.2),(-7.68,.9)):
+        ring = []
+        for i,(sx,sz) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+            for j in range(9):
+                a = tau*(i+j/8)/4
+                ring.append((sx*7.68+r*cos(a), y, 16.05+sz*13.63+r*sin(a)))
+        rings.append(ring)
+    start = len(m.faces)
+    m.loft(WOOD,rings)
+    for band,slot in ((3,BRASS),(5,CONE),(7,CONE),(9,BRASS)):
+        for i in range(len(ring)):
+            m.surface[start+band*len(ring)+i] = (slot, True)
+
+
 def build(name):
     m = Model()
     # Cassa di legno, guarnizione e quattro piedini antivibrazione.
-    m.box(WOOD, (0, .61, 16.05), (18, 29.9, 16.58), 1.32, .42, 8, FRONT)
+    cabinet(m)
     m.box(BRASS, (0, -7.66, 16.05), (17.58, 29.43, .22), 1.04, .09, 7, FRONT)
     m.box(CONE, (0, -7.72, 16.05), (17.21, 29.04, .3), .96, .14, 7, FRONT)
     for side in (-1, 1):

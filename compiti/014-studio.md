@@ -192,3 +192,48 @@ Dopo Backspace lo scarto dalla forma originale deve essere inferiore a 0,1 mm.
 Il percorso completo è riuscito anche in modalità leggera con 44 foto. Le due build Development,
 i 27 test VoxShow e i 64 controlli della pianta sono passati. Nella ripresa, a scorrimento lento,
 si nota in qualche fotogramma una scia sottile sopra il cordoncino chiaro durante la carica.
+
+## Movimento delle fodere e caduta di piatto
+
+La prova locale usa `M_VoxFodera` per tutti gli slot dei due cuscini, cordoncini e bottoni
+compresi. Il filtro temporale riceve il movimento della stoffa rispetto al nucleo grazie alle due
+posizioni ricostruite nel materiale. UV0 rimane riservato alla trama. Lo stesso vertice viene
+seguito anche durante la rotazione dell'oggetto. Quando il cuscino si ferma o viene riordinato,
+gli scarti si azzerano. La prova usa
+`r.TSR.ShadingRejection.Mode 0` e `r.TSR.ShadingRejection.SampleCount 1` per scartare più
+rapidamente i campioni nelle zone appena scoperte. Si applicano soltanto alla sessione avviata
+da `Tools/demo.ps1`. I profili conservano le proprie risoluzioni e le opzioni Lumen e Nanite.
+
+Chaos arresta il nucleo. Il ripieno continua verso il piano d'impatto, si espande lateralmente
+e perde velocità per attrito. Il primo contatto è meno smorzato del ritorno. Il peso di ciascun
+nodo dipende dalla distanza dal contatto e dalla profondità nella stoffa. La zona coinvolta
+si allarga sulla faccia del quadrato e lungo l'asse del cilindro. Il limite di collisione UCX
+rimane quello descritto sopra.
+
+Nella prova automatica dopo i tre lanci la camera scende al livello del pavimento. Il quadrato
+parte orizzontale, con il centro a 95 cm. La prova misura la distanza tra gli estremi locali
+della fodera lungo Y, richiede un contatto nuovo, uno spessore minimo entro 16,9 cm e almeno
+5 mm di recupero. Backspace riporta la rete a riposo. Nel filmato a 30 fps lo spessore passa
+da 18 cm a 14,20 cm e si assesta a 17,10 cm. Lo spostamento massimo dei vertici nei primi
+180 ms dopo gli urti dei due lanci è di 6,59 cm per il quadrato e 5,66 cm per il cilindro.
+
+Per il confronto ho usato i PNG della carica (da `presa-095` a `presa-104`, 1600 × 900,
+30 fps). Nella fascia da x 890 a 1055, y 395–499, conto i pixel chiari almeno tre righe sopra
+il bordo. Soglia RGB su 8 bit con R > 110, G > 75, R > G + 9 e G > B. Il bordo è il primo pixel
+di quel colore seguito da verde (G > 65 e G > 1,08 × R) fra 3 e 9 righe più sotto.
+Sui dieci fotogrammi ho contato 299 pixel nella versione `70f7f92`, 9 dopo la correzione
+del moto, 7 nella versione finale. Al forte ingrandimento resta una traccia tenue sulla piega.
+Questa misura riguarda la piega superiore del quadrato in quella sequenza
+e lascia fuori gli aloni sotto soglia.
+
+Ho ricostruito i 38 modelli della prova, con 211 slot di materiale e 97 volumi di collisione.
+In salotto ho rivisto il passo delle impunture, la fascia del guanciale, la trama del plaid,
+gli intarsi e le ceramiche. In cabina ho rifinito la sospensione del microfono, la piega dei
+fogli, i diffusori, la tenda, il tappeto e le cornici. In regia i 16 segmenti del misuratore si
+affacciano nelle aperture del banco. Le bobine hanno asole passanti e l'archivio ha dorsi numerati.
+
+Ho verificato la sequenza completa di 568 fotogrammi, la presa e la caduta in tempo reale con
+`-SoloOggetti`, le due build Development e i 64 controlli della pianta.
+Il percorso leggero ha prodotto 45 foto e ha superato la prova di caduta con uno spessore
+minimo di 14,64 cm e 17,09 cm in appoggio. Gli stessi valori sono stati misurati nella prova
+breve in tempo reale con Lumen. I 27 test VoxShow sono passati.

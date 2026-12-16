@@ -49,6 +49,13 @@ def build(name):
     oval(m, BRASS, [(37.26, 45.2, 20.45), (37.38, 45.33, 20.58),
                     (37.54, 45.33, 20.58), (37.64, 45.09, 20.34)], closed=True)
 
+    # Intarsio a disco nel noce, in corrispondenza della tazza. Quando la si
+    # solleva compaiono l'etichetta e il foro centrale in ottone.
+    for slot,outer,inner,z in ((DARK,8.25,2.41,42.026), (BRASS,8.55,8.37,42.052),
+                               (BRASS,7.55,7.42,42.064), (BRASS,7.1,6.98,42.064),
+                               (BRASS,2.73,2.57,42.064), (BRASS,.54,.29,42.052)):
+        m.collar(slot, (31.7,6.6,z-.046), (0,0,1), outer,inner,.092,72)
+
     # Un solo convesso sotto tutto il ripiano. Una rivista scivola senza trovare
     # i bordi fra scatole adiacenti e il vano tra i quattro piedi resta aperto.
     top = Model()

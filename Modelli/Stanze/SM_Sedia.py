@@ -100,6 +100,14 @@ def back(m, slot, frame):
                 section.append((u, y+depth, z))
             rings.append(section)
         m.loft("MI_Legno", rings)
+        # Due fissaggi a vista per le doghe più esterne. Seguono la
+        # curvatura effettiva del guscio, sopra e sotto il sostegno.
+        if abs(i) in (0,4):
+            for z,w,d,center in (profiles[2], profiles[7]):
+                y = center+d*(1-abs(x/w)**(2/.58))**.29-.009*x*x
+                m.rod(frame,(x,y-.24,z),(x,y+.56,z),.671,20)
+                m.rod("MI_Ottone",(x,y+.49,z),(x,y+.71,z),.48,16)
+                m.rod(frame,(x,y+.68,z),(x,y+.76,z),.218,6)
     # Staffa sagomata a ponte sul retro. I perni fissano il sostegno all'imbottitura.
     for sign in (-1, 1):
         x = sign*6.92
@@ -146,6 +154,14 @@ def build(name):
     for z, r in ((16.6, 4.12), (25.1, 4.1), (35.21, 3.33)):
         m.collar("MI_Ottone", (0, 0, z), (0, 0, 1), r, 2.74, .55, 40)
     m.box(dark, (0, 2, 38), (39, 38, 6), 8, 1.8, 3)
+    # Volantino della tensione di basculamento sotto la seduta.
+    m.rod(steel,(0,-10.51,36),(0,-10.51,32.4),1.73,20)
+    m.collar("MI_Ottone",(0,-10.51,34.44),(0,0,1),2.22,1.46,.63,24)
+    m.tube(dark,[(0,-10.51,h,r) for h,r in
+                 ((30.66,3.54),(30.89,4.13),(31.32,4.38),(32.62,4.38),(33.01,3.81))],40)
+    for i in range(12):
+        x,y = 4.16*cos(tau*i/12),-10.51+4.16*sin(tau*i/12)
+        m.rod(dark,(x,y,31.12),(x,y,32.65),.41,12)
     m.rod(steel, (17, -4, 36.3), (25, -5, 34.2), .64, 8)
     m.box(dark, (24.5, -7, 34.3), (3.4, 8, 1.8), 1.52, .66)
     # Freccia a due punte sul comando pneumatico, grip sul lato inferiore.

@@ -17,6 +17,18 @@ def desk_mat(m, dark, steel):
         y = -30.08+sign*2.18
         for i in range(-20, 21):
             m.rod("MI_Camoscio", (-4.2+i*.78, y, 1.818), (-3.81+i*.78, y, 1.818), .044, 5)
+        # La cucitura svolta e chiude i lati corti del cuscinetto.
+        for side in (-1,1):
+            for step in range(3):
+                points = []
+                for t in (step+.06,step+.68):
+                    a = t*tau/12
+                    points.append((-4+side*(15.88+1.04*cos(a)),
+                                   -30.08+sign*(1.14+1.04*sin(a)),1.818))
+                m.rod("MI_Camoscio",*points,.044,5)
+        for step in (-1,0,1):
+            x = -4+sign*16.92
+            m.rod("MI_Camoscio",(x,-30.28+.76*step,1.818),(x,-29.88+.76*step,1.818),.044,5)
     m.box(dark, (24.7, -16.3, .11), (16.3, 18.7, .22), 2.45, steps=4)
     m.box(steel, (24.7, -16.3, .23), (16.1, 18.5, .07), 2.35, steps=4)
     m.box("MI_Petrolio", (24.7, -16.3, .27), (15.89, 18.29, .07), 2.24, steps=6)
@@ -89,6 +101,20 @@ def build(name):
         m.box(dark, (x, -10.64, .856), (1.43, .22, .051), .079, rotation=front)
         for dx in (-.48, -.16, .16, .48):
             m.box(brass, (x+dx, -10.67, .821), (.132, .19, .035), rotation=front)
+    # Rotella di ascolto sul piedistallo, con ghiera smerlata e riferimento
+    # fisso sul percorso della scala. Rimane sotto al bordo dello schermo.
+    m.collar(steel,(0,-4.18,1.92),(0,0,1),3.18,2.77,.32,48)
+    m.rod(dark,(0,-4.18,1.81),(0,-4.18,2.79),2.68,48)
+    m.collar(brass,(0,-4.18,2.75),(0,0,1),2.51,2.26,.17,48)
+    m.rod(steel,(.82,-3.69,2.807),(1.78,-3.12,2.807),.117,8)
+    for i in range(32):
+        x,y = 2.67*sin(tau*i/32), -4.18+2.67*cos(tau*i/32)
+        m.rod(dark,(x,y,1.94),(x,y,2.69),.096,6)
+    for j in range(-8,9):
+        a = j*.29
+        r = 4.12 if j%4 == 0 else 3.73
+        m.rod(brass,(3.36*sin(a),-4.18+3.36*cos(a),1.879),
+              (r*sin(a),-4.18+r*cos(a),1.879),.067,6)
     for x in (-11.8, 11.8):
         m.box("MI_Tela", (x, -.9, 1.876), (3.29, 11.5, .15), .63, steps=4)
         for i in range(12):

@@ -1,6 +1,7 @@
 """Montatura in ottone ripiegata sul piano della regia."""
 
 import sys
+from math import cos, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -45,6 +46,20 @@ def build(name):
             (1.09,.21,.911), (.92,.17,.89), (.71,.045,.82),
             (.61,-.182,.71), (.644,-.359,.676), (.81,-.423,.676))], 10)
         m.box(PAPER, (s*.89,-.39,.68), (.35,.97,.45), .159,.13,4, (0,s*22,s*19))
+        # Frontale in noce più pieno alle tempie. La lunetta lascia l'ottone
+        # a vista nella metà inferiore e si assottiglia verso il ponte.
+        brow = []
+        for i in range(33):
+            t = i/32
+            a = .05 + t*2.88
+            width = .20+.34*sin(t*tau/2)**.7*(1.29-.58*t)
+            brow.append([(s*(3.23+r*cos(a)),r*sin(a),h)
+                         for r,h in ((2.49,1.045),(2.49,1.207),(2.43,1.27),
+                                     (2.31-width,1.27),(2.25-width,1.207),(2.25-width,1.045))])
+        m.loft(DARK, brow if s < 0 else brow[::-1])
+        for y in (.63,.93):
+            x = s*(3.23+(2.19**2-y*y)**.5)
+            m.rod(BRASS,(x,y,1.21),(x,y,1.295),.089,10)
     for y,z,r in ((.8,.95,.135), (.36,.94,.085)):
         m.tube(BRASS, [(x,y+dy,z,r) for x,dy in (
             (-1.09,-.08), (-.6,.04), (-.29,.16), (0,.18), (.29,.16), (.6,.04), (1.09,-.08))], 12)

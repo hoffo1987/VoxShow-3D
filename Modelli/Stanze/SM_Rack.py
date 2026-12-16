@@ -192,6 +192,28 @@ def power(m):
     m.rod(RED, (0, -22.41, 15.26), (0, -22.84, 15.26), .38, 16)
 
 
+def corner_guards(m):
+    """Paraspigoli della cassa trasportabile. Risvoltano sul coperchio
+    lasciando libera la zona centrale su cui poggiano le cuffie."""
+    for side in (-1,1):
+        x = side*27.87
+        for end in (-1,1):
+            y = 2+end*23.47
+            for z in (8,117.83):
+                # Cantonale curvato e rivetti incassati dal lato del manico.
+                m.box(DARK,(x,y,z),(6.56,6.93,3.99),2.13,.53,5)
+                m.box(GOLD,(x,y,z),(6.63,7.02,.52),2.16,.145,5)
+                m.box(DARK,(side*31,y-end*3.54,z),(11.64,3.06,.54),
+                      1.07,.23,5,(90,0,90))
+                for dy in (-6.83,-3.18):
+                    u = y+end*dy
+                    m.rod(STEEL,(side*31.13,u,z),(side*31.36,u,z),.51,16)
+                    m.rod(RUBBER,(side*31.32,u,z),(side*31.41,u,z),.21,6)
+            for dx in (-1.63,1.63):
+                m.rod(STEEL,(x+dx,y,119.7),(x+dx,y,119.969),.48,16)
+                m.rod(RUBBER,(x+dx,y,119.94),(x+dx,y,119.996),.23,6)
+
+
 def build(name):
     m = Model()
     m.box(RUBBER, (0, 3.8, 63), (55.9, 50.2, 107.5), 1.4, .75, 4)
@@ -248,6 +270,7 @@ def build(name):
         for i in range(6):
             m.box(STEEL, (side*(1.9+i*3.74), -22.47, 99), (3.17, .45, .22), .2, steps=3, rotation=FRONT)
     patch(m)
+    corner_guards(m)
     m.collision((0, 0, 60), (62, 58, 120))
     return m.finish(name, 130000)
 

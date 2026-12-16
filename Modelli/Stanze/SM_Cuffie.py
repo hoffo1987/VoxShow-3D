@@ -169,6 +169,21 @@ def controls(m):
     m.collar(STEEL, (7.03, 4.496, CENTER), (0,1,0), .432, .25, .261, 24)
     m.collar(BRASS, (7.03, 4.587, CENTER), (0,1,0), .29, .179, .11, 24)
     m.rod(FELT, (7.03, 4.44, CENTER), (7.03, 4.56, CENTER), .205, 20)
+    # La fascia centrale resta leggibile anche appoggiando le cuffie. Due
+    # cuciture sfalsate chiudono il risvolto in pelle dell'archetto.
+    for edge in (-1, 1):
+        for i in range(-13,13):
+            path = []
+            for part in (.08,.68):
+                t = (i+part)*.052
+                path.append((8.23*sin(t),-1.927,21.69+8.6*cos(t)+edge*.126,.052))
+            m.tube(BRASS,path,6)
+    # Linguette terminali di regolazione e tacche di estensione.
+    for side in (-1,1):
+        for i in range(4):
+            t = side*(1.343-.048*i)
+            x, z = 8.46*sin(t), 21.36+11.36*cos(t)
+            m.rod(BRASS, (x-.186,-1.558,z), (x+.186,-1.558,z), .063, 7)
     for side in (-1, 1):
         x = side*8.46
         # Piccole targhette degli snodi con le iniziali di sinistra e destra.

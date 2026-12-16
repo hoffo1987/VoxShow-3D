@@ -97,12 +97,17 @@ def cover(m):
         rect(PAPER if i%3 else GOLD, 3.64+.87*cos(i*2.7), -1.53-.503*i, width, .122, 1.168)
         rect(SKY, -5.06+.93*sin(i*1.3), -1.8-.48*i, 3.91+1.55*sin(i*2.1), .124, 1.169)
     # Segnale a tre bande, lanterna e gabbiani.
-    print_panel(m, INK, 1.177, [(-7.54,-2.36),(-5.1,-2.36),(-5.73,3.21),(-6.91,3.21)])
-    for y in (-.91,.54,1.99):
-        rect(PAPER,-6.32,y,1.81-y*.212,.59,1.188)
+    # Fasce complanari e contigue. La torre si rastrema in modo continuo anche
+    # guardando la copertina di scorcio, senza una stampa che ne copre un'altra.
+    levels = (-2.36,-1.23,-.59,.22,.86,1.67,2.31,3.16)
+    for i, (low, high) in enumerate(zip(levels, levels[1:])):
+        a = 1.22-(low+2.36)*.113
+        b = 1.22-(high+2.36)*.113
+        print_panel(m, PAPER if i%2 else INK, 1.184,
+                    [(-6.32-a,low),(-6.32+a,low),(-6.32+b,high),(-6.32-b,high)])
     rect(INK,-6.32,3.22,2.74,.34,1.177)
     print_panel(m,PAPER,1.149,[(-5.65,3.8),(.46,3.87),(.46,4.87),(-5.65,4.08)])
-    rect(INK,-6.32,3.91,1.58,1.38,1.176)
+    rect(INK,-6.32,3.91,1.58,1.38,1.162)
     rect(PAPER,-6.32,3.94,1.05,.71,1.19)
     print_panel(m,INK,1.19,[(-7.61,4.48),(-5.03,4.48),(-6.32,5.38)])
     rect(INK,-6.32,5.66,.14,1.16,1.18)
@@ -115,11 +120,17 @@ def cover(m):
         y = -4.11+i*.84
         rect(INK,-.35,y,6.61-1.5*i,1.,1.183)
         for k in range(8-2*i):
-            rect(PAPER,-3.04+.77*(k+i),y,.422,.385,1.20)
+            rect(PAPER,-3.04+.77*(k+i),y,.477,.44,1.20)
+    rect(GOLD,.065,-4.79,7.23,.155,1.20)
     rect(INK,-1.91,-2.5,.7,.82,1.182)
     rect(INK,.51,-2.28,.116,1.27,1.182)
     rect(PAPER,-5.57,-5.63,4.84,.113,1.181)
     rect(GOLD,-3.38,-5.94,6.26,.105,1.181)
+    # I quattro angoli del mirino incorniciano il fotogramma.
+    for sx in (-1,1):
+        for sy in (-1,1):
+            rect(GOLD,8.85*sx,7.96*sy,2.65,.17,1.133)
+            rect(GOLD,10.09*sx,6.93*sy,.17,1.90,1.133)
     for j in range(16):
         rect(GOLD,(j-7.5)*1.219,-13.21,.56,.45,1.12)
 

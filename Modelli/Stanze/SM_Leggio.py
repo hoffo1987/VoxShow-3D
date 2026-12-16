@@ -12,16 +12,15 @@ def script_sheet(m, local, center):
     """Un angolo del foglio si solleva. La zona stampata resta a 56,3 mm."""
     side = 1 if center > 0 else -1
     columns = sorted(side*x for x in (-10.5, 3.8, 5.3, 6.7, 8.1, 9.2, 10.1, 10.5))
-    # La piega si sviluppa solo negli ultimi 22,5 mm sotto il numero di pagina.
-    rows = (-18.05, -17.87, -17.56, -17.14, -16.58, -15.8, 11.65)
+    # L'angolo del foglio si arriccia in diagonale sotto il numero di pagina.
+    rows = (-18.05, -17.87, -17.56, -17.14, -16.58, -15.8, -15.1, -14.6, 11.65)
     rings = []
     for y in rows:
-        fold = max(0, (-15.8-y)/2.25)
         edge = []
         for x in columns:
-            lift = max(0, (side*x-3.8)/6.7)**2 * fold**2
-            z = 5.63 + (.84 if center > 0 else .45)*lift
-            edge.append((center+x, y+.18*lift*fold, z))
+            fold = max(0, 1-(10.5-side*x)/5.2-(18.05+y)/3.45)
+            lift = fold*fold*(1.56 if center > 0 else .79)
+            edge.append((center+x-side*.24*lift, y+.41*lift, 5.63+lift))
         rings.append([local(*p) for p in edge] + [local(x, y, z-.054) for x, y, z in reversed(edge)])
     # I bordi tagliati hanno normali distinte dalle due facce della carta.
     start = len(m.faces)
@@ -104,6 +103,13 @@ def build(name):
     for x in (-11, 11):
         # La cartellina sporge dal fascicolo. Le due copie sotto si aprono a ventaglio.
         board(wood, x, -2.94, 5.432, (21.92, 30.55, .096), .42, .036)
+        # Il dorso della cartellina porta due angolari fermafogli.
+        for sign in (-1, 1):
+            corner = [(9.12,11.87), (10.62,10.37), (10.62,11.51), (10.26,11.87)]
+            if sign < 0:
+                corner.reverse()
+            m.loft(brass, [[local(x+sign*u, v, h) for u, v in corner]
+                           for h in (5.455, 5.75)], False)
         script_sheet(m, local, x)
         for offset, y, z, angle in ((.09, -3.08, 5.548, 1.17), (.28, -2.91, 5.493, -.55)):
             sign = 1 if x > 0 else -1
@@ -116,8 +122,8 @@ def build(name):
         board(brass, x, 4.45, 5.64, (17.8, .094, .04), .036)
         for side in (-1, 1):
             board(brass, x+side*5.82, -13.8, 5.64, (6.12, .066, .04), .025)
-        for i, size in enumerate((.21, .46, .74, .39, .87, .54, .23)):
-            board(dark, x+(i-3)*.29, 8.29, 5.64, (.14, size, .04), .06)
+        for i, size in enumerate((.29, .63, 1.01, .54, 1.19, .74, .31)):
+            board(dark, x+(i-3)*.41, 8.29, 5.66, (.21, size, .09), .09)
         # Segni di respiro a matita e richiami alla battuta sul margine.
         for y in ((-6.25,) if x < 0 else (.23, -6.21)):
             m.tube(dark, [(*local(x+u, y+v, 5.645), .054)

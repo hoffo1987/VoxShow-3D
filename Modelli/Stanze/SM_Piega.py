@@ -38,14 +38,15 @@ def build(name):
 
     # Un solo tessuto, con un filetto ocra dentro il nastro di bordatura. Le
     # strisce condividono i vertici così non si staccano durante la raccolta.
-    edge = [124.65, 126.08, 126.70, 127.6, 128.55, 129.52, 130.36, 131.12, 131.5]
-    columns = [-x for x in reversed(edge)] + [i*1.5 for i in range(-82,83)] + edge
+    # Fettuccia a due righe di larghezza diversa, come la cimosa del plaid.
+    edge = [119.35, 120.68, 121.26, 124.62, 126.06, 127.6, 128.55, 129.52, 130.36, 131.12, 131.5]
+    columns = [-x for x in reversed(edge)] + [i*1.5 for i in range(-79,80)] + edge
     m.loft("MI_Petrolio", [[cloth(x, h, d) for h, d in profile] for x in columns])
     for i, x in enumerate(columns[:-1]):
         border = abs((x + columns[i+1])*.5)
         if border < edge[0]:
             continue
-        stripe = edge[1] < border < edge[2]
+        stripe = edge[1] < border < edge[2] or edge[3] < border < edge[4]
         for j in range(len(profile)):
             m.surface[i*len(profile)+j] = ("MI_Ocra" if stripe else "MI_Parete", True)
     m.surface[-1] = m.surface[-2] = ("MI_Parete", False)

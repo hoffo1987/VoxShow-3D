@@ -63,6 +63,15 @@ def interface(m, wood, dark, brass):
             m.rod(steel, (x, y, 84.35), (x, y, 84.53), .36, 16)
             m.rod(rubber, (x, y, 84.5), (x, y, 84.56), .21, 6)
     m.box(rubber, (50, -15.36, 84.41), (12.17, 5.26, .26), .76, .11, 5)
+    # Piastrina satinata con due supporti ovali. Il logo resta leggibile
+    # sul metallo scuro anche quando cambiano le luci della sala.
+    for sign in (-1,1):
+        x = 50+sign*7.77
+        m.box(brass,(x,-15.36,84.43),(2.64,4.73,.19),1.26,.084,6)
+        m.box(dark,(x,-15.36,84.52),(2.22,4.29,.19),1.07,.084,6)
+        for j in (-1,1):
+            m.rod(steel,(x,-15.36+j,84.56),(x,-15.36+j,84.69),.49,20)
+            m.rod(rubber,(x,-15.36+j,84.64),(x,-15.36+j,84.74),.23,6)
     for i, size in enumerate((.81, 1.94, 3.64, 1.78, 2.92, 3.42, 1.47, 2.25, 1.19)):
         m.box(brass, (50+(i-4)*1.12, -15.36, 84.57), (.62, size, .22), .29, .094, 3)
     for index, x in enumerate((41.65, 49.5)):
@@ -155,6 +164,12 @@ def build(name):
     m.box(wood, (-41.5, -12, 65.6), (39, 43, 9.84), 1.25, .55)
     m.box(dark, (-41.5, -33.58, 65.6), (38.72, 9.44, .68), 1.2, rotation=(90, 0, 0))
     m.box(wood, (-41.5, -34, 65.6), (38, 8.82, .76), .96, rotation=(90, 0, 0))
+    # Mostrina a incasso dietro il tirante e boccole dei due attacchi.
+    front = (90,0,0)
+    m.box(brass,(-41.5,-34.415,66.3),(19.64,4.29,.26),1.97,.11,6,front)
+    m.box(dark,(-41.5,-34.531,66.3),(19.09,3.8,.22),1.82,.095,6,front)
+    for x in (-48,-35):
+        m.collar(brass,(x,-34.694,66.3),(0,1,0),1.18,.81,.19,32)
     # Serratura del cassetto dei copioni, con contropiastra e barilotto a taglio.
     m.rod(dark, (-26.5,-34.31,65.6), (-26.5,-34.56,65.6), 1.19, 32)
     m.collar(brass, (-26.5,-34.52,65.6), (0,1,0), 1.06, .82, .19, 32)
@@ -163,7 +178,7 @@ def build(name):
     m.rod(dark, (-26.5,-34.61,65.87), (-26.5,-34.69,65.87), .192, 16)
     for x in (-48, -35):
         m.rod(brass, (x, -34.2, 66.3), (x, -36.74, 66.3), .55, 24)
-        m.rod(dark, (x, -34.25, 66.3), (x, -34.6, 66.3), .92, 24)
+        m.rod(dark, (x, -34.25, 66.3), (x, -34.84, 66.3), .92, 24)
     m.tube(brass, [(x, -36.39, 66.3, r) for x, r in
                    ((-49, .54), (-48.85, .68), (-34.15, .68), (-34, .54))], 32)
     for i in range(36):
@@ -175,6 +190,11 @@ def build(name):
     m.box(dark, (0, 32.92, 65.2), (123, 1.16, 5.7), .51)
     m.box("MI_LED", (0, 33.53, 65.6), (114, 1.64, .31), .73, rotation=(90, 0, 0))
     m.box(wood, (0, 25.6, 58.2), (123, 2.4, 25.12), 1.04, .43)
+    # Due pannelli a doghe sulla traversa, in continuità con i montanti.
+    for x in (-30,30):
+        m.box(dark,(x,24.37,55.8),(55.43,12.4,.51),2.32,.19,5,front)
+        for j in range(-7,8):
+            m.box(wood,(x+3.46*j,24.09,55.8),(2.52,10.43,.68),1.18,.29,2,front)
     m.box(dark, (0, 25.6, 46.25), (123, 2.58, .48), .91)
     for side in (-1, 1):
         x = side*64

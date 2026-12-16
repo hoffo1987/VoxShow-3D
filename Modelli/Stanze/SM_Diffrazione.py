@@ -1,6 +1,7 @@
 """Diffusore in tre essenze con cornice, incastri e perni di fissaggio da 112 × 112 cm."""
 
 import sys
+from math import sin, tau
 from pathlib import Path
 
 
@@ -28,7 +29,15 @@ def build(name):
             # Smusso sulle quattro coste della testa, poi taglio nel senso della profondità.
             x, z = (i-7)*7.1, 56+(j-7)*7.1
             depth = d-.062 if d > 16 else d
-            m.box(slot, (x, -1.35-depth*.5, z), (6.91, 6.91, depth), .42, .25, 1, (90, 0, 0))
+            first = len(m.vertices)
+            m.box(slot, (x, -1.35-depth*.5, z), (6.76, 6.76, depth), .51, .32, 1, (90, 0, 0))
+            if 5 < d < 16:
+                # Tagli di testa obliqui sulla fascia intermedia. Le coste
+                # opposte catturano la luce da due lati, la base resta piatta.
+                slope = .32*sin(tau*(i-j*.45)/9)
+                for v in m.vertices[first:]:
+                    if v.y < -1.35-depth*.5:
+                        v.y += abs(slope)*3.38 + slope*(v.z-z)
             if d > 16:
                 # I blocchi lunghi sono avvitati al fondo. Un tappo a filo copre la vite.
                 plug = "MI_Legno" if slot == "MI_Noce" else "MI_Noce"

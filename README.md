@@ -118,15 +118,18 @@ Prova a lanciare il cuscino verso la regia, a leggere la rivista dal divano o a 
 con i due biscotti. Anche le bobine dell'archivio, gli occhiali, le cuffie, la tastiera e il mouse si spostano.
 Sul divano prova a prendere il cuscino prima vicino al bottone, poi verso un angolo. Avvicinalo
 con la rotella e ruotalo con Z o X. La stoffa cede nel punto in cui hai mirato e si stringe di più
-caricando il lancio. Prova anche il guanciale a cilindro. Gli oggetti restano dove cadono fino al
+caricando il lancio. Ruota il cuscino e lascialo cadere di piatto con il tasto destro, poi
+prova a lanciarlo di taglio. La superficie a contatto frena per prima e il resto dell’imbottitura
+si comprime e si allarga. Prova anche il guanciale a cilindro. Gli oggetti restano dove cadono fino al
 riordino o alla chiusura della prova. Gli urti sono silenziosi.
 La profondità è nella pianta condivisa. Arredi e interazioni vengono creati per la prova locale.
 La voce è sintetica, il microfono resta spento e nessun take viene salvato. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
 e chiude soltanto la propria partita. Con `-Verifica -Leggera` salva le stesse viste in `Saved/Foto/SalaLeggera/`.
 Con `-Verifica -FilmTenda` salva anche la sequenza a 30 fotogrammi al secondo in `Saved/Foto/Tenda/`.
-Con `-Verifica -FilmOggetti` registra i lanci dei due cuscini e della rivista a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`
-al posto delle foto 30–33 e 41–44. Con `-Verifica -SoloOggetti` passa direttamente alla prova degli oggetti.
+Con `-Verifica -FilmOggetti` registra i tre lanci e la caduta del cuscino da 95 cm vista
+dal pavimento a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`. Il filmato sostituisce le foto
+30–33 e 41–45. Nel registro `Saved/Logs/demo.log`, cerca «caduta» per le misure di spessore. Con `-Verifica -SoloOggetti` passa direttamente alla prova degli oggetti.
 
 ## Modelli, materiali e foto
 

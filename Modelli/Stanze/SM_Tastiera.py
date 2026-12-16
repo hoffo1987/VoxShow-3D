@@ -131,6 +131,20 @@ def keyboard(m, dark, steel, brass):
     for i in range(3):
         m.box("MI_Opale" if i == 0 else steel, local(11+i*1.6, 5.15, .58), (1, .24, .12),
               rotation=(tilt, 0, 0))
+    # Jog a filo dell'ultima fila per cercare un punto della registrazione.
+    # Ghiera zigrinata e incavo per il dito restano nel profilo del tasto.
+    axis = (0,-s,c)
+    m.collar(brass,local(16,5.08,.674),axis,.89,.76,.211,36)
+    m.rod(dark,local(16,5.08,.58),local(16,5.08,1.062),.712,36)
+    for i in range(16):
+        a = i*tau/16
+        x,y = 16+.71*cos(a),5.08+.71*sin(a)
+        m.rod(steel,local(x,y,.779),local(x,y,1.028),.039,6)
+    m.collar(steel,local(16.34,5.01,1.066),axis,.215,.151,.076,16)
+    for sign in (-1,1):
+        x = 9.36+sign*.21
+        m.loft("MI_Avorio", [[local(x-sign*.14,5.15-sign*.27,h),local(x+sign*.18,5.15,h),
+                              local(x-sign*.14,5.15+sign*.27,h)] for h in (.552,.632)],False)
     # Fondo apribile, viti di assemblaggio e indicatore per l'associazione.
     m.box(steel, local(0, 2.98, -.554), (14.32, 4.1, .08),
           .74, steps=6, rotation=(tilt, 0, 0))

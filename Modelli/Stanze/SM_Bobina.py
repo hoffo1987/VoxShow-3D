@@ -11,6 +11,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
 
 
+def spoke(m, y, z, angle):
+    """Asola passante stampata nella flangia. Dietro si vede il nastro."""
+    rings = []
+    for depth,w,h,r in ((.23,5.5,1.95,.32), (-.23,5.5,1.95,.32),
+                        (-.23,3.54,1.1,1.04), (-.108,3.42,.98,.92),
+                        (.108,3.42,.98,.92), (.23,3.54,1.1,1.04)):
+        ring = []
+        for i,(sx,sz) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+            for step in range(5):
+                a = math.tau*(i+step/4)/4
+                u = 8+sx*(w-r)+r*math.cos(a)
+                v = sz*(h-r)+r*math.sin(a)
+                ring.append((u*math.cos(angle)-v*math.sin(angle), y+depth,
+                             z+u*math.sin(angle)+v*math.cos(angle)))
+        rings.append(ring)
+    m.loft("MI_Alluminio", rings, False, closed=True)
+
+
 def build(name):
     m = Model()
     dark = "MI_Metallo"
@@ -20,8 +38,11 @@ def build(name):
         m.collar("MI_Alluminio", (x,y,z), (0,1,0), 16, 13, .52, 48)
         for i in range(6):
             a = i*math.tau/6
-            m.box("MI_Alluminio", (x+8*math.cos(a),y,z+8*math.sin(a)),
-                  (11, .46, 3.9), rotation=(0,-60*i,0))
+            if y == -10 and i == 0:
+                # La razza sotto l'etichetta è piena.
+                m.box("MI_Alluminio", (x+8,y,z), (11, .46, 3.9))
+            else:
+                spoke(m, y, z, a)
         m.collar("MI_Alluminio",(x,y,z),(0,1,0),4,1,.6,28)
     m.collar("MI_Noce",(x,-8.5,z),(0,1,0),13.5,1,2.45,48)
     # Avvolgimento, mozzo e fissaggi sulla flangia rivolta verso il vetro.
@@ -51,6 +72,13 @@ def build(name):
     # Foro centrale, bordo rullato e doppio fianco visibili anche in mano.
     for side in (-1, 1):
         m.collar("MI_Ottone", (0, side*1.83, z), (0,1,0), 2.98, 1.07, .42, 48)
+        # Rondella di bloccaggio e labbro interno della flangia.
+        m.collar(dark,(0, side*1.858, z), (0,1,0), 3.91,3.3,.205,48)
+        m.collar("MI_Ottone",(0, side*1.811, z), (0,1,0), 13.53,13.21,.152,64)
+        for i in range(6):
+            a = math.tau*i/6
+            u, h = math.cos(a), math.sin(a)
+            m.rod("MI_Ottone", (3.56*u,side*1.904,z+3.56*h), (3.56*u,side*1.983,z+3.56*h), .193, 6)
         m.collar(dark, (0, side*1.78, z), (0,1,0), 15.92, 15.74, .19, 80)
         for i in range(12):
             t = math.tau*i/12

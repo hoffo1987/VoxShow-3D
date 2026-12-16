@@ -199,6 +199,34 @@ def strip(m, i):
                   (.54 if j % 4 == 0 else .22, .094, .06))
 
 
+def output_meter(m):
+    """Mascherina del misuratore sul bordo anteriore, solidale al poggiapolsi.
+
+    In VoxDemoRoom il livello accende i segmenti sopra le stesse finestre.
+    Passo reale 3/cos(4°) perché l'interasse di 3 cm è lungo X della stanza.
+    """
+    front = (90, 0, 0)
+    m.box(DARK, (0,-35.92,74.6), (56.1,4.87,1.76), 1.87,.61,6,front)
+    m.box(GOLD, (0,-36.74,74.6), (55.36,4.25,.25), 1.63,.092,6,front)
+    m.box(RUBBER, (0,-36.846,74.6), (54.88,3.8,.115), 1.48,.04,5,front)
+    for sign in (-1,1):
+        x = sign*26.15
+        m.rod(STEEL, (x,-36.86,74.6), (x,-36.938,74.6), .59, 20)
+        m.rod(DARK, (x,-36.92,74.6), (x,-36.95,74.6), .25, 6)
+    for i in range(16):
+        x = (i-7.5)*3/cos(radians(4))
+        m.box(DARK, (x,-36.91,74.6), (2.68,1.41,.054), .26, steps=4, rotation=front)
+        m.box(TEAL if i < 12 else GOLD, (x,-36.936,74.6),
+              (2.18,.87,.026), .14, steps=3, rotation=front)
+        major = i in (0,4,8,12,15)
+        m.box(PAPER, (x,-36.9,75.72), (.24 if major else .13,.59 if major else .27,.079),
+              rotation=front)
+    # La fascia inferiore separa la zona di ascolto da quella di picco.
+    for lo,hi,slot in ((0,11,STEEL),(12,14,GOLD),(15,15,PAPER)):
+        m.box(slot, ((lo+hi-15)*1.5,-36.905,73.43), ((hi-lo)*3+2.42,.19,.076),
+              .081, steps=3, rotation=front)
+
+
 def build(name):
     m = Model()
     # Piantane con tappi in gomma e traversa posteriore.
@@ -227,10 +255,10 @@ def build(name):
         for v in m.vertices[first:]:
             if v.z > 75:
                 v.z += v.y*s/c - (3.45 if x == 0 else 2.07)
-    m.box(RUBBER, (0, -33.85, 76.34), (108.5, 6.2, 5.49), 2.85, 2.31, 6)
+    m.box(RUBBER, (0, -33.65, 76.34), (108.5, 5.8, 5.49), 2.85, 2.31, 6)
     for i in range(129):
         x = (i-64)*.81
-        m.rod("MI_Camoscio", (x-.21, -34.51, 79.08), (x+.21, -34.51, 79.08), .056, 6)
+        m.rod("MI_Camoscio", (x-.21, -34.2, 79.08), (x+.21, -34.2, 79.08), .056, 6)
     m.box(GOLD, (0, -35.55, 71.34), (107.56, .35, .41), .16)
     first = len(m.vertices)
     m.box(RUBBER, (0, 0, -.26), (108.64, 66, .64), 1.05, .25, 4)
@@ -255,6 +283,7 @@ def build(name):
         m.rod(DARK, (x, 32.16, .14), (x, 32.16, .2), .121, 6)
     for v in m.vertices[first:]:
         v.y, v.z = c*v.y-s*v.z, 83.16+s*v.y+c*v.z
+    output_meter(m)
     return m.finish(name, 130000)
 
 

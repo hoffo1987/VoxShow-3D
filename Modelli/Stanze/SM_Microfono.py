@@ -14,7 +14,7 @@ def pop_filter(m, dark, gold, steel):
     m.collar(dark, (-30, -10, 86), (0, 1, 0), 6.8, 6.17, 1, 80)
     m.collar(gold, (-30, -10, 86), (0, 1, 0), 6.86, 6.72, .19, 80)
     # La corona frontale serra il tessuto con sei viti a taglio.
-    m.collar(steel, (-30, -10.58, 86), (0, 1, 0), 6.67, 6.51, .08, 80)
+    m.collar(steel, (-30, -10.58, 86), (0, 1, 0), 6.76, 6.47, .08, 80)
     for i in range(6):
         a = i*tau/6
         x, z = -30+6.46*cos(a), 86+6.46*sin(a)
@@ -44,9 +44,10 @@ def pop_filter(m, dark, gold, steel):
     m.rod(gold, (-25.56, -10.68, 80.79), (-25.56, -10.58, 80.79), .84, 28)
     m.collar(steel, (-25.56, -10.69, 80.79), (0, 1, 0), .54, .27, .12, 6)
     # L'insegna in basso porta la stessa onda del leggio.
-    m.box(dark, (-30, -10.52, 79.82), (3.2, 1.24, .38), .51, .12, 5, (90, 0, 0))
-    for i, size in enumerate((.21, .46, .74, .39, .87, .54, .23)):
-        m.box(gold, (-30+(i-3)*.29, -10.72, 79.82), (.14, size, .08), .06, 0, 3, (90, 0, 0))
+    m.box(steel, (-30, -10.42, 79.82), (4.38, 1.78, .44), .82, .11, 6, (90, 0, 0))
+    m.box(dark, (-30, -10.52, 79.82), (4.12, 1.56, .38), .71, .12, 6, (90, 0, 0))
+    for i, size in enumerate((.29, .63, 1.01, .54, 1.19, .74, .31)):
+        m.box(gold, (-30+(i-3)*.41, -10.72, 79.82), (.21, size, .08), .09, 0, 3, (90, 0, 0))
 
 
 def grille(m, dark, gold, steel):
@@ -87,7 +88,19 @@ def capsule(m, dark, gold, steel):
     # La sospensione incrocia gli elastici intorno al fusto. La presa inferiore
     # è più stretta e termina nel serracavo nero.
     m.collar(dark, (-30, 0, 79), (0, 0, 1), 5.5, 5.02, 1.2, 64)
-    m.collar(gold, (-30, 0, 79), (0, 0, 1), 5.54, 5.48, .12, 64)
+    m.collar(gold, (-30, 0, 79), (0, 0, 1), 5.54, 5.48, .34, 64)
+    # Quattro staffe arcuate proteggono gli elastici. I capi rientrano
+    # nei profili portanti, senza irrigidire la sospensione della capsula.
+    for i in range(4):
+        a = (i+.5)*tau/4
+        rings = []
+        for dz, radius, span in ((-2.22,4.81,.051), (-2.13,5.08,.087), (-1.69,5.3,.114),
+                                 (-.49,5.34,.14), (.49,5.34,.14), (1.69,5.3,.114),
+                                 (2.13,5.08,.087), (2.22,4.81,.051)):
+            rings.append([(-30+(radius+dr)*cos(a+k*span), (radius+dr)*sin(a+k*span), 79+dz)
+                          for k,dr in ((-1,.08),(-.81,.18),(0,.22),(.81,.18),(1,.08),
+                                       (1,-.12),(.83,-.27),(-.83,-.27),(-1,-.12))])
+        m.loft(dark, rings)
     for i in range(8):
         a = (i+.5)*tau/8
         x, y = -30+5.23*cos(a), 5.23*sin(a)
@@ -149,7 +162,7 @@ def linkage(m, dark, steel, gold, x1, z1, x2, z2):
     center = ((x1+x2)/2, 0, (z1+z2)/2)
     for side in (-1, 1):
         m.box(dark, (center[0], side*1.35, center[2]), (length, 1.6, 2), .58, .36, 4, rotation)
-        m.box(gold, (center[0], side*2.14, center[2]), (length-7, .07, .13), .03, 0, 3, rotation)
+        m.box(gold, (center[0], side*2.14, center[2]), (length-7, .13, .27), .05, 0, 3, rotation)
 
     def point(t, y=0, offset=1.99):
         return (x1+t*ux-offset*uz, y, z1+t*uz+offset*ux)

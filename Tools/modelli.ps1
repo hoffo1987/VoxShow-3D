@@ -71,7 +71,7 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
             }
         }
         $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
-        foreach ($parte in 'M_VoxSuperficie', 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo', 'M_VoxVetro', 'M_VoxFotogramma', 'T_Studio_Porto',
+        foreach ($parte in 'M_VoxSuperficie', 'M_VoxLegno', 'M_VoxPanno','M_VoxFodera', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo', 'M_VoxVetro', 'M_VoxFotogramma', 'T_Studio_Porto',
                   'M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa','M_VoxSatinato','T_Studio_Satinato_Tinta','T_Studio_Satinato_Rilievo') {
             $asset += Join-Path $materiali "$parte.uasset"
         }

@@ -44,7 +44,8 @@ void UVoxStudioPreview::CheckProps()
 			*GetNameSafe(Aim().GetActor()), TestItem.IsValid() ? *(TestItem->Center()-Origin).ToString() : TEXT("-"), Hands.IsHolding());
 		FinishCheck(false,Why);
 	};
-	if (bFilmProps && ((Phase >= 68 && Phase <= 72) || (Phase >= 74 && Phase <= 78) || (Phase >= 109 && Phase <= 113)))
+	if (bFilmProps && ((Phase >= 68 && Phase <= 72) || (Phase >= 74 && Phase <= 78) || (Phase >= 109 && Phase <= 113)
+		|| Phase == 117 || Phase == 118))
 	{
 		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
 			TEXT("Foto/Oggetti") / FString::Printf(TEXT("presa-%03d.png"), PropFrame++));
@@ -358,6 +359,63 @@ void UVoxStudioPreview::CheckProps()
 		Next();
 		break;
 	case 115:
+	{
+		if (CheckSeconds < .25f) { return; }
+		// Inquadratura di controllo a livello del pavimento. Nessun movimento
+		// imposto alla fodera, né al corpo dopo il rilascio da 95 cm.
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref->Body->GetStaticMesh()->GetFName() == TEXT("SM_Cuscino")) { TestItem = Ref; break; }
+		}
+		const FVector Landing = Origin+FVector(285,-55,0);
+		const FQuat Turn = FRotator(0,-14,-90).Quaternion();
+		const FVector Pivot = Turn.RotateVector(FVector(0,0,19));
+		TestItem->SetActorLocationAndRotation(Landing+FVector(0,0,95)-Pivot,Turn,false,nullptr,ETeleportType::ResetPhysics);
+		TestItem->Body->PutRigidBodyToSleep();
+		TestItem->Cover->Restore();
+		bShowControls = false;
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation = false;
+		Lens->SetFieldOfView(53.f);
+		const FVector Camera = Landing+FVector(0,-80,24);
+		Lens->SetWorldLocationAndRotation(Camera,(Landing+FVector(0,0,16)-Camera).Rotation());
+		PriorHits = TestItem->Hits;
+		MinThickness = TestItem->Cover->Thickness();
+		Next();
+		break;
+	}
+	case 116:
+		if (CheckSeconds < .55f) { return; }
+		Next();
+		break;
+	case 117:
+		if (CheckSeconds < .16f) { return; }
+		TestItem->Body->WakeAllRigidBodies();
+		TestItem->SetActorTickEnabled(true);
+		UE_LOG(LogVoxShow, Display, TEXT("caduta: partenza al fotogramma %d, quota %.2f cm"),
+			PropFrame,TestItem->Center().Z-Origin.Z);
+		Next();
+		break;
+	case 118:
+	{
+		const auto* Fabric = TestItem->Cover.Get();
+		const double Width = Fabric->Thickness();
+		if (TestItem->Hits > PriorHits && Width < MinThickness)
+		{
+			MinThickness = Width;
+			UE_LOG(LogVoxShow, Display, TEXT("caduta: fotogramma %d, spessore %.2f cm, quota %.2f cm"),
+				PropFrame,Width,TestItem->Center().Z-Origin.Z);
+		}
+		if (CheckSeconds < 1.65f) { return; }
+		UE_LOG(LogVoxShow, Display, TEXT("caduta: minimo %.2f cm, assestato %.2f cm"),MinThickness,Width);
+		if (TestItem->Hits <= PriorHits || MinThickness > 16.9 || Width < MinThickness+.5 || Width > 18.5)
+		{ Fail(TEXT("compressione e recupero dopo la caduta di piatto")); return; }
+		if (!bFilmProps) { Foto(TEXT("45-appoggio.png")); }
+		Tap(EKeys::BackSpace);
+		Next();
+		break;
+	}
+	case 119:
 		if (CheckSeconds < .25f) { return; }
 		for (const auto& Ref : Room.Items)
 		{

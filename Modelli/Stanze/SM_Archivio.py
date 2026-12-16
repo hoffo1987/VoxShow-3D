@@ -54,6 +54,7 @@ def build(name):
                 m.rod("MI_Alluminio",(65.4*s,-14,7.5+37*level+h),(64.68*s,-14,7.5+37*level+h),.48)
     colors = ("MI_Petrolio","MI_Ocra","MI_Noce","MI_Camoscio","MI_Tela","MI_Avorio")
     front = (90, 0, 0)
+    file_id = 0
     for j, start, end in ((1,-62,61),(2,-62,-6),(3,-15,56),(4,16,63)):
         x = start
         while x < end-6:
@@ -67,9 +68,18 @@ def build(name):
             if w > 3.4:
                 cx, cy = x+w/2, y-12
                 m.box("MI_Avorio", (cx,cy-.05,z+h-9.2), (w-.91,6.85,.13), .22, rotation=front)
-                m.box("MI_Petrolio", (cx,cy-.13,z+h-6.7), (w-1.29,.82,.055))
-                for k, width in enumerate((.59, .43, .52, .31)):
-                    m.box(dark,(cx,cy-.13,z+h-8-k*.69), (w*width,.065,.17))
+                file_id += 1
+                m.box("MI_Petrolio", (cx,cy-.13,z+h-6.39), (w-1.29,.78,.055), rotation=front)
+                # Numerazione dei copioni. Il timbro precede le due righe
+                # del titolo e la fascetta è incollata sul piano della carta.
+                for col, digit in enumerate(f"{file_id:02}"):
+                    mask = (0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f)[int(digit)]
+                    for k,(dx,dz) in enumerate(((0,2),(1,1),(1,-1),(0,-2),(-1,-1),(-1,1),(0,0))):
+                        if mask & (1 << k):
+                            m.box(dark,(cx+(col-.5)*1.09+dx*.351,cy-.134,z+h-8.51+dz*.541),
+                                  (.17,.059,.99) if dx else (.628,.059,.17))
+                for k, width in enumerate((.59, .36+.062*(file_id%4))):
+                    m.box(dark,(cx,cy-.13,z+h-10.63-k*.82), (w*width,.065,.17))
                 m.collar("MI_Ottone", (cx,cy-.08,z+5.1), (0,1,0), .88,.64,.19,20)
                 m.rod(dark,(cx,cy,z+5.1),(cx,cy-.13,z+5.1),.665,20)
             x += w+.34
@@ -78,6 +88,18 @@ def build(name):
         # Fermi in sughero sotto ciascuna bobina.
         for s in (-1,1):
             m.box("MI_Camoscio",(x+7.61*s,-8.6,z-15.31),(3.36,8.35,1.52),.48,.29)
+    # Battuta impiallacciata e portacartellini in ottone a lato di ciascun ripiano.
+    for level in range(1,5):
+        z = 6+37*level
+        m.box("MI_Noce", (0,-19.025,z), (135.75,2.52,.23), .39, steps=4, rotation=front)
+        m.box("MI_Ottone", (0,-19.152,z+.74), (134.98,.183,.092), rotation=front)
+        for side in (-1,1):
+            x = side*59
+            m.box("MI_Ottone",(x,-19.21,z),(12.3,2.48,.46),.52,.19,4,front)
+            m.box(dark,(x,-19.44,z),(10,1.98,.137),.26,rotation=front)
+            for tick in range(level):
+                m.box("MI_Avorio", (x+(tick-(level-1)/2)*1.41,-19.514,z),
+                      (.56,1.29,.09),.13,rotation=front)
     # Vani liberi tra i dorsi. Una scatola unica intrappolerebbe le bobine.
     m.collision((0,0,22.25),(138,38,44.5))
     m.collision((0,17,118),(130,2,147))

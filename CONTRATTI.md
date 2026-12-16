@@ -86,6 +86,12 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     degli arredi si salvano con `Used with Nanite` per l'uso in gioco.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
+    Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi
+    volumi in memoria e salva la mesh solo dopo aver verificato il nuovo conteggio.
+  - **Oggetti della sala prove.** La mesh di un oggetto mobile è separata dal mobile di appoggio.
+    L'origine è sul piano di posa. `FVoxDemoRoom` passa la posa iniziale, la massa in kg e il materiale
+    ad `AVoxStudioProp`. Il corpo blocca il canale `ECC_PhysicsBody` usato anche dalla mira, ignora la
+    capsula del giocatore e rimane simulato durante la presa. Stato e comandi restano locali a `-VoxDemo`.
   - **Triangoli.** Primo obiettivo di 1.000 per oggetto piccolo, 5.000 per oggetto grande e 20.000 per personaggio.
     Il doppiatore 03 supera il limite con l'accordo dell'utente, da misurare con sette giocatori visibili.
   - **Personaggi.** `_bones_in_centimetres` applica la scala a ossa e mesh prima di scrivere l'FBX.

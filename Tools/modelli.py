@@ -49,6 +49,16 @@ TEST_FOLDER = f"{ROOT}/Prova"
 TEST_LEVEL = f"{TEST_FOLDER}/L_ProvaPersonaggio"
 TEST_SOUND = "S_ProvaVoce"
 
+# Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
+# per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
+STUDIO_UCX = {
+    "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 19, "SM_Tavolino": 5,
+    "SM_Archivio": 12, "SM_Divano": 7, "SM_Scrivania": 6, "SM_Banco": 3,
+    "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
+    "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
+    "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1,
+}
+
 
 def _arg(argv, name):
     if name in argv and argv.index(name) + 1 < len(argv):
@@ -154,9 +164,15 @@ def import_one(item):
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
     task.set_editor_property("options", _options(skeletal))
+    path = f"{ROOT}/{area}/{name}"
+    if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
+        # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
+        # Svuotare in memoria solo il corpo del modello rigenerato. Si salva dopo la verifica.
+        old = unreal.load_asset(path)
+        if _measure(old, False)["collisioni"]:
+            unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(old)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
-    path = f"{ROOT}/{area}/{name}"
     if not skeletal and area == "Stanze":
         paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
         if path not in paths:
@@ -176,15 +192,22 @@ def import_one(item):
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         full = name in {"SM_Tappeto", "SM_OnAir", "SM_Schermo", "SM_Leggio", "SM_Microfono",
                         "SM_Banco", "SM_Rack", "SM_Computer", "SM_Archivio", "SM_Stampe", "SM_Asta",
-                        "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra"}
+                        "SM_Porta", "SM_Telaio", "SM_Listelli", "SM_Finestra", "SM_Tastiera",
+                        "SM_Libro", "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}
         settings.set_editor_property("fallback_percent_triangles", 1.0 if full else .62)
         mesh.set_editor_property("nanite_settings", settings)
         result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
         if not result["nanite"]:
             raise RuntimeError(f"Nanite non attivato per {name}")
     result.update(_measure(mesh, skeletal))
+    if name in STUDIO_UCX and result["collisioni"] != STUDIO_UCX[name]:
+        raise RuntimeError(f"{name}: {result['collisioni']} collisioni, attese {STUDIO_UCX[name]}")
     # Si salva tutto quello che l'importazione ha toccato: il modello e lo scheletro.
-    if not unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True):
+    if not skeletal:
+        # Un'importazione fallita nello stesso giro può avere lasciato un corpo incompleto in memoria.
+        if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
+            raise RuntimeError(f"Salvataggio non riuscito per {name}")
+    elif not unreal.EditorAssetLibrary.save_directory(f"{ROOT}/{area}", only_if_is_dirty=True, recursive=True):
         raise RuntimeError(f"Salvataggio non riuscito dopo l'importazione di {name}")
     return result
 

@@ -1,7 +1,7 @@
 """Banco da 150 cm in legno, spalle rientrate, passacavi e luce indiretta sotto il piano."""
 
 import sys
-from math import cos, sin, tau, pi
+from math import cos, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -34,8 +34,7 @@ def lead(m, slot, points, radius):
             for p, q, r, s in zip(a, b, c, d):
                 v = q+.5*t*((r-p)+t*((2*p-5*q+4*r-s)+t*(3*q-3*r+s-p)))
                 coords.append(min(max(q, r)+.21, max(min(q, r)-.21, v)))
-            if 40 <= coords[0] <= 74 and coords[1] < -22:
-                coords[2] = max(coords[2], 75+radius)
+            coords[2] = max(coords[2], 75+radius)
             path.append((*coords, radius))
     path.append((*points[-1], radius))
     m.tube(slot, path, 12)
@@ -82,6 +81,10 @@ def interface(m, wood, dark, brass):
             for sz in (-1, 1):
                 m.rod(brass, (x+sx*3.47, -21.56, 81.11+sz*2.18),
                       (x+sx*3.47, -21.72, 81.11+sz*2.18), .15, 12)
+    # Il jack rimane libero quando si usano le cuffie senza fili.
+    m.collar(dark, (40.24, -21.37, 77.27), (0, 1, 0), .88, .53, .59, 6)
+    m.collar(brass, (40.24, -21.61, 77.27), (0, 1, 0), .59, .34, .37, 28)
+    m.rod(rubber, (40.24, -21.09, 77.27), (40.24, -21.45, 77.27), .382, 24)
     for i in range(7):
         x = 43.3+i*1.52
         m.box(dark, (x, -21.24, 77.29), (1.22, 1.21, .3), .16, .08, 3, face)
@@ -106,50 +109,31 @@ def interface(m, wood, dark, brass):
     lead(m, rubber, ((42, -2.35, 78), (41, .5, 77.5), (37, 3, 76), (35.8, 7, 75.34),
                      (36, 16, 75.31), (36.5, 23, 75.36), (38, 27, 76.34), (40, 28, 76.77),
                      (41.7, 29, 76.16), (42, 29.1, 75.1)), .29)
+    m.collision((50, -11.5, 79.75), (28.29, 19.5, 9.5))
 
 
-def headphones(m, dark, brass):
-    # Gancio fissato al montante. Archetto con imbottitura e molle esterne.
-    rubber, teal = "MI_Tela", "MI_Petrolio"
-    m.box(dark, (74, -9, 62.7), (15.8, 3, 1.7), 1.2, .38, 5)
-    m.rod(brass, (81.35, -9, 62.2), (81.35, -9, 64.5), .68, 24)
-    for x, radius, depth, slot in ((78, 10.1, 1.2, teal), (76.8, 11.27, .23, brass),
-                                   (79.2, 11.27, .23, brass)):
-        start = len(m.vertices)
-        m.tube(slot, [(x, -9+radius*cos(i*pi/40), 54.59+radius*sin(i*pi/40), depth)
-                      for i in range(41)], 16)
-        if slot == teal:
-            for v in m.vertices[start:]:
-                v.x = x+(v.x-x)*1.43
+def fascia(m, brass, dark):
+    # Listello di bordo con terminali sotto al polso. Il nastro spezzato
+    # lascia al centro uno spazio libero per la targhetta del banco.
+    front = (90, 0, 0)
     for side in (-1, 1):
-        y = -9+10.1*side
-        m.box(dark, (78, y, 54.5), (3.4, 2.83, 3.8), .71, .37, 5)
-        m.rod(brass, (78, y, 52.75), (78, y, 48.51), .57, 16)
-        m.tube(dark, [(78, -9+d*side, 48, r) for d, r in
-                      ((6.1, 4.36), (7.9, 4.62), (9.63, 4.51), (10.46, 4.09), (10.89, 3.8))], 48)
-        m.collar(brass, (78, -9+side*9.39, 48), (0, 1, 0), 4.65, 4.31, .49, 48)
-        m.rod(teal, (78, -9+side*10.83, 48), (78, -9+side*10.99, 48), 3.51, 40)
-        m.collar(brass, (78, -9+side*10.93, 48), (0, 1, 0), 3.46, 3.25, .27, 40)
-        for i, h in enumerate((1.09, 2.36, 3.48, 1.83, 2.89, 1.72, 1.11)):
-            m.box(brass, (78+.64*(i-3), -9+side*11.04, 48), (.29, h, .19),
-                  .13, .068, 3, (90, 0, 0))
-        m.loft(rubber, [[(78+r*cos(i*tau/48), -9+d*side, 48+r*sin(i*tau/48)*1.14)
-                         for i in range(48)] for r, d in
-                        ((4.11, 6.9), (4.59, 6.11), (4.57, 4.81), (4.02, 4.16),
-                         (2.99, 4.09), (2.37, 4.71), (2.36, 6.71))][::side], closed=True)
-    # Cavo con lasco, dal jack frontale alla coppa anteriore.
-    m.collar(dark, (40.24, -21.37, 77.27), (0, 1, 0), .88, .53, .59, 6)
-    m.rod(brass, (40.24, -21, 77.27), (40.24, -23.5, 77.27), .62, 18)
-    m.tube(dark, [(40.24, y, 77.27, r) for y, r in (
-        (-22.24, .69), (-23.56, .69), (-23.98, .46), (-24.29, .36))], 18)
-    for i in range(3):
-        m.collar(brass, (40.24, -22.54-.37*i, 77.27), (0, 1, 0), .73, .67, .16, 16)
-    lead(m, rubber, ((40.24, -24.21, 77.27), (40.5, -26, 76.8), (42, -28, 75.6),
-                     (45, -29, 75.25), (55, -29.8, 75.27), (68, -28, 75.32),
-                     (73, -27, 75.59), (75, -26.6, 75.23), (76, -26, 74),
-                     (76.8, -25, 68), (77, -25, 46), (77, -24.4, 39),
-                     (77, -23, 36), (77, -21, 35.5), (77, -19, 36.3),
-                     (77.8, -17.5, 38.6), (78, -17.5, 44)), .23)
+        x = side*39
+        m.box(brass, (x, -36.98, 73.24), (63.8, .14, .13), .06, steps=4, rotation=front)
+        m.box(dark, (side*5.58, -37, 73.24), (.72, .72, .29), .35, .11, 6, front)
+        m.rod(brass, (side*5.58, -37.13, 73.24), (side*5.58, -37.23, 73.24), .21, 6)
+    m.box(brass, (0, -37.02, 73.24), (9.17, 1.77, .31), .74, .11, 6, front)
+    m.box(dark, (0, -37.18, 73.24), (8.85, 1.46, .11), .61, steps=5, rotation=front)
+    for j, size in enumerate((.33, .71, .98, .51, .87, .38, .56, .93, .61, .44, .7, .52, .23)):
+        m.box(brass, ((j-6)*.51, -37.23, 73.24), (.235, size, .12), .11, steps=4, rotation=front)
+    # Ferramenta incassata con viti e guide sotto il cassetto.
+    for x in (-59.59, -23.41):
+        m.box(dark, (x, -11.9, 60.66), (1.66, 40.1, .52), .55, .19, 3)
+        m.box("MI_Alluminio", (x, -11.9, 60.38), (.94, 39.4, .21), .46, .09, 3)
+        for y in (-30, -12, 6):
+            m.rod(dark, (x, y, 60.38), (x, y, 60.16), .31, 16)
+            m.rod(brass, (x, y, 60.23), (x, y, 60.13), .17, 6)
+    m.collision((-41.5, -12, 65.52), (39, 43, 10.36))
+    m.collision((0, 25.6, 58.2), (121.8, 2.4, 25.12))
 
 
 def build(name):
@@ -201,7 +185,7 @@ def build(name):
         m.collision((x, 0, 35.5), (6, 64, 71))
     m.collision((0, 0, 73), (150, 74, 4))
     interface(m, wood, dark, brass)
-    headphones(m, dark, brass)
+    fascia(m, brass, dark)
     return m.finish(name, 65000)
 
 

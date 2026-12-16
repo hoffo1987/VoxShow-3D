@@ -5,7 +5,8 @@ Di: Astra · Stato: in revisione · Tappa: M1
 ## Cosa
 
 Ampliare la Stanza 1 e rifinire la sala prove del 013 per l'osservazione ravvicinata in prima persona.
-Rendere interattiva la tenda. Lasciare le animazioni del personaggio a un compito successivo.
+Rendere interattivi la tenda, gli oggetti della sala e le postazioni della prova locale.
+Lasciare le animazioni del personaggio a un compito successivo.
 Conservare il percorso grafico leggero.
 
 ## Criteri
@@ -16,6 +17,9 @@ Conservare il percorso grafico leggero.
 - [x] Controllo in Unreal da vicino su copione, microfono, mixer, rack, seduta, illuminazione e vetro.
 - [x] In prima persona F aziona la tenda dal lato interno. Una seconda pressione inverte
   il movimento anche in corsa. Le altre sette tende restano ferme.
+- [x] Si possono prendere e lanciare cuscini e riviste, spostare gli accessori, prendere un
+  oggetto anche da seduti e riordinare la sala senza riavviare.
+- [x] I comandi del leggio, della piantana e della regia reagiscono alla mira in prima persona.
 
 ## Contratti usati
 
@@ -36,7 +40,7 @@ locale con `-VoxDemo`. Il resto degli studi mantiene le dimensioni originali. Co
 schermo, postazione del doppiatore e banco ho usato le [foto di Studio 1 di krADR](https://www.kradr.co.uk/studios/studio1).
 I modelli e il fotogramma del porto sono originali. Il copione sul leggio racconta la scena proiettata.
 
-I 29 modelli comprendono undici revisioni e diciotto aggiunte. Nella sala si vedono 28 modelli,
+I primi 29 modelli comprendono undici revisioni e diciotto aggiunte. In quella versione se ne vedono 28,
 compresi la finestra, la porta e il telaio. Il tendaggio verticale resta disponibile nella libreria.
 Per riprodurre la verifica
 su un'altra copia, preparare la mappa e i modelli con `Tools/build.ps1 -Gioco`. I binari generati
@@ -49,7 +53,7 @@ Nella seconda passata ho rifinito l'intero insieme per la vista in prima persona
   la sospensione e le molle del braccio si distinguono anche dal lato del copione.
 - In regia il monitor mostra l'atmosfera selezionata sopra una forma d'onda illustrata.
   Ho aggiunto manopole, cablaggi, indicatori, finiture delle cuffie e due stampe originali.
-  I comandi di mixer e rack sono scenografici.
+  I comandi attivi di mixer e rack sono descritti sotto.
 - Il salotto ha un plaid a frange, cuscini profilati e una piantana con paralume plissettato.
   Per la sala ho rifinito tende, pannelli, diffusori, faretti e isole sospese a soffitto.
 - Ogni studio ha una sola finestra sul corridoio (brief, q27). Sopra il divano, al posto dei tre
@@ -64,7 +68,7 @@ Nella seconda passata ho rifinito l'intero insieme per la vista in prima persona
   disattiva questi ultimi tre effetti e abbassa la risoluzione interna. I due profili sono avvii
   dedicati della prova. Le preferenze di una serata restano separate.
 - Il [modello di riserva di Nanite](https://dev.epicgames.com/documentation/unreal-engine/nanite-technical-details)
-  conserva il 100% dei triangoli di quindici oggetti con dettagli fini. Il valore automatico faceva
+  conserva il 100% dei triangoli di 21 oggetti con dettagli fini. Il valore automatico faceva
   sparire fili del filtro, scale del mixer e parti del tappeto. Gli altri statici di Stanze
   hanno un obiettivo del 62%.
 - `Tools/demo.ps1 -Verifica` prova i comandi e fa scorrere una capsula delle dimensioni del
@@ -94,7 +98,7 @@ invertita, le quote del bordo e l'indipendenza delle otto tende.
 Ho rifinito altri nove arredi. In cabina il selettore rimane libero accanto al filtro,
 i cavi seguono l'asta e gli angoli dei fogli si sollevano dal leggio. In regia si distinguono
 gli strumenti, i cursori, le prese del rack e gli snodi delle cuffie. Nel salotto il plaid
-segue il bracciolo, il tavolino ha un libro con copertina in rilievo e una tazza di cappuccino.
+segue il bracciolo. Gli accessori sul tavolino ora sono oggetti indipendenti.
 Le foglie hanno nervature e inclinazioni diverse.
 
 ### Verifica del 16 dicembre
@@ -113,3 +117,44 @@ leggero risultano disattivati Nanite, le ombre virtuali, la luce indiretta e i r
 di Lumen. Verificati anche i 145 fotogrammi della corsa in prima persona con il profilo alto.
 Superati 64 controlli sulla pianta e 27 test VoxShow. Le prove usano lo stesso PC con DX12.
 Restano da misurare le prestazioni su altre GPU.
+
+### Oggetti in prima persona
+
+Per la richiesta successiva dell'utente ho separato gli oggetti dagli arredi. Ho rigenerato
+20 modelli, con 12 aggiunte e 8 revisioni. Il tavolino in noce ha intarsi lungo il bordo,
+la rivista «Rullo» riprende la scena del traghetto e il cuscino ha impunture, profilo e
+bottone su entrambe le facce. Ho lasciato la tazza vuota per poterla capovolgere.
+
+| Dove | Cosa si può prendere |
+| --- | --- |
+| Divano | Cuscino quadrato e guanciale cilindrico |
+| Tavolino | Rivista, libro, tazza, piattino e due biscotti separati |
+| Regia | Cuffie, mouse, tastiera, seconda rivista e occhiali |
+| Archivi | Tre bobine per scaffale, estraibili dal ripiano |
+
+La mira si ferma alla prima superficie solida entro 225 cm. F prende o lascia, la rotella
+regola la distanza, Z e X ruotano. Tenere premuto il sinistro fino a 0,82 secondi e rilasciarlo
+per tirare. Il destro lascia cadere. Backspace riporta i 19 corpi alla posa di partenza.
+I comandi della seduta e delle postazioni sono nel [README](../README.md#sala-prove-locale).
+
+La presa usa un vincolo elastico di Chaos. Massa, attrito, smorzamento, rimbalzo e suono
+dell'urto dipendono dall'oggetto. Il lancio eredita la velocità del giocatore. La carta offre
+resistenza secondo l'inclinazione. Il cuscino si comprime visivamente sul contatto e recupera
+il volume. Le collisioni sono a corpi rigidi con rilevamento continuo. Sono esclusi rotture,
+simulazione delle singole pagine e tessuto deformabile. La capsula del giocatore ignora i piccoli
+oggetti. La seduta sposta la visuale. Presa e seduta non aggiungono animazioni al personaggio.
+
+Il banco ha due cursori stereo collegati e un indicatore del segnale. Il rack cambia filtro
+alla voce di prova. Il leggio passa a una seconda scena. Piantana e quadri permettono di
+cambiare luce locale e pareti. Tutto rimane nella prova locale, senza stato replicato.
+
+Per ripetere i controlli si usa `Tools/demo.ps1 -Verifica`. Aggiungere `-SoloOggetti` per
+saltare le verifiche precedenti o `-FilmOggetti` per catturare i due lanci al posto delle foto
+30–33. Le foto successive mostrano lampada, copione, banco, seduta, piattino, cuffie e bobina.
+
+Ho compilato gioco ed editor e verificato i 20 modelli rigenerati. Il primo import manteneva
+una collisione automatica di troppo su computer, cuffie e microfono. Dopo la correzione sono
+rimasti rispettivamente 6, 3 e 19 volumi, tutti quelli previsti. In Unreal la prova completa
+è riuscita sia con Lumen e Nanite (38 mesh su 38 con dati Nanite), sia con il profilo leggero.
+Ho verificato 338 fotogrammi a 30 fps dei lanci e 40 immagini del percorso leggero.
+I test automatici disattivano l'audio. Rimane da ascoltare la resa dei diversi urti.

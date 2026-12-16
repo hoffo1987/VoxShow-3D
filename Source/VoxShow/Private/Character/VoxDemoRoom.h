@@ -7,14 +7,30 @@ class UPointLightComponent;
 class USceneComponent;
 class UTextRenderComponent;
 class AVoxStudioWindow;
+class AVoxStudioProp;
+
+enum class EVoxControl { None, Lamp, Script, Console, Rack, Chair, Sofa, Monitors, Wall, Lights, Mic, Screen };
 
 /** Scenografia della sola prova locale. Le coordinate sono in spazio mondo. */
 struct FVoxDemoRoom
 {
 	bool Create(UWorld* World, const FBox& Bounds);
 	void SetLighting(int32 Mode);
+	void SetPaint(int32 Paint);
 	void SetScreen(bool bOn);
 	void SetOnAir(bool bOn);
+	void ToggleLamp();
+	void TurnPage();
+	void SetMaster(int32 Step);
+	void SetFilter(bool bRadio);
+	void UpdatePanel(float Delta, float Signal);
+	void ResetItems();
+	EVoxControl ControlAt(UPrimitiveComponent* Part) const;
+	bool bLampOn = true;
+	bool bRadioFilter = false;
+	bool bSecondPage = false;
+	int32 Master = 3;
+	TArray<TWeakObjectPtr<AVoxStudioProp>> Items;
 
 	FVector Mic = FVector::ZeroVector;
 	FVector Screen = FVector::ZeroVector;
@@ -22,6 +38,17 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;
 
 private:
+	TMap<TWeakObjectPtr<UPrimitiveComponent>, EVoxControl> Controls;
+	TWeakObjectPtr<UMaterialInstanceDynamic> Bulb;
+	TWeakObjectPtr<UMaterialInstanceDynamic> RackLed;
+	TArray<TWeakObjectPtr<USceneComponent>> Reading;
+	TArray<TWeakObjectPtr<USceneComponent>> Sliders;
+	TArray<TWeakObjectPtr<USceneComponent>> Meters;
+	TArray<TWeakObjectPtr<UTextRenderComponent>> ScriptLines;
+	TArray<FString> FirstPage;
+	float MixPosition = .75f;
+	float Meter = 0.f;
+	int32 LastLevel = -1;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Wall;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Accent;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Projection;

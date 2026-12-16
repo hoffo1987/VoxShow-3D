@@ -1,12 +1,13 @@
 ﻿# Prova locale della sala. Prova-Sala.cmd apre il gioco e lascia i comandi al giocatore.
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
-      [switch]$FilmTenda)
+      [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
-    if ($FilmTenda -and -not $Verifica) { throw 'Usa -FilmTenda insieme a -Verifica.' }
+    if (($FilmTenda -or $FilmOggetti -or $SoloOggetti) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
+    if ($FilmTenda -and $SoloOggetti) { throw 'La ripresa della tenda richiede la prova completa.' }
     Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
 
     if (-not (Test-Path -LiteralPath $Uproject -PathType Leaf)) {
@@ -38,7 +39,8 @@ try {
         'M_VoxRegia','T_Studio_Regia','M_VoxStampa','T_Studio_Stampa','M_VoxSatinato','T_Studio_Satinato_Tinta','T_Studio_Satinato_Rilievo') {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
-    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio') {
+    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio',
+        'Cuscino','Guanciale','Bobina','Rivista','Tazza','Libro','Frollino','Piattino','Occhiali','Tastiera','Mouse','Cursore') {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
     foreach ($file in $necessari) {
@@ -61,8 +63,11 @@ try {
     if ($Leggera) { $riga += ' -VoxStudioLight' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
-        if ($FilmTenda) {
-            $riga += ' -VoxFilmTenda -UseFixedTimeStep -FPS=30'
+        if ($SoloOggetti) { $riga += ' -VoxSoloOggetti' }
+        if ($FilmTenda) { $riga += ' -VoxFilmTenda' }
+        if ($FilmOggetti) { $riga += ' -VoxFilmOggetti' }
+        if ($FilmTenda -or $FilmOggetti) {
+            $riga += ' -UseFixedTimeStep -FPS=30'
             $inizioRipresa = [DateTime]::UtcNow
         }
         $p = Start-Process -FilePath $exe -WorkingDirectory $Progetto -ArgumentList $riga -WindowStyle Hidden -PassThru
@@ -86,6 +91,19 @@ try {
                 $foto = Get-Item -LiteralPath (Join-Path $Saved $nome) -ErrorAction SilentlyContinue
                 if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
                     throw "Manca un fotogramma aggiornato della tenda in $nome"
+                }
+            }
+        }
+        if ($FilmOggetti) {
+            $ripresa = Select-String -Path $log -Pattern 'oggetti: 19 corpi, ([0-9]+) fotogrammi' | Select-Object -Last 1
+            if (-not $ripresa) { throw "Non trovo la durata della prova con gli oggetti in $log" }
+            $totale = [int]$ripresa.Matches[0].Groups[1].Value
+            if ($totale -lt 300) { throw "Ripresa incompleta degli oggetti: $totale fotogrammi" }
+            for ($n=0; $n -lt $totale; $n++) {
+                $nome = 'Foto\Oggetti\presa-{0:D3}.png' -f $n
+                $foto = Get-Item -LiteralPath (Join-Path $Saved $nome) -ErrorAction SilentlyContinue
+                if (-not $foto -or $foto.Length -eq 0 -or $foto.LastWriteTimeUtc -lt $inizioRipresa) {
+                    throw "Manca un fotogramma aggiornato in $nome"
                 }
             }
         }

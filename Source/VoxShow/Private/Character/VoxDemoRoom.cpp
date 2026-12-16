@@ -1,4 +1,5 @@
 #include "VoxDemoRoom.h"
+#include "VoxStudioProp.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -36,7 +37,9 @@ namespace
 				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
 				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
 				TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
-				TEXT("SM_Pianta"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
+				TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
+				TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
+				TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
 				TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
 			{
 				const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
@@ -115,12 +118,13 @@ namespace
 			Part->SetRelativeTransform(FTransform(FRotator(0, Yaw, 0), Position, Scale));
 			Part->SetCanEverAffectNavigation(false);
 			Part->SetGenerateOverlapEvents(false);
-			Part->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+			Part->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 			Part->SetCollisionResponseToAllChannels(ECR_Ignore);
 			// La sonda della camera si ferma prima dei mobili solidi anche guardando verso l'alto.
 			if (bSolid)
 			{
 				Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+				Part->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
 				Part->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 				Part->CanCharacterStepUpOn = ECB_No;
 			}
@@ -237,7 +241,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	auto* Ink = Set.Finish({.022f, .032f, .042f});
 	auto* Felt = Set.Grain(Set.Wool, {.044f, .078f, .091f}, 1, 1);
 	auto* Walnut = Set.Grain(Set.Timber, {.174f, .069f, .038f}, 1.8f, .68f);
-	auto* Piping = Set.Finish({.62f, .303f, .095f}, 0, .44f);
+
 
 	// Regia al di là del vetro, asse del microfono a 60 cm dal centro della nuova pianta.
 	auto* Rust = Set.Grain(Set.Wool, {.398f, .098f, .041f}, 1, 1);
@@ -263,6 +267,40 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		SetVoxDemoSlot(Part, TEXT("MI_Opale"), Opal);
 		return Part;
 	};
+	// Superfici che fermano gli oggetti senza allargare la collisione del giocatore.
+	auto Solid = [](UStaticMeshComponent* Part)
+	{
+		Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Part->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+		return Part;
+	};
+	auto Bind = [&](UStaticMeshComponent* Part, EVoxControl Control)
+	{
+		Controls.Add(Solid(Part), Control);
+		return Part;
+	};
+	bool bReady = true;
+	auto Loose = [&](FName Model, const TCHAR* Name, EVoxMatter Matter, float Kg,
+		FVector Base, float Yaw, UStaticMeshComponent* Support = nullptr)
+	{
+		// Il riferimento è il piano di appoggio. Nessun vincolo col mobile una volta creato.
+		FTransform Pose(FRotator(0, Yaw, 0), Base);
+		Pose *= Support ? Support->GetComponentTransform() : Set.Stage->GetActorTransform();
+		auto* Item = World->SpawnActor<AVoxStudioProp>();
+		if (!Item || !Item->Prepare(Set.Models.FindChecked(Model),Name,Matter,Kg,Pose))
+		{
+			bReady = false;
+			return;
+		}
+		auto* Skin = Item->Cover ? Item->Cover.Get() : Item->Body.Get();
+		SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass);
+		if (Item->Cover)
+		{
+			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Ivory);
+			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Gold);
+		}
+		Items.Add(Item);
+	};
 	auto Plant = [&](FVector At, float Yaw, double Scale)
 	{
 		auto* Pot = Furnish(TEXT("SM_Pianta"), At, Yaw, true, FVector(Scale));
@@ -270,7 +308,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		SetVoxDemoSlot(Pot, TEXT("MI_Parete"), Set.Finish({.019f,.102f,.06f}, 0, .48f));
 		SetVoxDemoSlot(Pot, TEXT("MI_Ocra"), Set.Finish({.158f,.314f,.074f}, 0, .56f));
 	};
-	Set.Block({0, -60, .10}, {878, 898, .18}, Ink);
+	Solid(Set.Block({0, -60, .10}, {878, 898, .18}, Ink));
 	for (int32 Row = 0; Row < 39; ++Row)
 	{
 		auto* Plank = Set.Grain(Set.Timber, FLinearColor(.161f,.073f,.041f)*(.77f+.052f*((Row*7)%6)),
@@ -282,7 +320,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 			Set.Block({(Start+End)/2., -497. + Row*23., .23}, {End-Start-.11, 22.88, .11}, Plank);
 		}
 	}
-	Set.Block({0, -60, 318}, {878, 898, 3}, Ink);
+	Solid(Set.Block({0, -60, 318}, {878, 898, 3}, Ink));
 	for (double Side : {-1., 1.})
 	{
 		Set.Block({439*Side, -60, 160}, {2, 900, 320}, Panels);
@@ -325,8 +363,15 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 			Furnish(TEXT("SM_Pannello"), {Side*(143+I*66), -504, 114}, 0, false, {1,1,1.44});
 		}
 	}
-	Furnish(TEXT("SM_Archivio"), {402,-396,.3},90,true);
-	Furnish(TEXT("SM_Archivio"), {-403,-393,.3},-90,true);
+	for (double Side : {-1.,1.})
+	{
+		auto* Shelf = Furnish(TEXT("SM_Archivio"), Side > 0 ? FVector(402,-396,.3) : FVector(-403,-393,.3),
+			Side*90., true);
+		for (FVector Roll : {FVector(25,8.5,81.6), FVector(-39,8.5,118.6), FVector(-20,8.5,155.6)})
+		{
+			Loose(TEXT("SM_Bobina"), TEXT("la bobina"), EVoxMatter::Metal, .63f, Roll, 0, Shelf);
+		}
+	}
 	Plant({337,-246,.3},61,1.14);
 	Plant({-338,289,.3},-27,1.);
 	Plant({-293,-450,.3},4,.82);
@@ -336,7 +381,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	{
 		for (double Y : {-374., -86., 56., 198.})
 		{
-			auto* Cloud = Furnish(TEXT("SM_Nuvola"), {X,Y,316});
+			auto* Cloud = Solid(Furnish(TEXT("SM_Nuvola"), {X,Y,316}));
 			SetVoxDemoSlot(Cloud, TEXT("MI_Petrolio"), Felt);
 		}
 	}
@@ -352,7 +397,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Screen = Origin + FVector(421, 0, 161);
 	auto* Cloth = UMaterialInstanceDynamic::Create(Set.Film, Set.Stage);
 	Projection = Cloth;
-	SetVoxDemoSlot(Furnish(TEXT("SM_Schermo"), {427,0,62},90,false,FVector(1.42)), TEXT("MI_Schermo"), Cloth);
+	SetVoxDemoSlot(Bind(Furnish(TEXT("SM_Schermo"), {427,0,62},90,false,FVector(1.42)), EVoxControl::Screen), TEXT("MI_Schermo"), Cloth);
 	Graphics.Add(Set.Softbox({410,0,168}, {100,0,122}, {1.f,.49f,.31f}, 158, 550, 316, 161));
 	auto* Red = Set.Finish(FLinearColor::Black);
 	Tally = Red;
@@ -394,6 +439,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Desk = Origin + FVector(10, -439, 105);
 	SetVoxDemoSlot(Furnish(TEXT("SM_Scrivania"), {10, -450, 0}, 0, true), TEXT("MI_LED"), Led);
 	auto* Monitor = Furnish(TEXT("SM_Computer"), {10, -459, 75});
+	Bind(Monitor, EVoxControl::Lights);
 	SetVoxDemoSlot(Monitor, TEXT("MI_Schermo"), Set.ScreenUI);
 	// Interfaccia diegetica. Il computer mostra la tinta effettivamente applicata.
 	Set.Label(TEXT("STUDIO   01"), {-8.5, -455.5, 118}, 90, 2.45f, 15);
@@ -401,48 +447,67 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -455.5, 109.2}, 90, 5.85f, 35);
 	Set.Block({10, -455.5, 104.1}, {15, .075, .19}, Led);
 	Set.Label(TEXT("F     Cambia luce"), {10, -455.5, 93.8}, 90, 2.4f, 23);
-	Furnish(TEXT("SM_Sedia"), {-38, -364, .3}, 155, true);
-
-	auto* Graphite = Set.Finish({.009f,.011f,.013f}, 0, .64f);
-	auto* Paper = Set.Finish({.54f, .445f, .332f});
-	auto* Copper = Set.Finish({.195f,.061f,.029f}, 0, .52f);
+	Bind(Furnish(TEXT("SM_Sedia"), {-38, -364, .3}, 155, true), EVoxControl::Chair);
 	for (double Side : {-1.,1.})
 	{
-		Furnish(TEXT("SM_Diffusore"), {10.+51*Side,-465,75}, static_cast<float>(Side*9));
+		Bind(Furnish(TEXT("SM_Diffusore"), {10.+51*Side,-465,75}, static_cast<float>(Side*9)), EVoxControl::Monitors);
 	}
-	for (auto* Gear : {Furnish(TEXT("SM_Banco"), {-132,-448,.3},-4,true),
-		Furnish(TEXT("SM_Rack"), {137,-454,.3},12,true)})
+	auto* Console = Bind(Furnish(TEXT("SM_Banco"), {-132,-448,.3},-4,true), EVoxControl::Console);
+	auto* Rack = Bind(Furnish(TEXT("SM_Rack"), {137,-454,.3},12,true), EVoxControl::Rack);
+	SetVoxDemoSlot(Console, TEXT("MI_LED"), Neon);
+	auto* Radio = Set.Finish({.032f,.53f,.68f}, 2.45f);
+	RackLed = Radio;
+	SetVoxDemoSlot(Rack, TEXT("MI_LED"), Radio);
+	// La coppia stereo percorre i 188,5 mm di guida sul piano inclinato del banco.
+	for (double Side : {-1.,1.})
 	{
-		SetVoxDemoSlot(Gear, TEXT("MI_LED"), Neon);
+		auto* Cap = Furnish(TEXT("SM_Cursore"), FVector::ZeroVector);
+		Cap->AttachToComponent(Console, FAttachmentTransformRules::KeepRelativeTransform);
+		Cap->SetRelativeRotation(FRotator(0,0,10));
+		Sliders.Add(Cap);
 	}
-	Furnish(TEXT("SM_Cuffie"),{134.5,-442.25,119.96},18);
-	// Taccuino a righe con segnalibro e matita appoggiata sulla costa.
-	Set.Block({-40, -436, 75.79}, {21, 28, 1.5}, Felt);
-	Set.Block({-40, -436, 76.72}, {20, 27, .47}, Paper);
-	Set.Block({-35, -422.05, 76.36}, {1.52, 4.1, .08}, Copper);
-	for (int32 I = 0; I < 12; ++I)
+	// Un indicatore di uscita per la prova di ascolto sul bordo del banco.
+	auto* Peak = Set.Finish({1.f,.045f,.007f},2.4f);
+	Set.Block({-129.4,-410.65,74.9},{55,1,3.8},Ink)->SetRelativeRotation(FRotator(0,-4,0));
+	for (int32 I=0; I<16; ++I)
 	{
-		Set.Block({-39, -444.5 + I*1.72, 76.97}, {15, .043, .024}, Walnut);
+		const double X = (I-7.5)*3.;
+		auto* Segment = Set.Block({-129.4+X,-410.04-X*.0699,74.9},{2.48,.5,1.14},I<12 ? Neon : I<15 ? Opal : Peak);
+		Segment->SetRelativeRotation(FRotator(0,-4,0));
+		Meters.Add(Segment);
 	}
-	auto Pen = [&](double Y, double Length, double Radius, UMaterialInterface* Mat)
-	{
-		auto* Part = Set.Prop(TEXT("Cylinder"), {-48, Y, 77.37}, 0, false, FVector(Radius*2, Radius*2, Length)/100., Mat);
-		Part->SetRelativeRotation(FRotator(0, 0, 90));
-	};
-	Pen(-436, 15, .4, Ink);
-	Pen(-428.4, .45, .43, Piping);
-	Pen(-443.72, .62, .35, Piping);
-	Pen(-444.2, .5, .15, Graphite);
+	UpdatePanel(0.f, 0.f);
+	Loose(TEXT("SM_Cuffie"), TEXT("le cuffie"), EVoxMatter::Plastic, .32f, {136,-449,120.4},18);
+	Loose(TEXT("SM_Mouse"), TEXT("il mouse"), EVoxMatter::Plastic, .093f, {34.5,-440,75.4},0);
+	Loose(TEXT("SM_Tastiera"), TEXT("la tastiera"), EVoxMatter::Plastic, .72f, {6,-440,75.1},0);
+	Loose(TEXT("SM_Rivista"), TEXT("la rivista"), EVoxMatter::Paper, .148f, {-38,-435,75.08}, -6);
+	Loose(TEXT("SM_Occhiali"), TEXT("gli occhiali"), EVoxMatter::Plastic, .043f, {-38,-430,76.4}, 12);
 
 	// Il salotto rimane fuori dalla linea di vista microfono-schermo.
 	auto* Couch = Furnish(TEXT("SM_Divano"), {208,317,.3}, 178, true);
 	SetVoxDemoSlot(Couch, TEXT("MI_Ocra"), Rust);
 	SetVoxDemoSlot(Couch, TEXT("MI_Avorio"), Ivory);
-	Furnish(TEXT("SM_Tavolino"),{220,167,.3},-8,true);
+	Couch->ComponentTags.Add(TEXT("VoxImbottito"));
+	Bind(Couch,EVoxControl::Sofa);
+	Loose(TEXT("SM_Cuscino"), TEXT("il cuscino"), EVoxMatter::Fabric, .47f, {-45,14,44.5},-9,Couch);
+	Loose(TEXT("SM_Guanciale"), TEXT("il guanciale"), EVoxMatter::Fabric, .39f, {43,18,44.2},-20,Couch);
+	auto* Table = Furnish(TEXT("SM_Tavolino"),{220,167,.3},-8,true);
+	Loose(TEXT("SM_Rivista"), TEXT("la rivista"), EVoxMatter::Paper, .148f, {-16,-1,42.12},171,Table);
+	Loose(TEXT("SM_Libro"), TEXT("il libro"), EVoxMatter::Paper, .51f, {12,3,42.12},189,Table);
+	Loose(TEXT("SM_Tazza"), TEXT("la tazza"), EVoxMatter::Ceramic, .27f, {33,-6,42.12},-26,Table);
+	Loose(TEXT("SM_Piattino"), TEXT("il piattino"), EVoxMatter::Ceramic, .19f, {-38,0,42.12},0,Table);
+	Loose(TEXT("SM_Frollino"), TEXT("il biscotto"), EVoxMatter::Biscuit, .023f, {-41,-.5,43.93},-35,Table);
+	Loose(TEXT("SM_Frollino"), TEXT("il biscotto"), EVoxMatter::Biscuit, .023f, {-35,.5,43.93},45,Table);
+	if (!bReady) { return false; }
 	auto* Lamp = Furnish(TEXT("SM_Lettura"),{347,298,.3},0,true);
-	SetVoxDemoSlot(Lamp, TEXT("MI_Opale"), Set.Finish({1.f,.675f,.39f}, 2.45f, .93f));
-	Set.Light({347,298,140}, Warm, 159, 318)->SetSourceRadius(5.f);
-	Set.Softbox({345,298,119}, {289,281,0}, Warm, 94, 250, 43, 42);
+	Bind(Lamp, EVoxControl::Lamp);
+	auto* Linen = Set.Finish({1.f,.675f,.39f}, 2.45f, .93f);
+	Bulb = Linen;
+	SetVoxDemoSlot(Lamp, TEXT("MI_Opale"), Linen);
+	auto* Filament = Set.Light({347,298,140}, Warm, 159, 318);
+	Filament->SetSourceRadius(5.f);
+	Reading.Add(Filament);
+	Reading.Add(Set.Softbox({345,298,119}, {289,281,0}, Warm, 94, 250, 43, 42));
 	Plant({375,212,.3},-64,.89);
 	// Sul lato opposto alla finestra rimane il trattamento acustico.
 	for (int32 I = 0; I < 2; ++I)
@@ -513,18 +578,21 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Plant({-192,727,.3},53,1.08);
 
 	Mic = Origin + FVector(108, 1, 154);
-	auto* Rug = Furnish(TEXT("SM_Tappeto"), {87,0,.3});
+	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
+	Rug->ComponentTags.Add(TEXT("VoxImbottito"));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);
 	SetVoxDemoSlot(Rug, TEXT("MI_Parete"), Rust);
 	SetVoxDemoSlot(Rug, TEXT("MI_Ocra"), Gold);
 	SetVoxDemoSlot(Rug, TEXT("MI_Avorio"), Ivory);
-	Set.Prop(TEXT("SM_Leggio"), {135, -45, .9}, 90, true);
+	Bind(Set.Prop(TEXT("SM_Leggio"), {135, -45, .9}, 90, true),EVoxControl::Script);
 	// Il testo dista un millimetro dai due fogli, inclinati di 42°.
 	auto Script = [&](double X, double Y, const TCHAR* Line, float Size, bool bMark = false)
 	{
 		const double V = Y - 3.2;
 		const FVector Pos(135. + V*.743145 - 5.73*.669131, -45. + X, 113.9 + V*.669131 + 5.73*.743145);
 		auto* Text = Set.Label(Line, Pos, 180, Size, 17.8f);
+		ScriptLines.Add(Text);
+		FirstPage.Add(Line);
 		Text->SetRelativeRotation(FRotator(48, 180, 0));
 		Text->SetTextRenderColor(bMark ? FColor(39, 7, 3) : FColor(3, 3, 4));
 	};
@@ -546,6 +614,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	auto* Charcoal = Set.Grain(Set.Satin, {.018f,.021f,.026f}, 3.1f, 3.1f);
 	Charcoal->SetScalarParameterValue(TEXT("Roughness"), .61f);
 	Charcoal->SetScalarParameterValue(TEXT("Specular"), .085f);
+	Bind(Boom,EVoxControl::Mic);
 	SetVoxDemoSlot(Boom, TEXT("MI_Metallo"), Charcoal);
 	auto* Nickel = Set.Finish({.18f,.161f,.135f}, 0, .48f);
 	Nickel->SetScalarParameterValue(TEXT("Metallic"), .64f);
@@ -553,6 +622,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetVoxDemoSlot(Boom, TEXT("MI_Ottone"), Set.Finish({.236f, .107f, .038f}, 0, .58f));
 	// Il piatto tornito parte a quota tappeto e incontra il morsetto a 75,7 cm.
 	auto* Stand = Furnish(TEXT("SM_Asta"), {110.5,81,.8}, 0, true);
+	Bind(Stand,EVoxControl::Mic);
 	SetVoxDemoSlot(Stand, TEXT("MI_InOnda"), Red);
 	SetVoxDemoSlot(Stand, TEXT("MI_Metallo"), Charcoal);
 
@@ -588,7 +658,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Set.Softbox({-339, 60, 238}, {-430, 0, 150}, Warm, 72, 280, 100, 58);
 
 	// Il dittico riporta le immagini del copione sulla parete della regia.
-	auto* Frames = Furnish(TEXT("SM_Stampe"), {10,-506,190});
+	auto* Frames = Bind(Furnish(TEXT("SM_Stampe"), {10,-506,190}), EVoxControl::Wall);
 	SetVoxDemoSlot(Frames, TEXT("MI_Schermo"), Set.Print);
 	Set.Label(TEXT("01   /   LA VOCE"), {-30,-504.17,152.3}, 90, 1.88f, 32)->SetTextRenderColor(FColor(26,24,21));
 	Set.Label(TEXT("02   /   IL TRAGHETTO"), {50,-504.17,152.3}, 90, 1.88f, 39)->SetTextRenderColor(FColor(26,24,21));
@@ -602,17 +672,13 @@ void FVoxDemoRoom::SetLighting(int32 Mode)
 {
 	// Lavanda, Laguna, Tramonto. La luce di lettura resta calda in tutti e tre gli ambienti.
 	static const FLinearColor LedColors[] = {{.446f, .292f, 1.f}, {.04f, .88f, .68f}, {1.f, .21f, .08f}};
-	static const FLinearColor WallColors[] = {{.043f, .084f, .112f}, {.026f, .101f, .095f}, {.114f, .048f, .049f}};
 	const int32 Preset = FMath::Clamp(Mode, 0, 2);
 	if (auto* Title = MonitorTheme.Get())
 	{
 		const TCHAR* Names[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
 		Title->SetText(FText::FromString(Names[Preset]));
 	}
-	if (auto* Mat = Wall.Get())
-	{
-		Mat->SetVectorParameterValue(TEXT("Tint"), WallColors[Preset]);
-	}
+	SetPaint(Preset);
 	if (auto* Mat = Accent.Get())
 	{
 		Mat->SetVectorParameterValue(TEXT("Tint"), LedColors[Preset]);
@@ -651,5 +717,97 @@ void FVoxDemoRoom::SetOnAir(bool bOn)
 	if (auto* Light = TallyLight.Get())
 	{
 		Light->SetVisibility(bOn);
+	}
+}
+
+EVoxControl FVoxDemoRoom::ControlAt(UPrimitiveComponent* Part) const
+{
+	return Part ? Controls.FindRef(Part) : EVoxControl::None;
+}
+
+void FVoxDemoRoom::SetPaint(int32 Paint)
+{
+	static const FLinearColor Paints[] = {{.043f,.084f,.112f}, {.026f,.101f,.095f}, {.114f,.048f,.049f},
+		{.178f,.132f,.084f}, {.08f,.057f,.115f}};
+	if (auto* Mat = Wall.Get()) { Mat->SetVectorParameterValue(TEXT("Tint"), Paints[Paint % UE_ARRAY_COUNT(Paints)]); }
+}
+
+void FVoxDemoRoom::ToggleLamp()
+{
+	bLampOn = !bLampOn;
+	for (const auto& Ref : Reading)
+	{
+		if (Ref.IsValid()) { Ref->SetVisibility(bLampOn); }
+	}
+	if (Bulb.IsValid())
+	{
+		Bulb->SetScalarParameterValue(TEXT("Glow"), bLampOn ? 2.45f : 0.f);
+		Bulb->SetVectorParameterValue(TEXT("Tint"), bLampOn ? FLinearColor(1.f,.675f,.39f) : FLinearColor(.61f,.41f,.23f));
+	}
+}
+
+void FVoxDemoRoom::TurnPage()
+{
+	static const TCHAR* Lines[] = {
+		TEXT("VOXSHOW    /    01"), TEXT("Il ritorno"), TEXT("INT.  CABINA  -  NOTTE"),
+		TEXT("La sirena tace."), TEXT("Si accende il faro."), TEXT("1   /   2"),
+		TEXT("SCENA    02"), TEXT("LEO"), TEXT("Vedi la luce?"), TEXT("MARTA"),
+		TEXT("Sì. Ti vedo."), TEXT("Bentornato."), TEXT("2   /   2")
+	};
+	check(ScriptLines.Num() == UE_ARRAY_COUNT(Lines));
+	bSecondPage = !bSecondPage;
+	for (int32 I=0; I<ScriptLines.Num(); ++I)
+	{
+		if (ScriptLines[I].IsValid())
+		{
+			ScriptLines[I]->SetText(FText::FromString(bSecondPage ? Lines[I] : *FirstPage[I]));
+		}
+	}
+}
+
+void FVoxDemoRoom::SetMaster(int32 Step)
+{
+	Master = FMath::Clamp(Step, 0, 4);
+}
+
+void FVoxDemoRoom::SetFilter(bool bRadio)
+{
+	bRadioFilter = bRadio;
+	if (RackLed.IsValid())
+	{
+		RackLed->SetVectorParameterValue(TEXT("Tint"), bRadio ? FLinearColor(1.f,.25f,.025f) : FLinearColor(.032f,.53f,.68f));
+	}
+}
+
+void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
+{
+	if (Delta == 0.f || MixPosition != Master*.25f)
+	{
+		MixPosition = FMath::FInterpConstantTo(MixPosition,Master*.25f,Delta,3.f);
+		const double Y = 27.725-18.85*MixPosition;
+		for (int32 I=0; I<Sliders.Num(); ++I)
+		{
+			if (Sliders[I].IsValid())
+			{
+				Sliders[I]->SetRelativeLocation(FVector(37.7+I*9.96,.984808*Y,83.16-.173648*Y));
+			}
+		}
+	}
+	const float Peak = FMath::Min(1.f,Signal*Master*.33f);
+	Meter = FMath::Max(Peak, Meter-Delta*2.15f);
+	const int32 Level = FMath::RoundToInt(Meter*Meters.Num());
+	if (Level == LastLevel) { return; }
+	for (int32 I=0; I<Meters.Num(); ++I)
+	{
+		if (Meters[I].IsValid()) { Meters[I]->SetVisibility(I<Level); }
+	}
+	LastLevel = Level;
+}
+
+void FVoxDemoRoom::ResetItems()
+{
+	for (const auto& Ref : Items)
+	{
+		if (Ref.IsValid()) { Ref->PutBack(); }
 	}
 }

@@ -61,31 +61,18 @@ def build(name):
             x += w+.34
     for x,j in ((25,2),(-39,3),(-20,4)):
         z = 23.65+37*j
-        for y in (-10,-7):
-            m.collar("MI_Alluminio", (x,y,z), (0,1,0), 16, 13, .52, 48)
-            for i in range(6):
-                a = i*math.tau/6
-                m.box("MI_Alluminio", (x+8*math.cos(a),y,z+8*math.sin(a)),
-                      (11, .46, 3.9), rotation=(0,-60*i,0))
-            m.collar("MI_Alluminio",(x,y,z),(0,1,0),4,1,.6,28)
-        m.collar("MI_Noce",(x,-8.5,z),(0,1,0),13.5,1,2.45,48)
-        # Avvolgimento, mozzo e fissaggi sulla flangia rivolta verso il vetro.
-        for r in (6.,7.1,8.5,9.3,11.1,12.5):
-            m.collar(dark,(x,-9.73,z),(0,1,0),r,r-.105,.055,64)
-        m.collar("MI_Ottone",(x,-10.31,z),(0,1,0),3.25,1.3,.28,32)
-        m.collar(dark,(x,-10.27,z),(0,1,0),15.39,15.19,.08,64)
-        for i in range(6):
-            a = i*math.tau/6
-            u, v = x+14.15*math.cos(a), z+14.15*math.sin(a)
-            m.rod(dark,(u,-10.2,v),(u,-10.32,v),.47,12)
-            m.rod("MI_Ottone",(u,-10.31,v),(u,-10.4,v),.29,12)
-        m.box("MI_Avorio",(x+8.54,-10.28,z),(7.41,2.52,.13),.38,rotation=front)
-        for i in range(j+1):
-            m.box(dark,(x+6.85+i*.83,-10.36,z),(.39,.055,1.23))
         # Fermi in sughero sotto ciascuna bobina.
         for s in (-1,1):
             m.box("MI_Camoscio",(x+7.61*s,-8.6,z-15.31),(3.36,8.35,1.52),.48,.29)
-    m.collision((0,0,96),(138,38,192))
+    # Vani liberi tra i dorsi. Una scatola unica intrappolerebbe le bobine.
+    m.collision((0,0,22.25),(138,38,44.5))
+    m.collision((0,17,118),(130,2,147))
+    for side in (-1,1):
+        m.collision((side*67,0,118),(4,38,147))
+    for j in range(2,6):
+        m.collision((0,0,6+37*j),(130,38,3))
+    for j, left, right in ((1,-62,61),(2,-62,-6),(3,-15,56),(4,16,63)):
+        m.collision(((left+right)/2,-3,21+37*j),(right-left,25,27))
     return m.finish(name, 90000)
 
 

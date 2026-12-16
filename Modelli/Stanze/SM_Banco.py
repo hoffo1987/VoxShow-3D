@@ -13,7 +13,7 @@ WOOD, GOLD, PAPER = "MI_Legno", "MI_Ottone", "MI_Avorio"
 TEAL, AMBER, BLUE, RED = "MI_Petrolio", "MI_Opale", "MI_LED", "MI_InOnda"
 
 
-def fader(m, x, fraction, cap):
+def track(m, x):
     y = -18.3
     m.box(RUBBER, (x, y, .21), (.58, 21.3, .15), .26, steps=3)
     m.box(DARK, (x, y, .29), (.25, 20.86, .06), .11)
@@ -24,7 +24,9 @@ def fader(m, x, fraction, cap):
             width = .91 if major else .45
             m.box(PAPER, (x+sign*(.61+width*.5), y+.96*i, .229), (width, .101, .053))
         m.rod(STEEL, (x, y+sign*11.16, .15), (x, y+sign*11.16, .27), .16, 8)
-    py = y+fraction*18.85-9.425
+def fader(m, x, fraction, cap):
+    track(m, x)
+    py = -18.3+fraction*18.85-9.425
     # Il dito appoggia sulla concavità, il riferimento attraversa tutta la slitta.
     m.box(RUBBER, (x, py, .72), (2.31, 3.13, .91), .28, .17, 3)
     m.box(cap, (x, py, 1.14), (2.19, 3.04, .69), .21, .16, 3)
@@ -212,7 +214,7 @@ def build(name):
     for sign in (-1, 1):
         x = 42.68+sign*4.98
         needle(m, x, .37 if sign < 0 else -.24)
-        fader(m, x, .71, GOLD)
+        track(m, x)
         for j in range(4):
             switch(m, x, -4.51+2.67*j, BLUE if j == 0 else STEEL)
         knob(m, x, 16, 2.29, .62*sign, GOLD)

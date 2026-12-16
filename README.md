@@ -97,7 +97,15 @@ usano una finestra di 1600 × 900.
 | Comandi | Azione |
 | --- | --- |
 | WASD, mouse | Cammina e guarda intorno. In vista esterna, da fermo, puoi girare attorno al personaggio. |
-| Maiusc sinistro, spazio | Tieni premuto per correre, premi spazio per saltare. |
+| Maiusc sinistro, spazio | Tieni premuto Maiusc per correre. Spazio salta o ti rialza dalla seduta. |
+| F su un oggetto | Prendi ciò che punti. Premi di nuovo F o il tasto destro per lasciarlo. |
+| Sinistro con un oggetto in mano | Tieni premuto per caricare il lancio e rilascia per tirare. |
+| Rotella, Z e X | Avvicina o allontana l’oggetto in mano e giralo nei due sensi. |
+| Backspace | Riporta tutti e 19 gli oggetti al loro posto, anche quello in mano. |
+| F sul divano o sulla sedia | Siediti. Puoi prendere oggetti e usare i comandi da seduto. Per alzarti premi spazio o muoviti. |
+| F sulla piantana, sul leggio o sui quadri della regia | Accendi la lampada, cambia pagina del copione o scegli la tinta delle pareti. |
+| F sul banco o sulle casse | Ascolta la voce di prova. Usa la rotella sul banco per regolare i cursori stereo a mani libere. |
+| F sul rack | Prova la voce con il filtro radio o torna al suono normale. |
 | F vicino al microfono | Avvia o ferma gli otto secondi di voce sintetica. Osserva la bocca e la spia. |
 | F vicino al computer | Cambia il colore dei LED e delle pareti fra Lavanda, Laguna e Tramonto. |
 | F vicino allo schermo | Spegne e riaccende lo schermo. |
@@ -106,11 +114,16 @@ usano una finestra di 1600 × 900.
 | H, Esc | H nasconde o mostra tutta l’interfaccia della prova. Esc apre il menu da cui si esce dal gioco. |
 
 Quando due oggetti sono vicini, guarda verso quello che vuoi usare e controlla il suggerimento in basso.
+Prova a lanciare il cuscino verso la regia, a leggere la rivista dal divano o a sollevare il piattino
+con i due biscotti. Anche le bobine dell'archivio, gli occhiali, le cuffie, la tastiera e il mouse si spostano.
+Gli oggetti restano dove cadono fino al riordino o alla chiusura della prova.
 La profondità è nella pianta condivisa. Arredi e interazioni vengono creati per la prova locale.
 La voce è sintetica, il microfono resta spento e nessun take viene salvato. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
 e chiude soltanto la propria partita. Con `-Verifica -Leggera` salva le stesse viste in `Saved/Foto/SalaLeggera/`.
 Con `-Verifica -FilmTenda` salva anche la sequenza a 30 fotogrammi al secondo in `Saved/Foto/Tenda/`.
+Con `-Verifica -FilmOggetti` registra i due lanci a 30 fotogrammi al secondo in `Saved/Foto/Oggetti/`
+al posto delle foto 30–33. Con `-Verifica -SoloOggetti` passa direttamente alla prova degli oggetti.
 
 ## Modelli, materiali e foto
 

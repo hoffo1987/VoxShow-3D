@@ -1,0 +1,43 @@
+"""Ceramica coordinata alla tazza, con due filetti e un piede ad anello."""
+
+import sys
+from math import cos, sin, tau
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from comune import Model, export_static
+
+
+IVORY = "MI_Avorio"
+TEAL = "MI_Petrolio"
+HONEY = "MI_Ocra"
+
+
+def spin(model, profile, n):
+    model.loft(IVORY, [[(r*cos(t),r*sin(t),z) for t in (tau*i/n for i in range(n))]
+                       for r,z in profile])
+
+
+def build(name):
+    m = Model()
+    # Il bordo si alza appena. Così anche due frollini liberi poggiano sul piano
+    # a quota 1,70 senza una corona di piccole collisioni sul bordo.
+    spin(m, [(4.25,.36), (4.39,.31), (4.51,.06), (4.62,0), (4.93,0), (5.04,.18),
+             (5.17,.54), (5.61,.71), (6.64,.86), (7.55,1.08), (7.9,1.25), (8,1.46),
+             (7.94,1.65), (7.76,1.76), (7.37,1.78), (6.21,1.7)], 80)
+    for slot, r, w, z in ((TEAL,7.63,.32,1.778), (TEAL,6.56,.10,1.722), (HONEY,7.1,.19,1.76),
+                          (TEAL,7.99,.16,1.50), (TEAL,2.1,.17,.34)):
+        m.collar(slot, (0,0,z), (0,0,1), r, r-w, .061, 80)
+    for j in range(32):
+        a = tau*j/32
+        m.rod(TEAL, (6.83*cos(a),6.83*sin(a),1.69), (6.83*cos(a),6.83*sin(a),1.77), .087, 10)
+    for k in (-1,0,1):
+        m.box(TEAL, (k*.46,0,.341), (.23,2.35-abs(k),.093), .1)
+    body = Model()
+    spin(body, [(4.9,0), (7.94,1.24), (7.94,1.7)], 24)
+    body.finish(f"UCX_{name}_00", 150).data.materials.clear()
+    return m.finish(name, 8000)
+
+
+if __name__ == "__main__":
+    export_static(__file__, build)

@@ -4,6 +4,7 @@
 #include "Character/VoxMouth.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "VoxDemoRoom.h"
+#include "VoxStudioProp.h"
 #include "VoxStudioPreview.generated.h"
 
 class AVoxCharacter;
@@ -36,9 +37,21 @@ private:
 	EStation Nearby() const;
 	AVoxStudioWindow* AimedWindow() const;
 	void Interact();
+	FHitResult Aim() const;
+	void Seat(EVoxControl SeatType);
+	void StandUp();
+	void AdjustMaster(int32 Step);
+	void UpdateHands(float Delta);
+	FVoxStudioHands Hands;
+	bool bSeated = false;
+	float SeatYaw = 0.f;
+	FRotator BeforeSeat;
+	int32 Paint = 0;
+	TSharedPtr<STextBlock> AimPoint;
 	void CreateOverlay();
 	void UpdateOverlay();
 	void CheckDemo();
+	void CheckProps();
 	void FinishCheck(bool bSuccess, const TCHAR* Reason);
 	FVoxDemoRoom Room;
 	FVector Origin = FVector::ZeroVector;
@@ -70,4 +83,9 @@ private:
 	TWeakObjectPtr<AVoxStudioWindow> TestWindow;
 	bool bFilmShade = false;
 	int32 FilmFrame = 0;
+	TWeakObjectPtr<AVoxStudioProp> TestItem;
+	int32 PriorHits = 0;
+	bool bFilmProps = false;
+	int32 PropFrame = 0;
+	float CheckSeconds = 0.f;
 };

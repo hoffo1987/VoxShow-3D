@@ -1,7 +1,7 @@
-"""Cuffie circumaurali sul supporto da banco. Il padiglione sinistro porta il cavo."""
+"""Cuffie circumaurali senza fili in posizione di riposo sul rack."""
 
 import sys
-from math import cos, pi, sin, tau
+from math import cos, pi, radians, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -14,35 +14,6 @@ WOOD = "MI_Legno"
 FELT = "MI_Tela"
 STEEL = "MI_Alluminio"
 CENTER = 15.15
-
-
-def stand(m):
-    # Disco di base appesantito e albero che entra in una sella in noce.
-    m.tube(BLACK, [(0, 0, z, r) for z, r in (
-        (0, 8.95), (.12, 9.18), (.32, 9.28), (.91, 9.28),
-        (1.13, 9.11), (1.24, 8.82))], 72)
-    m.collar(BRASS, (0, 0, .66), (0, 0, 1), 9.31, 9.21, .19, 72)
-    m.tube(WOOD, [(0, 0, z, r) for z, r in (
-        (1.21, 8.89), (1.44, 8.87), (1.53, 8.74), (1.58, 8.59))], 72)
-    m.collar(BRASS, (0, 0, 1.56), (0, 0, 1), 8.23, 8.06, .12, 72)
-    m.tube(BLACK, [(0, 0, z, r) for z, r in (
-        (1.49, 2.92), (1.83, 2.92), (2.12, 2.65), (2.67, 1.77),
-        (3.17, 1.33), (3.85, 1.2), (25.98, 1.2), (26.26, 1.46),
-        (26.68, 1.83), (27.94, 1.83))], 40)
-    for z in (4.11, 25.78):
-        m.collar(BRASS, (0, 0, z), (0, 0, 1), 1.28, 1.15, .26, 40)
-    # Impugnatura tornita e spalle raccordate sopra il piedistallo.
-    m.tube(WOOD, [(0, 0, z, r) for z, r in (
-        (4.32, 1.22), (4.63, 1.42), (5.03, 1.49), (7.4, 1.42),
-        (9.17, 1.34), (11.93, 1.29), (12.27, 1.22))], 32)
-    m.collar(BRASS, (0, 0, 12.15), (0, 0, 1), 1.31, 1.18, .24, 32)
-    m.box(WOOD, (0, 0, 28.18), (6.36, 5.92, 1.49), 1.42, .62, 8)
-    m.box(FELT, (0, 0, 29.31), (5.94, 5.54, .96), 1.34, .41, 8)
-    for sign in (-1, 1):
-        m.box(BLACK, (0, sign*2.89, 29.11), (4.6, .54, 2.36), .24, .17, 6)
-        for i, size in enumerate((.27, .73, 1.22, .62, 1.07, .59, .25)):
-            x = (i-3)*.44
-            m.rod(BRASS, (x, sign*3.17, 29.07-size/2), (x, sign*3.17, 29.07+size/2), .121, 8)
 
 
 def cup(m, side):
@@ -168,45 +139,61 @@ def headband(m):
                   (side*9.15, sign*1.34, 22.39), .19, 16)
 
 
-def cord(m):
-    # Presa alla base della calotta sinistra e cavo avvolto sul piedistallo.
-    m.tube(BLACK, [(-8.57, 0, z, r) for z,r in (
-        (7.16,.22), (7.72,.34), (8.42,.37), (8.63,.58), (10.69,.58))], 20)
-    for i in range(3):
-        m.rod(BRASS, (-8.57, 0, 8.97+i*.38), (-8.57, 0, 9.12+i*.38), .61, 20)
-    for i in range(5):
-        z = 7.48+i*.199
-        m.rod(BLACK, (-8.57, 0, z), (-8.57, 0, z+.095), .353+.021*i, 16)
-    # Il cavo si adagia sul legno e segue una spirale senza tornare su se stesso.
-    path = [(-8.57, 0, 7.61, .18), (-8.57, .52, 4.28, .18),
-            (-8.06, 1.57, 2.35, .18), (-7.16, 2.29, 1.83, .18)]
-    for i in range(157):
-        a = 2.69-i*tau/72
-        r = 6.78-i*.009
-        path.append((r*cos(a), r*sin(a), 1.76, .18))
-    path.extend([(1.2, 5.24, 1.8, .18), (2.44, 4.36, 1.91, .18),
-                 (3.14, 3.13, 2.09, .18), (3.32, 2.12, 2.11, .18)])
-    m.tube(BLACK, path, 10)
-    m.tube(STEEL, [(3.32, y, 2.11, r) for y,r in (
-        (2.54,.21), (2.31,.39), (1.76,.42), (1.51,.56), (-.95,.56), (-1.17,.45))], 24)
-    # Spina tornita con puntale sagomato, due isolanti e presa scanalata antiscivolo.
-    m.tube(BRASS, [(3.32, y, 2.11, r) for y, r in (
-        (-1.11,.36), (-1.29,.36), (-1.33,.266), (-3.47,.266),
-        (-3.61,.207), (-3.84,.274), (-3.95,.274), (-4.12,.11))], 20)
-    for y in (-2.44, -3.27):
-        m.rod(BLACK, (3.32,y,2.11), (3.32,y-.17,2.11), .277, 20)
-    for i in range(7):
-        y = 1.3-.26*i
-        m.rod(BLACK, (3.32, y, 2.11), (3.32, y-.081, 2.11), .575, 20)
+def controls(m):
+    # Sul lato sinistro i tre pulsanti volume e ascolto. Il selettore di
+    # accensione e la spia di collegamento occupano l'altro padiglione.
+    for i in range(-1, 2):
+        x, y = -7.46, -4.46+.128*abs(i)
+        z = CENTER+1.29*i
+        rot = (90-14*i, 0, 0)
+        m.box(FELT, (x, y, z), (.92, 1.16, .64), .31, .12, 4, rot)
+        m.box(BRASS, (x, y-.29, z), (.74, .94, .29), .29, .1, 4, rot)
+        if i:
+            m.box(BLACK, (x, y-.44, z), (.47, .12, .051), rotation=rot)
+            if i > 0:
+                m.box(BLACK, (x, y-.44, z), (.12, .47, .051), rotation=rot)
+        else:
+            m.rod(BLACK, (x, y-.418, z), (x, y-.47, z), .18, 16)
+    m.box(FELT, (7.36, -4.34, CENTER), (.97, 2.45, .59), .39, .21, 5, (90, 0, 0))
+    m.box(BRASS, (7.36, -4.67, CENTER+.39), (.71, 1.38, .44), .28, .12, 5, (90, 0, 0))
+    for j in range(3):
+        m.box(BLACK, (7.36, -4.885, CENTER+.15+j*.24),
+              (.45, .1, .07), rotation=(90, 0, 0))
+    m.rod("MI_Opale", (7.36, -4.58, CENTER-.77), (7.36, -4.69, CENTER-.77), .16, 16)
+    for side in (-1, 1):
+        x = side*8.46
+        # Piccole targhette degli snodi con le iniziali di sinistra e destra.
+        m.box(BRASS, (x, -2.189, 22.39), (.88, .92, .125), .16, .05, 4, (90, 0, 0))
+        strokes = ((2, 2), (-2, 2), (-2, 0), (2, 0), (2, -2), (-2, -2)) if side < 0 else (
+            (-2, -2), (-2, 2), (0, 2), (2, 1), (2, -1), (0, -2), (-2, -2))
+        m.tube(BLACK, [(x+i*.108, -2.251, 22.39+j*.13, .057) for i, j in strokes], 8)
+
+
+def lay_flat(m):
+    # Tre punti di contatto, ai due perni e sull'archetto. Il pivot è sul
+    # piano d'appoggio e tiene conto dell'ingombro dei comandi wireless.
+    angle = radians(11.707)
+    c, s = cos(angle), sin(angle)
+    for v in m.vertices:
+        v.y, v.z = c*v.z-s*v.y, -c*v.y-s*v.z
+    center = (max(v.y for v in m.vertices)+min(v.y for v in m.vertices))/2
+    floor = min(v.z for v in m.vertices)
+    for v in m.vertices:
+        v.y -= center
+        v.z -= floor
+    # Il centro rimane vuoto anche per le collisioni semplici di Unreal.
+    for side in (-1, 1):
+        m.collision((side*7.45, -5.82, 5.32), (6.64, 10.77, 10.64))
+    m.collision((0, 8.82, 2.19), (14.2, 5.41, 4.38))
 
 
 def build(name):
     m = Model()
-    stand(m)
     for side in (-1, 1):
         cup(m, side)
     headband(m)
-    cord(m)
+    controls(m)
+    lay_flat(m)
     return m.finish(name, 64000)
 
 

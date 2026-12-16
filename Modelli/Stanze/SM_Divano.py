@@ -1,7 +1,7 @@
 """Divano a due posti su telaio di noce. Il fronte in Blender guarda −Y."""
 
 import sys
-from math import cos, exp, log, radians, sin, tau
+from math import cos, exp, radians, sin, tau
 from pathlib import Path
 
 from mathutils import Euler, Vector
@@ -17,13 +17,13 @@ BRASS = "MI_Ottone"
 LINEN = "MI_Avorio"
 
 
-def piping(m, slot, path, radius):
+def piping(m, slot, path, radius, axis=(0, 0, 1)):
     """Cordoncino continuo, con la sezione normale al bordo anche sugli angoli."""
     points = [Vector(p) for p in path]
     rings = []
     for i, p in enumerate(points):
         tangent = (points[(i+1) % len(points)] - points[i-1]).normalized()
-        across = tangent.cross(Vector((0, 0, 1))).normalized()
+        across = tangent.cross(Vector(axis)).normalized()
         up = across.cross(tangent)
         rings.append([p + radius * (cos(a)*up + sin(a)*across) for a in (k*tau/8 for k in range(8))])
     m.loft(slot, rings, closed=True)
@@ -35,96 +35,57 @@ def contour(a, power):
     return x*k, y*k
 
 
-def settle(p, base):
-    """Il bordo inferiore si allarga nella zona compressa dalla seduta."""
-    if p.z < base+7:
-        p.z = base + log(1+exp(p.z-base))
-    return p
-
-
-def cushion(m, center, size, angles=(0, 0, 0), *, seat=False, throw=False):
-    """Due facce imbottite, fianchi trattenuti dalla cucitura e piegoline diagonali."""
+def cushion(m, center, size, angles=(0, 0, 0), *, seat=False):
+    """Bordi in tensione. La doppia trapuntatura curva la stoffa dello schienale."""
     width, length, depth = (s/2 for s in size)
     phase = center[0] * .12
     start = len(m.vertices)
     transform = Euler(tuple(radians(a) for a in angles)).to_matrix()
-    # Il cuscino libero ha punte più sottili. Su quello di seduta pesa il corpo.
     def ring(r, h):
         points = []
-        for i in range(80):
-            a = tau*i/80
-            u, v = contour(a, 3 + (8 if throw else 5)*r)
-            corner = (u*v)**4
+        for i in range(96):
+            a = tau*i/96
+            u, v = contour(a, 3+5*r)
             x, y, z = width*r*u, length*r*v, depth*h
-            if throw:
-                z *= 1 - .62*r**3*corner
-                z += 1.15*sin(2*a + .51)*r*r
-                z -= max(0, h)*1.47*exp(-((x/4.6)**2+(y/4.3)**2))
-                x *= 1 - .074*(1 - v*v)*r
-                y *= 1 - .085*(1 - u*u)*r
-            elif seat:
-                z -= .028*y + 1.4*exp(-((x/20)**2+(y/19)**2))*max(0, h)
-                z -= max(0, h)*.85*exp(-(((x-11)/13)**2+((y+1)/11)**2))
+            if seat:
+                # Leggero avvallamento di seduta fra due sostegni, fronte teso e continuo.
+                z -= .013*y + .82*exp(-((x/21)**2+(y/18)**2))*max(0, h)
+                z += .15*r*r*sin(3*a+phase)
             else:
-                z += .00155*x*x
-                y += .62*r*sin(4*a+phase)
+                z += .0013*x*x
+                y += .52*r*sin(4*a+phase)
                 if h > 0:
-                    # La tensione del tessuto si attenua intorno al bottone.
-                    z -= h * 2.95 * exp(-((x/6)**2 + (y/5.5)**2))
-                    z -= h * .58 * exp(-((x/12)**2 + (y/10)**2))*cos(4*a + phase)*min(1,r*8)
+                    for side in (-1, 1):
+                        dx = x - side*14
+                        d2 = (dx/6.1)**2 + (y/5.65)**2
+                        # Quattro pieghe radiali divergono da ogni punto di fissaggio.
+                        diagonal = (dx*dx-y*y)/(2+dx*dx+y*y)
+                        z -= h*(3.28*exp(-d2) + .62*exp(-.38*d2)*diagonal**2)
+                    z += .23*r*r*sin(3*a+phase)
             pull = exp(-((r - .81)/.18)**2) * max(0, h)
-            z -= pull * (.29 + .92*abs(u*v)) * (.5+.5*cos(16*a+5*r+phase+sin(7*a)))**3
-            z += r*r*(.31*sin(3*a+phase) + .21*sin(7*a+3*r))
+            z -= pull * (.32 + .85*abs(u*v)) * (.5+.5*cos(16*a+5*r+phase+sin(7*a)))**3
+            z += r*r*.21*sin(7*a+3*r)
             y += r*r*.35*sin(5*a+phase+1.6*h)
             points.append((x, y, z))
         return points
 
-    side = [(.70,-.92), (.86,-.84), (.955,-.67), (.99,-.42), (1,-.19), (.994,-.05),
-            (.991,0), (.994,.05), (1,.19), (.996,.34), (.982,.53), (.956,.68), (.92,.77)]
-    crown = [(r, 1.09-.32*(r/.92)**3) for r in (.88,.84,.80,.76,.72,.68,.63,.57,.51,.45,.39,.33,.28,
-                                                  .23,.19,.15,.12,.09,.06,.035)]
-    offset = len(m.surface)
-    if throw:
-        crown.insert(2, (.827, 1.09-.32*(.827/.92)**3))
-    m.loft(TEAL if throw else VELVET, [ring(r, h) for r, h in side+crown])
-    if throw:
-        # Piccolo impunto discontinuo, parallelo al profilo del cuscino.
-        for i in range(0,80,2):
-            m.surface[offset+80*(len(side)+1)+i] = (LINEN, True)
-    piping(m, LINEN if throw else VELVET, ring(1.001, 0), .32 if throw else .37)
+    side = [(.15,-.98), (.39,-.96), (.70,-.92), (.86,-.84), (.955,-.67), (.99,-.42),
+            (1,-.19), (.994,-.05), (.991,0), (.994,.05), (1,.19), (.996,.34), (.982,.53),
+            (.956,.68), (.92,.77)]
+    crown = [(r, 1.09-.32*(r/.92)**3) for r in (.88,.84,.80,.76,.72,.68,.63,.57,.53,.49,.45,.42,
+                                                .39,.36,.33,.29,.26,.22,.18,.12,.08,.04)]
+    m.loft(VELVET, [ring(r, h) for r, h in side+crown])
+    piping(m, VELVET, ring(1.001, 0), .37)
     if not seat:
-        button = depth*1.09 - (1.55 if throw else 3.06)
-        m.tube(TEAL if throw else VELVET, [(0, 0, button + z, radius)
-               for z, radius in ((-.62,1.3),(.25,1.62),(.57,1.57),(.82,1.21),(.96,.54))], 24)
-        if throw:
-            m.collar(LINEN, (0,0,button+.46), (0,0,1), 1.63, 1.39, .16, 24)
+        for x in (-14,14):
+            r = abs(x)/width
+            h = 1.09-.32*(r/.92)**3
+            button = h*(depth-3.28) + .0013*x*x
+            m.tube(VELVET, [(x, 0, button + z, radius)
+                   for z, radius in ((-.62,1.3),(.25,1.62),(.57,1.57),(.82,1.21),(.96,.54))], 24)
+            m.collar(VELVET, (x,0,button+.58), (0,0,1), 1.62, 1.42, .16, 24)
     for i in range(start, len(m.vertices)):
-        p = Vector(center) + transform @ m.vertices[i]
-        m.vertices[i] = settle(p,42.1) if throw else p
-
-
-def bolster(m):
-    """Rullo in tessuto con capi arricciati e passamaneria avorio."""
-    start = len(m.vertices)
-    sections = [(-19.1, 2), (-19.6, 6), (-19.5, 8), (-19.1, 9.2), (-18.7, 9.55),
-                (-18.35, 9.7), (-17.9, 9.58), (-16.1, 9.75), (-15.55, 9.8),
-                (-14, 9.9), (-12.3, 10), (-11.6, 10), (-11.1, 10), (-7.5, 10.1)]
-    profile = sections + [(0, 10.35)] + [(-x, r) for x, r in reversed(sections)]
-    def ring(x, r):
-        return [(x, q*cos(a), q*sin(a)) for a in (tau*i/64 for i in range(64))
-                for q in (r - .28*exp(-((19-abs(x))/2.4)**2)*cos(14*a+x*.24),)]
-    offset = len(m.surface)
-    m.loft(TEAL, [ring(x, r) for x, r in profile])
-    for i, (x, _) in enumerate(profile[:-1]):
-        t = abs((x+profile[i+1][0])/2)
-        if 15.55 <= t <= 16.1 or 12.3 <= t <= 14 or 11.1 <= t <= 11.6 or 18.35 <= t <= 18.7:
-            first = offset + 64*i
-            m.surface[first:first+64] = [(LINEN, True)]*64
-    for side in (-1, 1):
-        m.rod(TEAL, (19*side, 0, 0), (19.57*side, 0, 0), 1.65, 24)
-    rot = Euler((0, radians(-1.5), radians(24))).to_matrix()
-    for i in range(start, len(m.vertices)):
-        m.vertices[i] = settle(Vector((46, -9, 52.15)) + rot @ m.vertices[i],42.1)
+        m.vertices[i] = Vector(center) + transform @ m.vertices[i]
 
 
 def armrest(m, side):
@@ -151,15 +112,9 @@ def armrest(m, side):
         sections.append(ring)
     m.loft(VELVET, sections)
     for row in (7,33):
-        rim = sections[row]
-        path = [Vector(p) for p in rim]
-        rings = []
-        for i, p in enumerate(path):
-            tangent = (path[(i+1)%len(path)]-path[i-1]).normalized()
-            axis = Vector((0,1,0))
-            across = tangent.cross(axis)
-            rings.append([p+.34*(cos(a)*axis+sin(a)*across) for a in (j*tau/8 for j in range(8))])
-        m.loft(VELVET, rings, closed=True)
+        piping(m, VELVET, sections[row], .34, (0,1,0))
+    # Una cucitura corre sulla parete esterna e sparisce sotto la coperta.
+    m.tube(VELVET, [(*(ring[-1] if side > 0 else ring[25]), .29) for ring in sections[7:34]], 8)
 
 
 def blanket(m):
@@ -194,20 +149,24 @@ def blanket(m):
                     m.surface[start+row*2*count+j] = (slot, True)
     for i in range(1,rows,2):
         p = (strips[i][count-1]+strips[i][count])*.5
-        m.tube(LINEN, [(*(p+Vector((.12*sin(i+h), .28*sin(i*.61+h*.28), -h))),r)
-                       for h,r in ((-.31,.17),(.45,.22),(.97,.29),(1.38,.18),(3.86,.24),
-                                   (5.45+.65*sin(i),.31))], 8)
+        m.tube(TEAL if i in (3, 5, 47, 49) else LINEN, [
+            (*(p+Vector((.12*sin(i+h), .28*sin(i*.61+h*.28), -h))),r)
+            for h,r in ((-.31,.17),(.45,.22),(.97,.29),(1.38,.18),(3.86,.24),
+                        (5.45+.65*sin(i),.31))], 8)
+        m.collar(TEAL, p-Vector((0,0,1.05)), (0,0,1), .36, .12, .29, 10)
 
 
 def build(name):
     m = Model()
     for side in (-1, 1):
         for end in (-1, 1):
-            # Piedi inclinati con puntali in ottone.
+            # Piedi inclinati con puntali in ottone e taglio parallelo al pavimento.
             def foot(z, radius):
-                return ((81-.29*z)*side, (33-.22*z)*end, z, radius)
-            m.tube(BRASS, [foot(.588, 1.72), foot(.82, 1.98), foot(3.9, 2.35), foot(4.09, 2.24)], 24)
-            m.tube(WOOD, [foot(3.9, 2.28), foot(4.28, 2.32), foot(12, 3.34)], 24)
+                return [((81-.29*z)*side+radius*cos(a), (33-.22*z)*end+radius*sin(a), z)
+                        for a in (i*tau/24 for i in range(24))]
+            m.loft("MI_Tela", [foot(0, 1.86), foot(.59, 1.88)])
+            m.loft(BRASS, [foot(.57, 1.72), foot(.82, 1.98), foot(3.9, 2.35), foot(4.09, 2.24)])
+            m.loft(WOOD, [foot(3.9, 2.28), foot(4.28, 2.32), foot(12, 3.34)])
     m.box(WOOD, (0, 0, 12.5), (184, 83, 5), 10, 1.5, 8)
     m.box(BRASS, (0, 0, 12.5), (184.2, 83.2, .38), 10.1, .10, 8)
     m.box(VELVET, (0, 0, 20.25), (188, 88, 12), 12, 5, 9)
@@ -217,12 +176,13 @@ def build(name):
         x = 36*side
         cushion(m, (x, -10.5, 34.8), (71.8, 68, 19.2), seat=True)
         cushion(m, (x, 19, 62), (72.1, 50, 23), (76, 0, 0))
-        m.collision((83*side, 0, 53), (22, 84, 21))
-    cushion(m, (-47, -3, 60), (39, 38, 17), (67, -6, 14), throw=True)
-    bolster(m)
+        m.collision((83*side, -2, 54), (22, 84, 20))
+        m.collision((83*side, 28, 69), (22, 28, 10))
     blanket(m)
-    m.collision((0, -1, 21), (185, 85, 42))
-    m.collision((0, 25, 64), (144, 32, 44))
+    # Gli oggetti vengono appoggiati a 44 cm. Due gradini seguono la pendenza dello schienale.
+    m.collision((0, -1, 22), (185, 85, 44))
+    m.collision((0, 23, 55), (144, 40, 22))
+    m.collision((0, 25, 76), (144, 36, 20))
     return m.finish(name, 80000)
 
 

@@ -223,6 +223,14 @@ def build(name):
     for v in m.vertices:
         v.x += .9
         v.y += 2.5
+    # Ingombri per gli oggetti in volo. La capsula del giocatore usa la base.
+    m.collision((-29.1,2.5,83), (11.4,11.4,23))
+    m.collision((-29.1,-7.5,86), (13.7,1.3,13.7))
+    m.collision((30.9,2.5,26), (3.4,3.8,43))
+    for i in range(8):
+        t = (i+.5)/8
+        m.collision((30.9-16*t,2.5,46+39*t),(3.8,5,4.9))
+        m.collision((14.9-39*t,2.5,85-13*t),(4.9,5,4))
     return m.finish(name, 90000)
 
 

@@ -5,6 +5,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -112,6 +113,7 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 		Voice->RegisterComponent();
 	}
 #endif
+	Hands.Create(Character);
 	PC->SetMenuOpen(false);
 	ReturnToStart();
 	CreateOverlay();
@@ -121,6 +123,8 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 
 void UVoxStudioPreview::ReturnToStart()
 {
+	StandUp();
+	Hands.Release();
 	SetPlayback(false);
 	Player->GetCharacterMovement()->StopMovementImmediately();
 	Player->SetActorLocationAndRotation(Origin + FVector(-227, -118, 90), FRotator(0, 16, 0), false, nullptr, ETeleportType::TeleportPhysics);
@@ -130,6 +134,11 @@ void UVoxStudioPreview::ReturnToStart()
 
 void UVoxStudioPreview::SetFirstPerson(bool bFirst)
 {
+	if (!bFirst)
+	{
+		StandUp();
+		Hands.Release();
+	}
 	bFirstPerson = bFirst;
 	Player->bUseControllerRotationYaw = bFirst;
 	UCharacterMovementComponent* Move = Player->GetCharacterMovement();
@@ -193,6 +202,7 @@ UVoxStudioPreview::EStation UVoxStudioPreview::Nearby() const
 		const double Distance = FVector::Dist2D(Here, Position) / Range;
 		if (Distance >= 1. || FMath::Abs(Here.Z - Origin.Z) >= 280.) { return; }
 		const double Facing = FVector::DotProduct(View, (Position - Here).GetSafeNormal2D());
+		if (bFirstPerson && Facing <= 0.) { return; }
 		const double Score = Distance - .35 * Facing;
 		if (Score < Best)
 		{
@@ -206,12 +216,141 @@ UVoxStudioPreview::EStation UVoxStudioPreview::Nearby() const
 	return Nearest;
 }
 
+FHitResult UVoxStudioPreview::Aim() const
+{
+	FHitResult Hit;
+	if (!bFirstPerson || Hands.IsHolding()) { return Hit; }
+	const FVector From = Lens->GetComponentLocation();
+	const FVector Sight = PC->GetControlRotation().Vector();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxRoomAim), false, Player.Get());
+	// Prima superficie solida. Il vetro della regia vale anche per le prese, come per i lanci.
+	GetWorld()->LineTraceSingleByChannel(Hit, From, From+Sight*225., ECC_PhysicsBody, Query);
+	return Hit;
+}
+
+void UVoxStudioPreview::Seat(EVoxControl SeatType)
+{
+	const bool bCouch = SeatType == EVoxControl::Sofa;
+	bSeated = true;
+	BeforeSeat = PC->GetControlRotation();
+	SeatYaw = bCouch ? -53.f : -80.f;
+	Player->GetCharacterMovement()->StopMovementImmediately();
+	Player->GetCharacterMovement()->DisableMovement();
+	// La capsula rimane dove ci si è fermati. La sola camera prende posto sulla seduta.
+	Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	Lens->SetWorldLocation(Origin + (bCouch ? FVector(208,304,121) : FVector(-38,-363,123)));
+	PC->SetControlRotation(FRotator(-9.f,SeatYaw,0.f));
+}
+
+void UVoxStudioPreview::StandUp()
+{
+	if (!bSeated) { return; }
+	Hands.Release();
+	bSeated = false;
+	Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	PC->SetControlRotation(BeforeSeat);
+	SetFirstPerson(true);
+}
+
+void UVoxStudioPreview::AdjustMaster(int32 Step)
+{
+	Room.SetMaster(Step);
+	if (Voice.IsValid()) { Voice->SetVolumeMultiplier(Room.Master * .107f); }
+}
+
+void UVoxStudioPreview::UpdateHands(float Delta)
+{
+	const int32 Wheel = (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0)
+		- (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0);
+	if (Hands.IsHolding())
+	{
+		const float Turn = (PC->IsInputKeyDown(EKeys::X) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::Z) ? 1.f : 0.f);
+		Hands.Update(Lens->GetComponentLocation(),PC->GetControlRotation(),Delta,Wheel,Turn);
+		if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) { Hands.BeginThrow(); }
+		if (PC->WasInputKeyJustReleased(EKeys::LeftMouseButton))
+		{
+			Hands.Launch(PC->GetControlRotation().Vector(), Player->GetVelocity());
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { Hands.Release(); }
+	}
+	else if (Wheel != 0 && Room.ControlAt(Aim().GetComponent()) == EVoxControl::Console)
+	{
+		AdjustMaster(Room.Master+Wheel);
+	}
+}
+
 void UVoxStudioPreview::Interact()
 {
-	if (auto* Window = AimedWindow())
+	if (Hands.IsHolding()) { Hands.Release(); return; }
+	const auto Hit = Aim();
+	if (auto* Object = Cast<AVoxStudioProp>(Hit.GetActor()))
+	{
+		Hands.Take(Object);
+		// Risveglia ciò che poggia sul supporto, anche subito dopo il riordino.
+		// Biscotti e occhiali devono poter scivolare senza essere legati all'oggetto.
+		if (!Hands.IsHolding()) { return; }
+		const FBox Support = Object->Body->Bounds.GetBox().ExpandBy(2.);
+		for (const auto& Ref : Room.Items)
+		{
+			if (Ref.IsValid() && Ref.Get() != Object && Ref->Center().Z > Object->Center().Z
+				&& Support.Intersect(Ref->Body->Bounds.GetBox()))
+			{
+				Ref->Body->WakeAllRigidBodies();
+			}
+		}
+		return;
+	}
+	const EVoxControl Control = Room.ControlAt(Hit.GetComponent());
+	if (auto* Window = Control == EVoxControl::None ? AimedWindow() : nullptr)
 	{
 		Window->ToggleShade();
 		return;
+	}
+	if (bSeated && (Control == EVoxControl::None || Control == EVoxControl::Chair || Control == EVoxControl::Sofa))
+	{
+		StandUp();
+		return;
+	}
+	switch (Control)
+	{
+	case EVoxControl::Sofa:
+	case EVoxControl::Chair:
+		Seat(Control);
+		return;
+	case EVoxControl::Lamp:
+		Room.ToggleLamp();
+		return;
+	case EVoxControl::Script:
+		Room.TurnPage();
+		return;
+	case EVoxControl::Console:
+	case EVoxControl::Mic:
+	case EVoxControl::Monitors:
+		SetPlayback(!bSpeaking);
+		return;
+	case EVoxControl::Rack:
+		Room.SetFilter(!Room.bRadioFilter);
+		if (Voice.IsValid())
+		{
+			Voice->SetLowPassFilterEnabled(Room.bRadioFilter);
+			Voice->SetLowPassFilterFrequency(Room.bRadioFilter ? 1150.f : 20000.f);
+			SetPlayback(true);
+		}
+		return;
+	case EVoxControl::Wall:
+		Paint = (Paint+1)%5;
+		Room.SetPaint(Paint);
+		return;
+	case EVoxControl::Lights:
+		Paint = Lighting = (Lighting + 1) % 3;
+		Room.SetLighting(Lighting);
+		return;
+	case EVoxControl::Screen:
+		bScreen = !bScreen;
+		Room.SetScreen(bScreen);
+		return;
+	default:
+		break;
 	}
 	switch (Nearby())
 	{
@@ -219,7 +358,7 @@ void UVoxStudioPreview::Interact()
 		SetPlayback(!bSpeaking);
 		break;
 	case EStation::Desk:
-		Lighting = (Lighting + 1) % 3;
+		Paint = Lighting = (Lighting + 1) % 3;
 		Room.SetLighting(Lighting);
 		break;
 	case EStation::Screen:
@@ -242,6 +381,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	if (!bStarted)
 	{
 		bChecking = FParse::Param(FCommandLine::Get(), TEXT("VoxDemoVerifica"));
+		bFilmProps = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmOggetti"));
 		bFilmShade = bChecking && FParse::Param(FCommandLine::Get(), TEXT("VoxFilmTenda"));
 		AVoxPlayerController* Controller = Cast<AVoxPlayerController>(GetWorld()->GetFirstPlayerController());
 		AVoxCharacter* Character = Controller ? Controller->GetPawn<AVoxCharacter>() : nullptr;
@@ -274,22 +414,42 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 			SetPlayback(false);
 		}
 	}
+	Room.UpdatePanel(DeltaSeconds,bSpeaking ? Mouth->GetOpening() : 0.f);
 	const bool bMenu = PC->IsMenuOpen();
 	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
 	Overlay->SetVisibility(bMenu || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 	if (bMenu)
 	{
+		Hands.Release();
 		return;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::BackSpace))
+	{
+		Hands.Release();
+		Room.ResetItems();
+	}
+	if (bSeated)
+	{
+		auto View = PC->GetControlRotation().GetNormalized();
+		View.Yaw = SeatYaw + FMath::Clamp(FMath::UnwindDegrees(View.Yaw-SeatYaw),-96.,96.);
+		PC->SetControlRotation(View);
+		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::W)
+			|| PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::D))
+		{
+			StandUp();
+		}
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::R)) { ReturnToStart(); }
 	if (PC->WasInputKeyJustPressed(EKeys::V)) { SetFirstPerson(!bFirstPerson); }
 	if (PC->WasInputKeyJustPressed(EKeys::F)) { Interact(); }
+	UpdateHands(DeltaSeconds);
 	Player->GetCharacterMovement()->MaxWalkSpeed = PC->IsInputKeyDown(EKeys::LeftShift) ? 350.f : 155.f;
 	const bool bTooClose = FVector::Dist2D(Lens->GetComponentLocation(), Player->GetActorLocation()) < 50.;
 	Player->GetMesh()->SetOwnerNoSee(bFirstPerson || bTooClose);
 	UpdateOverlay();
 	if (bChecking)
 	{
+		CheckSeconds += DeltaSeconds;
 		CheckDemo();
 	}
 }
@@ -301,6 +461,7 @@ void UVoxStudioPreview::Deinitialize()
 		GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Overlay.ToSharedRef());
 	}
 	if (Voice.IsValid()) { Voice->Stop(); }
+	Hands.Release();
 	Overlay.Reset();
 	Super::Deinitialize();
 }
@@ -333,9 +494,14 @@ void UVoxStudioPreview::CreateOverlay()
 	[
 		SNew(SBorder).BorderImage(White).BorderBackgroundColor(Ink).Padding(FMargin(16, 11))
 		[
-			SNew(STextBlock).Text(FText::FromString(TEXT("WASD   Muoviti     ·     Maiusc   Corri     ·     Mouse   Guarda\nV    Cambia vista    ·    R    Torna qui    ·    H    Nascondi")))
+			SNew(STextBlock).Text(FText::FromString(TEXT("WASD   Muoviti     ·     Maiusc   Corri     ·     Mouse   Guarda\nV    Cambia vista    ·    R    Rientra    ·    H    Nascondi\nBackspace    Riordina     ·     Spazio    Alzati")))
 			.Font(Small).LineHeightPercentage(1.35f).ColorAndOpacity(Paper)
 		]
+	]
+	+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+	[
+		SAssignNew(AimPoint,STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold",15))
+		.ShadowOffset(FVector2D(0,1)).ShadowColorAndOpacity(Ink)
 	]
 	+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 27)
 	[
@@ -352,30 +518,68 @@ void UVoxStudioPreview::UpdateOverlay()
 	const FString Label = bSpeaking ? TEXT("IN ONDA     ·     Voce simulata") :
 		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
+	const auto Hit = Aim();
+	auto* Item = Cast<AVoxStudioProp>(Hit.GetActor());
+	const auto Control = Room.ControlAt(Hit.GetComponent());
+	const auto* Window = Control == EVoxControl::None ? AimedWindow() : nullptr;
+	AimPoint->SetVisibility(bFirstPerson ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+	AimPoint->SetText(FText::FromString(TEXT("•")));
+	AimPoint->SetColorAndOpacity(Item || Window || Control != EVoxControl::None
+		? FLinearColor(1.f,.55f,.13f) : FLinearColor(1.f,.97f,.88f,.8f));
+	const TCHAR* Listen = bSpeaking ? TEXT("F    Ferma la voce di prova") : TEXT("F    Ascolta la voce di prova");
 	FString Hint;
-	if (const auto* Window = AimedWindow())
+	if (Hands.IsHolding())
+	{
+		if (Hands.Charge >= 0.f)
+		{
+			Hint = FString::Printf(TEXT("Rilascia per lanciare    %d%%      ·      F    Lascia"), FMath::RoundToInt(Hands.Charge*100));
+		}
+		else
+		{
+			Hint = TEXT("F    Lascia     ·     Tieni premuto il sinistro per lanciare     ·     Rotella    Distanza     ·     Z / X    Ruota");
+		}
+	}
+	else if (Item) { Hint = FString::Printf(TEXT("F    Prendi %s"), *Item->Label); }
+	else if (Window)
 	{
 		Hint = Window->IsLowering() ? TEXT("F    Alza la tenda") : TEXT("F    Abbassa la tenda");
 	}
+	else if (bSeated && (Control == EVoxControl::None || Control == EVoxControl::Chair || Control == EVoxControl::Sofa))
+	{
+		Hint = TEXT("F    Alzati");
+	}
 	else
 	{
-		switch (Nearby())
+		switch (Control)
 		{
-		case EStation::Mic:
-			Hint = bSpeaking ? TEXT("F    Ferma la voce di prova") :
-				Voice.IsValid() ? TEXT("F    Avvia la voce di prova") : TEXT("Manca la voce di prova");
-			break;
-		case EStation::Desk:
-			Hint = FString::Printf(TEXT("F    Passa alle luci %s"), Moods[(Lighting+1)%3]);
-			break;
-		case EStation::Screen:
-			Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo");
+		case EVoxControl::Sofa:
+		case EVoxControl::Chair: Hint = TEXT("F    Siediti"); break;
+		case EVoxControl::Lamp: Hint = Room.bLampOn ? TEXT("F    Spegni la piantana") : TEXT("F    Accendi la piantana"); break;
+		case EVoxControl::Script: Hint = Room.bSecondPage ? TEXT("F    Torna alla prima scena") : TEXT("F    Leggi la seconda scena"); break;
+		case EVoxControl::Rack: Hint = Room.bRadioFilter ? TEXT("F    Ascolta senza filtro") : TEXT("F    Prova il filtro radio"); break;
+		case EVoxControl::Monitors:
+		case EVoxControl::Mic: Hint = Listen; break;
+		case EVoxControl::Wall: Hint = TEXT("F    Cambia il colore delle pareti"); break;
+		case EVoxControl::Console:
+			Hint = FString::Printf(TEXT("%s     ·     Rotella    Volume %d%%"),Listen,Room.Master*25);
 			break;
 		default:
-			Hint = Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
-				bFirstPerson ? TEXT("F    Usa il microfono, il computer o lo schermo. Guarda la finestra per la tenda.") :
-				TEXT("F    Microfono, computer o schermo     ·     V    Prima persona per la tenda");
+		{
+			const auto Station = Control == EVoxControl::Lights ? EStation::Desk :
+				Control == EVoxControl::Screen ? EStation::Screen : Nearby();
+			switch (Station)
+			{
+			case EStation::Mic: Hint = Listen; break;
+			case EStation::Desk: Hint = FString::Printf(TEXT("F    Passa alle luci %s"), Moods[(Lighting+1)%3]); break;
+			case EStation::Screen: Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo"); break;
+			default:
+				Hint = Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
+					bFirstPerson ? TEXT("Guarda un oggetto da vicino e premi F") :
+					TEXT("F    Microfono, computer o schermo     ·     V    Prima persona per gli oggetti");
+				break;
+			}
 			break;
+		}
 		}
 	}
 	if (Prompt->GetText().ToString() != Hint) { Prompt->SetText(FText::FromString(Hint)); }
@@ -400,7 +604,7 @@ void UVoxStudioPreview::CheckDemo()
 {
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (bFilmShade ? 180. : 105.))
+	if (Now - StartedAt > (bFilmShade || bFilmProps ? 270. : 155.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;
@@ -410,6 +614,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (FScreenshotRequest::IsScreenshotRequested() || IFileManager::Get().FileSize(*PendingPhoto) <= 0) { return; }
 		PendingPhoto.Reset();
 	}
+	if (Phase >= 67) { CheckProps(); return; }
 	// Passare dal controller prova sia le associazioni di movimento sia i tasti della sala.
 	auto Key = [&](const FKey& Button, bool bDown)
 	{
@@ -501,6 +706,7 @@ void UVoxStudioPreview::CheckDemo()
 			}
 		}
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }
 		Photo(TEXT("1-ingresso.png"));
 		break;
 	}
@@ -821,7 +1027,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (TestWindow->GetDrop() > 0.f) { return; }
 		if (TestWindow->IsActorTickEnabled() || !FMath::IsNearlyEqual(TestWindow->GetHemHeight(), 95., .01))
 		{ FinishCheck(false, TEXT("raccolta della tenda")); return; }
-		FinishCheck(true, TEXT("cammino, passaggi, voce fittizia, luci, schermo, due visuali, rientro, dettagli e tenda"));
+		Next();
 		break;
 	}
 }

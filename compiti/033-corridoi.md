@@ -1,6 +1,6 @@
 # 033 Ingresso e due corridoi
 
-Di: Astra · Stato: in corso · Tappa: M1
+Di: Astra · Stato: in revisione · Tappa: M1
 
 ## Cosa
 
@@ -8,10 +8,10 @@ Prototipo locale sul 031 per provare la disposizione della decisione 25.
 
 ## Criteri
 
-- [ ] Dalla partenza si vedono i due imbocchi, la tazza e la bobina.
-- [ ] Otto studi riconoscibili e percorsi continui nei due sensi, fino alla platea.
-- [ ] Prove dei passaggi, delle porte, delle zone vocali e della Stanza 1.
-- [ ] Foto, camminate e tempi nei due profili a 1080p.
+- [x] Dalla partenza si vedono i due imbocchi, la tazza e la bobina.
+- [x] Otto studi riconoscibili e percorsi continui nei due sensi, fino alla platea.
+- [x] Prove dei passaggi, delle porte, delle zone vocali e della Stanza 1.
+- [x] Foto e tempi nei due profili a 1080p, camminata continua per ala.
 
 ## Contratti usati
 
@@ -36,7 +36,8 @@ Partenza in prima persona con il campo visivo di gioco e la mira orizzontale.
 
 ## Consegna
 
-Ramo astra/033-corridoi, dalla consegna 031.
+Ramo `astra/033-corridoi`. Prima prova dal 031, poi allineamento al 034 entrato
+in `main` con `e8273a3`. La pianta condivisa del 031 è rimasta invariata.
 
 ### Scelte del prototipo
 
@@ -65,7 +66,10 @@ funzioni della serata restano fuori dalla prova locale.
 - Pianta del 031 verificata in 64 casi su 64. Cinque prove del bivio superate, incluse
   la chiusura del perimetro su sette sezioni orizzontali e la posizione del cinema.
   Compilati VoxShowEditor e VoxShow Development. Test automatici di Unreal superati,
-  27 su 27, nessuno saltato.
+  27 su 27 sul 031 e 51 su 51 dopo l'integrazione, nessuno saltato. Sulla nuova base
+  sono passati anche i tre test Python dell'importatore. Il test della bocca usa il WAV
+  sintetico. Il rapporto riporta gli avvisi della conversione interrotta e della riapertura
+  di un video mancante. Restano i 14 «Condition failed» all'avvio già segnalati nel 034.
 - Controllati i cinque modelli in un processo Blender separato. La sessione interattiva
   di Blender era già occupata, quindi per le verifiche di geometria ho usato gli script
   senza finestra. Unreal ha importato tutti e cinque i modelli, con materiali e dati Nanite.
@@ -88,20 +92,58 @@ funzioni della serata restano fuori dalla prova locale.
 - Esaminate le 28 viste di ciascun profilo in `Saved/Foto/Bivio` e `BivioLeggera`.
   La galleria locale `Saved/Corridoi.html` riunisce immagini, confronto dalla partenza,
   camminate e pianta. Il profilo leggero ha ombre più chiuse negli angoli e in lontananza.
-
-- Le due riprese continue partono dalla stessa posizione e sono senza audio.
+- Giro completo della Stanza 1 e controllo separato del microfono superati in entrambi
+  i profili. Ci sono 53 schermate per profilo in `Saved/Foto/Sala` e `SalaLeggera`.
+  Verificati anche tenda, presa e lancio, imbottiture, copione, cuffie, riordino, luce,
+  mira al microfono e arresto della voce simulata.
+- Le due riprese continue sul 033 prima dell'allineamento al 034 partono dalla stessa
+  posizione e sono senza audio. L'allineamento aggiorna luci interne e movimenti del 03.
   `Saved/Camminata-sx.mp4` segue la tazza fino al ristoro per 583 fotogrammi (24,29 s).
   `Saved/Camminata-dx.mp4` arriva al pianerottolo della cabina per 623 fotogrammi (25,96 s).
   Entrambe a 1920 × 1080 e 24 fps nel profilo alto, con il tempo di simulazione a passo
   fisso. La prova della discesa in platea e della risalita è nel giro della casa.
   `Saved/Confronto-Ingresso.jpg` affianca il riferimento alla partenza finale.
 
+### Tempi a 1920 × 1080
+
+Prova del 033 integrato con il 034. Mediana e 95° percentile in millisecondi, 180 fotogrammi
+in tempo reale per vista, con 180 campioni GPU validi. L'acquisizione dei PNG inizia
+dopo la misura. Alto al 100% interno con Lumen e Nanite, leggero all'80% senza entrambi.
+Le viste del percorso hanno un limite di 60 fps. Lo studio nella vista 6 è misurato
+senza limite come nel [031](031-casa.md). I tempi dei due thread e della GPU si sovrappongono.
+
+| Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
+|---|---|---:|---:|---:|---:|
+| Alto | Bivio | 1,95 / 2,21 | 7,01 / 8,77 | 11,85 / 12,85 | 16,67 / 16,69 |
+| Alto | Metà sinistra | 1,85 / 2,35 | 6,79 / 8,67 | 11,35 / 12,46 | 16,67 / 16,68 |
+| Alto | Metà destra | 1,90 / 2,24 | 7,08 / 8,68 | 11,29 / 12,28 | 16,67 / 16,72 |
+| Alto | Soglia del cinema | 1,79 / 2,10 | 6,29 / 7,42 | 11,48 / 12,56 | 16,67 / 16,68 |
+| Alto | Studio 01, panoramica | 2,04 / 2,66 | 17,81 / 19,44 | 15,57 / 16,46 | 17,81 / 19,46 |
+| Alto | Studio 01, vista 6 (031) | 2,03 / 2,42 | 16,87 / 18,05 | 15,63 / 15,77 | 16,89 / 18,04 |
+| Alto | Studio 01, vista 6 | 1,93 / 2,28 | 15,49 / 16,62 | 14,21 / 14,37 | 15,52 / 16,61 |
+| Leggero | Bivio | 1,89 / 2,29 | 3,92 / 4,86 | 5,74 / 7,39 | 16,67 / 16,68 |
+| Leggero | Metà sinistra | 1,75 / 2,10 | 3,28 / 3,90 | 6,47 / 6,55 | 16,67 / 16,68 |
+| Leggero | Metà destra | 1,86 / 2,27 | 3,43 / 4,05 | 6,69 / 6,97 | 16,67 / 16,68 |
+| Leggero | Soglia del cinema | 1,64 / 1,89 | 2,72 / 3,52 | 5,64 / 5,73 | 16,67 / 16,68 |
+| Leggero | Studio 01, panoramica | 1,71 / 2,01 | 3,57 / 4,50 | 5,81 / 8,87 | 16,67 / 16,68 |
+| Leggero | Studio 01, vista 6 (031) | 1,83 / 2,24 | 11,01 / 11,72 | 9,71 / 9,96 | 11,01 / 11,76 |
+| Leggero | Studio 01, vista 6 | 1,82 / 3,11 | 6,11 / 6,84 | 5,15 / 5,29 | 6,14 / 6,80 |
+
+Nei quattro punti del percorso il p95 dell'intervallo resta entro 16,72 ms.
+Nella panoramica dello studio 01 il profilo alto supera il tempo di 16,67 ms,
+con il rendering a 17,81 ms di mediana. Sul microfono la mediana dell'intervallo
+scende di 1,37 ms in alto e di 4,87 ms in leggero rispetto al 031. Nel frattempo
+il 034 ha ridotto il costo delle luci di riempimento e delle mesh senza Nanite.
+Queste due misure confrontano le versioni nel loro insieme. La prova non include
+gli altri sette giocatori, la rete e la proiezione sincronizzata.
+
 ### Avvio
 
-Su una copia con i contenuti del 031 già generati, a Unreal chiuso, da PowerShell
+Su una copia con i contenuti della casa già generati come nel 034, a Unreal chiuso, da PowerShell
 
 ```powershell
 python -B Tools/prova_pianta.py
+python -B Tools/prova_modelli.py
 python -B Tools/prova_bivio.py
 .\Tools\build.ps1 -Gioco -AzioniParallele 3 -SenzaMappa -SenzaModelli
 .\Tools\prepara_bivio.ps1

@@ -19,7 +19,8 @@ param(
     [string[]]$Modello = @(),
     [switch]$Tutti,
     [switch]$SeServe,
-    [switch]$RiusaMateriali
+    [switch]$RiusaMateriali,
+    [switch]$AttendiTurno
 )
 
 . "$PSScriptRoot\comune.ps1"
@@ -136,6 +137,22 @@ $finiture = -not $RiusaMateriali -and ($Tutti -or $Modello.Count -gt 0 -or $manc
 if ($daFare.Count -eq 0 -and -not $finiture) { Write-Output "modelli: OK, niente da rifare ($($modelli.Count) modelli)"; exit 0 }
 
 # L'editor importa e salva: con un altro editor aperto sullo stesso progetto si pestano i piedi.
+function Wait-VoxModelSlot {
+    # Il calcolo delle impronte può durare più dell'intervallo fra due prove
+    # automatiche di un altro ramo. Lascia terminare la prova senza interferire.
+    $limite = (Get-Date).AddMinutes(3)
+    while ((Get-Date) -lt $limite) {
+        $aperti = @(Get-VoxEditorAperti)
+        if ($aperti.Count -eq 0) { break }
+        $interattivi = @($aperti | Where-Object {
+            $processo = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.Id)" -ErrorAction SilentlyContinue
+            $processo.CommandLine -notmatch '(?:^|\s)-unattended\b'
+        })
+        if ($interattivi.Count -gt 0) { break }
+        Start-Sleep -Seconds 2
+    }
+}
+if ($AttendiTurno) { Wait-VoxModelSlot }
 Stop-VoxSeEditorAperto 'modelli'
 
 # 0. Il manichino di UE5, per le animazioni dei personaggi: dal motore al progetto, solo i pezzi che servono e solo
@@ -217,17 +234,7 @@ if ($esportati.Count -gt 0 -or $finiture) {
     # Durante l'esportazione da Blender l'altro turno può aver aperto Unreal.
     # Lascia finire una prova automatica breve per non ricostruire tutta la coda.
     # Con un editor interattivo resta lo stop immediato.
-    $limite = (Get-Date).AddMinutes(3)
-    while ((Get-Date) -lt $limite) {
-        $aperti = @(Get-VoxEditorAperti)
-        if ($aperti.Count -eq 0) { break }
-        $interattivi = @($aperti | Where-Object {
-            $processo = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.Id)" -ErrorAction SilentlyContinue
-            $processo.CommandLine -notmatch '(?:^|\s)-unattended\b'
-        })
-        if ($interattivi.Count -gt 0) { break }
-        Start-Sleep -Seconds 2
-    }
+    Wait-VoxModelSlot
     Stop-VoxSeEditorAperto 'modelli' 'prima di importare gli FBX'
     if (Get-Process -Name 'VoxShow*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Binaries\Win64\VoxShow*.exe' }) {
         throw 'Il gioco 3D è aperto, importazione sospesa.'

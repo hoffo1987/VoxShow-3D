@@ -34,7 +34,7 @@ try {
              'Content/VoxShow/Materiali/T_Smalto_Rilievo.uasset','Content/VoxShow/Materiali/T_Smalto_Ruvido.uasset',
              'Content/VoxShow/Modelli/Stanze/SM_Porta.uasset','Content/VoxShow/Modelli/Stanze/SM_Telaio.uasset',
              'Content/VoxShow/Modelli/Stanze/SM_Piega.uasset','Content/VoxShow/Modelli/Stanze/SM_Finestra.uasset') {
-        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Manca la base del 031, file $path" }
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Manca la base del 034, file $path" }
     }
     $taken = @(git lfs locks --json | ConvertFrom-Json)
     if ($LASTEXITCODE) { throw 'Elenco dei blocchi non disponibile.' }
@@ -47,11 +47,13 @@ try {
     }
     if (!$SoloMappa) {
         Assert-VoxBivioIdle
-        & "$PSScriptRoot\modelli.ps1" -Modello $models -RiusaMateriali
+        & "$PSScriptRoot\modelli.ps1" -Modello $models -RiusaMateriali -AttendiTurno
+        if ($LASTEXITCODE -eq 2) { exit 2 }
         if ($LASTEXITCODE) { throw 'Importazione degli arredi non riuscita.' }
     }
     Assert-VoxBivioIdle
     & "$PSScriptRoot\genera_mappa.ps1" -Bivio
+    if ($LASTEXITCODE -eq 2) { exit 2 }
     if ($LASTEXITCODE) { throw 'Generazione di L_Bivio non riuscita.' }
 } finally {
     $failed = @()

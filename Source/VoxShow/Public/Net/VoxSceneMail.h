@@ -136,6 +136,9 @@ public:
 	/** Un nome di file che può arrivare da un altro PC: niente cartelle, niente «..», niente caratteri strani. */
 	static bool IsSafeName(const FString& Name);
 
+	/** Perché l'host non può mandare questo elenco (troppi file, troppo lungo per un messaggio); vuoto se va. */
+	static FString ManifestProblem(const FVoxSceneManifest& Manifest);
+
 private:
 	bool Tick(float DeltaTime);
 
@@ -232,6 +235,8 @@ private:
 		double LastNote = 0.0;
 		FString LastNoteText;
 		int32 Serial = 0;
+		/** Arrivato tutto: si controlla la cartella prima di passarla tra le scene ricevute. */
+		bool bVerifying = false;
 	};
 
 	void StartFetch(const FString& Print, const FString& Title);
@@ -241,6 +246,8 @@ private:
 	void OnSaved(int32 Serial, const FString& Name, const FString& Error);
 	void OnLocalVideo(int32 Serial, const FVoxVideoResult& Result);
 	void MaybeFinish();
+	void OnVerified(int32 Serial, TArray<FString> Bad, int32 Removed);
+	void Promote();
 	void FailFetch(const FString& Error);
 	FVoxPieceAccepted KeepPiece(const FString& Name, TArray<uint8>&& Bytes);
 	/** Una riga del registro, ma non la stessa di continuo. */

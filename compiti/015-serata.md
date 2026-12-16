@@ -120,3 +120,32 @@ Al primo giro la prova in rete ha trovato due errori, ora corretti:
   ancora. Va chiusa con la stanza, quando chi doppia potrà annullare le take in viaggio (oggi `UVoxTakeMail` non lo
   fa).
 - Non è provata su Steam tra due PC.
+
+## Revisione di Astra (PR #18) e risposta
+
+Corretti tutti e tre i punti, il 16 dicembre 2026.
+- **«Vox.Finito no» annullato dal client.** «Ho finito» ora è un'intenzione a sé (`FVoxDoneIntent` in
+  `Game/VoxEvening.h`), che `UVoxEveningClient` tiene al posto di `WantDoneRound`.
+  - «Vox.Finito no» passa da `RequestNotDone`: l'intenzione si cancella anche se le take sono ancora in coda.
+  - La conferma dell'host (questo PC risulta finito) la consuma: dopo, una riapertura non la fa ripartire.
+  - Finché l'host non conferma, si rimanda ogni 2 s come prima.
+- **Il primo giro di una serata nuova che si chiude da solo.** L'intenzione vale per una serata
+  (`UVoxTakeMail::GetSendEvening`) e un giro. Con una serata o un giro diversi si butta via e non torna, anche se non
+  era stata confermata.
+- **La coda di un'altra serata che blocca «ho finito».**
+  - `UVoxTakeMail::IsSendingTo(serata)` conta solo le take in viaggio verso quella serata.
+  - «Ho finito» guarda quella della serata di adesso: una take rimasta a metà nella serata di prima non lo blocca più.
+  - `IsSending()` resta per chi vuole sapere se c'è qualcosa in viaggio in tutto.
+- **Provato.**
+  - `VoxShow.Serata.HoFinito`, nuovo test, con la stessa sequenza di chiamate del client:
+    - parte solo a take arrivate e si rimanda ogni 2 s;
+    - «no» dopo la conferma: non riparte nemmeno dopo 20 s;
+    - «no» mentre aspetta le take: arrivate le take, non parte;
+    - due serate di fila con lo stesso giro 1: nella seconda niente;
+    - un giro nuovo lo butta via.
+  - `Tools/rete.ps1 -SoloSerata`:
+    - dopo la serata con l'ospite, l'host ne apre da solo una seconda, prende un personaggio e dà il via;
+    - dopo 6 s la seconda serata deve essere ancora in doppiaggio.
+  - `Tools/rete.ps1 -SoloTake`: nella serata nuova, allo stesso indirizzo, la take rimasta ferma della serata di prima
+    conta per `IsSending()` ma non per `IsSendingTo(serata nuova)`. Una volta arrivata, la take della serata nuova non
+    risulta più in viaggio.

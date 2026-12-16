@@ -59,6 +59,12 @@ struct VOXSHOW_API FVoxDubPack
 	FString BackingPath;
 	TArray<FVoxPackClip> Clips;
 	TArray<FVoxPackCharacter> Characters;
+	/**
+	 * I file della cartella che il pack usa davvero, oltre al video: le info, l'autore e il sottotitolo se si leggono da
+	 * lì, l'icona, la musica, e di ogni battuta tenuta l'audio, il testo e l'immagine. È quello che l'host manda a chi non
+	 * ha la scena (compito 016): con questi file l'ospite rilegge lo stesso pack, e il resto della cartella resta a casa.
+	 */
+	TArray<FString> Files;
 
 	/** Per i confronti con VoxShow 2D (Tools/vettori_packs.js): i percorsi relativi alla cartella del pack. */
 	TSharedRef<FJsonObject> ToJson() const;

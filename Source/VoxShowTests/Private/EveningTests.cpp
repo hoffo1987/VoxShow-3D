@@ -399,6 +399,58 @@ bool FVoxEveningShowTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("sull'orologio dell'host"), L.View().ShowStart, 2000.0 + FVoxEvening::ShowLead);
 		TestTrue(TEXT("e si dice chi entra in corsa"), L.Said(TEXT("non aspetto più Ospite, entra in corsa")));
 		TestFalse(TEXT("chi è uscito non si nomina"), L.Said(TEXT("Terzo, entra")) || L.Said(TEXT("Ospite, Terzo")));
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningDoneIntentTest, "VoxShow.Serata.HoFinito",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxEveningDoneIntentTest::RunTest(const FString& Parameters)
+{
+	// «Ho finito» sul PC di chi doppia, come lo usa UVoxEveningClient a ogni giro del suo tick (revisione di Astra, #18).
+	{
+		// Parte quando le take sono all'host, si rimanda ogni due secondi, la conferma la consuma.
+		FVoxDoneIntent Done;
+		Done.Request(TEXT("A"), 1);
+		TestFalse(TEXT("take ancora in viaggio: aspetta"), Done.Poll(TEXT("A"), 1, false, true, 10.0));
+		TestTrue(TEXT("take arrivate: parte"), Done.Poll(TEXT("A"), 1, false, false, 10.5));
+		TestFalse(TEXT("non due volte in due secondi"), Done.Poll(TEXT("A"), 1, false, false, 11.0));
+		TestTrue(TEXT("dopo due secondi, se l'host non l'ha preso, di nuovo"), Done.Poll(TEXT("A"), 1, false, false, 12.6));
+		TestFalse(TEXT("l'host conferma"), Done.Poll(TEXT("A"), 1, true, false, 13.0));
+		TestFalse(TEXT("consumato"), Done.IsWanted());
+		// «Vox.Finito no» dopo la conferma: l'host riapre; il client non deve dire di nuovo «ho finito».
+		TestFalse(TEXT("riaperto: non riparte da solo, nemmeno dopo tanto"), Done.Poll(TEXT("A"), 1, false, false, 30.0));
+	}
+	{
+		// «Vox.Finito no» mentre «ho finito» aspetta ancora le take: non parte più.
+		FVoxDoneIntent Done;
+		Done.Request(TEXT("A"), 1);
+		TestFalse(TEXT("in coda"), Done.Poll(TEXT("A"), 1, false, true, 10.0));
+		Done.Cancel();
+		TestFalse(TEXT("annullato: le take arrivano e non parte"), Done.Poll(TEXT("A"), 1, false, false, 15.0));
+	}
+	{
+		// Due serate di fila con un doppiatore solo: il giro 1 della seconda non si chiude da solo.
+		FVoxDoneIntent Done;
+		Done.Request(TEXT("A"), 1);
+		TestTrue(TEXT("serata A, giro 1: parte"), Done.Poll(TEXT("A"), 1, false, false, 10.0));
+		TestFalse(TEXT("confermato"), Done.Poll(TEXT("A"), 1, true, false, 11.0));
+		TestFalse(TEXT("serata B, giro 1: niente"), Done.Poll(TEXT("B"), 1, false, false, 100.0));
+		// Anche se in A non era stato confermato: in B non vale.
+		FVoxDoneIntent Stale;
+		Stale.Request(TEXT("A"), 1);
+		TestFalse(TEXT("di un'altra serata: buttato"), Stale.Poll(TEXT("B"), 1, false, false, 100.0));
+		TestFalse(TEXT("e non torna"), Stale.Poll(TEXT("A"), 1, false, false, 101.0));
+		// E nemmeno in un altro giro della stessa serata.
+		FVoxDoneIntent Round;
+		Round.Request(TEXT("A"), 1);
+		TestFalse(TEXT("giro 2: buttato"), Round.Poll(TEXT("A"), 2, false, false, 10.0));
+	}
+	{
+		// Chiederlo di nuovo mentre aspetta non rimanda prima del tempo.
+		FVoxDoneIntent Done;
+		Done.Request(TEXT("A"), 1);
+		TestTrue(TEXT("parte"), Done.Poll(TEXT("A"), 1, false, false, 10.0));
+		Done.Request(TEXT("A"), 1);
+		TestFalse(TEXT("la stessa richiesta non azzera l'attesa"), Done.Poll(TEXT("A"), 1, false, false, 10.5));
 	}
 	return true;
 }

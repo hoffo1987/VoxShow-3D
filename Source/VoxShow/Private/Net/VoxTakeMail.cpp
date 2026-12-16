@@ -141,6 +141,11 @@ FString UVoxTakeMail::GetLinkHost() const
 	return Via->GetNetMode() == NM_Client && Connection ? Connection->LowLevelGetRemoteAddress(true) : FString(TEXT("locale"));
 }
 
+bool UVoxTakeMail::IsSendingTo(const FString& Evening) const
+{
+	return !Evening.IsEmpty() && Outbox.ContainsByPredicate([&Evening](const FOutgoing& Out) { return Out.Evening == Evening; });
+}
+
 void UVoxTakeMail::Send(const FString& Clip, TArray<uint8> Wav)
 {
 	const double Now = FPlatformTime::Seconds();

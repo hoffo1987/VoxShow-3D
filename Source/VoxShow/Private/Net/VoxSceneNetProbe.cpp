@@ -7,8 +7,13 @@
 //   cade:    la scena non c'è; a un terzo esce, rientra, e la scena riprende da dove era;
 //   gia:     la scena è già arrivata prima: niente da scaricare;
 //   simile:  ha un pack quasi uguale (rete.ps1 lo copia e cambia un tempo): prende da lì quasi tutto e converte il
-//            video da sé.
-// Alla fine controlla ogni file con la sua impronta e che i pack la leggano. Ogni passo scrive «scena-rete-prova:», alla
+//            video da sé;
+//   cambia:  rete.ps1 scrive cambia.txt nella cartella dei pack dell'host, che sceglie una seconda scena e, quando
+//            l'ospite l'ha presa al 10%, torna alla prima (che l'ospite ha già): la seconda si deve fermare.
+// Alla fine controlla ogni file con la sua impronta, che nella cartella ci siano solo i file dell'elenco e che i pack la
+// leggano. Nella cartella del pack dell'host ci sono anche degli appunti che il pack non usa: non devono partire. Con
+// «cade», da fuori, l'ospite lascia nella cartella in arrivo una musica vecchia e riempie un file che deve restare
+// vuoto: nella scena finita non ci devono essere (revisione di Astra, #20). Ogni passo scrive «scena-rete-prova:», alla
 // fine FATTO o FALLITO.
 
 #include "Containers/Ticker.h"
@@ -38,6 +43,14 @@ namespace VoxSceneNetProbe
 {
 	const TCHAR* const PackTitle = TEXT("Prova scena");
 	const TCHAR* const PackFolder = TEXT("prova-scena");
+	const TCHAR* const OtherTitle = TEXT("Prova scena 2");
+	const TCHAR* const OtherFolder = TEXT("prova-scena-2");
+	/** Appunti nella cartella del pack che il pack non usa: restano sull'host. */
+	const TCHAR* const NotesName = TEXT("note.txt");
+	/** Un file del pack vuoto (l'autore, che le info non dicono): arriva vuoto. */
+	const TCHAR* const EmptyName = TEXT("_author.txt");
+	/** La musica vecchia che l'ospite lascia nella cartella in arrivo. */
+	const TCHAR* const StaleName = TEXT("_backing_track.ogg");
 
 	void Report(const FString& Text)
 	{
@@ -85,9 +98,9 @@ namespace VoxSceneNetProbe
 	 * mandare il suono a parte), tre battute brevi e una lunga. I tempi cambiano a ogni pack nuovo: l'impronta della
 	 * scena è sempre nuova, e una scena arrivata in una prova di prima non conta.
 	 */
-	FString WritePack(const FString& Root)
+	FString WritePack(const FString& Root, const TCHAR* Folder = PackFolder, const TCHAR* Title = PackTitle)
 	{
-		const FString Dir = FPaths::Combine(Root, PackFolder);
+		const FString Dir = FPaths::Combine(Root, Folder);
 		if (IFileManager::Get().FileExists(*FPaths::Combine(Dir, TEXT("_pack_info.ini"))))
 		{
 			return FString();
@@ -122,9 +135,10 @@ namespace VoxSceneNetProbe
 				Who[Index], Index + 1, 1.0 + 2.0 * Index + Shift, Who[Index]), *FPaths::Combine(Dir, Id + TEXT(".txt")),
 				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 		}
-		// Un file vuoto: arriva anche lui (si crea sull'ospite).
-		bOk &= FFileHelper::SaveStringToFile(FString(), *FPaths::Combine(Dir, TEXT("note.txt")));
-		bOk &= FFileHelper::SaveStringToFile(FString::Printf(TEXT("[data]\n\ntitle=\"%s\"\nauthors=PackedStringArray(\"Prova\")\nsubtitle=\"Pack sintetico\"\n"), PackTitle),
+		// Un file vuoto del pack: arriva anche lui (si crea sull'ospite). Gli appunti invece il pack non li usa.
+		bOk &= FFileHelper::SaveArrayToFile(TArray<uint8>(), *FPaths::Combine(Dir, EmptyName));
+		bOk &= FFileHelper::SaveStringToFile(TEXT("appunti dell'host: restano qui"), *FPaths::Combine(Dir, NotesName));
+		bOk &= FFileHelper::SaveStringToFile(FString::Printf(TEXT("[data]\n\ntitle=\"%s\"\nsubtitle=\"Pack sintetico\"\n"), Title),
 			*FPaths::Combine(Dir, TEXT("_pack_info.ini")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 		return bOk ? FString() : FString::Printf(TEXT("non riesco a scrivere in %s"), *Dir);
 	}
@@ -163,6 +177,8 @@ namespace VoxSceneNetProbe
 		bool bHost = false;
 		bool bQuit = false;
 		FString Mode;
+		/** Sull'host: la cartella dei pack (-VoxPacks=). */
+		FString Root;
 		double Start = FPlatformTime::Seconds();
 		double StepStart = FPlatformTime::Seconds();
 
@@ -178,7 +194,17 @@ namespace VoxSceneNetProbe
 				&& (bHost || (World->GetNetDriver() && World->GetNetDriver()->ServerConnection));
 			if (bLeft && !bInside)
 			{
-				// Fuori dalla serata, apposta: si rientra dopo un po'.
+				// Fuori dalla serata, apposta: nella cartella in arrivo restano una musica vecchia e un file vuoto pieno.
+				if (!bPlanted && !LeftPrint.IsEmpty())
+				{
+					bPlanted = true;
+					const FString Arriving = FPaths::Combine(FVoxPacks::ArrivingDir(), LeftPrint);
+					const bool bOk = FFileHelper::SaveStringToFile(TEXT("musica di un'altra volta"), *FPaths::Combine(Arriving, StaleName))
+						&& FFileHelper::SaveStringToFile(TEXT("autore rimasto da prima"), *FPaths::Combine(Arriving, EmptyName));
+					Report(FString::Printf(TEXT("da fuori lascio nella cartella in arrivo %s e riempio %s: %s"), StaleName, EmptyName,
+						bOk ? TEXT("fatto") : TEXT("NON RIESCO")));
+				}
+				// Si rientra dopo un po'.
 				if (Now - LeftAt > 3.0 && !bRejoined)
 				{
 					bRejoined = true;
@@ -231,11 +257,67 @@ namespace VoxSceneNetProbe
 					Total += File.Size;
 				}
 				const bool bSound = Manifest->Find(TEXT("dub_video.m4a")) != nullptr;
-				Report(FString::Printf(TEXT("scena pronta per gli ospiti: %d file, %s, video %s, suono a parte %s, impronta del video di partenza %s"),
+				const FVoxSceneFile* Empty = Manifest->Find(EmptyName);
+				Report(FString::Printf(TEXT("scena pronta per gli ospiti: %d file, %s, video %s, suono a parte %s, impronta del video di partenza %s, ")
+					TEXT("appunti fuori dall'elenco %s, il file vuoto %s, elenco %d KB"),
 					Manifest->Files.Num(), *Mb(Total), Manifest->Find(TEXT("dub_video.mp4")) ? TEXT("sì") : TEXT("NO"), bSound ? TEXT("sì") : TEXT("NO"),
-					Manifest->SourceHash.IsEmpty() ? TEXT("NO") : TEXT("sì")));
+					Manifest->SourceHash.IsEmpty() ? TEXT("NO") : TEXT("sì"), Manifest->Find(NotesName) ? TEXT("NO") : TEXT("sì"),
+					Empty && Empty->Size == 0 ? TEXT("sì") : TEXT("NO"), (Manifest->WireBytes() + 1023) / 1024));
 				Step = 2;
 				return true;
+			}
+			if (Step == 2 && Now - LastLook > 1.0)
+			{
+				LastLook = Now;
+				if (IFileManager::Get().FileExists(*FPaths::Combine(Root, TEXT("cambia.txt"))))
+				{
+					// La seconda scena, nuova a ogni prova: l'ospite non ce l'ha.
+					IFileManager::Get().Delete(*FPaths::Combine(Root, TEXT("cambia.txt")));
+					IFileManager::Get().DeleteDirectory(*FPaths::Combine(Root, OtherFolder), false, true);
+					const FString Error = WritePack(Root, OtherFolder, OtherTitle);
+					if (!Error.IsEmpty())
+					{
+						return End(FString::Printf(TEXT("FALLITO (la seconda scena: %s)"), *Error));
+					}
+					Packs->Rescan();
+					Step = 10;
+					StepStart = Now;
+					return true;
+				}
+			}
+			if (Step == 10 || Step == 12)
+			{
+				// Sceglie la seconda scena (10), poi torna alla prima (12), quando i pack sono riletti.
+				if (Packs->IsScanning())
+				{
+					return true;
+				}
+				const TCHAR* Title = Step == 10 ? OtherTitle : PackTitle;
+				const FVoxDubPack* Pack = Packs->GetPacks().FindByPredicate([Title](const FVoxDubPack& P) { return P.Title == Title; });
+				if (!Pack)
+				{
+					return Now - StepStart < 30.0 || End(FString::Printf(TEXT("FALLITO («%s» non si legge)"), Title));
+				}
+				Client->Ask(EVoxEveningAsk::Scena, Pack->Key);
+				Report(Step == 10 ? FString::Printf(TEXT("l'host sceglie «%s», che l'ospite non ha"), OtherTitle)
+					: FString::Printf(TEXT("l'ospite prende «%s»: l'host torna a «%s», che l'ospite ha già"), OtherTitle, PackTitle));
+				Step = Step == 10 ? 11 : 2;
+				StepStart = Now;
+				return true;
+			}
+			if (Step == 11)
+			{
+				const bool bTaking = View.Scene.Title == OtherTitle && View.Players.ContainsByPredicate([](const FVoxEveningPlayer& P)
+				{
+					return !P.bHost && P.bHere && P.SceneLoad >= 10;
+				});
+				if (bTaking)
+				{
+					Step = 12;
+					StepStart = Now;
+					return true;
+				}
+				return Now - StepStart < 120.0 || End(TEXT("FALLITO (l'ospite non prende la seconda scena)"));
 			}
 			// Mentre qualcuno la prende, la linea verso di lui; quando ce l'ha, una riga.
 			for (const FVoxEveningPlayer& Player : View.Players)
@@ -277,12 +359,58 @@ namespace VoxSceneNetProbe
 			return true;
 		}
 
+		/** «cambia»: l'host sceglie una scena che qui non c'è, poi torna a una che c'è; quella di prima si deve fermare. */
+		bool SwitchTick(UVoxSceneMail* Scenes, const FVoxEveningView& View, const FVoxEveningPlayer& Me, double Now)
+		{
+			if (Now - Start > 300.0)
+			{
+				return End(TEXT("FALLITO (l'host non cambia scena)"));
+			}
+			if (FirstPrint.IsEmpty())
+			{
+				if (Scenes->GetFetchState() == EVoxSceneFetch::Receiving)
+				{
+					FirstPrint = Scenes->GetFetchPrint();
+					Report(FString::Printf(TEXT("«%s» non c'è, arriva dall'host"), *View.Scene.Title));
+				}
+				return true;
+			}
+			if (SwitchAt < 0.0)
+			{
+				if (View.Scene.Print != FirstPrint)
+				{
+					SwitchAt = Now;
+					Report(FString::Printf(TEXT("l'host è passato a «%s» mentre l'altra arrivava (al %.0f%%)"), *View.Scene.Title,
+						FMath::Max(0.f, Scenes->GetFetchProgress()) * 100.f));
+				}
+				return true;
+			}
+			if (Now - SwitchAt < 3.0)
+			{
+				return true;
+			}
+			const bool bStopped = Scenes->GetFetchPrint() != FirstPrint && Scenes->GetFetchState() == EVoxSceneFetch::None;
+			if (!bStopped)
+			{
+				return End(FString::Printf(TEXT("FALLITO (la scena di prima si prende ancora: stato %d)"), static_cast<int32>(Scenes->GetFetchState())));
+			}
+			if (!Me.bHasScene)
+			{
+				return Now - SwitchAt < 20.0 || End(TEXT("FALLITO (la scena che c'è già non risulta)"));
+			}
+			return End(TEXT("FATTO ospite (cambia): la scena di prima si è fermata, quella nuova c'era già"));
+		}
+
 		bool GuestTick(UWorld* World, UVoxEveningClient* Client, UVoxSceneMail* Scenes, UVoxPackSubsystem* Packs, const FVoxEveningView& View, double Now)
 		{
 			const FVoxEveningPlayer* Me = View.FindPlayer(Client->GetMyKey());
 			if (!View.Scene.IsSet() || !Me)
 			{
 				return Now - StepStart < 120.0 || End(TEXT("FALLITO (l'host non sceglie la scena)"));
+			}
+			if (Mode == TEXT("cambia"))
+			{
+				return SwitchTick(Scenes, View, *Me, Now);
 			}
 			if (Now - Start > 300.0)
 			{
@@ -309,6 +437,7 @@ namespace VoxSceneNetProbe
 				{
 					bLeft = true;
 					LeftAt = Now;
+					LeftPrint = View.Scene.Print;
 					BytesAtLeave = Scenes->GetBytesReceived();
 					Report(FString::Printf(TEXT("esco a metà: arrivati %s su %s"), *Mb(BytesAtLeave), *Mb(Scenes->GetBytesWanted())));
 					GEngine->Exec(World, TEXT("Vox.Lascia"));
@@ -363,6 +492,27 @@ namespace VoxSceneNetProbe
 			{
 				Failure = TEXT("la cartella in arrivo è rimasta");
 			}
+			// Nella scena solo l'elenco dell'host: niente appunti dell'host, niente musica rimasta, il file vuoto vuoto.
+			TArray<FString> InDir;
+			IFileManager::Get().FindFiles(InDir, *FPaths::Combine(Dir, TEXT("*")), true, false);
+			if (Failure.IsEmpty() && InDir.Num() != Manifest.Files.Num())
+			{
+				Failure = FString::Printf(TEXT("nella scena ci sono %d file, l'elenco ne ha %d (%s)"), InDir.Num(), Manifest.Files.Num(),
+					*FString::Join(InDir, TEXT(", ")).Left(200));
+			}
+			if (Failure.IsEmpty() && (Manifest.Find(NotesName) || IFileManager::Get().FileExists(*FPaths::Combine(Dir, NotesName))))
+			{
+				Failure = TEXT("gli appunti dell'host sono arrivati");
+			}
+			if (Failure.IsEmpty() && Pack && (!Pack->BackingPath.IsEmpty() || Pack->Authors.Num() > 0))
+			{
+				Failure = FString::Printf(TEXT("nella scena è entrato un file rimasto da prima (musica %s, autori %d)"),
+					Pack->BackingPath.IsEmpty() ? TEXT("no") : *FPaths::GetCleanFilename(Pack->BackingPath), Pack->Authors.Num());
+			}
+			if (Failure.IsEmpty() && Mode == TEXT("cade") && !bPlanted)
+			{
+				Failure = TEXT("non ha lasciato i file vecchi nella cartella in arrivo");
+			}
 			const int64 Extra = Scenes->GetBytesReceived() - Scenes->GetBytesWanted();
 			if (Failure.IsEmpty() && Mode == TEXT("cade"))
 			{
@@ -408,18 +558,23 @@ namespace VoxSceneNetProbe
 		double FetchStart = -1.0;
 		bool bLeft = false;
 		bool bRejoined = false;
+		bool bPlanted = false;
 		double LeftAt = 0.0;
+		FString LeftPrint;
 		int64 BytesAtLeave = 0;
+		double LastLook = 0.0;
+		FString FirstPrint;
+		double SwitchAt = -1.0;
 	};
 
 	FAutoConsoleCommandWithWorldAndArgs SceneProbeCommand(TEXT("Vox.ProvaScenaRete"),
-		TEXT("La prova della scena agli ospiti (Tools/rete.ps1 -SoloScena): Vox.ProvaScenaRete host, o cade|gia|simile [esci] sull'ospite."),
+		TEXT("La prova della scena agli ospiti (Tools/rete.ps1 -SoloScena): Vox.ProvaScenaRete host, o cade|gia|simile|cambia [esci] sull'ospite."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			TSharedRef<FProbe> Probe = MakeShared<FProbe>();
 			Probe->bHost = Args.Contains(TEXT("host"));
 			Probe->bQuit = Args.Contains(TEXT("esci"));
-			for (const TCHAR* Mode : { TEXT("cade"), TEXT("gia"), TEXT("simile") })
+			for (const TCHAR* Mode : { TEXT("cade"), TEXT("gia"), TEXT("simile"), TEXT("cambia") })
 			{
 				Probe->Mode = Args.Contains(Mode) ? FString(Mode) : Probe->Mode;
 			}
@@ -431,6 +586,7 @@ namespace VoxSceneNetProbe
 					Report(TEXT("FALLITO (serve -VoxPacks=<cartella>)"));
 					return;
 				}
+				Probe->Root = Root;
 				const FString Error = WritePack(Root);
 				if (!Error.IsEmpty())
 				{
@@ -444,7 +600,7 @@ namespace VoxSceneNetProbe
 			}
 			else if (Probe->Mode.IsEmpty())
 			{
-				Report(TEXT("FALLITO (sull'ospite serve cade, gia o simile)"));
+				Report(TEXT("FALLITO (sull'ospite serve cade, gia, simile o cambia)"));
 				return;
 			}
 			Report(Probe->bHost ? TEXT("host: aspetto la serata") : FString::Printf(TEXT("ospite (%s): aspetto di entrare"), *Probe->Mode));

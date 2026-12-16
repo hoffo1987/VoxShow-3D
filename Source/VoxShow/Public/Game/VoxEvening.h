@@ -248,6 +248,32 @@ struct VOXSHOW_API FVoxEveningView
 	static const TCHAR* PhaseName(EVoxEveningPhase Phase);
 };
 
+/**
+ * «Ho finito» sul PC di chi doppia (UVoxEveningClient): vale per una serata (UVoxTakeMail::GetSendEvening) e un giro,
+ * parte quando le take di quella serata sono tutte all'host, si rimanda ogni ResendSeconds finché l'host non lo
+ * conferma, e si consuma alla conferma o con «non ho finito». Una serata o un giro diversi la buttano via.
+ */
+struct VOXSHOW_API FVoxDoneIntent
+{
+	static constexpr double ResendSeconds = 2.0;
+
+	void Request(const FString& InEvening, int32 InRound);
+	void Cancel() { bWant = false; }
+	bool IsWanted() const { return bWant; }
+
+	/**
+	 * Se mandare «ho finito» adesso. bConfirmed: per l'host questo PC ha già finito (o non c'è niente da finire).
+	 * bSending: ci sono take di questa serata ancora in viaggio.
+	 */
+	bool Poll(const FString& InEvening, int32 InRound, bool bConfirmed, bool bSending, double Now);
+
+private:
+	FString Evening;
+	int32 Round = -1;
+	bool bWant = false;
+	double LastSent = -1000.0;
+};
+
 /** Le regole, sull'host. Ogni richiesta risponde vuoto se va bene, altrimenti il perché (in italiano). */
 class VOXSHOW_API FVoxEvening
 {

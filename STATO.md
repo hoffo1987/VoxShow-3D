@@ -1,6 +1,7 @@
 # Stato
 
-Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serata**, entro il 31 dicembre.
+Tappa in corso: **M1 Prima serata**, entro il 31 dicembre. **M0 Fondamenta** è chiusa: il progetto compila sul PC e
+la serata su invito è stata provata con un amico su due PC.
 
 | Compito | Di | Stato |
 |---|---|---|
@@ -16,12 +17,22 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 010 La take: registrare una battuta a 48 kHz | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#14](https://github.com/hoffo1987/VoxShow-3D/pull/14)); il microfono vero lo prova l'utente (`Tools\take.ps1 -Vero`) |
 | 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
 | 012 Le take all'host: a pezzi, con conferma e ripresa | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#16](https://github.com/hoffo1987/VoxShow-3D/pull/16)); su Steam tra due PC si prova con la prossima serata con un amico |
-| 015 La serata sull'host: scena, cast e fasi | Claude | rivisto da Astra e corretto il 16 dicembre, da unire ([#18](https://github.com/hoffo1987/VoxShow-3D/pull/18)); l'interfaccia del computer e la stanza vengono dopo |
-| 016 La scena a chi non ce l'ha: pack e video dall'host | Claude | rivisto da Astra e corretto il 16 dicembre, da unire dopo il 015 ([#20](https://github.com/hoffo1987/VoxShow-3D/pull/20)); su Steam tra due PC si prova con la prossima serata con un amico |
-| 021 Il rullo e il cinema: le take a tutti e la proiezione insieme | Claude | rivisto da Astra e corretto il 16 dicembre, da unire dopo il 016 ([#25](https://github.com/hoffo1987/VoxShow-3D/pull/25)); il cinema nella mappa e il proiettore sono di Astra, su Steam tra due PC si prova con la prossima serata con un amico |
+| 015 La serata sull'host: scena, cast e fasi | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#18](https://github.com/hoffo1987/VoxShow-3D/pull/18)); l'interfaccia del computer e la stanza vengono dopo |
+| 016 La scena a chi non ce l'ha: pack e video dall'host | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#20](https://github.com/hoffo1987/VoxShow-3D/pull/20)); su Steam tra due PC si prova con la prossima serata con un amico |
+| 021 Il rullo e il cinema: le take a tutti e la proiezione insieme | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#25](https://github.com/hoffo1987/VoxShow-3D/pull/25)); il cinema nella mappa e il proiettore sono di Astra, su Steam tra due PC si prova con la prossima serata con un amico |
+| 024 La casa della prima serata: i luoghi, il cinema e gli oggetti dei sistemi | Astra | da fare; si parte quando le PR di Astra dalla #12 alla #27 sono in `main` |
+| 025 Il doppiaggio nella stanza: registra, riascolta, rifai, invia | Claude | da fare, il prossimo di Claude |
+| 026 Il computer della stanza: scena, cast, via e timer | Claude | da fare |
+| 027 Il copione sul leggio | Claude | da fare |
+| 028 Il rullo e il proiettore | Claude | da fare |
+| 029 Le visite e la lampada ON AIR | Claude | da fare |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
+
+I numeri fino al 029 sono assegnati: il prossimo compito nuovo è il 030. Le dieci PR di Astra dalla #12 alla #27
+(007, 011, 013, 014, 017–020, 022, 023, una sopra l'altra) aspettano la revisione di Claude; con il `main` del
+16 dicembre l'unico conflitto è `STATO.md`.
 
 ## Aspetta l'utente
 

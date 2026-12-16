@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "VoxBoom.h"
 #include "VoxFoliage.h"
+#include "VoxLectern.h"
 
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -11,7 +12,7 @@ class UTextRenderComponent;
 class AVoxStudioWindow;
 class AVoxStudioProp;
 
-enum class EVoxControl { None, Lamp, Script, Console, Rack, Chair, Sofa, Monitors, Wall, Lights, Arm, Mic, Screen };
+enum class EVoxControl { None, Lamp, Script, Lectern, Console, Rack, Chair, Sofa, Monitors, Wall, Lights, Arm, Mic, Screen };
 
 /** Scenografia della sola prova locale. Le coordinate sono in spazio mondo. */
 struct FVoxDemoRoom
@@ -41,6 +42,7 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioProp>> Items;
 
 	FVoxBoom Arm;
+	FVoxLectern Lectern;
 	FVector Screen = FVector::ZeroVector;
 	FVector Desk = FVector::ZeroVector;
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;
@@ -53,8 +55,6 @@ private:
 	TArray<TWeakObjectPtr<USceneComponent>> Reading;
 	TArray<TWeakObjectPtr<USceneComponent>> Sliders;
 	TArray<TWeakObjectPtr<USceneComponent>> Meters;
-	TArray<TWeakObjectPtr<UTextRenderComponent>> ScriptLines;
-	TArray<FString> FirstPage;
 	float MixPosition = .75f;
 	float Meter = 0.f;
 	int32 LastLevel = -1;

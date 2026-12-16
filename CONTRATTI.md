@@ -108,6 +108,13 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     (14, 0, 85) e (−25, 0, 72). In Unreal Y cambia segno. `FVoxBoom` conserva la posa
     iniziale e applica lo stesso moto alle mesh e alle collisioni. La capsula e il filtro
     seguono il polso. Il cavo è un tubo dinamico senza collisioni.
+  - **Leggio.** I quattro modelli del leggio hanno origine nel piede, con imbardata
+    di 90° nella sala. `SM_BaseLeggio` resta fermo. `SM_SteloLeggio` porta
+    `SM_Leggio` e quest'ultimo porta `SM_Fogli`. A riposo il piano ruota di
+    42° sull'asse locale X intorno a (0, 0, 113). Le quote locali rispetto al
+    piano sono 5,63 cm per la facciata, 5,54 cm per la carta di scorta. Le scritte
+    seguono ciascuna superficie a 1 mm lungo la normale. `FVoxLectern` usa le stesse
+    coordinate di `Modelli/leggio.py` con Y invertita in Unreal.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
     Per gli arredi con conteggi in `Tools/modelli.py` (`STUDIO_UCX`), la reimportazione rimuove i vecchi

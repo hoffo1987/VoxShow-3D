@@ -315,6 +315,115 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 136:
+		bShowControls = false;
+		Lighting = 2;
+		Room.SetLighting(Lighting);
+		Place(75,-46,{135,-46,113.412});
+		PropFrame = 0;
+		Next();
+		break;
+	case 137:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		const int32 Frame = PropFrame++ - 31;
+		const auto& Stand = Room.Lectern;
+		const FVector2D Pose = Stand.Setting();
+		const double Turn = Stand.PageAngle();
+		const double Error = Stand.TextError();
+		auto Shot = [&](const FString& File)
+		{
+			const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+			const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+				(bLight ? TEXT("Foto/LeggioLeggera") : TEXT("Foto/Leggio")));
+			if (Frame == -31) { IFileManager::Get().MakeDirectory(*Folder,true); }
+			PendingPhoto = Folder / File;
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		};
+		// Riscontro indipendente dalle trasformazioni della mesh. Il centro della
+		// pagina destra si trova 15,6 cm sotto il perno e 5,5 mm dietro il suo asse.
+		const double A = FMath::DegreesToRadians(Pose.Y);
+		const double B = FMath::DegreesToRadians(Pose.Y-Turn);
+		const FVector Expected = Origin + FVector(
+			135. + 12.4*FMath::Cos(A) - 6.18*FMath::Sin(A) - 15.6*FMath::Cos(B) + .55*FMath::Sin(B), -34.,
+			113.9 + Pose.X + 12.4*FMath::Sin(A) + 6.18*FMath::Cos(A) - 15.6*FMath::Sin(B) - .55*FMath::Cos(B));
+		const double Shift = FVector::Dist(Expected,Stand.PaperPoint(11,-3.2,5.63));
+		if (Frame == 0 || Frame == 42 || Frame == 57 || Frame == 78 || Frame == 164 || Frame == 211 || Frame == 236)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("leggio: fotogramma %d, posa %s, giro %.2f gradi, scarto carta %.5f cm, testo %.5f cm"),
+				Frame, *Pose.ToString(), Turn, Shift, Error);
+		}
+		if (!(Shift < .02 && Error >= 0. && Error < .01 && Turn >= 0. && Turn <= 108.01) ||
+			Pose.ContainsNaN() || Pose.X < -9.01 || Pose.X > 12.01 || Pose.Y < 31.99 || Pose.Y > 56.01 || bSpeaking)
+		{ Fail(TEXT("asse della pagina, testo, limiti o voce")); return; }
+
+		// Una sola ripresa della salita e del voltapagina. La camera resta ferma
+		// durante il giro, senza seguire la carta né alterare la posizione del lettore.
+		if (Frame == -31) { Shot(TEXT("5-leggio.png")); }
+		if (Frame == -30 || Frame == 87) { Place(50,-45,{135,-45,53}); }
+		if (Frame == 0 || Frame == 94)
+		{
+			if (Room.ControlAt(Aim().GetComponent()) != EVoxControl::Lectern)
+			{ Fail(TEXT("mira sulla colonna del leggio")); return; }
+			Key(Frame == 0 ? EKeys::X : EKeys::Z,true);
+		}
+		if (Frame >= 0 && Frame <= 16 && Frame%2 == 0) { Tap(EKeys::MouseScrollUp); }
+		if (Frame >= 94 && Frame <= 122 && Frame%2 == 0) { Tap(EKeys::MouseScrollDown); }
+		if (Frame == 22) { Key(EKeys::X,false); }
+		if (Frame == 128) { Key(EKeys::Z,false); }
+		if (Frame >= 23 && Frame <= 39)
+		{
+			const double T = FMath::SmoothStep(23.,39.,double(Frame));
+			const FVector Target = FMath::Lerp(Origin+FVector(135,-45,53),Stand.PaperPoint(11,2,5.63),T);
+			PC->SetControlRotation((Target-Lens->GetComponentLocation()).Rotation());
+		}
+		if (Frame == 42)
+		{
+			if (!Pose.Equals(FVector2D(12,56),.03) || Room.ControlAt(Aim().GetComponent()) != EVoxControl::Script ||
+				Room.bSecondPage || Stand.IsTurning() || Stand.IsSecondPrinted())
+			{ Fail(TEXT("fine corsa alto o mira sul copione")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 57 && (!Stand.IsTurning() || Turn < 100.)) { Fail(TEXT("apertura del foglio")); return; }
+		if (Frame == 78 && (Stand.IsTurning() || Turn > .01 || !Room.bSecondPage || !Stand.IsSecondPrinted()))
+		{ Fail(TEXT("seconda scena dopo la rotazione")); return; }
+		if (Frame >= 0 && Frame <= 86) { Shot(FString::Printf(TEXT("leggio-%03d.png"),Frame)); }
+		if (Frame == 147) { Place(85,-45,Stand.PaperPoint(0,-3.2,5.63)-Origin); }
+		if (Frame == 164)
+		{
+			if (!Pose.Equals(FVector2D(-9,32),.03) || !Stand.IsSecondPrinted() ||
+				Room.ControlAt(Aim().GetComponent()) != EVoxControl::Script)
+			{ Fail(TEXT("fine corsa basso o seconda stampa")); return; }
+			Shot(TEXT("leggio-basso.png"));
+			Tap(EKeys::F);
+		}
+		if (Frame == 176)
+		{
+			if (!Stand.IsTurning() || Room.bSecondPage) { Fail(TEXT("ritorno alla prima scena")); return; }
+			Tap(EKeys::MouseScrollUp);
+			Tap(EKeys::F);
+		}
+		if (Frame == 199)
+		{
+			if (Stand.IsTurning() || Stand.IsSecondPrinted() || Room.bSecondPage || !Pose.Equals(FVector2D(-9,32),.03))
+			{ Fail(TEXT("blocco della regolazione e del doppio comando durante il giro")); return; }
+			Tap(EKeys::F);
+		}
+		if (Frame == 211)
+		{
+			if (!Stand.IsTurning() || Turn < 50. || !Room.bSecondPage) { Fail(TEXT("ripristino a metà corsa")); return; }
+			Tap(EKeys::BackSpace);
+		}
+		if (Frame == 212) { Place(75,-46,{135,-46,113.412}); }
+		if (Frame == 236)
+		{
+			if (!Pose.Equals(FVector2D(0,42),.01) || Stand.IsTurning() || Turn > .01 || Room.bSecondPage || Stand.IsSecondPrinted())
+			{ Fail(TEXT("ripristino del leggio e della stampa")); return; }
+			Shot(TEXT("leggio-ripristino.png"));
+		}
+		if (Frame > 236) { FinishCheck(true,TEXT("leggio, altezza, inclinazione, voltapagina, testi e ripristino")); }
+		break;
+	}
 	case 67:
 	case 73:
 	case 108:
@@ -461,8 +570,9 @@ void UVoxStudioPreview::CheckProps()
 		Next();
 		break;
 	case 85:
-		if (CheckSeconds < .4f) { return; }
-		if (!Room.bSecondPage) { Fail(TEXT("seconda scena sul leggio")); return; }
+		if (CheckSeconds < .4f || (Room.Lectern.IsTurning() && CheckSeconds < 2.f)) { return; }
+		if (!Room.bSecondPage || Room.Lectern.IsTurning() || !Room.Lectern.IsSecondPrinted() || Room.Lectern.TextError() > .01)
+		{ Fail(TEXT("seconda scena sul leggio")); return; }
 		Foto(TEXT("35-copione.png"));
 		Next();
 		break;

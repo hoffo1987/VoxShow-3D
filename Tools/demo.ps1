@@ -2,14 +2,15 @@
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
-      [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio)
+      [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
-    if (($altreProve -or $SoloMicrofono) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
+    if ($FilmLeggio -and ($altreProve -or $SoloMicrofono)) { throw 'La ripresa del leggio richiede un avvio separato.' }
+    if (($altreProve -or $SoloMicrofono -or $FilmLeggio) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
     if ($altreProve -and $SoloMicrofono) { throw 'La verifica del microfono va avviata separatamente dalle altre riprese.' }
     if ($FilmTenda -and $SoloOggetti) { throw 'La ripresa della tenda richiede la prova completa.' }
     Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
@@ -46,7 +47,7 @@ try {
     foreach ($materiale in (Get-VoxStudioFinishes)) {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
-    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio',
+    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','BaseLeggio','SteloLeggio','Fogli','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio',
         'Cuscino','Guanciale','Bobina','Rivista','Tazza','Libro','Frollino','Piattino','Occhiali','Tastiera','Mouse','Cursore') {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
@@ -56,7 +57,7 @@ try {
         }
     }
 
-    $prova = if ($FilmBraccio) { 'braccio' } elseif ($SoloMicrofono) { 'microfono' } else { 'demo' }
+    $prova = if ($FilmLeggio) { 'leggio' } elseif ($FilmBraccio) { 'braccio' } elseif ($SoloMicrofono) { 'microfono' } else { 'demo' }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
@@ -69,7 +70,7 @@ try {
     if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2' }
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
-    $dimensioni = if ($SoloMicrofono) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
+    $dimensioni = if ($SoloMicrofono -or $FilmLeggio) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
@@ -83,7 +84,8 @@ try {
         if ($SoloMicrofono) { $riga += ' -VoxSoloMicrofono' }
         if ($FilmMicrofono) { $riga += ' -VoxFilmMicrofono' }
         if ($FilmBraccio) { $riga += ' -VoxFilmBraccio' }
-        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono -or $FilmBraccio) {
+        if ($FilmLeggio) { $riga += ' -VoxFilmLeggio' }
+        if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono -or $FilmBraccio -or $FilmLeggio) {
             $riga += ' -UseFixedTimeStep -FPS=30'
         }
         Stop-VoxSeEditorAperto 'demo' 'serve un solo Unreal alla volta'
@@ -124,6 +126,13 @@ try {
             $passo = if ($FilmMicrofono -or $FilmBraccio) { 'passo fisso a 30 fps' } else { 'tempo reale' }
             Write-Output "Vista 6 a 1920x1080, $passo, prima della scrittura dei fotogrammi."
             Write-Output ($misura.Line -replace '^.*?microfono:', 'microfono:')
+        }
+        if ($FilmLeggio) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\LeggioLeggera' } else { 'Foto\Leggio' })
+            $viste = '5-leggio','leggio-basso','leggio-ripristino'
+            $viste += 0..86 | ForEach-Object { 'leggio-{0:D3}' -f $_ }
+            Select-String -Path $log -Pattern 'leggio: fotogramma' -Encoding UTF8 |
+                ForEach-Object { Write-Output ($_.Line -replace '^.*?leggio:', 'leggio:') }
         }
         foreach ($vista in $viste) {
             $foto = Get-Item -LiteralPath (Join-Path $cartella "$vista.png") -ErrorAction SilentlyContinue

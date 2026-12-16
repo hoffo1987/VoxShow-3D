@@ -197,6 +197,26 @@ Usa `-SoloMicrofono` per i tempi in gioco. Con `-FilmMicrofono` il passo di simu
 Con `-FilmBraccio` la camera segue la regolazione fino ai due fermi.
 La prova controlla anche le collisioni, la lunghezza del cavo e il riordino.
 
+### Regolare il leggio
+
+Punta il tubo o la base. La **rotella** alza e abbassa il piano a passi di 1,5 cm.
+Tieni premuto **Z** per ridurre l'inclinazione o **X** per aumentarla.
+Punta il copione e premi **F** per passare da *Il traghetto* a *Il ritorno* e viceversa.
+Durante il cambio il leggio resta fermo. **Backspace** ripristina anche i fogli.
+
+Su una copia con le finiture già presenti, dopo la build del codice blocca con Git LFS
+i quattro file `.uasset` corrispondenti sotto `Content/VoxShow/Modelli/Stanze/`.
+Libera i blocchi dopo il primo comando, anche se l'importazione fallisce.
+
+```powershell
+.\Tools\modelli.ps1 -Modello SM_BaseLeggio,SM_SteloLeggio,SM_Leggio,SM_Fogli -RiusaMateriali
+.\Tools\demo.ps1 -Verifica -FilmLeggio
+.\Tools\demo.ps1 -Verifica -FilmLeggio -Leggera
+```
+
+Le cartelle `Saved/Foto/Leggio` e `LeggioLeggera` contengono il movimento
+a 30 fotogrammi al secondo, la vista iniziale, il fermo basso e il ripristino.
+
 ### Controllare i giocatori
 
 ```powershell

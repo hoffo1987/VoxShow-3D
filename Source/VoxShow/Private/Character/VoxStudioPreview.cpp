@@ -296,9 +296,13 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { Hands.Release(); }
 	}
-	else if (Wheel != 0 && Room.ControlAt(Aim().GetComponent()) == EVoxControl::Console)
+	else
 	{
-		AdjustMaster(Room.Master+Wheel);
+		const int32 Tilt = int32(PC->IsInputKeyDown(EKeys::X)) - int32(PC->IsInputKeyDown(EKeys::Z));
+		if (Wheel == 0 && Tilt == 0) { return; }
+		const EVoxControl Control = Room.ControlAt(Aim().GetComponent());
+		if (Control == EVoxControl::Lectern) { Room.Lectern.Adjust(Wheel,Tilt,Delta); }
+		else if (Wheel != 0 && Control == EVoxControl::Console) { AdjustMaster(Room.Master+Wheel); }
 	}
 }
 
@@ -347,6 +351,8 @@ void UVoxStudioPreview::Interact()
 	case EVoxControl::Arm:
 		Room.Arm.Take(Hit);
 		return;
+	case EVoxControl::Lectern:
+		return; // Solo rotella e Z/X sulla colonna. F è riservato al copione.
 	case EVoxControl::Script:
 		Room.TurnPage();
 		return;
@@ -600,7 +606,19 @@ void UVoxStudioPreview::UpdateOverlay()
 		case EVoxControl::Chair: Hint = TEXT("F    Siediti"); break;
 		case EVoxControl::Lamp: Hint = Room.bLampOn ? TEXT("F    Spegni la piantana") : TEXT("F    Accendi la piantana"); break;
 		case EVoxControl::Arm: Hint = TEXT("F    Regola il braccio del microfono"); break;
-		case EVoxControl::Script: Hint = Room.bSecondPage ? TEXT("F    Torna alla prima scena") : TEXT("F    Leggi la seconda scena"); break;
+		case EVoxControl::Lectern:
+			if (Room.Lectern.IsTurning()) { Hint = TEXT("Cambio di scena in corso"); }
+			else
+			{
+				const int32 Height = FMath::RoundToInt32(Room.Lectern.PaperPoint(0.,0.,0.).Z-Origin.Z);
+				const int32 Tilt = FMath::RoundToInt32(Room.Lectern.Setting().Y);
+				Hint = FString::Printf(TEXT("Rotella    Altezza %d cm     ·     Z / X    Inclinazione %d°"),Height,Tilt);
+			}
+			break;
+		case EVoxControl::Script:
+			Hint = Room.Lectern.IsTurning() ? TEXT("Cambio di scena in corso") :
+				Room.bSecondPage ? TEXT("F    Torna alla prima scena") : TEXT("F    Leggi la seconda scena");
+			break;
 		case EVoxControl::Rack: Hint = Room.bRadioFilter ? TEXT("F    Ascolta senza filtro") : TEXT("F    Prova il filtro radio"); break;
 		case EVoxControl::Monitors:
 		case EVoxControl::Mic: Hint = Listen; break;
@@ -752,6 +770,7 @@ void UVoxStudioPreview::CheckDemo()
 			}
 		}
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }
 		Photo(TEXT("1-ingresso.png"));
 		break;

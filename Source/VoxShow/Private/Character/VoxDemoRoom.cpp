@@ -39,6 +39,7 @@ namespace
 		{
 			for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
 				TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
+				TEXT("SM_BaseLeggio"), TEXT("SM_SteloLeggio"), TEXT("SM_Fogli"),
 				TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
 				TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
 				TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
@@ -611,31 +612,34 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetVoxDemoSlot(Rug, TEXT("MI_Parete"), Rust);
 	SetVoxDemoSlot(Rug, TEXT("MI_Ocra"), Gold);
 	SetVoxDemoSlot(Rug, TEXT("MI_Avorio"), Ivory);
-	Bind(Set.Prop(TEXT("SM_Leggio"), {135, -45, .9}, 90, true),EVoxControl::Script);
-	// Il testo dista un millimetro dai due fogli, inclinati di 42°.
-	auto Script = [&](double X, double Y, const TCHAR* Line, float Size, bool bMark = false)
+	const FVector Foot(135,-45,.9);
+	Bind(Set.Prop(TEXT("SM_BaseLeggio"),Foot,90,true),EVoxControl::Lectern);
+	auto* Column = Bind(Set.Prop(TEXT("SM_SteloLeggio"),Foot,90,true),EVoxControl::Lectern);
+	auto* Board = Bind(Set.Prop(TEXT("SM_Leggio"),Foot,90,true),EVoxControl::Script);
+	auto* Sheets = Bind(Set.Prop(TEXT("SM_Fogli"),Foot,90),EVoxControl::Script);
+	if (!Lectern.Assemble(*Column,*Board,*Sheets)) { return false; }
+	auto Script = [&](double X, double Y, const TCHAR* First, const TCHAR* Second, float Size, bool bMark = false)
 	{
-		const double V = Y - 3.2;
-		const FVector Pos(135. + V*.743145 - 5.73*.669131, -45. + X, 113.9 + V*.669131 + 5.73*.743145);
-		auto* Text = Set.Label(Line, Pos, 180, Size, 17.8f);
-		ScriptLines.Add(Text);
-		FirstPage.Add(Line);
-		Text->SetRelativeRotation(FRotator(48, 180, 0));
-		Text->SetTextRenderColor(bMark ? FColor(39, 7, 3) : FColor(3, 3, 4));
+		auto* Front = Set.Label(First,Foot,180,Size,17.8f);
+		auto* Backup = Set.Label(Second,Foot,180,Size,17.8f);
+		const FColor Color = bMark ? FColor(39,7,3) : FColor(3,3,4);
+		Front->SetTextRenderColor(Color);
+		Backup->SetTextRenderColor(Color);
+		Lectern.AddLine(X,Y-3.2,*Front,*Backup);
 	};
-	Script(-11, 9.2, TEXT("VOXSHOW    /    01"), 1.15f, true);
-	Script(-11, 5.3, TEXT("Il traghetto"), 2.35f);
-	Script(-11, 1.8, TEXT("EST.  PORTO    -    SERA"), 1.15f);
-	Script(-11, -3.1, TEXT("Un fischio nella nebbia."), 1.24f);
-	Script(-11, -5.3, TEXT("La luce si allontana."), 1.24f);
-	Script(-11, -10.6, TEXT("1   /   2"), 1.f, true);
-	Script(11, 9.2, TEXT("SCENA    01"), 1.15f, true);
-	Script(11, 5.7, TEXT("MARTA"), 1.24f, true);
-	Script(11, 3.5, TEXT("Ci sei ancora?"), 1.9f);
-	Script(11, -.8, TEXT("LEO"), 1.24f, true);
-	Script(11, -3, TEXT("Guarda il molo."), 1.71f);
-	Script(11, -5.3, TEXT("Sono qui."), 1.71f);
-	Script(11, -10.6, TEXT("2   /   2"), 1.f, true);
+	Script(-11, 9.2, TEXT("VOXSHOW    /    01"), TEXT("VOXSHOW    /    01"), 1.15f, true);
+	Script(-11, 5.3, TEXT("Il traghetto"), TEXT("Il ritorno"), 2.35f);
+	Script(-11, 1.8, TEXT("EST.  PORTO    -    SERA"), TEXT("INT.  CABINA  -  NOTTE"), 1.15f);
+	Script(-11, -3.1, TEXT("Un fischio nella nebbia."), TEXT("La sirena tace."), 1.24f);
+	Script(-11, -5.3, TEXT("La luce si allontana."), TEXT("Si accende il faro."), 1.24f);
+	Script(-11, -10.6, TEXT("1   /   2"), TEXT("1   /   2"), 1.f, true);
+	Script(11, 9.2, TEXT("SCENA    01"), TEXT("SCENA    02"), 1.15f, true);
+	Script(11, 5.7, TEXT("MARTA"), TEXT("LEO"), 1.24f, true);
+	Script(11, 3.5, TEXT("Ci sei ancora?"), TEXT("Vedi la luce?"), 1.9f);
+	Script(11, -.8, TEXT("LEO"), TEXT("MARTA"), 1.24f, true);
+	Script(11, -3, TEXT("Guarda il molo."), TEXT("Sì. Ti vedo."), 1.71f);
+	Script(11, -5.3, TEXT("Sono qui."), TEXT("Bentornato."), 1.71f);
+	Script(11, -10.6, TEXT("2   /   2"), TEXT("2   /   2"), 1.f, true);
 	auto* Boom = Set.Prop(TEXT("SM_Microfono"), {108, 30, 68.5}, 90);
 	// Vernice a polvere, abbastanza opaca da leggere il filtro senza riflessi bianchi su ogni filo.
 	auto* Charcoal = Set.Grain(Set.Satin, {.018f,.021f,.026f}, 3.1f, 3.1f);
@@ -804,21 +808,7 @@ void FVoxDemoRoom::ToggleLamp()
 
 void FVoxDemoRoom::TurnPage()
 {
-	static const TCHAR* Lines[] = {
-		TEXT("VOXSHOW    /    01"), TEXT("Il ritorno"), TEXT("INT.  CABINA  -  NOTTE"),
-		TEXT("La sirena tace."), TEXT("Si accende il faro."), TEXT("1   /   2"),
-		TEXT("SCENA    02"), TEXT("LEO"), TEXT("Vedi la luce?"), TEXT("MARTA"),
-		TEXT("Sì. Ti vedo."), TEXT("Bentornato."), TEXT("2   /   2")
-	};
-	check(ScriptLines.Num() == UE_ARRAY_COUNT(Lines));
-	bSecondPage = !bSecondPage;
-	for (int32 I=0; I<ScriptLines.Num(); ++I)
-	{
-		if (ScriptLines[I].IsValid())
-		{
-			ScriptLines[I]->SetText(FText::FromString(bSecondPage ? Lines[I] : *FirstPage[I]));
-		}
-	}
+	if (Lectern.TurnPage(!bSecondPage)) { bSecondPage = !bSecondPage; }
 }
 
 void FVoxDemoRoom::SetMaster(int32 Step)
@@ -837,6 +827,7 @@ void FVoxDemoRoom::SetFilter(bool bRadio)
 
 void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 {
+	Lectern.Step(Delta);
 	Foliage.Step(Delta, Items);
 	if (Delta == 0.f || MixPosition != Master*.25f)
 	{
@@ -864,6 +855,8 @@ void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 void FVoxDemoRoom::ResetItems()
 {
 	Arm.Reset();
+	Lectern.Reset();
+	bSecondPage = false;
 	Foliage.Restore();
 	for (const auto& Ref : Items)
 	{

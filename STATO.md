@@ -45,9 +45,12 @@ grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
 I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
 [La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
-Il 032 è il livello della voce di Claude, nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31). Al cinema e ai
-corridoi di Astra, che nei suoi rami erano il 032 e il 033, Claude propone il 035 e il 036. Da ora un numero è preso
-quando è nella tabella qui sopra su `main` o in una PR aperta: prima di aprire un compito si prende il primo libero.
+Il 032 di Claude riguarda il livello della voce per la bocca ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)).
+La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnala un picco che può
+restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
+
+Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
+Si prende il primo numero libero. Dopo il 035 e il 036 si riparte dal 037.
 
 ## Aspetta l'utente
 

@@ -87,6 +87,10 @@ private:
 	bool bFinished = false;
 	bool bShowControls = true;
 	int32 Phase = 0;
+	int32 LastShadePhase = -1;
+	FString LastShadeHint;
+	void TraceShade();
+	double LastShadeTrace = -1.;
 	double StartedAt = 0.;
 	double Since = 0.;
 	FString PendingPhoto;

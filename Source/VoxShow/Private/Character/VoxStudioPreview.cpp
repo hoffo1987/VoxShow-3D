@@ -86,17 +86,27 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	Lens->PostProcessSettings.bOverride_AutoExposureBias = true;
 	Lens->PostProcessSettings.AutoExposureBias = -1.46f;
 	Lens->PostProcessSettings.bOverride_AutoExposureSpeedUp = true;
-	Lens->PostProcessSettings.AutoExposureSpeedUp = 3.2f;
+	// La vetrata scura e il foglio bianco sono nello stesso ambiente.
+	// Limita l'adattamento fra le due inquadrature a circa un quarto di stop.
+	Lens->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
+	Lens->PostProcessSettings.AutoExposureMinBrightness = .88f;
+	Lens->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
+	Lens->PostProcessSettings.AutoExposureMaxBrightness = 1.04f;
+	Lens->PostProcessSettings.AutoExposureSpeedUp = 1.6f;
 	Lens->PostProcessSettings.bOverride_AutoExposureSpeedDown = true;
-	Lens->PostProcessSettings.AutoExposureSpeedDown = 2.2f;
+	Lens->PostProcessSettings.AutoExposureSpeedDown = 1.3f;
 	Lens->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
 	Lens->PostProcessSettings.LocalExposureShadowContrastScale = .84f;
 	Lens->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
-	Lens->PostProcessSettings.LocalExposureHighlightContrastScale = .83f;
+	Lens->PostProcessSettings.LocalExposureHighlightContrastScale = .76f;
 	Lens->PostProcessSettings.bOverride_VignetteIntensity = true;
 	Lens->PostProcessSettings.VignetteIntensity = .26f;
 	Lens->PostProcessSettings.bOverride_BloomIntensity = true;
-	Lens->PostProcessSettings.BloomIntensity = .34f;
+	Lens->PostProcessSettings.BloomIntensity = .27f;
+	Lens->PostProcessSettings.bOverride_LumenSceneLightingQuality = true;
+	Lens->PostProcessSettings.LumenSceneLightingQuality = 1.4f;
+	Lens->PostProcessSettings.bOverride_LumenSceneDetail = true;
+	Lens->PostProcessSettings.LumenSceneDetail = 1.35f;
 	Lens->PostProcessSettings.bOverride_LumenFinalGatherQuality = true;
 	Lens->PostProcessSettings.LumenFinalGatherQuality = 2.f;
 	Lens->PostProcessSettings.bOverride_LumenReflectionQuality = true;
@@ -676,6 +686,31 @@ void UVoxStudioPreview::UpdateOverlay()
 	if (Prompt->GetText().ToString() != Hint) { Prompt->SetText(FText::FromString(Hint)); }
 }
 
+void UVoxStudioPreview::TraceShade()
+{
+	if ((Phase >= 55 && Phase <= 62) || Phase == 141)
+	{
+		// Distingue il raggio geometrico dalla priorità assegnata all'oggetto colpito.
+		// Registrare anche i cambiamenti del suggerimento prima di ogni pressione.
+		const bool bPressed = PC->WasInputKeyJustPressed(EKeys::F);
+		const FString Hint = bShowControls ? Prompt->GetText().ToString() : TEXT("guida nascosta");
+		if (bPressed || LastShadeHint != Hint || Phase != LastShadePhase ||
+			GetWorld()->GetTimeSeconds() - LastShadeTrace > .1)
+		{
+			LastShadeHint = Hint;
+			const auto Hit = Aim();
+			const auto Control = Room.ControlAt(Hit.GetComponent());
+			LastShadePhase = Phase;
+			LastShadeTrace = GetWorld()->GetTimeSeconds();
+			const auto* Reachable = AimedWindow();
+			UE_LOG(LogVoxShow, Display, TEXT("tenda: fase %d, t %.3f, tempo reale %.3f, dt %.4f, occhio %s, mira %s, bersaglio %s/%s a %.2f cm, controllo %d, raggiungibile %s, discesa %.3f, F %d, guida %s"),
+				Phase,LastShadeTrace,FPlatformTime::Seconds()-Since,GetWorld()->GetDeltaSeconds(),*(Lens->GetComponentLocation()-Origin).ToString(),
+				*PC->GetControlRotation().Vector().ToString(),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),
+				Hit.Distance,int32(Control),*GetNameSafe(Reachable),Reachable ? Reachable->GetDrop() : -1.f,bPressed,*Hint);
+		}
+	}
+}
+
 void UVoxStudioPreview::FinishCheck(bool bSuccess, const TCHAR* Reason)
 {
 	bFinished = true;
@@ -693,6 +728,7 @@ void UVoxStudioPreview::FinishCheck(bool bSuccess, const TCHAR* Reason)
 // Eseguito solo con -VoxDemoVerifica. Le foto comprendono anche le istruzioni della prova.
 void UVoxStudioPreview::CheckDemo()
 {
+	TraceShade();
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
 	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
@@ -798,6 +834,7 @@ void UVoxStudioPreview::CheckDemo()
 			}
 		}
 		if (!bFirstPerson || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("avvio in prima persona")); return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaLuci"))) { Phase=140; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxSoloOggetti"))) { Phase=67; return; }
@@ -818,7 +855,15 @@ void UVoxStudioPreview::CheckDemo()
 			PC->SetControlRotation(FRotator(-7, 162, 0));
 			Next();
 		}
-		else if (Time > 4.) { FinishCheck(false, TEXT("cammino verso il microfono interrotto")); }
+		else if (Time > 4.)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("cammino: t %.3f, prima persona %d, W %d, posizione %s, velocità %s, mira %s, distanza %.2f cm"),
+				Time,bFirstPerson,PC->IsInputKeyDown(EKeys::W),*(Player->GetActorLocation()-Origin).ToString(),
+				*Player->GetVelocity().ToString(),*PC->GetControlRotation().ToString(),
+				FVector::Dist2D(Player->GetActorLocation(),Room.Arm.VoiceTarget()));
+			Key(EKeys::W,false);
+			FinishCheck(false, TEXT("cammino verso il microfono interrotto"));
+		}
 		break;
 	case 3:
 		if (Time > .6 && bSpeaking && Mouth->GetOpening() > .35f)

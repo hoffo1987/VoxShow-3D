@@ -16,6 +16,7 @@
 #include "UnrealClient.h"
 #include "VoxShow.h"
 #include "VoxCushionComponent.h"
+#include "World/VoxStudioWindow.h"
 
 namespace
 {
@@ -315,6 +316,54 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 140:
+		Place(132,186,{213,389,177});
+		bShowControls = false;
+		PropFrame = 0;
+		Next();
+		break;
+	case 141:
+	{
+		if (CheckSeconds < 1.f) { return; }
+		TestWindow = AimedWindow();
+		if (!TestWindow.IsValid()) { Fail(TEXT("mira per le prove di luce")); return; }
+		Next();
+		break;
+	}
+	case 142:
+	{
+		const int32 PhaseFrame = PropFrame++;
+		const int32 Shot = PhaseFrame/60;
+		const int32 Frame = PhaseFrame%60;
+		if (Shot >= 18) { FinishCheck(true,TEXT("tre atmosfere, tenda aperta e chiusa")); return; }
+		const bool bClosed = Shot >= 9;
+		const int32 Scene = Shot%9/3;
+		const int32 View = Shot%3;
+		if (Frame == 0)
+		{
+			if (Shot == 9) { TestWindow->ToggleShade(); }
+			Lighting = Paint = Scene;
+			Room.SetLighting(Scene);
+			if (View == 0) { Place(132,186,{213,389,177}); }
+			if (View == 1) { Place(39,-369,{144,-161,137}); }
+			if (View == 2) { Place(73,-24,{135,-28,143}); }
+		}
+		// Coppie appena arrivati e a camera ferma per misurare l'adattamento.
+		const bool bArrival = Scene == 0 && !bClosed && View != 0 && Frame == 3;
+		if (Frame < 59 && !bArrival) { return; }
+		if (!FMath::IsNearlyEqual(TestWindow->GetDrop(),bClosed ? 1.f : 0.f,.001f))
+		{ Fail(TEXT("tenda ferma durante il confronto delle luci")); return; }
+		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight ? TEXT("Foto/LuciLeggera") : TEXT("Foto/Luci")));
+		IFileManager::Get().MakeDirectory(*Folder,true);
+		const TCHAR* Moods[] = { TEXT("lavanda"), TEXT("laguna"), TEXT("tramonto") };
+		const TCHAR* Views[] = { TEXT("divano"), TEXT("regia"), TEXT("lettura") };
+		PendingPhoto = Folder / FString::Printf(TEXT("%s-%s-%s.png"),Moods[Scene],bClosed ? TEXT("chiusa") : TEXT("aperta"),Views[View]);
+		if (bArrival) { PendingPhoto = Folder / FString::Printf(TEXT("arrivo-%s.png"),Views[View]); }
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		break;
+	}
 	case 138:
 		for (const auto& Ref : Room.Items)
 		{

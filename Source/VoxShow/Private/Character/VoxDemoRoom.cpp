@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
 #include "ProceduralMeshComponent.h"
 #include "VoxShow.h"
 #include "World/VoxStudioWindow.h"
@@ -184,6 +185,15 @@ namespace
 			Panel->SetSourceHeight(Height);
 			Panel->SetSpecularScale(bShadow ? .88f : .19f);
 			Panel->SetCastShadows(bShadow);
+			// Ombra corta in centimetri mondo, adatta alle pinze e ai bordi del tessuto.
+			// Il contributo indiretto di Lumen proviene soprattutto dalle luci principali.
+			if (bShadow)
+			{
+				Panel->ContactShadowLengthInWS = true;
+				Panel->ContactShadowLength = 3.8f;
+				Panel->SetShadowBias(.35f);
+				Panel->SetIndirectLightingIntensity(1.24f);
+			}
 			Panel->RegisterComponent();
 			return Panel;
 		}
@@ -277,7 +287,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	const FLinearColor Cream(.88f, .73f, .51f);
 	auto* Panels = Set.Grain(Set.PanelFabric, FLinearColor::White, 1.f, 1.f);
 	Panels->SetScalarParameterValue(TEXT("Roughness"), .87f);
-	auto* Led = Set.Finish(FLinearColor::White, 2.1f);
+	auto* Led = Set.Finish(FLinearColor::White, 1.65f);
 	Wall = Panels;
 	Accent = Led;
 	auto* Ink = Set.Finish({.022f, .032f, .042f});
@@ -378,9 +388,15 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		Set.Block({439*Side, -60, 160}, {2, 900, 320}, Panels);
 		Set.Block({434*Side, -60, 7}, {8, 900, 14}, Walnut);
 		Set.Block({432*Side, -60, 302}, {14, 900, 16}, Walnut);
-		Set.Block({424*Side, -60, 307}, {2, 900, 2}, Led);
+		// Diffusore arretrato fra i due labbri del canale, con terminali agli angoli.
+		Set.Block({424.55*Side,-60,307}, {1.8,884,2.55}, Led);
+		for (double Edge : {-1.,1.})
+		{
+			Set.Block({423.95*Side,-60,307+1.62*Edge}, {2.45,884,.72}, Ink);
+			Set.Block({0,-60+440.4*Side,307+1.62*Edge}, {848,2.14,.72}, Ink);
+		}
 		Set.Block({0, -60+445*Side, 302}, {852, 8, 16}, Walnut);
-		Set.Block({0, -60+440*Side, 307}, {848, 2, 2}, Led);
+		Set.Block({0,-60+441*Side,307}, {848,2,2.55}, Led);
 		Set.Block({251*Side, 385, 7}, {374, 7, 14}, Walnut);
 		Set.Block({60*Side, 385, 115}, {10, 7, 230}, Wood);
 		Set.Block({55.5*Side, 381, 115}, {1, 1, 230}, Brass);
@@ -693,14 +709,26 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	// La postazione riceve luce calda dall'alto e un controluce più freddo dal vetro.
 	// Il piano di emissione resta parallelo alle isole acustiche. Inclinarlo
 	// taglierebbe la luce a metà del pannello e sopra la scritta della regia.
-	Set.Softbox({-68,-123,286}, {-68,-123,0}, {1.f,.756f,.54f}, 351, 624, 128, 83, true);
+	Set.Softbox({-68,-123,286}, {-68,-123,0}, {1.f,.786f,.60f}, 316, 624, 144, 98, true);
 	Set.Softbox({164,260,282}, {164,260,0}, Warm, 227, 466, 98, 68, true);
 	Set.Light({0,-178,282}, Warm, 39, 170);
 	Set.Softbox({12,-294,272}, {4,-460,72}, {1.f,.706f,.52f}, 272, 467, 172, 80, true);
 	Set.Softbox({-132,-415,190}, {-131,-427,35}, Warm, 66, 227, 71, 61);
-	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 96, 453, 304, 108);
+	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 84, 453, 304, 108);
+	// La superficie chiara dello schermo si riflette sulla capsula. L'ampia sorgente
+	// laterale separa il telaio dal fondo senza rivolgere un faretto verso il lettore.
+	Set.Softbox({349,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 387, 84, 117)->SetSpecularScale(.62f);
 	Set.Softbox({-350,152,196}, {-71,52,101}, {.75f,.8f,1.f}, 94, 542, 186, 168);
-	Set.Softbox({0,0,12}, {0,0,210}, {1.f,.72f,.51f}, 29, 492, 412, 310);
+	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+	Set.Softbox({-88,-276,244}, {12,-418,128}, {.77f,.83f,1.f}, bLight ? 112.f : 54.f, 405, 146, 115)->SetSpecularScale(.09f);
+	if (bLight)
+	{
+		// Senza Lumen il lato rivolto alla parete di fondo perde il rimbalzo della sala.
+		Set.Softbox({-202,15,192},{94,34,130},{.74f,.79f,1.f},76,735,243,156)->SetSpecularScale(.04f);
+		// Il legno del banco rimanda luce verso il feltro sotto la finestra della regia.
+		Set.Softbox({64,-409,132},{32,-207,90},{1.f,.78f,.61f},154,528,253,118)->SetSpecularScale(.025f);
+	}
+	Set.Softbox({0,0,12}, {0,0,210}, {1.f,.72f,.51f}, bLight ? 32.f : 14.f, 492, 412, 310);
 	for (double Side : {-1.,1.})
 	{
 		for (double X : {-371.,371.})

@@ -2,13 +2,15 @@
 # -Verifica avvia invece il controllo automatico senza finestra né audio.
 param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNanite,
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
-      [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie)
+      [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
+      [switch]$ControllaLuci)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
+    if ($ControllaLuci -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or -not $Verifica)) { throw 'Usa -Verifica -ControllaLuci separatamente.' }
     if ($FilmCuffie -and ($altreProve -or $SoloMicrofono -or $FilmLeggio -or -not $Verifica)) { throw 'Per le cuffie usa -Verifica -FilmCuffie.' }
     if ($FilmLeggio -and ($altreProve -or $SoloMicrofono)) { throw 'La ripresa del leggio richiede un avvio separato.' }
     if (($altreProve -or $SoloMicrofono -or $FilmLeggio) -and -not $Verifica) { throw 'Le riprese automatiche richiedono -Verifica.' }
@@ -59,6 +61,7 @@ try {
     }
 
     $prova = if ($FilmLeggio) { 'leggio' } elseif ($FilmBraccio) { 'braccio' } elseif ($SoloMicrofono) { 'microfono' } else { 'demo' }
+    if ($ControllaLuci) { $prova = 'luci' }
     if ($FilmCuffie) { $prova = 'cuffie' }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
@@ -72,7 +75,7 @@ try {
     if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2' }
     else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
-    $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
+    $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
@@ -87,6 +90,7 @@ try {
         if ($FilmMicrofono) { $riga += ' -VoxFilmMicrofono' }
         if ($FilmBraccio) { $riga += ' -VoxFilmBraccio' }
         if ($FilmLeggio) { $riga += ' -VoxFilmLeggio' }
+        if ($ControllaLuci) { $riga += ' -VoxControllaLuci -UseFixedTimeStep -FPS=30' }
         if ($FilmCuffie) { $riga += ' -VoxFilmCuffie' }
         if ($FilmTenda -or $FilmOggetti -or $FilmFoglie -or $FilmMicrofono -or $FilmBraccio -or $FilmLeggio -or $FilmCuffie) {
             $riga += ' -UseFixedTimeStep -FPS=30'
@@ -143,6 +147,15 @@ try {
             $viste += 0..104 | ForEach-Object { 'cuffie-{0:D3}' -f $_ }
             Select-String -Path $log -Pattern 'cuffie: fotogramma' -Encoding UTF8 |
                 ForEach-Object { Write-Output ($_.Line -replace '^.*?cuffie:', 'cuffie:') }
+        }
+        if ($ControllaLuci) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\LuciLeggera' } else { 'Foto\Luci' })
+            $viste = foreach ($luce in 'lavanda','laguna','tramonto') {
+                foreach ($tenda in 'aperta','chiusa') {
+                    foreach ($vista in 'divano','regia','lettura') { "$luce-$tenda-$vista" }
+                }
+            }
+            $viste += 'arrivo-regia','arrivo-lettura'
         }
         foreach ($vista in $viste) {
             $foto = Get-Item -LiteralPath (Join-Path $cartella "$vista.png") -ErrorAction SilentlyContinue

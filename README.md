@@ -240,6 +240,20 @@ L'estensione è sempre `.uasset`. Dopo il primo comando libera gli undici blocch
 Le riprese sono in `Saved/Foto/Cuffie` e `CuffieLeggera`, insieme alle foto
 della caduta di taglio e dell'appoggio finale.
 
+### Confrontare le luci della sala
+
+Con `-Verifica -ControllaLuci` la camera si ferma due secondi davanti al divano,
+in regia e al leggio. Ripete il percorso nelle tre atmosfere con la tenda aperta,
+poi abbassata. Le 18 viste e due scatti all'arrivo sono in `Saved/Foto/Luci`
+e `LuciLeggera`. La risoluzione di uscita è 1920 × 1080. Il passo fisso
+di 30 fotogrammi al secondo serve al confronto. Per i tempi reali si usa
+`-Verifica -SoloMicrofono` senza opzioni di ripresa.
+
+```powershell
+.\Tools\demo.ps1 -Verifica -ControllaLuci
+.\Tools\demo.ps1 -Verifica -ControllaLuci -Leggera
+```
+
 ### Controllare i giocatori
 
 ```powershell

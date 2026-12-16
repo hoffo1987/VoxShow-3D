@@ -36,7 +36,8 @@ Partenza in prima persona con il campo visivo di gioco e la mira orizzontale.
 
 ## Consegna
 
-Ramo `astra/033-corridoi`. Prima prova dal 031, poi allineamento al 034 entrato
+Ramo `astra/033-corridoi`, [bozza #33](https://github.com/hoffo1987/VoxShow-3D/pull/33).
+Prima prova dal 031, poi allineamento al 034 entrato
 in `main` con `e8273a3`. La pianta condivisa del 031 è rimasta invariata.
 
 ### Scelte del prototipo
@@ -73,6 +74,9 @@ funzioni della serata restano fuori dalla prova locale.
 - Controllati i cinque modelli in un processo Blender separato. La sessione interattiva
   di Blender era già occupata, quindi per le verifiche di geometria ho usato gli script
   senza finestra. Unreal ha importato tutti e cinque i modelli, con materiali e dati Nanite.
+  Ripetuta la generazione sul 034. I triangoli della riserva coincidono con la sorgente
+  per la tazza (2.380), la bobina (4.908), l'intarsio (896), la panca (2.084) e il
+  plafone (2.624). La panca ha tre forme di collisione. Rilasciati i blocchi LFS.
 - Nei due profili sono passate le prove con la capsula del giocatore ai 12 varchi del
   piano terra nei due sensi e il percorso effettivo con i comandi di movimento. In prima
   persona si entra negli otto studi, nel ristoro e in cabina. Si torna in terza persona.
@@ -96,8 +100,9 @@ funzioni della serata restano fuori dalla prova locale.
   i profili. Ci sono 53 schermate per profilo in `Saved/Foto/Sala` e `SalaLeggera`.
   Verificati anche tenda, presa e lancio, imbottiture, copione, cuffie, riordino, luce,
   mira al microfono e arresto della voce simulata.
-- Le due riprese continue sul 033 prima dell'allineamento al 034 partono dalla stessa
-  posizione e sono senza audio. L'allineamento aggiorna luci interne e movimenti del 03.
+- Le due riprese continue partono dalla stessa posizione e sono senza audio.
+  Ripetute il 17 dicembre sul 033 allineato al 034, dopo aver rigenerato i cinque
+  modelli e il livello con il nuovo importatore.
   `Saved/Camminata-sx.mp4` segue la tazza fino al ristoro per 583 fotogrammi (24,29 s).
   `Saved/Camminata-dx.mp4` arriva al pianerottolo della cabina per 623 fotogrammi (25,96 s).
   Entrambe a 1920 × 1080 e 24 fps nel profilo alto, con il tempo di simulazione a passo

@@ -4,7 +4,10 @@
 #include "Game/VoxGameSession.h"
 #include "Game/VoxPlayerController.h"
 #include "Game/VoxPlayerState.h"
+#include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
+#include "Net/VoxFileLink.h"
+#include "Net/VoxTakeMail.h"
 #include "VoxShow.h"
 
 namespace
@@ -30,9 +33,30 @@ AVoxGameMode::AVoxGameMode()
 	PlayerStateClass = AVoxPlayerState::StaticClass();
 }
 
+void AVoxGameMode::StartPlay()
+{
+	Super::StartPlay();
+	// Una partita nuova è una serata nuova: le take di prima non tornano a chi entra.
+	if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
+	{
+		Mail->NewEvening();
+	}
+}
+
 void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
+	if (NewPlayer)
+	{
+		// La via dei file di questo giocatore (compito 012), e le sue take se era già passato di qui.
+		FActorSpawnParameters Params;
+		Params.Owner = NewPlayer;
+		GetWorld()->SpawnActor<AVoxFileLink>(Params);
+		if (UVoxTakeMail* Mail = UVoxTakeMail::Get(this))
+		{
+			Mail->RestoreTakes(NewPlayer->PlayerState);
+		}
+	}
 	if (GetNetMode() != NM_Standalone)
 	{
 		UE_LOG(LogVoxShow, Display, TEXT("rete: entrato un giocatore, %d su %d"), GetNumPlayers(),
@@ -43,6 +67,13 @@ void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
 void AVoxGameMode::Logout(AController* Exiting)
 {
 	Super::Logout(Exiting);
+	for (TActorIterator<AVoxFileLink> It(GetWorld()); It; ++It)
+	{
+		if (It->GetOwner() == Exiting)
+		{
+			It->Destroy();
+		}
+	}
 	if (GetNetMode() != NM_Standalone && Cast<APlayerController>(Exiting))
 	{
 		// Logout arriva prima che il giocatore sia tolto dal conto.

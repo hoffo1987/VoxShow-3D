@@ -199,3 +199,28 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - Le righe del registro cominciano con `take:` e `take-prova:`. Comando della console:
     `Vox.Take [numero o chiave] [battuta=<numero o id>] [finto=<ritardo in s>] [ascolta] [muta] [esci]`; lo lancia
     `Tools/take.ps1`, che mette la take in `Saved/Take/<pack>/<battuta>.wav`.
+- **Take in rete** (compito 012).
+  - Le regole dei pezzi sono quelle di VoxShow 2D 0.8.39 (`takeupload.js`, `takePiece`), in `Net/VoxPieces.h`, senza
+    rete:
+    - `FVoxPieceSender` manda: al massimo 64 KB in viaggio senza conferma; una conferma che non arriva entro 5 s più
+      la misura del pezzo a 16 KB/s fa chiedere a che punto si è; dopo 4 minuti l'invio è fallito. Dopo una caduta
+      della linea la prima cosa è la domanda (un pezzo vuoto), poi si riprende dai byte che l'host ha di fila;
+    - `FVoxPieceInbox` è l'host: file da 44 byte a 30 MB, pezzi fino a 64 KB, al massimo 4 invii aperti per
+      giocatore, un invio fermo da 15 minuti si dimentica. Un pezzo ripetuto non fa danni; a file completo la
+      risposta (`FVoxPieceReply`: byte di fila, fatto, rifiuto, errore, impronta, misura) è sempre la stessa.
+  - `AVoxFileLink` è la via: un attore per giocatore, che riceve solo il suo PC, creato da `AVoxGameMode::PostLogin`.
+    I pezzi viaggiano lì e non sul PlayerController: `ServerTakePiece(Upload, Clip, Size, Seq, Offset, Data)` e
+    `ClientTakeReply(Upload, Seq, Reply)`.
+  - `UVoxTakeMail` (sottosistema della GameInstance) è chi usa tutto questo:
+    - sul PC di chi doppia, `Send(battuta, WAV)` e `OnSent`. Una take nuova della stessa battuta prende il posto di
+      quella ancora in viaggio. Se la linea cade la take aspetta, e quando si rientra riprende;
+    - sulla linea i pezzi usano al massimo metà di `CurrentNetSpeed` e mai tanto da saturare la connessione: con la
+      connessione satura il motore butta i pacchetti della voce. Un pezzo va da 512 byte a 16 KB, secondo lo spazio
+      che la connessione ha in quel giro;
+    - sull'host, `Policy` decide chi può mandare cosa (vuoto: va bene; per ora tutto). Una take arrivata va in
+      `Saved/Serata/Take/<impronta BLAKE3, 40 cifre>.wav` e in `AVoxPlayerState::GetTakes()` (`FVoxTakeArrived`:
+      battuta, impronta, byte; una per battuta), replicato a tutti; poi `OnArrived`. L'host se le ricorda per
+      `PlayerKey` (l'id unico del giocatore) e le rimette nello stato di chi rientra. Una serata nuova le dimentica
+      (`NewEvening`, chiamato da `AVoxGameMode::StartPlay`).
+  - Le righe del registro cominciano con `take-rete:` e `take-rete-prova:`. Comando della console:
+    `Vox.ProvaTakeRete [host] [esci]`; lo lancia `Tools/rete.ps1 -SoloTake`.

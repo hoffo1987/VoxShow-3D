@@ -15,6 +15,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
 | 010 La take: registrare una battuta a 48 kHz | Claude | consegnato, da rivedere per Astra ([#14](https://github.com/hoffo1987/VoxShow-3D/pull/14)); il microfono vero lo prova l'utente (`Tools\take.ps1 -Vero`) |
 | 011 Il personaggio dei giocatori in gioco | Astra | da fare (decisione 23) |
+| 012 Le take all'host: a pezzi, con conferma e ripresa | Claude | in corso sul ramo `claude/012-take-host`, sopra il 010 |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

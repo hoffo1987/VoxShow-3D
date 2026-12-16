@@ -16,6 +16,7 @@ class VOXSHOW_API AVoxGameMode : public AGameModeBase
 public:
 	AVoxGameMode();
 
+	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 

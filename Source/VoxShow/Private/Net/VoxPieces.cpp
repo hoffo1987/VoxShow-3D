@@ -1,0 +1,374 @@
+#include "Net/VoxPieces.h"
+
+// ---------------------------------------------------------------- chi manda (takeupload.js, sendTakePieces)
+
+FVoxPieceSender::FVoxPieceSender(FString InUpload, FString InName, TArray<uint8> InBytes, double Now, const FVoxPieceSenderTune& InTune)
+	: Upload(MoveTemp(InUpload))
+	, Name(MoveTemp(InName))
+	, Bytes(MoveTemp(InBytes))
+	, Tune(InTune)
+	, T0(Now)
+{
+}
+
+void FVoxPieceSender::End(EVoxSendState NewState, double Now)
+{
+	State = NewState;
+	T1 = Now;
+	InFlight.Empty();
+}
+
+void FVoxPieceSender::Rewind(double Now, const FString& Why, bool bInAsk, bool bCount)
+{
+	// Quello che era in viaggio non conta più: si riparte dai byte che l'host ha confermato.
+	InFlight.Empty();
+	SentUpTo = Have;
+	bAsk = bAsk || bInAsk;
+	if (bCount)
+	{
+		++Fails;
+		++FailsInRow;
+		LastError = Why;
+		WaitUntil = Now + FMath::Min(3.0, Tune.Backoff * (1 + FMath::Min(4, FailsInRow)));
+	}
+}
+
+void FVoxPieceSender::Update(double Now)
+{
+	if (State != EVoxSendState::Sending)
+	{
+		return;
+	}
+	if (Now - T0 > Tune.Deadline)
+	{
+		Error = FString::Printf(TEXT("non passa da %d minuti (%s)"), static_cast<int32>(FMath::RoundToInt(Tune.Deadline / 60.0)),
+			LastError.IsEmpty() ? TEXT("nessuna risposta") : *LastError);
+		End(EVoxSendState::Failed, Now);
+		return;
+	}
+	for (const TPair<int32, FFlight>& Flight : InFlight)
+	{
+		const double Limit = Tune.ReplyBase + Flight.Value.Bytes / Tune.MinRate;
+		if (Now - Flight.Value.SentAt > Limit)
+		{
+			// Sulla connessione del gioco succede solo se la linea è piantata: si chiede a che punto si è.
+			Rewind(Now, TEXT("l'host non ha confermato il pezzo"), true, true);
+			return;
+		}
+	}
+}
+
+bool FVoxPieceSender::Next(double Now, int32 MaxBytes, FOut& Out)
+{
+	Update(Now);
+	if (State != EVoxSendState::Sending || !bLinked || Now < WaitUntil)
+	{
+		return false;
+	}
+	if (bAsk)
+	{
+		if (InFlight.Num() > 0)
+		{
+			return false;
+		}
+		bAsk = false;
+		++Asks;
+		Out = FOut{ NextSeq++, Have, 0 };
+		InFlight.Add(Out.Seq, FFlight{ Out.Offset, 0, Now });
+		return true;
+	}
+	const int64 Size = Bytes.Num();
+	if (SentUpTo >= Size || MaxBytes <= 0)
+	{
+		return false;
+	}
+	int64 InAir = 0;
+	for (const TPair<int32, FFlight>& Flight : InFlight)
+	{
+		InAir += Flight.Value.Bytes;
+	}
+	if (InAir >= Tune.Window)
+	{
+		return false;
+	}
+	const int32 Count = static_cast<int32>(FMath::Min3<int64>(MaxBytes, Size - SentUpTo, FMath::Max<int64>(1, Tune.Window - InAir)));
+	Out = FOut{ NextSeq++, SentUpTo, Count };
+	InFlight.Add(Out.Seq, FFlight{ Out.Offset, Count, Now });
+	SentUpTo += Count;
+	++Pieces;
+	BytesSent += Count;
+	Largest = FMath::Max(Largest, Count);
+	return true;
+}
+
+TConstArrayView<uint8> FVoxPieceSender::Slice(const FOut& Piece) const
+{
+	if (Piece.Bytes <= 0 || Piece.Offset < 0 || Piece.Offset + Piece.Bytes > Bytes.Num())
+	{
+		return {};
+	}
+	return TConstArrayView<uint8>(Bytes.GetData() + Piece.Offset, Piece.Bytes);
+}
+
+void FVoxPieceSender::OnReply(int32 Seq, const FVoxPieceReply& Reply, double Now)
+{
+	if (State != EVoxSendState::Sending)
+	{
+		return;
+	}
+	FFlight Flight;
+	const bool bOurs = InFlight.RemoveAndCopyValue(Seq, Flight);
+	if (Reply.bRefused)
+	{
+		Error = Reply.Error.IsEmpty() ? TEXT("l'host ha rifiutato il file") : Reply.Error;
+		End(EVoxSendState::Refused, Now);
+		return;
+	}
+	if (Reply.bDone)
+	{
+		Have = Bytes.Num();
+		Hash = Reply.Hash;
+		End(EVoxSendState::Done, Now);
+		return;
+	}
+	if (!Reply.Error.IsEmpty())
+	{
+		Rewind(Now, Reply.Error, false, true);
+		return;
+	}
+	if (!bOurs)
+	{
+		// Una risposta di un giro vecchio: serve solo se l'host ha più byte di quanti ne sapevamo.
+		if (Reply.Have > Have)
+		{
+			Have = FMath::Min<int64>(Reply.Have, Bytes.Num());
+			SentUpTo = FMath::Max(SentUpTo, Have);
+		}
+		return;
+	}
+	FailsInRow = 0;
+	Have = FMath::Clamp<int64>(Reply.Have, 0, Bytes.Num());
+	if (Flight.Bytes == 0 || Have < Flight.Offset + Flight.Bytes)
+	{
+		// La risposta alla domanda, o l'host che ha meno di quanto gli è arrivato di fila: ha perso l'invio (o un
+		// pezzo prima di questo). Si riparte da quello che ha.
+		Rewind(Now, FString(), false, false);
+	}
+}
+
+void FVoxPieceSender::SetLink(bool bUp, double Now)
+{
+	if (bUp == bLinked)
+	{
+		return;
+	}
+	bLinked = bUp;
+	if (!bUp)
+	{
+		// Quello che era in viaggio è perso con la connessione: non è un errore della misura, si aspetta.
+		Rewind(Now, FString(), false, false);
+		LastError = TEXT("nessun collegamento con l'host");
+		return;
+	}
+	if (bEverLinked)
+	{
+		bAsk = true;
+	}
+	bEverLinked = true;
+}
+
+void FVoxPieceSender::Cancel()
+{
+	if (State == EVoxSendState::Sending)
+	{
+		Error = TEXT("annullato");
+		State = EVoxSendState::Cancelled;
+		InFlight.Empty();
+	}
+}
+
+// ---------------------------------------------------------------- l'host (server.js, takePiece)
+
+namespace VoxPieces
+{
+	bool ValidUpload(const FString& Upload)
+	{
+		if (Upload.Len() < 4 || Upload.Len() > 40)
+		{
+			return false;
+		}
+		for (const TCHAR C : Upload)
+		{
+			if (!FChar::IsAlnum(C) && C != TEXT('_') && C != TEXT('-'))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Aggiunge [From, To) agli intervalli già arrivati, tenuti in ordine e uniti (addRange di server.js). */
+	void AddRange(TArray<TPair<int64, int64>>& Ranges, int64 From, int64 To)
+	{
+		Ranges.Add(TPair<int64, int64>(From, To));
+		Ranges.Sort([](const TPair<int64, int64>& A, const TPair<int64, int64>& B) { return A.Key < B.Key; });
+		TArray<TPair<int64, int64>> Merged;
+		for (const TPair<int64, int64>& R : Ranges)
+		{
+			if (Merged.Num() > 0 && R.Key <= Merged.Last().Value)
+			{
+				Merged.Last().Value = FMath::Max(Merged.Last().Value, R.Value);
+			}
+			else
+			{
+				Merged.Add(R);
+			}
+		}
+		Ranges = MoveTemp(Merged);
+	}
+}
+
+int64 FVoxPieceInbox::HaveOf(const FUpload& Up)
+{
+	return Up.Ranges.Num() > 0 && Up.Ranges[0].Key == 0 ? Up.Ranges[0].Value : 0;
+}
+
+FVoxPieceReply FVoxPieceInbox::Refuse(const FString& Error)
+{
+	FVoxPieceReply Reply;
+	Reply.bRefused = true;
+	Reply.Error = Error;
+	return Reply;
+}
+
+int32 FVoxPieceInbox::NumOpen(const FString& Player) const
+{
+	const TMap<FString, FUpload>* Ups = Players.Find(Player);
+	return Ups ? Ups->Num() : 0;
+}
+
+FVoxPieceReply FVoxPieceInbox::Receive(const FVoxPieceIn& In, double Now)
+{
+	const int64 Len = In.Data.Num();
+	if (!VoxPieces::ValidUpload(In.Upload) || In.Name.IsEmpty() || In.Name.Len() > 200 || In.Player.IsEmpty())
+	{
+		return Refuse(TEXT("pezzo non valido"));
+	}
+	if (In.Size < MinBytes || In.Size > MaxBytes || In.Offset < 0 || In.Offset + Len > In.Size || Len > PieceMax)
+	{
+		return Refuse(TEXT("pezzo non valido"));
+	}
+	TMap<FString, FUpload>& Ups = Players.FindOrAdd(In.Player);
+	for (auto It = Ups.CreateIterator(); It; ++It)
+	{
+		if (Now - It.Value().At > KeepSeconds)
+		{
+			It.RemoveCurrent();
+		}
+	}
+	FUpload* Up = Ups.Find(In.Upload);
+	if (Up && (Up->Name != In.Name || Up->Size != In.Size))
+	{
+		return Refuse(TEXT("pezzo di un altro invio"));
+	}
+	if (Up && Up->bDone)
+	{
+		Up->At = Now;
+		return Up->Done;
+	}
+	if (!Up)
+	{
+		const FString No = Refusal ? Refusal(In.Player, In.Name) : FString();
+		if (!No.IsEmpty())
+		{
+			return Refuse(No);
+		}
+		while (Ups.Num() >= OpenPerPlayer)
+		{
+			// Si lascia andare il più vecchio.
+			FString Oldest;
+			uint64 OldestOrder = TNumericLimits<uint64>::Max();
+			for (const TPair<FString, FUpload>& Other : Ups)
+			{
+				if (Other.Value.Order < OldestOrder)
+				{
+					OldestOrder = Other.Value.Order;
+					Oldest = Other.Key;
+				}
+			}
+			Ups.Remove(Oldest);
+		}
+		Up = &Ups.Add(In.Upload);
+		Up->Name = In.Name;
+		Up->Size = In.Size;
+		Up->Buf.SetNumZeroed(In.Size);
+		Up->T0 = Now;
+		Up->Order = ++Counter;
+	}
+	Up->At = Now;
+	if (Len > 0)
+	{
+		if (In.Offset < HaveOf(*Up))
+		{
+			// Byte che c'erano già: la conferma di prima non era arrivata.
+			Up->bResumed = true;
+		}
+		FMemory::Memcpy(Up->Buf.GetData() + In.Offset, In.Data.GetData(), Len);
+		VoxPieces::AddRange(Up->Ranges, In.Offset, In.Offset + Len);
+		++Up->Pieces;
+		if (In.Offset + Len < In.Size)
+		{
+			Up->Small = FMath::Min(Up->Small, Len);
+		}
+	}
+	const int64 Have = HaveOf(*Up);
+	if (Have < Up->Size)
+	{
+		FVoxPieceReply Reply;
+		Reply.Have = Have;
+		return Reply;
+	}
+	const FString How = Up->Pieces == 1 && !Up->bResumed
+		? FString(TEXT("in un pezzo solo"))
+		: FString::Printf(TEXT("a pezzi: %d, il più piccolo %.1f KB%s, %.0f ms dal primo"), Up->Pieces,
+			(Up->Small == TNumericLimits<int64>::Max() ? Up->Size : Up->Small) / 1024.0,
+			Up->bResumed ? TEXT(", con pezzi ripetuti") : TEXT(""), (Now - Up->T0) * 1000.0);
+	const FString Name = Up->Name;
+	const FString Upload = In.Upload;
+	FVoxPieceAccepted Accepted;
+	if (Accept)
+	{
+		Accepted = Accept(In.Player, Name, MoveTemp(Up->Buf), How);
+	}
+	else
+	{
+		Accepted.Error = TEXT("l'host non sa che farne");
+	}
+	// Accept non tocca gli invii, ma il puntatore si riprende dalla mappa: non costa niente.
+	Up = Players.FindOrAdd(In.Player).Find(Upload);
+	if (!Accepted.bOk)
+	{
+		Players.FindOrAdd(In.Player).Remove(Upload);
+		FVoxPieceReply Reply;
+		Reply.bRefused = Accepted.bRefused;
+		Reply.Error = Accepted.Error.IsEmpty() ? TEXT("l'host non è riuscito a tenerlo") : Accepted.Error;
+		return Reply;
+	}
+	if (Up)
+	{
+		Up->bDone = true;
+		Up->Buf.Empty();
+		Up->Ranges.Empty();
+		Up->Done.bDone = true;
+		Up->Done.Have = Up->Size;
+		Up->Done.Hash = Accepted.Hash;
+		Up->Done.Size = Accepted.Size;
+		return Up->Done;
+	}
+	FVoxPieceReply Reply;
+	Reply.bDone = true;
+	Reply.Have = In.Size;
+	Reply.Hash = Accepted.Hash;
+	Reply.Size = Accepted.Size;
+	return Reply;
+}

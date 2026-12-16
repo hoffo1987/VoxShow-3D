@@ -271,6 +271,11 @@ FVoxTakeResult FVoxTake::Finish(FVoxTakeInput Input)
 
 bool FVoxTake::SaveWav(TConstArrayView<float> Pcm, const FString& File)
 {
+	return FFileHelper::SaveArrayToFile(EncodeWav(Pcm), *File);
+}
+
+TArray<uint8> FVoxTake::EncodeWav(TConstArrayView<float> Pcm)
+{
 	TArray<uint8> Out;
 	const uint32 DataBytes = Pcm.Num() * sizeof(int16);
 	Out.Reserve(44 + DataBytes);
@@ -291,5 +296,5 @@ bool FVoxTake::SaveWav(TConstArrayView<float> Pcm, const FString& File)
 		const float S = FMath::Clamp(Sample, -1.f, 1.f);
 		PutU16(Out, static_cast<uint16>(static_cast<int16>(S < 0.f ? S * 32768.f : S * 32767.f)));
 	}
-	return FFileHelper::SaveArrayToFile(Out, *File);
+	return Out;
 }

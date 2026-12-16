@@ -105,4 +105,7 @@ struct VOXSHOW_API FVoxTake
 
 	/** WAV mono a 16 bit e 48 kHz. */
 	static bool SaveWav(TConstArrayView<float> Pcm, const FString& File);
+
+	/** Lo stesso WAV in memoria: è quello che va all'host (compito 012). */
+	static TArray<uint8> EncodeWav(TConstArrayView<float> Pcm);
 };

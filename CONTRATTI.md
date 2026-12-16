@@ -72,8 +72,9 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - **Materiali.** `Tools/materiali.py` genera `M_VoxSuperficie`, `M_VoxTessuto` e le istanze `MI_*` in
     `Content/VoxShow/Materiali/`. Lo slot ha il nome dell'istanza. Su `SK_Persona` soltanto, `MI_Ocra`, `MI_Avorio`,
     `MI_Tela` e `MI_Risvolto` prendono l'istanza col suffisso `_03` e usano UV0, tinta sRGB e normale tangente
-    DirectX. Gli oggetti della casa mantengono le proprie istanze. Entrambi i materiali di base abilitano
-    `Used with Skeletal Mesh` e `Used with Morph Targets`.
+    DirectX. I due materiali di base abilitano `Used with Skeletal Mesh` e `Used with Morph Targets`.
+    Gli arredi usano `M_VoxLegno` per `MI_Legno` e `M_VoxPanno` per `MI_Petrolio`, `MI_Parete` e `MI_Ocra`.
+    `Modelli/finiture.py` genera tinta e rilievo di legno e tessuto. `RepeatUV` regola le ripetizioni su UV0.
   - **Collisioni.** Per le forme su misura usare `UCX_<Nome>_<indice>`. Dopo Interchange contare scatole,
     convessi, sfere e capsule in `BodySetup.AggGeom`. Il conteggio semplice può dare zero anche con gli UCX.
   - **Triangoli.** Primo obiettivo di 1.000 per oggetto piccolo, 5.000 per oggetto grande e 20.000 per personaggio.
@@ -85,7 +86,7 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     riproduzione, oppure da `SetLevel` per dati esterni. `Hold` serve per le foto.
   - **In Unreal.** `Tools/modelli.ps1` esporta con Blender e importa con Interchange in `Content/VoxShow/Modelli/`.
     Controlla la versione di Blender, lo script, `Modelli/comune.py`, `Data/pianta.json`, `Tools/modelli.py` e
-    `Tools/materiali.py`. Per `SK_Persona` controlla anche `punti.py` e `tessuto.py`. Modelli, materiali e mappe
+    `Tools/materiali.py` e `Modelli/finiture.py`. Per `SK_Persona` controlla anche `punti.py` e `tessuto.py`. Modelli, materiali e mappe
     generati restano locali. Un `.blend` fatto a mano entra in LFS solo se indispensabile e bloccato.
 - **Le classi base.** La logica vive nelle classi C++; gli asset di Astra le estendono e aggiungono solo aspetto e suoni.
   Prime classi: `AVoxDoor`, `AVoxRoom`, `AVoxScreen`, `AVoxReel`, `AVoxProjector`.
@@ -127,8 +128,9 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `AVoxPlayerController` (comandi e menu), `AVoxCharacter` (il giocatore in prima persona).
     - La capsula mantiene collisioni e movimento. `SK_Persona` guarda lungo +X dopo una rotazione di −90°
       e rimane nascosto insieme alla targhetta per il proprietario. Il nome proviene dal `PlayerState`.
-    - `UVoxLocomotion` fonde Fermo, Cammina e Corsa in base alla velocità orizzontale replicata, con la stessa
-      fase del passo fra camminata e corsa. I riferimenti sono 0, 155 e 350 cm/s.
+    - `UVoxLocomotion` legge la velocità orizzontale replicata nello spazio locale del personaggio. Interpola
+      fra `Fermo`, camminata e corsa (0, 155 e 350 cm/s) mantenendo la fase del passo. Ogni andatura ha una
+      clip per direzione cardinale. Il movimento verticale usa `Salto`, `Caduta` e `Atterraggio`.
     - Per la bocca di ogni giocatore remoto, `AVoxCharacter` legge `GetAmplitudeOfRemoteTalker` con l'identità
       del `PlayerState`. Le variazioni del livello aspettano il ritardo VOIP prima di arrivare a `SetLevel`.
       L'uscita audio e il volume di `UVOIPTalker` rimangono a carico del sistema voce.

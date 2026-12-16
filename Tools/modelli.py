@@ -35,6 +35,15 @@ MANNEQUIN_ANIMS = {
     "Fermo": "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle",
     "Cammina": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Fwd",
     "Corsa": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd",
+    "Destra": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Right",
+    "Sinistra": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Left",
+    "Indietro": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Bwd",
+    "CorsaDestra": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Right",
+    "CorsaSinistra": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Left",
+    "CorsaIndietro": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Bwd",
+    "Salto": "/Game/Characters/Mannequins/Anims/Unarmed/Jump/MM_Jump",
+    "Caduta": "/Game/Characters/Mannequins/Anims/Unarmed/Jump/MM_Fall_Loop",
+    "Atterraggio": "/Game/Characters/Mannequins/Anims/Unarmed/Jump/MM_Land",
 }
 TEST_FOLDER = f"{ROOT}/Prova"
 TEST_LEVEL = f"{TEST_FOLDER}/L_ProvaPersonaggio"

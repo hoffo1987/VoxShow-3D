@@ -14,7 +14,7 @@ Tappa in corso: **M0 Fondamenta** (16–18 dicembre). Prossima: **M1 Prima serat
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
 | 011 Il personaggio dei giocatori in gioco | Astra | in revisione su `astra/011-personaggio-in-gioco` dopo il 007. In LAN sono presenti corpo, nome e animazioni. Da provare il sincronismo con due voci vere e il costo sul PC più debole |
-| 013 Sala prove locale | Astra | in revisione su `astra/013-prova-sala`, dopo il 011. `Prova-Sala.cmd` apre la Stanza 1 con la voce simulata, tre ambienti luminosi e lo schermo interattivo |
+| 013 Sala prove locale | Astra | in revisione nella [#15](https://github.com/hoffo1987/VoxShow-3D/pull/15), dopo il 011. `Prova-Sala.cmd` apre la Stanza 1 in prima persona. V mostra il personaggio. Voce simulata, tre ambienti luminosi e schermo interattivo |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

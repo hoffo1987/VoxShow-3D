@@ -1,5 +1,7 @@
 #include "Character/VoxLocomotion.h"
 #include "Character/VoxMouth.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
@@ -51,7 +53,7 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 		USkeletalMeshComponent* Mesh = Player->GetMesh();
 		const UTextRenderComponent* Tag = Player->FindComponentByClass<UTextRenderComponent>();
 		const UVoxLocomotion* Anim = Cast<UVoxLocomotion>(Mesh->GetAnimInstance());
-		if (!TestTrue(TEXT("modello e tre animazioni disponibili"), Mesh->GetSkeletalMeshAsset() && Anim && Anim->HasClips()))
+		if (!TestTrue(TEXT("modello, passi nelle quattro direzioni e fasi del salto disponibili"), Mesh->GetSkeletalMeshAsset() && Anim && Anim->HasClips()))
 		{
 			break;
 		}
@@ -65,6 +67,58 @@ bool FVoxPlayerModelTest::RunTest(const FString& Parameters)
 
 	if (Players.Num() == 8)
 	{
+		// Confronta la posa valutata dal proxy con le ossa della clip attesa.
+		// Una clip presente ma scambiata con quella opposta deve far fallire il test.
+		auto CheckPose = [&](AVoxCharacter* Player, FVector Velocity, float Step, const TCHAR* Label, float Time, float ClipOffset = 0.f)
+		{
+			USkeletalMeshComponent* Mesh = Player->GetMesh();
+			Player->GetCharacterMovement()->Velocity = Velocity;
+			Mesh->TickAnimation(Step, false);
+			Mesh->RefreshBoneTransforms();
+			const FString Path = FString::Printf(
+				TEXT("/Game/VoxShow/Modelli/Personaggi/Animazioni/SK_Persona/SK_Persona_%s.SK_Persona_%s"), Label, Label);
+			const UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+			if (!TestNotNull(Label, Clip)) { return; }
+			const TArray<FTransform> Pose = Mesh->GetBoneSpaceTransforms();
+			for (FName Bone : { FName(TEXT("thigh_l")), FName(TEXT("thigh_r")), FName(TEXT("calf_l")), FName(TEXT("calf_r")) })
+			{
+				const int32 Index = Mesh->GetBoneIndex(Bone);
+				const int32 Track = Clip->GetSkeleton()->GetReferenceSkeleton().FindBoneIndex(Bone);
+				if (!TestTrue(TEXT("osso della gamba disponibile"), Pose.IsValidIndex(Index) && Track != INDEX_NONE)) { return; }
+				FTransform Expected = FTransform::Identity;
+				Clip->GetBoneTransform(Expected, FSkeletonPoseBoneIndex(Track), FAnimExtractContext(Time + ClipOffset * Clip->GetPlayLength()), false);
+				const double Error = FMath::RadiansToDegrees(Pose[Index].GetRotation().AngularDistance(Expected.GetRotation()));
+				TestTrue(FString::Printf(TEXT("%s, %s, scarto %.2f gradi"), Label, *Bone.ToString(), Error), Error < 1.);
+			}
+		};
+
+		// Salto verticale da fermo. Nessun avanzamento del ciclo dei passi in aria.
+		AVoxCharacter* Jumper = Players[0];
+		Jumper->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+		CheckPose(Jumper, FVector(0, 0, 300), .12f, TEXT("Salto"), .12f);
+		CheckPose(Jumper, FVector(0, 0, -250), .12f, TEXT("Caduta"), .24f);
+		Jumper->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		CheckPose(Jumper, FVector::ZeroVector, .08f, TEXT("Atterraggio"), .08f);
+
+		// Una direzione per giocatore, partendo con la fase a zero. Il primo deve
+		// aver abbandonato l'atterraggio dopo 400 ms ed essere tornato al passo.
+		const TCHAR* Labels[] = { TEXT("Cammina"), TEXT("Destra"), TEXT("Indietro"), TEXT("Sinistra"),
+			TEXT("Corsa"), TEXT("CorsaDestra"), TEXT("CorsaIndietro"), TEXT("CorsaSinistra") };
+		const FVector Directions[] = { FVector::ForwardVector, FVector::RightVector, -FVector::ForwardVector, -FVector::RightVector };
+		for (int32 Index = 0; Index < Players.Num(); ++Index)
+		{
+			// Frazione iniziale di ciascuna clip alla stessa fase di appoggio di Cammina.
+			constexpr float Start[] = {0.f, .2605f, .2400f, .4160f, .0200f, .176333f, .224667f, .065333f};
+			const float Step = Index == 0 ? .4f : .12f;
+			const FVector Velocity = Directions[Index % 4] * (Index < 4 ? 155.f : 350.f);
+			CheckPose(Players[Index], Velocity, Step, Labels[Index], Step, Start[Index]);
+		}
+
+		// In prossimità di 180° il cambio di settore non deve cambiare la durata del passo.
+		// Lo scarto laterale è di appena 0,001 cm/s rispetto alla marcia all'indietro.
+		CheckPose(Players[2], FVector(-155., .001, 0), .26f, TEXT("Indietro"), .38f, .24f);
+		CheckPose(Players[2], FVector(-155., -.001, 0), .26f, TEXT("Indietro"), .64f, .24f);
+
 		const FSkeletalMeshRenderData* Render = Players[0]->GetMesh()->GetSkeletalMeshAsset()->GetResourceForRendering();
 		if (Render)
 		{

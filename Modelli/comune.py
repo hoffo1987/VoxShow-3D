@@ -120,6 +120,7 @@ def export_model(script, build, *, character=False, with_textures=False):
         raise RuntimeError("Per esportare il modello avvia Blender con -b")
     parser = argparse.ArgumentParser()
     parser.add_argument("--esporta", required=True, type=Path)
+    parser.add_argument("--finiture", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     name = Path(script).stem
     path = args.esporta.resolve() / f"{name}.fbx"
@@ -129,6 +130,9 @@ def export_model(script, build, *, character=False, with_textures=False):
     units = bpy.context.scene.unit_settings
     units.system = "METRIC"
     units.scale_length = 1.0
+    if args.finiture:
+        from finiture import generate
+        generate(path.parent)
     if with_textures:
         build(name, fabric_folder=path.parent)
     else:
@@ -253,6 +257,19 @@ class Model:
             polygon.material_index = slots.index(slot)
             polygon.use_smooth = smooth
         data.update()
+        if name.startswith("SM_"):
+            # Proiezione in metri sulle facce dominanti. Il fronte degli schermi mantiene le UV video.
+            uv = data.uv_layers.new(name="Superficie")
+            for face in data.polygons:
+                slot = slots[face.material_index]
+                axis = max(range(3), key=lambda k: abs(face.normal[k]))
+                u, v = ((1, 2), (0, 2), (0, 1))[axis]
+                if slot == "MI_Legno" and axis != 2:
+                    u, v = v, u
+                size = .24 if slot in {"MI_Ocra", "MI_Petrolio", "MI_Parete"} else 1.
+                for i in face.loop_indices:
+                    co = data.vertices[data.loops[i].vertex_index].co
+                    uv.data[i].uv = (co[u]/size, co[v]/size)
         if name in {"SM_TV", "SM_Schermo", "SM_Computer"}:
             # La superficie video copre 0..1, con l'angolo inferiore sinistro in (0,0).
             video = slots.index("MI_Schermo")
@@ -262,7 +279,7 @@ class Model:
             z = min(v.z for v in coords.values())
             width = max(v.x for v in coords.values()) - x
             height = max(v.z for v in coords.values()) - z
-            uv = data.uv_layers.new(name="Video")
+            uv.name = "Video"
             for i, v in coords.items():
                 uv.data[i].uv = ((v.x-x)/width, (v.z-z)/height)
         data.calc_loop_triangles()

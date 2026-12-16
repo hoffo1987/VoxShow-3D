@@ -44,6 +44,7 @@ if (-not $versione) { $versione = (Get-Item -LiteralPath $blender).LastWriteTime
 # Gli script dei modelli, con l'area (la cartella: Stanze, Personaggi) e l'impronta di tutto quello da cui dipendono.
 $comuni = @(
     (Join-Path $Progetto 'Modelli\comune.py'),
+    (Join-Path $Progetto 'Modelli\finiture.py'),
     (Join-Path $Progetto 'Data\pianta.json'),
     (Join-Path $PSScriptRoot 'modelli.py'),
     (Join-Path $PSScriptRoot 'materiali.py')
@@ -64,12 +65,14 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
         if ($nome -like 'SK_*') {
-            foreach ($clip in 'Fermo', 'Cammina', 'Corsa') {
+            foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
                 $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\Animazioni\$nome\${nome}_$clip.uasset"
             }
         }
         $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
-        $asset += Join-Path $materiali 'M_VoxSuperficie.uasset'
+        foreach ($parte in 'M_VoxSuperficie', 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo') {
+            $asset += Join-Path $materiali "$parte.uasset"
+        }
         if ($nome -eq 'SK_Persona') {
             $asset += Join-Path $Progetto 'Content\VoxShow\Modelli\Prova\L_ProvaPersonaggio.umap'
             $asset += Join-Path $Progetto 'Content\VoxShow\Modelli\Prova\S_ProvaVoce.uasset'
@@ -131,6 +134,8 @@ while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
         $file = Join-Path $fbx "$($m.Nome).fbx"
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
         $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$($m.Script)`" -- --esporta `"$fbx`""
+        # Le finiture sono comuni. Basta generarle nel primo processo della coda.
+        if ($m.Nome -eq $daFare[0].Nome) { $argomenti += ' --finiture' }
         $p = Start-Process -FilePath $blender -ArgumentList $argomenti -NoNewWindow -PassThru `
             -RedirectStandardOutput (Join-Path $registri "$($m.Nome).log") -RedirectStandardError (Join-Path $registri "$($m.Nome).err")
         $null = $p.Handle  # senza, in PowerShell 5.1 ExitCode resta vuoto
@@ -151,6 +156,13 @@ while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
 }
 if ($esportati.Count + $errori.Count -ne @($daFare).Count) {
     Write-Output "modelli: ERRORE, ho perso il conto dei modelli esportati ($($esportati.Count) + $($errori.Count) su $(@($daFare).Count))"
+    exit 1
+}
+
+# Se manca il primo export, le mappe rimaste da una vecchia esecuzione non sono attendibili.
+if ($daFare[0].Nome -notin $esportati.nome) {
+    $errori | ForEach-Object { Write-Output "modelli: ERRORE, $_" }
+    Write-Output 'modelli: importazione sospesa, manca la verifica delle finiture comuni'
     exit 1
 }
 

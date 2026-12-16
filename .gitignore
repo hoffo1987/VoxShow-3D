@@ -33,5 +33,7 @@ Content/VoxShow/Modelli/
 Content/VoxShow/Materiali/M_Vox*.uasset
 Content/VoxShow/Materiali/MI_*.uasset
 Content/VoxShow/Materiali/T_03_*.uasset
+Content/VoxShow/Materiali/T_Fibra_*.uasset
+Content/VoxShow/Materiali/T_Vena_*.uasset
 # Il manichino di UE5: Tools/modelli.ps1 lo copia dal motore, per le animazioni dei personaggi
 Content/Characters/

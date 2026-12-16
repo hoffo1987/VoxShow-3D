@@ -6,7 +6,7 @@
 
 class UAnimSequence;
 
-/** Tre clip del 007. Il passo viene dalla velocità del movimento già replicato dal motore. */
+/** Il passo e le fasi del salto dipendono dalla velocità del movimento già replicato dal motore. */
 UCLASS(Transient)
 class VOXSHOW_API UVoxLocomotion : public UAnimInstance
 {
@@ -17,7 +17,7 @@ public:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
-	bool HasClips() const { return Idle && Walk && Run; }
+	bool HasClips() const { return Idle && Walk.Num() == 4 && Run.Num() == 4 && Jump && Fall && Land; }
 
 private:
 	friend struct FVoxLocomotionProxy;
@@ -25,9 +25,19 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> Idle;
 
+	// In senso orario, a partire dalla marcia avanti.
 	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequence> Walk;
+	TArray<TObjectPtr<UAnimSequence>> Walk;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequence> Run;
+	TArray<TObjectPtr<UAnimSequence>> Run;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> Jump;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> Fall;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> Land;
 };

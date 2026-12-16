@@ -1,6 +1,7 @@
 #include "VoxDemoRoom.h"
 
 #include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/PointLight.h"
@@ -19,6 +20,8 @@ namespace
 		AActor* Stage = nullptr;
 		TMap<FName, UStaticMesh*> Models;
 		UMaterialInterface* Surface = nullptr;
+		UMaterialInterface* Wool = nullptr;
+		UMaterialInterface* Timber = nullptr;
 
 		bool Prepare(UWorld* World, const FVector& Origin)
 		{
@@ -38,7 +41,9 @@ namespace
 				Models.Add(FName(Name), Mesh);
 			}
 			Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSuperficie.M_VoxSuperficie"));
-			if (!Surface)
+			Wool = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxPanno.M_VoxPanno"));
+			Timber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLegno.M_VoxLegno"));
+			if (!Surface || !Wool || !Timber)
 			{
 				return false;
 			}
@@ -62,6 +67,15 @@ namespace
 			Mat->SetVectorParameterValue(TEXT("Tint"), Color);
 			Mat->SetScalarParameterValue(TEXT("Glow"), Glow);
 			Mat->SetScalarParameterValue(TEXT("Roughness"), Roughness);
+			return Mat;
+		}
+
+		UMaterialInstanceDynamic* Grain(UMaterialInterface* Base, FLinearColor Color, float U, float V) const
+		{
+			auto* Mat = UMaterialInstanceDynamic::Create(Base, Stage);
+			Mat->SetVectorParameterValue(TEXT("Tint"), Color);
+			Mat->SetVectorParameterValue(TEXT("RepeatUV"), FLinearColor(U, V, 0.f));
+			Mat->SetScalarParameterValue(TEXT("Roughness"), Base == Wool ? .92f : .56f);
 			return Mat;
 		}
 
@@ -117,6 +131,23 @@ namespace
 			return Bulb;
 		}
 
+		// Ampie sorgenti diffuse, per simulare il rimbalzo della luce sul pavimento e sulle pareti.
+		void Softbox(FVector Position, FVector Target, FLinearColor Color, float Lumens, float Radius,
+			float Width, float Height, bool bShadow = false) const
+		{
+			auto* Panel = NewObject<URectLightComponent>(Stage, NAME_None, RF_Transient);
+			Panel->SetupAttachment(Stage->GetRootComponent());
+			Panel->SetRelativeLocationAndRotation(Position, (Target - Position).Rotation());
+			Panel->SetIntensityUnits(ELightUnits::Lumens);
+			Panel->SetIntensity(Lumens);
+			Panel->SetLightColor(Color);
+			Panel->SetAttenuationRadius(Radius);
+			Panel->SetSourceWidth(Width);
+			Panel->SetSourceHeight(Height);
+			Panel->SetCastShadows(bShadow);
+			Panel->RegisterComponent();
+		}
+
 		UTextRenderComponent* Label(const TCHAR* Message, FVector Position, float Yaw, float Size, float MaxWidth) const
 		{
 			auto* Text = NewObject<UTextRenderComponent>(Stage, NAME_None, RF_Transient);
@@ -162,30 +193,41 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		return false;
 	}
 
-	// Una sola ombra morbida. Regoliamo la lampada centrale della copia di gioco.
+	// Spegni la luce puntiforme di servizio nella sola copia di gioco.
 	for (TActorIterator<APointLight> It(World); It; ++It)
 	{
 		if (Bounds.IsInside(It->GetActorLocation()))
 		{
-			It->PointLightComponent->SetSourceRadius(42.f);
-			It->PointLightComponent->SetIntensity(470.f);
+			It->PointLightComponent->SetVisibility(false);
 		}
 	}
 	const FLinearColor Warm(1.f, .60f, .32f);
 	const FLinearColor Cream(.88f, .73f, .51f);
-	auto* Panels = Set.Finish(FLinearColor::White);
-	auto* Led = Set.Finish(FLinearColor::White, 3.2f);
+	auto* Panels = Set.Grain(Set.Wool, FLinearColor::White, 21.f, 13.f);
+	auto* Led = Set.Finish(FLinearColor::White, 1.65f);
 	Wall = Panels;
 	Accent = Led;
 	auto* Ink = Set.Finish({.022f, .032f, .042f});
-	auto* Felt = Set.Finish({.026f, .051f, .062f});
-	auto* Walnut = Set.Finish({.22f, .087f, .043f}, 0, .61f);
-	auto* Oak = Set.Finish({.405f, .187f, .076f}, 0, .59f);
+	auto* Felt = Set.Grain(Set.Wool, {.044f, .078f, .091f}, 1, 1);
+	auto* Walnut = Set.Grain(Set.Timber, {.174f, .069f, .038f}, 1.8f, .68f);
+	auto* Oak = Set.Grain(Set.Timber, {.36f, .164f, .074f}, 1.f, 1.f);
 	auto* Piping = Set.Finish({.62f, .303f, .095f}, 0, .44f);
 	auto* Linen = Set.Finish(Cream, .32f);
 
 	// Rifodera le quattro pareti senza alterare la casa. Sulla parete nord lascia libero il vano da 110.
-	Set.Block({0, 0, .13}, {878, 598, .26}, Ink);
+	Set.Block({0, 0, .10}, {878, 598, .18}, Ink);
+	// Parquet a giunti sfalsati. Ogni doga presenta una sezione diversa della venatura.
+	for (int32 Row = 0; Row < 26; ++Row)
+	{
+		auto* Plank = Set.Grain(Set.Timber, FLinearColor(.104f, .052f, .033f) * (.78f + .06f * ((Row*7)%5)),
+			1.8f + .08f * (Row%4), .23f + .03f * (Row%3));
+		for (double Edge = -438. - (Row*73)%199; Edge < 438.; Edge += 199.)
+		{
+			const double Start = FMath::Max(-438., Edge);
+			const double End = FMath::Min(438., Edge + 199.);
+			Set.Block({(Start+End)/2., -287.5 + Row*23., .23}, {End-Start-.11, 22.88, .11}, Plank);
+		}
+	}
 	Set.Block({0, 0, 319}, {878, 598, 1}, Ink);
 	for (double Side : {-1, 1})
 	{
@@ -227,9 +269,9 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		}
 		auto* Lamp = Set.Prop(TEXT("SM_Lampada"), {213 * Side, 0, 307.75});
 		SetVoxDemoSlot(Lamp, TEXT("MI_LED"), Led);
-		Washes.Add(Set.Light({370 * Side, 0, 255}, FLinearColor::White, 375, 370));
-		Washes.Add(Set.Light({0, 227 * Side, 253}, FLinearColor::White, 320, 340));
-		Set.Light({222 * Side, 0, 279}, Warm, 420, 510);
+		Washes.Add(Set.Light({370 * Side, 0, 255}, FLinearColor::White, 137, 330));
+		Washes.Add(Set.Light({0, 227 * Side, 253}, FLinearColor::White, 110, 320));
+		Set.Softbox({222 * Side, 0, 281}, {168 * Side, 0, 36}, Warm, 84, 475, 95, 78);
 	}
 
 	// La grafica segue l'accensione del telo. Nessuna sorgente video o audio nella prova.
@@ -256,34 +298,137 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Desk = Origin + FVector(10, -238, 105);
 	SetVoxDemoSlot(Set.Prop(TEXT("SM_Scrivania"), {10, -245, 0}, 0, true), TEXT("MI_LED"), Led);
 	auto* Monitor = Set.Prop(TEXT("SM_Computer"), {10, -254, 75});
-	SetVoxDemoSlot(Monitor, TEXT("MI_Schermo"), Set.Finish({.03f, .10f, .14f}, .65f));
-	Set.Label(TEXT("STUDIO 01"), {10, -250, 111}, 90, 8, 47);
-	Set.Block({10, -250, 100}, {44, .3, 1}, Led);
+	SetVoxDemoSlot(Monitor, TEXT("MI_Schermo"), Set.Finish({.011f, .026f, .042f}, .38f));
+	// Interfaccia diegetica. Il computer mostra la tinta effettivamente applicata.
+	Set.Label(TEXT("STUDIO   01"), {-8.5, -250.5, 118}, 90, 2.45f, 15);
+	Set.Label(TEXT("ATMOSFERA"), {27, -250.5, 118}, 90, 2.05f, 17);
+	Set.Block({10, -250.5, 115.1}, {51, .08, .11}, Linen);
+	MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -250.5, 108.1}, 90, 6.1f, 35);
+	for (int32 I = 0; I < UE_ARRAY_COUNT(Peaks); ++I)
+	{
+		Set.Block({10+(I-13)*1.78, -250.5, 99.3}, {1., .08, .12*Peaks[I]}, Led);
+	}
+	Set.Label(TEXT("F     Cambia luce"), {10, -250.5, 93.8}, 90, 2.4f, 23);
 	Set.Prop(TEXT("SM_Sedia"), {-12, -167, 0}, 155, true);
-	Set.Block({-40, -234, 76}, {21, 29, 2}, Felt);
-	Set.Block({-40, -234, 77.3}, {20, 28, .6}, Linen);
-	Set.Block({-46, -234, 78}, {.8, 16, .8}, Walnut);
-	Set.Light({5, -229, 164}, Warm, 145, 210);
+	// Due diffusori da banco. Ogni cono è arretrato rispetto al bordo che lo circonda.
+	auto* Graphite = Set.Finish({.009f,.011f,.013f}, 0, .64f);
+	auto* Paper = Set.Finish({.54f, .445f, .332f});
+	auto* Copper = Set.Finish({.195f,.061f,.029f}, 0, .52f);
+	for (double Side : {-1., 1.})
+	{
+		const double X = 10. + Side*49.;
+		Set.Block({X, -262, 75.8}, {17, 18, 1.56}, Graphite);
+		Set.Block({X, -262, 91.6}, {18, 18, 30}, Walnut, true);
+		Set.Block({X, -252.9, 91.6}, {16.9, .8, 29.5}, Ink);
+		auto Disc = [&](double Z, double Y, double Diameter, double Depth, UMaterialInterface* Mat)
+		{
+			auto* Cone = Set.Prop(TEXT("Cylinder"), {X, Y, Z}, 0, false, FVector(Diameter, Diameter, Depth)/100., Mat);
+			Cone->SetRelativeRotation(FRotator(0, 0, 90));
+		};
+		Disc(87, -252.2, 14.3, .7, Graphite);
+		Disc(87, -251.8, 12.5, .28, Copper);
+		Disc(87, -251.62, 11.6, .18, Felt);
+		Disc(87, -251.39, 5.2, .5, Graphite);
+		Disc(100, -252.2, 6.7, .8, Graphite);
+		Disc(100, -251.79, 3.9, .15, Piping);
+		Disc(100, -251.6, 3.3, .36, Ink);
+		Set.Block({X+6.6, -252.4, 78.9}, {.83, .3, .35}, Led);
+	}
+	// Taccuino a righe con segnalibro e matita appoggiata sulla costa.
+	Set.Block({-40, -231, 75.79}, {21, 28, 1.5}, Felt);
+	Set.Block({-40, -231, 76.72}, {20, 27, .47}, Paper);
+	Set.Block({-35, -217.05, 76.36}, {1.52, 4.1, .08}, Copper);
+	for (int32 I = 0; I < 12; ++I)
+	{
+		Set.Block({-39, -239.5 + I*1.72, 76.97}, {15, .043, .024}, Walnut);
+	}
+	auto Pen = [&](double Y, double Length, double Radius, UMaterialInterface* Mat)
+	{
+		auto* Part = Set.Prop(TEXT("Cylinder"), {-48, Y, 77.37}, 0, false, FVector(Radius*2, Radius*2, Length)/100., Mat);
+		Part->SetRelativeRotation(FRotator(0, 0, 90));
+	};
+	Pen(-231, 15, .4, Ink);
+	Pen(-223.4, .45, .43, Piping);
+	Pen(-238.72, .62, .35, Piping);
+	Pen(-239.2, .5, .15, Graphite);
+	Set.Softbox({-32, -185, 204}, {10, -252, 92}, Warm, 49, 255, 89, 49);
 	Set.Prop(TEXT("SM_Divano"), {226, 242, 0}, 180, true);
+	// Una luce indiretta dietro la seduta stacca il profilo dei cuscini dalla parete.
+	Washes.Add(Set.Light({220, 277, 100}, FLinearColor::White, 44, 176));
 	Set.Round({365, 244, 2}, 33, 4, Ink, true);
 	Set.Round({365, 244, 79}, 3, 150, Piping);
 	Set.Round({365, 244, 156}, 43, 35, Linen);
-	Set.Light({365, 244, 142}, Warm, 165, 235);
+	Set.Light({365, 244, 142}, Warm, 134, 285);
 
 	// Il braccio del microfono è fissato al bordo del tavolino, a lato del tappeto.
 	Mic = Origin + FVector(108, 1, 154);
 	Set.Block({124, 0, .4}, {226, 210, .25}, Piping);
-	Set.Block({124, 0, .59}, {222, 206, .24}, Felt);
+	auto* Rug = Set.Grain(Set.Wool, {.038f,.082f,.087f}, 6, 6);
+	Set.Block({124, 0, .59}, {222, 206, .24}, Rug);
+	for (double Side : {-1., 1.})
+	{
+		Set.Block({124, Side*98., .735}, {211., .52, .035}, Piping);
+		Set.Block({124+Side*105.5, 0., .735}, {.52, 196.5, .035}, Piping);
+	}
 	Set.Prop(TEXT("SM_Leggio"), {135, -45, .7}, 90, true);
-	Set.Prop(TEXT("SM_Microfono"), {108, 30, 68.5}, 90);
+	// Il testo dista un millimetro dai due fogli, inclinati di 42°.
+	auto Script = [&](double X, double Y, const TCHAR* Line, float Size, bool bMark = false)
+	{
+		const double V = Y - 3.2;
+		const FVector Pos(135. + V*.743145 - 5.73*.669131, -45. + X, 113.7 + V*.669131 + 5.73*.743145);
+		auto* Text = Set.Label(Line, Pos, 180, Size, 17.8f);
+		Text->SetRelativeRotation(FRotator(48, 180, 0));
+		Text->SetTextRenderColor(bMark ? FColor(39, 7, 3) : FColor(3, 3, 4));
+	};
+	Script(-11, 9.2, TEXT("VOXSHOW    /    01"), 1.15f, true);
+	Script(-11, 5.3, TEXT("Il traghetto"), 2.35f);
+	Script(-11, 1.8, TEXT("EST.  PORTO    -    SERA"), 1.15f);
+	Script(-11, -3.1, TEXT("Un fischio nella nebbia."), 1.24f);
+	Script(-11, -5.3, TEXT("La luce si allontana."), 1.24f);
+	Script(-11, -10.6, TEXT("1   /   2"), 1.f, true);
+	Script(11, 9.2, TEXT("SCENA    01"), 1.15f, true);
+	Script(11, 5.7, TEXT("MARTA"), 1.24f, true);
+	Script(11, 3.5, TEXT("Ci sei ancora?"), 1.9f);
+	Script(11, -.8, TEXT("LEO"), 1.24f, true);
+	Script(11, -3, TEXT("Guarda il molo."), 1.71f);
+	Script(11, -5.3, TEXT("Sono qui."), 1.71f);
+	Script(11, -10.6, TEXT("2   /   2"), 1.f, true);
+	auto* Boom = Set.Prop(TEXT("SM_Microfono"), {108, 30, 68.5}, 90);
+	// Vernice a polvere, abbastanza opaca da leggere il filtro senza riflessi bianchi su ogni filo.
+	auto* Charcoal = Set.Finish({.011f,.013f,.016f}, 0, .74f);
+	Charcoal->SetScalarParameterValue(TEXT("Specular"), .085f);
+	SetVoxDemoSlot(Boom, TEXT("MI_Metallo"), Charcoal);
+	auto* Nickel = Set.Finish({.18f,.161f,.135f}, 0, .48f);
+	Nickel->SetScalarParameterValue(TEXT("Metallic"), .64f);
+	SetVoxDemoSlot(Boom, TEXT("MI_Alluminio"), Nickel);
+	SetVoxDemoSlot(Boom, TEXT("MI_Ottone"), Set.Finish({.236f, .107f, .038f}, 0, .58f));
 	Set.Round({110.5, 81, 2}, 42, 2.6, Ink, true);
-	Set.Round({110.5, 81, 37.5}, 7, 68.4, Ink, true);
-	Set.Round({110.5, 81, 66}, 7.5, 2, Piping);
-	Set.Block({110.5, 81, 73.7}, {48, 46, 4}, Oak, true);
-	Set.Light({76, -60, 222}, Cream, 165, 295);
-	// Luce riflessa dalle pareti, per non perdere occhi e tessuto sotto la plafoniera.
-	Set.Light({-305, -54, 138}, {.87f, .84f, 1.f}, 215, 475);
-	Set.Light({230, -145, 128}, Cream, 135, 410);
+	Set.Round({110.5, 81, 3.35}, 38, .4, Piping);
+	Set.Round({110.5, 81, 3.9}, 37, .85, Charcoal);
+	Set.Round({110.5, 81, 6}, 11, 3.6, Ink);
+	Set.Round({110.5, 81, 8}, 10, .45, Piping);
+	Set.Round({110.5, 81, 37.5}, 6, 68.4, Charcoal, true);
+	Set.Round({110.5, 81, 66}, 7, 2, Piping);
+	Set.Round({110.5, 81, 69.25}, 8.5, 4.5, Ink);
+	Set.Round({110.5, 81, 71}, 19, 1.5, Ink);
+	Set.Round({110.5, 81, 73.7}, 46, 4, Walnut, true);
+	Set.Round({110.5, 81, 74.4}, 46.08, .27, Piping);
+	Set.Round({110.5, 81, 75.7}, 43, .06, Piping);
+	Set.Round({110.5, 81, 75.74}, 42.6, .06, Walnut);
+	// La luce principale arriva di tre quarti. Un solo rettangolo proietta ombre.
+	Set.Softbox({-98, -138, 269}, {72, 0, 88}, {1.f, .77f, .56f}, 330, 670, 182, 104, true);
+	Set.Softbox({-368, 35, 155}, {-30, 0, 137}, {.71f, .80f, 1.f}, 82, 595, 240, 160);
+	Set.Softbox({318, 95, 202}, {50, -10, 114}, Cream, 123, 590, 190, 108);
+	Set.Softbox({0, 0, 12}, {0, 0, 210}, {1.f, .74f, .56f}, 26, 520, 435, 335);
+	Set.Softbox({10, 248, 180}, {0, 0, 120}, {.6f, .73f, 1.f}, 92, 495, 240, 113);
+
+	// Nicchia illuminata sul fondo, leggibile anche guardando il doppiatore dal microfono.
+	Set.Block({-433., 0, 166}, {3, 112, 150}, Walnut);
+	Set.Block({-431., 0, 166}, {2, 102, 140}, Felt);
+	Set.Block({-429., 0, 119}, {1, 76, .9}, Led);
+	Set.Label(TEXT("01"), {-429., 0, 172}, 0, 69, 89);
+	Set.Label(TEXT("S A L A    P R O V E"), {-429., 0, 134}, 0, 9.5f, 85);
+	Set.Softbox({-339, 60, 238}, {-430, 0, 150}, Warm, 72, 280, 100, 58);
 
 	// Due stampe geometriche e una cornice sottile sulla parete della regia.
 	auto* Clay = Set.Finish({.48f, .075f, .042f});
@@ -316,8 +461,13 @@ void FVoxDemoRoom::SetLighting(int32 Mode)
 {
 	// Lavanda, Laguna, Tramonto. La luce di lettura resta calda in tutti e tre gli ambienti.
 	static const FLinearColor LedColors[] = {{.446f, .292f, 1.f}, {.04f, .88f, .68f}, {1.f, .21f, .08f}};
-	static const FLinearColor WallColors[] = {{.061f, .091f, .184f}, {.024f, .117f, .127f}, {.161f, .052f, .061f}};
+	static const FLinearColor WallColors[] = {{.043f, .084f, .112f}, {.026f, .101f, .095f}, {.114f, .048f, .049f}};
 	const int32 Preset = FMath::Clamp(Mode, 0, 2);
+	if (auto* Title = MonitorTheme.Get())
+	{
+		const TCHAR* Names[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
+		Title->SetText(FText::FromString(Names[Preset]));
+	}
 	if (auto* Mat = Wall.Get())
 	{
 		Mat->SetVectorParameterValue(TEXT("Tint"), WallColors[Preset]);

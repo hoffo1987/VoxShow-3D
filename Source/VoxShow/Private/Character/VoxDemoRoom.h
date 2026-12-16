@@ -5,6 +5,7 @@
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USceneComponent;
+class UTextRenderComponent;
 
 /** Scenografia della sola prova locale. Le coordinate dei tre punti sono in spazio mondo. */
 struct FVoxDemoRoom
@@ -23,6 +24,7 @@ private:
 	TWeakObjectPtr<UMaterialInstanceDynamic> Accent;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Projection;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Tally;
+	TWeakObjectPtr<UTextRenderComponent> MonitorTheme;
 	TWeakObjectPtr<UPointLightComponent> TallyLight;
 	TArray<TWeakObjectPtr<UPointLightComponent>> Washes;
 	TArray<TWeakObjectPtr<USceneComponent>> Graphics;

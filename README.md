@@ -72,22 +72,22 @@ del progetto, con PowerShell.
 ## Sala prove locale
 
 Con la copia Windows compilata e i modelli generati, apri **[Prova-Sala.cmd](Prova-Sala.cmd)**. Avvia la Stanza 1
-in finestra con il motore installato. Chiudi prima eventuali altri editor di Unreal. Il lanciatore riusa la build
+in **prima persona**, come in partita. Premi **V** per ispezionare il personaggio da fuori. Questa vista è
+riservata alla prova locale. Chiudi prima eventuali altri editor di Unreal. Il lanciatore riusa la build
 e i contenuti locali. Per preparare un clone nuovo esegui `.\Tools\build.ps1 -Gioco`.
 
 | Comandi | Azione |
 | --- | --- |
-| WASD, mouse | Cammina e guarda intorno. Da fermo puoi girare la visuale attorno al personaggio. |
+| WASD, mouse | Cammina e guarda intorno. In vista esterna, da fermo, puoi girare attorno al personaggio. |
 | Maiusc sinistro, spazio | Tieni premuto per correre, premi spazio per saltare. |
 | F vicino al microfono | Avvia o ferma gli otto secondi di voce sintetica. Osserva la bocca e la spia. |
 | F vicino al computer | Cambia il colore dei LED e delle pareti fra Lavanda, Laguna e Tramonto. |
 | F vicino allo schermo | Spegne e riaccende lo schermo. |
-| V, R | Cambia fra prima e terza persona oppure torna al punto di partenza. |
+| V, R | V cambia visuale. R torna all’ingresso in prima persona. |
 | H, Esc | Mostra o nasconde la guida, apre il menu da cui si esce dal gioco. |
 
 Quando due oggetti sono vicini, guarda verso quello che vuoi usare e controlla il suggerimento in basso.
-La prova è fittizia. Non acquisisce il microfono, non salva take e non cambia la mappa condivisa. La stanza
-allestita e la visuale esterna sono riservate al lanciatore locale. La verifica automatica
+La prova è fittizia. Non acquisisce il microfono, non salva take e non cambia la mappa condivisa. La verifica automatica
 `.\Tools\demo.ps1 -Verifica` esegue il percorso senza uscita audio, salva le foto in `Saved/Foto/Sala/`
 e chiude soltanto la propria partita.
 
@@ -110,7 +110,8 @@ Dalla radice del progetto, dopo la prima compilazione, PowerShell può aggiornar
 - `build.ps1 -Gioco` compila anche il gioco. `-SenzaModelli` salta il controllo dei modelli, `-SenzaMappa` quello
   della casa. Se manca Blender la build può continuare, ma per provare il personaggio servono gli asset generati.
 - `foto.ps1` salva davanti, tre quarti e lato in `Saved/Foto/<nome>/`. `-Tempo` è in secondi, `-Bocca` va da 0 a 1.
-  Si può scegliere `Fermo`, `Cammina` o `Corsa`. Con `-Livello` salva uno scatto dal punto di ingresso e misura
+  Si può scegliere `Fermo`, `Cammina`, `Destra`, `Sinistra`, `Indietro`, `Corsa`, `CorsaDestra`, `CorsaSinistra`,
+  `CorsaIndietro`, `Salto`, `Caduta` o `Atterraggio`. Con `-Livello` salva uno scatto dal punto di ingresso e misura
   l'apertura massima della bocca. Il livello di prova usa la voce sintetica originale anche senza uscita audio.
   `-SenzaBuild` riusa l'ultima compilazione e gli asset presenti.
 

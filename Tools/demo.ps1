@@ -24,10 +24,13 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona_Skeleton.uasset'
-        'Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_Fermo.uasset'
-        'Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_Cammina.uasset'
-        'Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_Corsa.uasset'
     )
+    foreach ($clip in 'Fermo', 'Cammina', 'Corsa', 'Destra', 'Sinistra', 'Indietro', 'CorsaDestra', 'CorsaSinistra', 'CorsaIndietro', 'Salto', 'Caduta', 'Atterraggio') {
+        $necessari += "Content\VoxShow\Modelli\Personaggi\Animazioni\SK_Persona\SK_Persona_$clip.uasset"
+    }
+    foreach ($materiale in 'M_VoxLegno', 'M_VoxPanno', 'T_Fibra_Tinta', 'T_Fibra_Rilievo', 'T_Vena_Tinta', 'T_Vena_Rilievo') {
+        $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
+    }
     foreach ($file in $necessari) {
         if (-not (Test-Path -LiteralPath (Join-Path $Progetto $file) -PathType Leaf)) {
             throw "Manca $file. Prepara il progetto con Tools\build.ps1 prima di aprire la sala."

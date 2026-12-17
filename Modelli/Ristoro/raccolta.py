@@ -2,6 +2,7 @@
 
 La posa e i materiali servono al confronto con il gioco. Fanno fede le luci e le scritte in Unreal.
 """
+import csv
 import math
 from pathlib import Path
 import runpy
@@ -35,7 +36,7 @@ def assemble():
     if not bpy.app.background or bpy.data.filepath or bpy.data.is_dirty:
         raise RuntimeError("Usare un processo separato con -b --factory-startup")
     here = Path(__file__).resolve().parent
-    target = here.parents[1] / "Saved" / "Ristoro-VoxShow-037-02.blend"
+    target = here.parents[1] / "Saved" / "Ristoro-VoxShow-037-04.blend"
     if target.exists():
         raise FileExistsError(target)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -58,11 +59,9 @@ def assemble():
 
     finishes = {}
     maps = {}
-    def surface(obj,slot,code,tint,repeat=1):
-        index=obj.data.materials.find("MI_"+slot)
-        if index==-1:
-            return
-        key=(code,tint,repeat)
+    def surface(obj,index,key):
+        code,r,g,b,u,v,rough,metal,specular,glow=key
+        tint=(r,g,b)
         if key not in finishes:
             mat=bpy.data.materials.new("Finitura · "+code)
             mat.diffuse_color=(*tint,1)
@@ -79,10 +78,10 @@ def assemble():
             uv=nodes.new("ShaderNodeTexCoord")
             uv.location=(-1170,0)
             scale=nodes.new("ShaderNodeVectorMath")
-            scale.operation="SCALE"
+            scale.operation="MULTIPLY"
             scale.location=(-980,0)
             links.new(uv.outputs['UV'],scale.inputs[0])
-            scale.inputs['Scale'].default_value=repeat
+            scale.inputs[1].default_value=(u,v,1)
             for j,suffix in enumerate(("Tinta","Ruvido","Rilievo")):
                 sample=nodes.new("ShaderNodeTexImage")
                 if (code,suffix) not in maps:
@@ -98,7 +97,13 @@ def assemble():
                 if j==0:
                     links.new(sample.outputs[0],shade.inputs[1])
                 elif j==1:
-                    links.new(sample.outputs[0],shader.inputs["Roughness"])
+                    response=nodes.new("ShaderNodeMath")
+                    response.operation='MULTIPLY_ADD'
+                    response.location=(-420,-93)
+                    response.inputs[1].default_value=.55
+                    response.inputs[2].default_value=rough-.55*128/255
+                    links.new(sample.outputs[0],response.inputs[0])
+                    links.new(response.outputs[0],shader.inputs["Roughness"])
                 else:
                     # Invertire solo il verde della normale tangente DirectX.
                     rgb=nodes.new('ShaderNodeMixRGB')
@@ -111,8 +116,11 @@ def assemble():
                     bump.location=(-164,-312)
                     links.new(rgb.outputs[0],bump.inputs["Color"])
                     links.new(bump.outputs[0],shader.inputs["Normal"])
-            if code=="AliAnodizzato":
-                shader.inputs["Metallic"].default_value=.68
+            shader.inputs["Metallic"].default_value=metal
+            shader.inputs["Specular IOR Level"].default_value=specular
+            if glow:
+                links.new(shade.outputs[0],shader.inputs["Emission Color"])
+                shader.inputs["Emission Strength"].default_value=glow
             finishes[key]=mat
         obj.material_slots[index].material=finishes[key]
 
@@ -148,45 +156,24 @@ def assemble():
     place("RadioVisione",446,0,0,90)
     place("Dischi",446,0,0.51,90)
 
+    # Prima leggiamo gli slot originali, poi assegniamo una sola finitura a ciascuno.
+    rules={}
+    table=here.parents[1]/"Source/VoxShow/Private/Character/VoxLoungeFinishes.inl"
+    for line in table.read_text(encoding="utf-8-sig").splitlines():
+        if line.startswith("VOX_TINT("):
+            models,slot,family,*values=next(csv.reader([line[9:-1]],skipinitialspace=True))
+            for model in models.split("|"):
+                key=model,slot
+                if key in rules or model!="*" and model not in sources:
+                    raise ValueError(f"Controllare la finitura {key}")
+                rules[key]=("Ristoro"+family,*(float(v.rstrip("f")) for v in values))
     for name,obj in sources.items():
-        surface(obj,"Ottone","AliAnodizzato",(.68,.382,.146),3)
-        surface(obj,"Metallo","AliAnodizzato",(.053,.059,.064),2)
-        surface(obj,"Alluminio","AliAnodizzato",(.69,.72,.734),3)
-        surface(obj,"Schermo","AliLacca",(.008,.014,.02),1.6)
-        surface(obj,"InOnda","AliLacca",(.758,.034,.015),1.56)
-        surface(obj,"Noce","AliFrassino",(.242,.101,.045),1.4)
-        surface(obj,"Avorio","AliLino",(.86,.716,.474),3)
-        surface(obj,"Tela","AliLino",(.028,.144,.155),6.25)
-        if name=="SM_PosaRistoro":
-            surface(obj,"Miele","AliLino",(.874,.377,.065),5)
-        else:
-            surface(obj,"Miele","AliLacca",(.963,.391,.072),3)
-        if name=="SM_PosaRistoro":
-            surface(obj,"Legno","AliRovere",(.704,.637,.581))
-            surface(obj,"Petrolio","FoyerVerde",(.851,.887,.851),.32)
-            surface(obj,"Argilla","FoyerRosso",(.892,.8,.778),.51)
-            surface(obj,"Ceramica","Graniglia",(.869,.813,.701),.84)
-            surface(obj,"Risvolto","AliFeltro",(.017,.082,.094),2)
-            surface(obj,"Smalto","AliLino",(.049,.238,.208),5)
-        else:
-            surface(obj,"Legno","AliFrassino",(.476,.241,.102),1.13)
-            surface(obj,"Petrolio","AliLacca",(.017,.13,.124),.53)
-            surface(obj,"Argilla","AliLacca",(.65,.129,.06),1.63)
-            surface(obj,"Ceramica","FoyerOnice" if name in ("SM_BarBanco","SM_BarParete") else "AliLacca",(.89,.768,.56),.73)
-            surface(obj,"Risvolto","AliMaglia",(.047,.065,.071),1.69)
-            surface(obj,"Smalto","AliLacca",(.029,.195,.204),2)
-        if name=="SM_PosaRistoro":
-            surface(obj,"Ocra","AliLino",(.91,.68,.372),1.7)
-        elif name=="SM_BarDolci":
-            surface(obj,"Ocra","AliFeltro",(.87,.409,.086))
-        else:
-            surface(obj,"Ocra","FoyerSaia",(.657,.284,.046),1.2)
-        if name=="SM_ParetiRistoro":
-            surface(obj,"Parete","AliFeltro",(.097,.235,.225),.57)
-        elif name=="SM_RadioVisione":
-            surface(obj,"Parete","AliLino",(.049,.103,.116),1.37)
-        else:
-            surface(obj,"Parete","FoyerSaia",(.489,.092,.039),1.1)
+        slots=[m.name for m in obj.data.materials]
+        for index,slot in enumerate(slots):
+            choice=rules.get((name,slot),rules.get(("*",slot)))
+            if choice is None:
+                raise ValueError(f"Finitura mancante {name}, {slot}")
+            surface(obj,index,choice)
 
     group=bpy.data.collections.new("Viste e luci")
     scene.collection.children.link(group)
@@ -198,11 +185,19 @@ def assemble():
         ("bibite",(-265,200,137.5),(-282,449,112)),
         ("calcio",(-191.5,-190.5,152.5),(-310,-309,69)),
         ("divano",(33.5,87.5,133),(35,-327,133)),
-        ("tavolo",(-1.5,-170,114.5),(36,-279,50)),
+        ("tavolo",(26.5,-177.5,118.5),(38,-282,50)),
         ("luci",(-29.5,3,116),(26,-250,283)),
         ("ascolto",(65,12.5,158),(413,0,143)),
-        ("dischi",(243,96.5,117),(410,82,74)),
+        ("dischi",(296.5,61,124),(410,51,78)),
         ("ritorno",(303,-134.5,157.5),(-192,68,136)),
+        ("bottiglieria",(254,362,157),(253,443,161)),
+        ("sifoni",(197,389,162),(211,442,160)),
+        ("dolci",(250,198,135),(256,269,128)),
+        ("torta",(157,196,141),(159,271,122)),
+        ("scorte",(-77,344,215),(-73,443,211)),
+        ("giardino",(-196,-318,137),(-194,-469,123)),
+        ("lampadario",(-84,-178,173),(39,-279,256)),
+        ("vinile",(343.5,114.5,132),(408,106,74)),
     )
     for label,eye,aim in shots:
         data=bpy.data.cameras.new(label)
@@ -222,8 +217,8 @@ def assemble():
         lamp=bpy.data.objects.new("Diffusore",data)
         group.objects.link(lamp)
         lamp.location=Vector((x,y,z))/100
-    if len(sources)!=19 or len(maps)!=36 or len({o.data for o in sources.values()})!=19:
-        raise ValueError("Controllare i modelli e le finiture")
+    if len(sources)!=19 or len(maps)!=72 or len({o.data for o in sources.values()})!=19:
+        raise ValueError(f"Controllare i modelli ({len(sources)}) e le mappe ({len(maps)}): {sorted({m[0] for m in maps})}")
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type=="VIEW_3D":

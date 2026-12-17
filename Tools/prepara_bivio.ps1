@@ -1,5 +1,5 @@
 ﻿# Richiede la base del 031 già pronta. Non rigenera la mappa condivisa né le finiture dello studio.
-param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello, [switch]$SoloFinitureAli)
+param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello, [switch]$SoloFinitureAli, [switch]$SoloFinitureRistoro)
 
 . "$PSScriptRoot\comune.ps1"
 $models = 'SM_Caffe','SM_Pellicola','SM_Plafone',
@@ -10,6 +10,7 @@ $wingModels = 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetter
 $models += $wingModels
 $loungeModels = @(Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py' | Sort-Object Name | ForEach-Object BaseName)
 $models += $loungeModels
+if ($SoloFinitureRistoro -and ($SoloFinitureAli -or $SoloMappa -or $SoloArredi -or $Modello)) { throw 'Usa -SoloFinitureRistoro da solo.' }
 if ($SoloFinitureAli -and ($SoloMappa -or $SoloArredi -or $Modello)) { throw 'Usa -SoloFinitureAli da solo.' }
 if ($SoloMappa -and ($SoloArredi -or $Modello)) { throw 'Usa -SoloMappa da solo.' }
 if ($Modello) {
@@ -32,8 +33,17 @@ foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Frassino','Maglia','A
         $assets += "Content/VoxShow/Materiali/T_Ali${surface}_$map.uasset"
     }
 }
+if ($SoloFinitureRistoro) { $assets = @() }
+if (!$SoloFinitureAli) {
+    foreach ($surface in 'Velluto','Lana','Botanica','Maiolica','Breccia','Listoni','Noce','Olmo','Satinato','Canapa','Griglia','Panno','Alabastro','Serpentino','Corallo','Lacca','Vetreria','Opalino','Sfoglia','Frutta','Chantilly','Glassa','Bibite','Dispensa') {
+        $assets += "Content/VoxShow/Materiali/M_VoxRistoro$surface.uasset"
+        foreach ($map in 'Tinta','Rilievo','Ruvido') {
+            $assets += "Content/VoxShow/Materiali/T_Ristoro${surface}_$map.uasset"
+        }
+    }
+}
 if ($SoloArredi) { $assets = @() }
-if (!$SoloMappa -and !$SoloFinitureAli) {
+if (!$SoloMappa -and !$SoloFinitureAli -and !$SoloFinitureRistoro) {
     foreach ($name in $models) {
         $area = if ($loungeModels -contains $name) { 'Ristoro' } elseif ($wingModels -contains $name) { 'Ali' } else { 'Ingresso' }
         $assets += "Content/VoxShow/Modelli/$area/$name.uasset"
@@ -76,7 +86,7 @@ try {
         $held += $lock
         Write-Output "Bloccato $path ($($lock.id))"
     }
-    if (!$SoloMappa -and !$SoloFinitureAli) {
+    if (!$SoloMappa -and !$SoloFinitureAli -and !$SoloFinitureRistoro) {
         Assert-VoxBivioIdle
         & "$PSScriptRoot\modelli.ps1" -Modello $models -RiusaMateriali -AttendiTurno
         if ($LASTEXITCODE -eq 2) { exit 2 }
@@ -84,7 +94,7 @@ try {
     }
     if (!$SoloArredi) {
         Assert-VoxBivioIdle
-        & "$PSScriptRoot\genera_mappa.ps1" -Bivio -SoloFinitureAli:$SoloFinitureAli
+        & "$PSScriptRoot\genera_mappa.ps1" -Bivio -SoloFinitureAli:$SoloFinitureAli -SoloFinitureRistoro:$SoloFinitureRistoro
         if ($LASTEXITCODE -eq 2) { exit 2 }
         if ($LASTEXITCODE) { throw 'Generazione di L_Bivio non riuscita.' }
     }

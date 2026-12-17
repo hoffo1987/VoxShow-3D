@@ -273,6 +273,52 @@ class TestStone(unittest.TestCase):
         for a,b in combinations(carpets,2):
             self.assertGreater(np.abs(a-b).mean(),25)
 
+    def test_lounge_finishes(self):
+        import csv
+        import re
+        import finiture_ristoro as finish
+        tools=Path(__file__).parent
+        root=tools.parent
+        source=root/"Source/VoxShow/Private/Character"
+        table=(source/"VoxLoungeFinishes.inl").read_text(encoding="utf-8-sig")
+        models={p.stem for p in (root/"Modelli/Ristoro").glob("SM_*.py")}
+        self.assertEqual(len(models),19)
+        assigned=set()
+        found=set()
+        for line in table.splitlines():
+            if not line.startswith("VOX_TINT("):
+                continue
+            group,slot,family,*values=next(csv.reader([line[9:-1]],skipinitialspace=True))
+            self.assertEqual(len(values),9,line)
+            r,g,b,u,v,rough,metal,specular,glow=(float(s.rstrip("f")) for s in values)
+            self.assertTrue(min(r,g,b,glow)>=0 and min(u,v)>0,line)
+            self.assertTrue(all(0<=a<=1 for a in (rough,metal,specular)),line)
+            for name in group.split("|"):
+                self.assertIn(name,models|{"*"})
+                self.assertNotIn((name,slot),assigned)
+                assigned.add((name,slot))
+            found.add(family)
+        self.assertEqual(found,set(finish.BUILDERS))
+        for filename in ("demo.ps1","prepara_bivio.ps1","genera_ristoro.py"):
+            script=(tools/filename).read_text(encoding="utf-8-sig")
+            self.assertTrue(found<=set(re.findall(r"""['"](\w+)['"]""",script)),filename)
+
+    def test_printed_paper(self):
+        import numpy as np
+        import finiture_ristoro as finish
+        for stock in (False,True):
+            ink,normal,rough=finish.maps(finish.labels(stock))
+            self.assertEqual(ink.shape,(1024,1024,3))
+            self.assertTrue(np.all(rough[:,:,0]==rough[:,:,1]))
+            tiles=set()
+            for i in range(16 if stock else 8):
+                y,x=divmod(i,4)
+                row,col=slice(256*y+54,256*y+202),slice(256*x+12,256*x+244)
+                self.assertGreater(float(normal[row,col,0].std()),1)
+                self.assertGreater(float(rough[row,col,0].std()),10)
+                tiles.add(ink[row,col].tobytes())
+            self.assertEqual(len(tiles),16 if stock else 8)
+
     def test_texture_set(self):
         size = 96
         with TemporaryDirectory() as output:

@@ -55,9 +55,38 @@ class Bar(Model):
         self.pipe(slot,.53,[(x+dx,y,z+h) for dx,h in ((3.91,4.61),(5.23,4.91),
                   (6.2,4.62),(6.51,3.91),(6.42,3.2),(5.61,2.31),(3.36,1.68))])
         if coffee:
-            self.post(OCHRE,x,y,[(z+4.67,3.87),(z+4.9,3.91)],24)
-            self.post(NUT,x,y,[(z+4.85,3.47),(z+4.97,3.34)],24)
+            self.post("MI_Corteccia",x,y,[(z+4.67,3.87),(z+4.9,3.91)],32)
+            self.post("MI_Suola",x,y,[(z+4.85,3.47),(z+4.97,3.34)],32)
+            # La crema si raccoglie in un anello irregolare sul bordo del caffè.
+            for j in range(13):
+                a=j*2.39
+                r=3.35+.24*sin(j*4.6)
+                f=.073+.049*cos(3*j)
+                self.post("MI_Camoscio",x+r*cos(a),y+r*sin(a),
+                          [(z+4.84,f),(z+4.976,f*.63)],7)
         self.yaw(start,x,y,angle)
+
+    def rim(self,slot,x,y,z,r,wire,n=32,sides=8):
+        """Bordino tornito, continuo anche sul fianco in vista."""
+        section=[]
+        for i in range(sides):
+            a=tau*i/sides
+            radius=r+wire*cos(a)
+            section.append([(x+radius*cos(t),y+radius*sin(t),z+wire*sin(a))
+                            for t in (tau*k/n for k in range(n))])
+        self.loft(slot,section,closed=True)
+
+    def orange(self,x,y,z,r=4.8):
+        """Fetta di arancia a faccia in su, con albedo e singoli spicchi."""
+        self.post(HONEY,x,y,[(z,r*.93),(z+.21,r),(z+.84,r),(z+.99,r*.98)],28)
+        self.post(IVORY,x,y,[(z+.94,r*.91),(z+1.04,r*.91)],28)
+        for k in range(10):
+            a=(k+.5)*tau/10
+            outline=[(x+r*f*cos(a+t),y+r*f*sin(a+t)) for t,f in
+                     ((-.18,.13),(-.28,.78),(-.21,.85),(0,.86),(.21,.85),
+                      (.28,.78),(.18,.13))]
+            self.loft(HONEY if k%4 else OCHRE,
+                      [[(u,v,h) for u,v in outline] for h in (z+1,z+1.11)],False)
 
     def handle(self,x,y,z,w):
         for s in (-1,1):

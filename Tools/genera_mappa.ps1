@@ -2,24 +2,40 @@
 # Uso:  powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1
 # Serve il progetto già compilato (Tools\build.ps1 lo fa e poi chiama questo script se la mappa è vecchia).
 
-param([switch]$Bivio, [switch]$SoloFinitureAli)
+param([switch]$Bivio, [switch]$SoloFinitureAli, [switch]$SoloFinitureRistoro)
 
 . "$PSScriptRoot\comune.ps1"
 
 # Con un editor aperto la mappa si salverebbe da due parti: si ferma (codice 2). Nell'editor aperto si usa
 # File > Execute Python Script > Tools/genera_mappa.py.
 Stop-VoxSeEditorAperto 'mappa'
+if ($SoloFinitureRistoro -and (!$Bivio -or $SoloFinitureAli)) { throw 'Usa -SoloFinitureRistoro con -Bivio.' }
 if ($SoloFinitureAli -and !$Bivio) { throw 'Le ali richiedono -Bivio.' }
-if ($Bivio -and !$SoloFinitureAli) {
+if ($Bivio -and !$SoloFinitureAli -and !$SoloFinitureRistoro) {
     & python -B "$PSScriptRoot\finiture_ingresso.py"
     if ($LASTEXITCODE) { throw 'Finiture del foyer non generate. Controlla NumPy nel Python di sistema.' }
 }
 
-if ($Bivio) {
+if ($Bivio -and !$SoloFinitureRistoro) {
     & python -B "$PSScriptRoot\finiture_ali.py"
     if ($LASTEXITCODE) { throw 'Errore nella generazione delle finiture dei corridoi.' }
 }
-$nome = if ($SoloFinitureAli) { 'genera_ali' } elseif ($Bivio) { 'genera_bivio' } else { 'genera_mappa' }
+if ($Bivio -and !$SoloFinitureAli) {
+    & python -B "$PSScriptRoot\finiture_ristoro.py"
+    if ($LASTEXITCODE) { throw 'Errore nelle finiture del ristoro. Verifica NumPy, Pillow e i caratteri di Windows.' }
+    # La generazione delle texture può durare più della pausa tra due prove automatiche.
+    $until = [DateTime]::UtcNow.AddMinutes(6)
+    do {
+        $busy = @(Get-Process -Name 'UnrealEditor*','LiveCoding*','VoxShow*','cl','link','MSBuild','UnrealBuildTool','ShaderCompile*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -notlike 'VoxShow*' -or $_.Path -like '*\Binaries\Win64\VoxShow*.exe' })
+        $build = Get-CimInstance Win32_Process -Filter "Name='dotnet.exe' OR Name='blender.exe'" |
+            Where-Object { $_.CommandLine -match 'UnrealBuildTool|AutomationTool|--background| -b |--python' }
+        if (!$busy -and !$build) { break }
+        if ([DateTime]::UtcNow -gt $until) { throw 'Riprovare al termine della compilazione o della sessione di Unreal.' }
+        Start-Sleep -Seconds 3
+    } while ($true)
+}
+$nome = if ($SoloFinitureRistoro) { 'genera_ristoro' } elseif ($SoloFinitureAli) { 'genera_ali' } elseif ($Bivio) { 'genera_bivio' } else { 'genera_mappa' }
 $script = (Join-Path $PSScriptRoot "$nome.py") -replace '\\', '/'
 $log = Join-Path $Logs "$nome.log"
 # il registro vero dell'editor va in $log (-abslog); l'uscita della console ne ha solo l'inizio

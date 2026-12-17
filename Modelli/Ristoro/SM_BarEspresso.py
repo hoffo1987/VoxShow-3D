@@ -1,6 +1,6 @@
 """Macchina da bar a tre gruppi e leve, scaldatazze e macinacaffè."""
 
-from math import sin, cos, pi, tau, radians, degrees
+from math import sin, cos, tau, radians, degrees
 from pathlib import Path
 import sys
 
@@ -26,7 +26,7 @@ def boiler(m):
         m.front(TEAL,76+s*62,423,123,8.8,43,9.7,3.17,.71)
         for k in range(7):
             m.box(DARK,(76+s*66,444,113+k*2.7),(1,23,1.43),.36,.18)
-    # Grille inossidabile a righe su vaschetta estraibile.
+    # Griglia inossidabile a righe su vaschetta estraibile.
     m.box(SILVER,(76,409,103.61),(127,27,2.44),2.37,.37)
     m.box(BLACK,(76,409,104.74),(122,23,.81),1.3,.24)
     for k in range(62):
@@ -76,7 +76,32 @@ def lever(m,x,k):
     for mat,start,end,r in ((SILVER,4,10,1.67),(GOLD,9,11.1,2.17),(BLACK,11,26,2.41)):
         m.rod(mat,(x+.51*start,411-.81*start,125),
                    (x+.51*end,411-.81*end,125),r,16)
-    m.mug(x,409,105.49,IVORY,180,k==1)
+    # Bracci torniti, ghiera di chiusura e terminale in noce lucidato.
+    for d,length,r,slot in ((10,.96,2.41,GOLD),(12,.46,2.71,SILVER),
+                            (22,.66,2.61,GOLD),(24,1.44,2.61,NUT),(25.41,1.71,2.37,NUT),
+                            (27,.46,1.47,SILVER)):
+        m.rod(slot,(x+.51*d,411-.81*d,125),
+                   (x+.51*(d+length),411-.81*(d+length),125),r,16)
+    for h in (123.41,126.41,130.71):
+        m.rim(SILVER,x,411,h,8.61 if h>128 else (7.41 if h>125 else 6.61),.3,24)
+    for j in range(12):
+        t=tau*j/12
+        u,v=x+7.61*cos(t),411+7.61*sin(t)
+        m.post(DARK,u,v,[(127.9,.61),(129.41,.61)],6)
+    for s in (-1,1):
+        m.rod(SILVER,(x+s*5.61,411,163.6),(x+s*6.67,411,163.6),2.51)
+        m.rod(GOLD,(x+s*6.61,411,163.6),(x+s*7.31,411,163.6),1.71,6)
+        m.post(GOLD,x+s*2.14,409,[(118,1.01),(119.21,1.01)],12)
+        m.rod(SILVER,(x+s*4.11,407,171),(x+s*5.81,407,171),1.96,12)
+        for h in (140.11,154.41):
+            m.pin(x+s*9.41,408.17,h,.83,26*k)
+    m.rod(GOLD,(x,401.11,182),(x,400.43,183.17),2.71,16)
+    m.rod(GOLD,(x,396.77,188.71),(x,396.44,189.24),3.58,20)
+    m.mug(x,409,105.49,IVORY if k!=2 else SEA,184 if k==1 else 156,k==1)
+    if k==1:
+        for s in (-1,1):
+            m.tube("MI_Suola",[(x+s*2.14,409,118.31,.27),
+                  (x+s*1.94,409,114.3,.16),(x+s*1.41,409,110.21,.17)],8)
 
 
 def pressure(m,x,angle):
@@ -87,9 +112,18 @@ def pressure(m,x,angle):
         t=j*.197
         m.front(RED if j>6 else BLACK,x+5.73*sin(t),407.21,147+5.73*cos(t),
                 .28,1.64 if j%3==0 else .9,.27,a=-degrees(t))
+    m.collar(BLACK,(x,407.16,147),(0,1,0),7.26,6.74,.51,40)
+    for j in range(3):
+        start=(-1.93,-.7,.9)[j]
+        end=(-.76,.84,2.09)[j]
+        m.pipe((DARK,SEA,RED)[j],.19,[(x+4.41*sin(t),407.07,147+4.41*cos(t))
+                  for t in (start+(end-start)*i/9 for i in range(10))],6)
+    m.front(TEAL,x,407.17,142.67,5.61,1.87,.41,.41,.13)
+    # La scala in bar è stampata in gioco sul cartiglio verde.
     a=radians(angle)
     m.front(DARK,x+1.71*sin(a),406.97,147+1.71*cos(a),.46,7.77,.41,a=-angle)
     m.wheel(GOLD,x,406.82,147,1.16,.52)
+    m.pin(x,406.34,147,.67,angle)
 
 
 def steam(m,s):
@@ -103,6 +137,51 @@ def steam(m,s):
     m.pipe(SILVER,1.03,[(x,415,131),(x,415,126),(x+3*s,412,124),
                (x+8*s,401,121),(x+9*s,397,118),(x+9*s,397,110)],12)
     m.rod(BLACK,(x+3*s,412,124),(x+7*s,403.2,121.6),1.47,12)
+
+
+    # Dado esagonale, collare isolante e terminale filettato della lancia.
+    m.collar(GOLD,(x,409,132),(0,1,0),3.51,2.61,1.21,20)
+    m.wheel(IVORY,x,408.67,132,.83,.33)
+    m.post(DARK,x,415,[(125,2.17),(128.74,2.17)],6)
+    x+=s*9
+    m.post(GOLD,x,397,[(109.67,.84),(110,1.26),(111.31,1.31),(111.91,.91)],14)
+    for h in (113.71,116.41):
+        m.rim(DARK,x,397,h,1.01,.31,12)
+
+
+def plumbing(m):
+    # Mandata e ritorno in rame al collettore, sotto la carenatura.
+    m.front(DARK,76,422.21,117,73,18.3,.87,2.31,.27)
+    for k in range(5):
+        m.front(SILVER,76,421.53,111.31+k*2.81,70,1.61,.91,.74,.24)
+    for s in (-1,1):
+        for k in range(2):
+            x=76+s*(14+3.46*k)
+            h=117.41+4.41*k
+            m.pipe(GOLD,1.11,[(x,416,140),(x,416,h+2),(x+s*1.73,416,h),
+                (x+s*8.74,416,h),(x+s*10,417,h),(x+s*10,422,h)],12)
+            m.post(SILVER,x,416,[(131.71,1.47),(136.71,1.47)],6)
+            m.post(DARK,x,416,[(125,1.37),(127.37,1.37)],12)
+            m.wheel(SILVER,x+s*10,422,h,1.91,2.17,6)
+        x=76+s*52
+        m.front(DARK,x,422,114.81,5.17,14.31,1.21,1.87,.51)
+        m.front(SEA,x,421.31,113.41,2.83,10.97,.41,1.31)
+        for j in range(5):
+            m.front(IVORY,x+1,421.11,109.61+2.21*j,1.61,.39,.33)
+        for z in (138.26,157.11):
+            m.front(GOLD,76+s*56,409.86,z,11.31,1.14,1.03,.48,.21)
+    # Interruttore generale e spie di servizio, a fianco del livello.
+    for s in (-1,1):
+        x=76+s*15
+        m.front(SEA,x,409.81,147,6.51,16,1.41,1.31,.54)
+        for j in range(3):
+            m.wheel(GOLD,x,409.61,142+5*j,1.93,1.44)
+            m.wheel((RED,BLACK,GLOW)[(j+int(s))%3],x,408.31,142+5*j,1.36,.71,12)
+    for x in (24,128):
+        m.front(NUT,x,394.96,101.41,16.61,2.83,1.14,1.31,.43)
+        for s in (-1,1):
+            m.pin(x+s*6.21,394.46,101.41,.61,42)
+    m.front(GOLD,76,395,103.11,123,.56,.47,.21,.11)
 
 
 def grinder(m):
@@ -125,6 +204,22 @@ def grinder(m):
     m.rod(NUT,(x+12,406,127),(x+17,402,127),1.81)
     m.post(SILVER,x,416,[(99,5),(100,5.41),(111,6.21),(111.51,5.77),(100,4.74)])
     m.post(NUT,x,416,[(105,5.44),(107,5.62)])
+
+
+    # Interruttore, indice di macinatura e fermo del dosatore.
+    m.rim(GOLD,x,436,153.37,14.47,.36)
+    m.rim(GOLD,x,436,161.41,14.47,.41)
+    m.front(BLACK,x,421.44,157.46,9.41,5.76,1.53,1.41,.31)
+    for i in range(-3,4):
+        m.front(IVORY if i else RED,x+i,420.51,157.46,.51,2.74 if i%2 else 4.31,.54)
+    m.collar(GOLD,(x,409.67,128),(0,1,0),4.61,3.54,.87,20)
+    m.wheel(TEAL,x,410.64,128,3.61,1.37)
+    m.front(IVORY,x,409.21,128,.78,5.71,.66,a=34)
+    for s in (-1,1):
+        m.pipe(SILVER,.64,[(x+s*4.41,428,114),(x+s*7.14,424,114),
+                           (x+s*7.14,413,114),(x+s*6.61,411,115)],10)
+    m.wheel(DARK,x-9,426,108,2.21,3.71)
+    m.wheel(RED,x-9,422.61,108,1.74,1.14)
 
 
 def tools(m):
@@ -152,9 +247,47 @@ def tools(m):
     m.wrap(GOLD,x,y,99.81,2.83,2.2,.73)
 
 
+def coffee(m):
+    # Campione della tostatura. La nervatura di ogni chicco separa le due valve.
+    first=len(m.vertices)
+    x,y=-33.16,408.74
+    m.post(GOLD,x,y,[(95,5.76),(95.81,6.17),(99.76,8.94),(100.41,8.91),
+                     (100.67,8.54),(99.93,8.31),(96.02,5.48)],36)
+    m.rim(DARK,x,y,95.54,5.94,.26,32)
+    m.rim(GOLD,x,y,100.51,8.79,.27,32)
+    m.post("MI_Terra",x,y,[(96.01,5.16),(99.56,8.13),(100.41,7.23),(101.05,4.31)],32)
+    for i in range(59):
+        a=2.4*i
+        r=7.21*((i+.5)/59)**.5
+        u,v=x+r*cos(a),y+r*sin(a)
+        z=100.95-.024*r*r+.09*sin(i*8)
+        start=len(m.vertices)
+        for s in (-1,1):
+            rows=[]
+            for t,k in ((-.95,.27),(-.66,.84),(-.21,1),(.48,.94),(.86,.61),(.99,.16)):
+                rows.append([(u+.99*t,v+s*(.285+.28*cos(b))*k+.062*sin(t*4),
+                              z+.51*k*sin(b)+t*.17) for b in (j*tau/8 for j in range(8))])
+            m.loft(NUT if i%7==3 else "MI_Terra",rows)
+        m.yaw(start,u,v,136*i)
+    # Luce di 10,6 cm tra macinino e montante. Il campione ha un diametro di 9,4 cm.
+    for p in m.vertices[first:]:
+        p.x=x+(p.x-x)*.524
+        p.y=y+(p.y-y)*.524
+        p.z=95+(p.z-95)*.524
+        if not (-38.5<p.x<-27.86 and 400<p.y<482):
+            raise ValueError("Campione fuori dal vano del macinino")
+    # Appoggio del bricco e graduazioni incise a mano.
+    for i in range(6):
+        m.front(DARK,-6,412.48-.101*(5-i),100.3+i*1.4,1.31 if i%2 else 2.46,.13,.23)
+    for s in (-1,1):
+        m.pin(76+s*31,394.88,101.26,.89,41*s)
+        m.pin(76+s*56,394.88,101.26,.89,13*s)
+
+
 def build(name):
     m=Bar()
     boiler(m)
+    plumbing(m)
     for i,x in enumerate((46,76,106)):
         lever(m,x,i+1)
     for s in (-1,1):
@@ -162,7 +295,8 @@ def build(name):
         steam(m,s)
     grinder(m)
     tools(m)
-    return m.finish(name,70000)
+    coffee(m)
+    return m.finish(name,81000)
 
 
 if __name__ == "__main__":

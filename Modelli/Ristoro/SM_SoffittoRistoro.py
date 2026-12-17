@@ -53,11 +53,20 @@ def pebble(x,y,w,h,angle,warp,n=112):
     return point,contour
 
 
-def ribbon(m,sampler,n,slot,radius=1.2):
+def ribbon(m,sampler,n,slot,radius=1.2,caps=False):
     """Profilo a larghezza e spessore variabili. Due quarti tondi sul bordo in vista."""
     sections = []
     for i in range(n+1):
-        x,y,u,v,z,h = sampler(i/n)
+        # Alle estremità un cappuccio d'ottone segue la rastrematura della doga.
+        t = i/n
+        if caps:
+            t = t-.082*sin(tau*t)
+        x,y,u,v,z,h = sampler(t)
+        if caps:
+            end = max(0,1-min(t,1-t)/.043)**2
+            x,y,u,v = (x+(u-x)*.35*end,y+(v-y)*.35*end,
+                       u-(u-x)*.35*end,v-(v-y)*.35*end)
+            z += end*(h-z)*.61
         q = min(radius,(h-z)*.45,hypot(u-x,v-y)*.41)
         if q<.05:
             raise ValueError(f"Sezione nulla in {slot} al passo {i}")
@@ -74,6 +83,12 @@ def ribbon(m,sampler,n,slot,radius=1.2):
     m.loft(slot,sections)
     for i in range(n):
         m.surface[first+8*i+7] = slot,False
+    if caps:
+        for i in (0,1,2,n-3,n-2,n-1):
+            j = first+8*i
+            band = DARK if i in (2,n-3) else GOLD
+            m.surface[j:j+7] = [(band,True)]*7
+        m.surface[-2:] = [(GOLD,False),(GOLD,False)]
     m.ribbons.append((first,n))
 
 
@@ -95,10 +110,29 @@ def lounge(m):
     mould(m,outline,[
         (.4,306.7,FELT),(.85,306.7,FELT),(.93,308,FELT),
         (1,313,FELT),(1,318.4,FELT)],False)
+    first = len(m.faces)
     mould(m,outline,[
-        (.756,302.4,GLOW),(.779,301,GLOW),(.815,301,GOLD),(.82,300.1,GOLD),
-        (.82,297.5,OAK),(.846,294,OAK),(.94,294,OAK),(.987,297.2,OAK),
+        (.756,303.5,DARK),(.762,301.8,GOLD),(.771,301.4,GLOW),(.784,300.6,GLOW),
+        (.809,300.6,GOLD),(.816,301.2,DARK),(.82,298.2,NUT),(.824,297.35,NUT),
+        (.831,297,GOLD),(.836,297,GOLD),(.842,294.5,OAK),(.852,293.66,OAK),
+        (.867,293.4,OAK),(.918,293.4,OAK),(.928,293.8,NUT),(.93,294.45,GOLD),
+        (.937,294.45,NUT),(.941,293.92,OAK),(.95,294.21,OAK),(.987,297.2,OAK),
         (1.012,301.2,OAK),(1.014,308,NUT),(.98,314,NUT),(.75,314,DARK)])
+    m.bend = first,160,20
+    # Otto settori di impiallacciatura. Una piattina copre ogni taglio di testa.
+    for j in range(8):
+        a = j*tau/8
+        delta = 1.62/hypot(292*sin(a),143*cos(a))
+        def splice(t):
+            r = .847+.094*t
+            return *point(a-delta,r),*point(a+delta,r),293.03,295.26
+        ribbon(m,splice,4,GOLD,.38)
+        for radius in (.865,.915):
+            x,y = point(a,radius)
+            m.tube(DARK,[(x,y,z,r) for z,r in
+                         ((292.61,.39),(292.77,.68),(293.28,.68))],12)
+            m.rod(GOLD,(x,y,292.49),(x,y,292.78),.34,8)
+
     # Le coste proseguono l'una nell'altra ma si aprono sul lato del bar.
     for i in range(7):
         def slat(t):
@@ -106,7 +140,7 @@ def lounge(m):
             r = .726-.044*i-.025*sin(pi*t)
             z = 302.6-i*1.16-4.9*sin(pi*t)**2
             return *point(a,r),*point(a,r+.023),z,308
-        ribbon(m,slat,84,OAK if i not in (0,5) else NUT)
+        ribbon(m,slat,84,OAK if i not in (0,5) else NUT,caps=True)
     # Due gusci di cotto smaltato alle estremità del salotto.
     for sign in (-1,1):
         _,end = pebble(274*sign,-321,101,64,sign*.91,.115)
@@ -115,16 +149,42 @@ def lounge(m):
 
 
 def lens(m,x,y,w,h,angle):
-    _,shape = pebble(x,y,w,h,angle,.115,92)
+    sign = 1 if x<0 else -1
+    outline,_ = pebble(x,y,w,h,angle,.112*sign,92)
+
+    def point(a,r):
+        # Il vetro esce dal lato rivolto alla sala lasciando più legno verso il muro.
+        p,q = outline(a,r)
+        return p+sign*.19*w*(1-r),q-.127*h*(1-r)
+
+    def shape(r,z):
+        return [(*point(i*tau/92,r),z) for i in range(92)]
+
+    # La gola separa la ghiera frontale dalla cassa in noce. La guarnizione
+    # scura corre anche tra il vetro bombato e i due risvolti di ottone.
     mould(m,shape,[
-        (.18,287.9,NUT),(.83,287.9,NUT),(.94,289.3,NUT),
-        (.987,291.8,NUT),(1,295,NUT),(.98,309,NUT)],False)
+        (.4,287.9,NUT),(.82,287.9,NUT),(.87,288.6,GOLD),
+        (.879,288.9,DARK),(.885,289.48,DARK),(.886,290.55,GLOW),
+        (.927,290.55,GLOW),(.934,289.82,NUT),(.954,289.82,NUT),
+        (.984,291.31,NUT),(1,294,NUT),(1,296.56,OAK),
+        (.98,297.92,OAK),(.98,309,NUT)],False)
     mould(m,shape,[
-        (.55,285,DARK),(.76,285,DARK),(.82,285.9,DARK),(.844,288.6,DARK),
+        (.55,285,DARK),(.748,285,DARK),(.765,284.3,GOLD),(.772,284.5,DARK),
+        (.815,284.5,DARK),(.845,285.2,DARK),(.855,286.11,DARK),(.855,289,DARK),
         (.55,289,GOLD)])
     mould(m,shape,[
-        (.09,280.8,OPAL),(.35,281,OPAL),(.57,281.86,OPAL),(.628,282.7,OPAL),
-        (.66,284.3,GOLD),(.699,284.3,GOLD),(.718,285.3,DARK),(.68,287.5,DARK)],False)
+        (.12,278.84,OPAL),(.27,279.08,OPAL),(.424,279.73,OPAL),
+        (.551,280.65,OPAL),(.607,281.35,OPAL),(.635,282.04,OPAL),
+        (.645,283.14,DARK),(.663,283.49,GOLD),(.67,282.85,GOLD),
+        (.686,282.47,GOLD),(.701,282.75,GOLD),(.708,283.84,DARK),
+        (.709,285.21,DARK),(.68,287.5,DARK)],False)
+    # Ponticelli del fermavetro con testa a taglio.
+    for i in range(6):
+        a = i*tau/6+.19
+        p,q = point(a,.791)
+        m.tube(GOLD,[(p,q,z,r) for z,r in
+                     ((283.38,.83),(283.58,1.14),(283.93,1.24),(284.82,1.24))],14)
+        m.box(DARK,(p,q,283.38),(1.36,.26,.061),rotation=(0,0,i*60+32))
 
 
 def room(m):
@@ -158,13 +218,13 @@ def counter(m):
         def rib(t):
             a = .043+.041*i+t*(.846-.048*i)
             x,y = curve(a)
-            y += 37+11*i-9*sin(pi*t)
-            return x,y,x,y+7,301-11.31*sin(pi*t)*sin(pi*i/8),308.1
-        ribbon(m,rib,65,OAK if i%4 else NUT)
+            y += 60+9.22*i-4*cos(tau*t)
+            return x,y,x,y+5.88,300-10.3*sin(pi*t)*sin(pi*i/8),307.9
+        ribbon(m,rib,68,OAK if i%4 else NUT,caps=True)
     for width,z,slot,start,end,back in (
-        (55,294.5,OAK,.011,.996,318.1),(43,288.4,NUT,.026,.979,297),
-        (33,286,DARK,.043,.958,290),(27,284,GOLD,.053,.946,287),
-        (24,278.1,OPAL,.057,.942,285)):
+        (55,294.5,OAK,.011,.996,318.1),(46,292.72,GOLD,.022,.986,297),
+        (43,288.4,NUT,.026,.979,295),(33,286,DARK,.043,.958,291),
+        (27,284,GOLD,.053,.946,288.1),(24,278.1,OPAL,.057,.942,286.2)):
         def strip(t):
             x,y = curve(start+(end-start)*t)
             v = (width-2)*sin(pi*t)**.58+2
@@ -179,7 +239,7 @@ def build(name):
     lounge(m)
     room(m)
     counter(m)
-    obj = m.finish(name,70000)
+    obj = m.finish(name,78000)
     # Venatura sulle lamelle secondo lo sviluppo e non sulla corda della curva.
     uv = obj.data.uv_layers.active
     for first,n in m.ribbons:
@@ -198,6 +258,24 @@ def build(name):
                     uv.data[loop].uv = co
                 v,w = v1,w1
             u = end
+    # La fibra del cornicione segue lo sviluppo dell'ovale. La vena cambia
+    # sulla giunzione coperta dalla piattina. Le distanze sono in metri.
+    first,n,rows = m.bend
+    lengths = [0.]
+    for i in range(n):
+        a,b,_,_ = [m.vertices[k] for k in obj.data.polygons[first+13*n+i].vertices]
+        lengths.append(lengths[-1]+(b-a).length)
+    for i in range(n):
+        seam = i-i%(n//8)
+        u,w = ((t-lengths[seam])/100 for t in lengths[i:i+2])
+        v = q = seam*.017
+        for j in range(rows):
+            face = obj.data.polygons[first+i+n*j]
+            a,b,c,d = [m.vertices[k] for k in face.vertices]
+            v1,q1 = v+(d-a).length/100,q+(c-b).length/100
+            for loop,co in zip(face.loop_indices,((u,v),(w,q),(w,q1),(u,v1))):
+                uv.data[loop].uv = co
+            v,q = v1,q1
     return obj
 
 

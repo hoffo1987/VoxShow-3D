@@ -49,8 +49,16 @@ def leg(m, x, y, dx, dy, top, radius, mat=NUT):
     part(DARK, [(.86, 1.03), (.89, 1.11), (1.01, 1.11)])
 
 
+def tack(m, slot, path, r=.135, length=.53, skip=1):
+    """Filo teso lungo la linea tra due punti di entrata dell'ago."""
+    for i in range(0, len(path)-1, skip):
+        start, end = path[i], path[i+1]
+        point = tuple(a+(b-a)*length for a, b in zip(start, end))
+        m.rod(slot, start, point, r, 5)
+
+
 def cushion(m, slot, place, a, b, depth, *, n=64, power=5, trim=None,
-            loose=False, buttons=(), pull=1.6, phase=0):
+            loose=False, buttons=(), pull=1.6, phase=0, dye=None, tuft=None, thread=None):
     """Centro, due raggi e semispessore. La pezza scende verso la cucitura sui due lati."""
     ring = []
     for i in range(n):
@@ -62,17 +70,30 @@ def cushion(m, slot, place, a, b, depth, *, n=64, power=5, trim=None,
         u, v = f*x, f*y
         h = depth*height
         if loose:
-            wave = sin(1.11*x+.53*y+phase) + .57*cos(.9*y-.38*x)
+            wave = sin(.87*x+.53*y+phase) + .57*cos(.79*y-.38*x)
             corner = (abs(x*y)/(a*b))**3
             # Angolo pizzicato e pieghe a ventaglio ai due lati del cordoncino.
             t = f**5
             u += t*(1.73*corner*x/a+.21*wave)
             v += t*(1.71*corner*y/b-.22*wave)
-            h += t*(.87*wave*abs(height)**.55+1.43*sin(x*.21+phase)*cos(y*.18))
+            side = 1 if height >= 0 else -1
+            pinch = t*(1.71*corner + .68*(.5+.5*wave))
+            # I due lembi sono pizzicati alla base dei quattro angoli. I due
+            # piegoni sulla costa opposta accompagnano il peso dell'imbottitura.
+            h -= side*pinch*min(1, abs(height)*1.89)
+            h += t*(1.1*wave*abs(height)**.55+1.43*sin(x*.21+phase)*cos(y*.18))
+            h -= side*min(1, abs(height)*1.93)*1.93*exp(-((u/a-.23*sin(phase))**2/.024+(v/b+.72)**2/.25))
+            u -= 1.24*(u/a)*f**2*exp(-((v/b+.23*cos(phase))/.28)**2)
+        elif height > 0:
+            # Tensione verso il bordino e piccole pieghe inclinate sui fianchi.
+            h += (.16*sin(.54*u+.19*v+phase)+.19*cos(.39*v-.21*u-2*phase))*f**3
+            h -= 1.23*exp(-((f-.91)/.061)**2)*(abs(x*y)/(a*b))**3
         if height > 0:
             for px, py in buttons:
                 dx, dy = u-px, v-py
-                h -= pull*exp(-(dx*dx+dy*dy)/24)*(1+.12*cos(dx)*sin(dy))
+                p, q = (dx+dy)*.7071, (dy-dx)*.7071
+                pinch = (.19*exp(-p*p*.55-q*q/64)+.19*exp(-q*q*.55-p*p/64))
+                h -= pull*(.79*exp(-(dx*dx+dy*dy)/28)+pinch)
         return place(u, v, h)
 
     levels = [(.07, 1), (.19, .998), (.31, .989), (.42, .977), (.53, .964), (.64, .945),
@@ -82,7 +103,16 @@ def cushion(m, slot, place, a, b, depth, *, n=64, power=5, trim=None,
         levels[-1] = (.996, .11)
     rows = ([(s, -h) for s, h in levels[::2]+[levels[-1]]] +
             [(1 if loose else 1.003, 0)] + list(reversed(levels)))
-    m.loft(slot, [[skin(x, y, f, h) for x, y in ring] for f, h in rows])
+    surface = len(m.surface)
+    fabric = [[skin(x, y, f, h) for x, y in ring] for f, h in rows]
+    m.loft(slot, fabric)
+    if dye:
+        # Accostamento delle pezze lungo le cuciture effettive.
+        for j in range(len(rows)-1):
+            for i in range(n):
+                mat = dye(i/n, j)
+                if mat:
+                    m.surface[surface+j*n+i] = (mat, True)
     # I piccoli cappucci centrali seguono anch'essi la deformazione del mobile.
     caps = m.faces[-2:]
     del m.faces[-2:]
@@ -96,13 +126,18 @@ def cushion(m, slot, place, a, b, depth, *, n=64, power=5, trim=None,
     piping(m, trim or slot, [skin(x, y, 1.003, 0) for x, y in ring], .285 if loose else .37)
     if not loose:
         piping(m, slot, [skin(x, y, .982, .59) for x, y in ring], .265)
+    if thread:
+        rim = fabric[11 if loose else 10]
+        tack(m, thread, rim+rim[:1], .126, .56)
     for x, y in buttons:
         f = (abs(x/a)**power+abs(y/b)**power)**(1/power)
-        z = depth*(1-.18*f*f)-pull
-        m.rod(slot, place(x, y, z-.97), place(x, y, z+1.03), 1.17, 14)
+        z = depth*(1-.18*f*f)-pull*.985
+        # I bottoni rientrano nella fodera. Spalla arrotondata e anima piatta.
+        m.tube(tuft or slot, [(*place(x, y, z+q), r) for q, r in (
+            (-1.24, .71), (.13, 1.29), (.39, 1.29), (.58, 1.04), (.66, .64))], 11)
 
 
-def scatter(m, slot, trim, x, y, z, width, height, angle, yaw, phase):
+def scatter(m, slot, trim, x, y, z, width, height, angle, yaw, phase, **style):
     """Cuscino volante inclinato contro lo schienale."""
     v, w = radians(angle), radians(yaw)
     def place(u, t, h):
@@ -111,4 +146,4 @@ def scatter(m, slot, trim, x, y, z, width, height, angle, yaw, phase):
         a = h*.928+q*.378 + .004*s*s
         return x+s*cos(w)-a*sin(w), y+s*sin(w)+a*cos(w), z-q*.928+h*.378
     cushion(m, slot, place, width/2, height/2, 9.31,
-            n=52, power=4.2, trim=trim, loose=True, phase=phase)
+            n=52, power=4.2, trim=trim, loose=True, phase=phase, **style)

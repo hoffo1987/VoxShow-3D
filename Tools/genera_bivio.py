@@ -147,7 +147,9 @@ def main():
     import unreal
 
     try:
+        from genera_ristoro import lounge_finishes
         wing_finishes()
+        lounge_finishes()
         pieces = layout(house.load_plan())
         terrazzo()
         house.MAP_PATH = LEVEL

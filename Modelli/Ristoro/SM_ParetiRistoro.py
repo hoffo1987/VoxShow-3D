@@ -28,11 +28,17 @@ def build(name):
             pos=x-span*.5+span*(i+.5)/n
             m.panel(F,pos,2.53,195.2,span/n-.31,2.36,220,.94,0)
             m.panel(W,pos,2.61,46.6,span/n-.21,2.52,76.4,.78,0)
+            # Cornice incassata dei pannelli bassi. Mostrina disassata sul lato della battuta.
+            m.rim(O,pos,3.84,46.6,span/n-8,60,6.42,1.35,.67,3)
+            m.rim(B,pos,3.88,46.6,span/n-13,55,4,.34,.24,2)
+            m.panel(K,pos+span/n*.5-.4,3.42,190,.6,1.06,204)
         m.panel(K,x,3.55,5.09,span,3.82,9.12,.54)
         m.panel(B,x,5.04,9.96,span,1.11,1.05,.34)
         m.panel(O,x,4.4,83.8,span,3.11,3.04,.81,.37)
         m.panel(B,x,5.14,86.2,span,1.39,.94,.25)
         m.panel(W,x,4.18,303.2,span,3.48,9,.89,.26)
+        m.panel(B,x,5.94,300.63,span,.32,.94,.33)
+        m.panel(K,x,4.76,295.46,span,1.23,3.61,.64)
         m.panel(E,x,5.23,297.98,span,1.24,1.38,.46)
         m.panel(T,x,3.06,313,span,2.25,12.67,.67)
 
@@ -43,6 +49,9 @@ def build(name):
             m.rail(B,(x,7,h),(x,16,h),1.73,18)
             m.turn(B,x,16,[(h-2.51,4.03),(h-1.6,5.17),(h+1.6,5.17),(h+2.51,4.03)],32)
         m.turn(E,x,16,[(z-32,3.8),(z-31,4.44),(z+31,4.44),(z+32,3.8)],24)
+        for h in (z-39,z+39):
+            m.turn(K,x,16,[(h-2.56,2.4),(h-.77,3.73),(h+.77,3.73),(h+2.56,2.4)],16)
+            m.turn(B,x,16,[(h-.85,4.1),(h+.85,4.1)],20)
         for s in (-1,1):
             m.rail(B,(x+s*3.71,18,z-32),(x+s*3.71,18,z+32),.36,10)
 
@@ -75,8 +84,18 @@ def build(name):
             corner=max(abs(offset)-6,0)
             h=height-14-2*(74-(74**2-corner**2)**.5)
             m.panel((L,T,L)[(j+i)%3],x+offset,10.06,z,4.61,2.12,h,2.21,0,3)
+        # Ventagli d'ottone e borchia di maiolica sulle campate.
+        top=z+height*.5-83
+        for j in range(1,12):
+            a=pi*j/12
+            m.rail(B,(x+16*cos(a),11.41,top+16*sin(a)),
+                     (x+76*cos(a),11.41,top+76*sin(a)),.63,7)
+        m.rail(B,(x-77,11.44,top),(x+77,11.44,top),.88,10)
+        m.dial(W,x,11.02,top,16.3,1.32,32)
+        m.dial(B,x,12.29,top,13.43,1.33,32)
+        m.dial(C,x,13.49,top,11.31,1.18,32)
         for j in (-1,1):
-            m.panel(B,x+j*46,11,z,1.32,2.91,height-45,.62,.22)
+            m.panel(B,x+j*46,11,z-30,1.32,2.91,height-105,.62,.22)
     for x in (-367,295,352):
         for i in range(6):
             m.panel(O,x+7.13*i,6.7,161,5.33,7.6,266-4*i,2.55,.91)
@@ -93,12 +112,33 @@ def build(name):
             h=53+129*sin(p)**2
             m.panel((O,W,L)[i%3],s*(217+i*10.4),6.31,173+32*cos(p),8.36,5.7,h,4.09,.92,3)
         lamp(s*184,162)
+    # Orologio a muro sopra il calcio balilla. Quadrante in porcellana su tamburo di noce.
+    x,z=-326,186
+    m.dial(W,x,8.36,z,45.21,6,64)
+    m.dial(K,x,14.18,z,43.13,3.11,64)
+    m.collar(B,(x,-17.2,z),(0,1,0),42.89,40.5,2.15,64)
+    m.dial(C,x,17,z,39.86,.68,64)
+    m.collar(T,(x,-17.79,z),(0,1,0),37.42,37.01,.31,64)
+    for k in range(60):
+        a=tau*k/60
+        major=k%5==0
+        rr=32.55 if major else 34.67
+        m.panel(W if major else K,x+rr*sin(a),17.86,z+rr*cos(a),
+                2.67 if major else .63,.48,7.21 if major else 2.18,tilt=k*6)
+    for a,h,w,d,mat in ((-53,21,3.1,18.66,K),(62,29,2.1,19.41,K),(187,32,.77,20.36,R)):
+        m.panel(mat,x+.36*h*sin(a*pi/180),d,z+.36*h*cos(a*pi/180),w,.83,h*1.28,tilt=a)
+    m.dial(B,x,18.5,z,3.45,3.01)
+    m.dial(K,x,21.32,z,1.41,.84)
     m.panel(K,0,2.5,289.9,280,4.93,59.7)
     m.panel(O,0,5.57,265,312,8.19,9.88,1.02,.37)
     m.panel(T,0,5.61,284,308,3.18,27.83,6.93,.74)
     m.panel(E,0,7.4,264.5,203,5.41,1.77,.84,.41)
+    m.rim(B,0,7.1,284,304,23.3,6,.76,.62)
+    for sign in (-1,1):
+        for j in range(3):
+            m.panel(B,sign*(111+9*j),7.68,284,2.7,.74,15-3*j,1.1,0,3,-23*sign)
     mount(-449.98,0,pi/2)
-    return m.finish(name,83000)
+    return m.finish(name,86000)
 
 
 if __name__ == "__main__":

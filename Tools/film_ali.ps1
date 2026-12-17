@@ -18,8 +18,8 @@ foreach ($side in $takes) {
     if ($Ingresso) { $stem = if ($Leggera) { 'Ingresso-leggera' } else { 'Ingresso' } }
     if ($Dettagli) { $stem = if ($Leggera) { 'Dettagli-Ali-036-leggera' } else { 'Dettagli-Ali-036' } }
     if ($Ristoro) {
-        if ($frames -ne 624) { throw 'Ripresa incompleta del ristoro.' }
-        $stem = if ($Leggera) { 'Ristoro-037-leggera' } else { 'Ristoro-037' }
+        if ($frames -ne 864) { throw 'Ripresa incompleta del ristoro.' }
+        $stem = if ($Leggera) { 'Ristoro-037-04-leggera' } else { 'Ristoro-037-04' }
     }
     $film = Join-Path $Saved "$stem.mp4"
     $inputFiles = Join-Path $folder "$side-%04d.png"

@@ -83,6 +83,12 @@ try {
         foreach ($model in Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py') {
             $necessari += "Content\VoxShow\Modelli\Ristoro\$($model.BaseName).uasset"
         }
+        foreach ($surface in 'Velluto','Lana','Botanica','Maiolica','Breccia','Listoni','Noce','Olmo','Satinato','Canapa','Griglia','Panno','Alabastro','Serpentino','Corallo','Lacca','Vetreria','Opalino','Sfoglia','Frutta','Chantilly','Glassa','Bibite','Dispensa') {
+            $necessari += "Content\VoxShow\Materiali\M_VoxRistoro$surface.uasset"
+            foreach ($map in 'Tinta','Rilievo','Ruvido') {
+                $necessari += "Content\VoxShow\Materiali\T_Ristoro${surface}_$map.uasset"
+            }
+        }
         foreach ($model in 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Programma','SM_VoltaRistoro','SM_Cielo02','SM_Cielo03','SM_Cielo04','SM_VoltaCabina','SM_Cielo06','SM_Cielo07','SM_Cielo08','SM_StudioAla01','SM_StudioAla02','SM_StudioAla03','SM_StudioAla04','SM_StudioAla05','SM_StudioAla06','SM_StudioAla07','SM_StudioAla08','SM_ParquetGiorno','SM_ParquetNotte','SM_FregioGiorno','SM_FregioNotte','SM_SogliaRistoro','SM_SogliaCabina') {
             $necessari += "Content\VoxShow\Modelli\Ali\$model.uasset"
         }
@@ -256,11 +262,13 @@ try {
             }
         } elseif ($FilmRistoro) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\FilmRistoroLeggera' } else { 'Foto\FilmRistoro' })
-            if (!(Select-String -Path $log -Pattern 'dettagli: 624 fotogrammi' -Quiet)) { throw 'Ripresa incompleta del ristoro' }
-            $viste = 0..623 | ForEach-Object { 'sala-{0:D4}' -f $_ }
+            if (!(Select-String -Path $log -Pattern 'dettagli: 864 fotogrammi' -Quiet)) { throw 'Ripresa incompleta del ristoro' }
+            $viste = 0..863 | ForEach-Object { 'sala-{0:D4}' -f $_ }
         } elseif ($Ristoro) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\RistoroLeggera' } else { 'Foto\Ristoro' })
-            $viste = 'soglia','insieme','caffe','espresso','merenda','bibite','calcio','divano','tavolo','luci','ascolto','dischi','ritorno','pavimento','poltrona','dal-bar','parete','righe','scorte','dolci'
+            $viste = 'soglia','insieme','caffe','espresso','merenda','bibite','calcio','divano','tavolo','luci','ascolto','dischi','ritorno','pavimento','poltrona','dal-bar','parete','righe','scorte','dolci',
+                'orologio','serra','coppe','cuffie','vinile','campo','coperta','intarsio','uscita','vasi','pausa','salone','tessuto','radio',
+                'bottiglieria','sifoni','sciroppi','elisir','miscele','torta','vetrina','frutta','aranciata','gassosa','chicchi','macinino','biscotti','crema','cappuccino','morbidi','quaderno','ampli','legno','arco'
         } elseif ($FilmDettagliAli) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\DettagliAliLeggera' } else { 'Foto\DettagliAli' })
             $fine = Select-String -Path $log -Pattern 'dettagli: (\d+) fotogrammi' | Select-Object -Last 1

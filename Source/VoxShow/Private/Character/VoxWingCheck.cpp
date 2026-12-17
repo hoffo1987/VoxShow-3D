@@ -220,34 +220,69 @@ struct FVoxWingCheck
 	// Le fotografie usano la posizione centrale della carrellata.
 	void ComposeLounge()
 	{
+		// Le prime diciotto viste formano anche il filmato di 36 secondi.
 		const FTake Takes[] = {
 			{TEXT("soglia"),INDEX_NONE,{-697,5,158},{-391,-9,148},{191,0,146}},
-			{TEXT("insieme"),INDEX_NONE,{-392,-118,166},{-341,4,146},{62,70,130}},
 			{TEXT("caffe"),INDEX_NONE,{-257,89,158},{29,101,166},{45,-379,138}},
 			{TEXT("espresso"),INDEX_NONE,{11,-281,149},{108,-293,168},{75,-425,143}},
-			{TEXT("merenda"),INDEX_NONE,{102,-188,153},{187,-198,140},{159,-272,119}},
+			{TEXT("miscele"),INDEX_NONE,{-112,-339,199},{-63,-373,210},{-86,-445,208}},
+			{TEXT("bottiglieria"),INDEX_NONE,{212,-366,162},{303,-369,157},{258,-442,161}},
+			{TEXT("sifoni"),INDEX_NONE,{181,-393,159},{242,-401,164},{214,-441,160}},
+			{TEXT("aranciata"),INDEX_NONE,{-55,-217,134},{7,-228,129},{-17,-272,119}},
+			{TEXT("torta"),INDEX_NONE,{134,-202,151},{193,-211,140},{165,-271,126}},
+			{TEXT("dolci"),INDEX_NONE,{222,-187,134},{281,-192,140},{256,-269,128}},
 			{TEXT("bibite"),INDEX_NONE,{-342,-188,147},{-188,-212,128},{-282,-449,112}},
-			{TEXT("calcio"),INDEX_NONE,{-211,138,149},{-172,243,156},{-310,309,69}},
+			{TEXT("campo"),INDEX_NONE,{-231,223,149},{-319,228,124},{-315,300,76}},
 			{TEXT("divano"),INDEX_NONE,{215,-83,147},{-148,-92,119},{35,327,133}},
-			{TEXT("tavolo"),INDEX_NONE,{-64,174,130},{61,166,99},{36,279,50}},
+			{TEXT("tavolo"),INDEX_NONE,{-39,178,132},{92,177,105},{38,282,50}},
 			{TEXT("luci"),INDEX_NONE,{-227,-24,119},{168,18,113},{26,250,283}},
 			{TEXT("ascolto"),INDEX_NONE,{46,-113,167},{84,88,149},{413,0,143}},
-			{TEXT("dischi"),INDEX_NONE,{215,-148,123},{271,-45,111},{410,-82,74}},
+			{TEXT("dischi"),INDEX_NONE,{288,-136,139},{305,14,109},{410,-51,78}},
+			{TEXT("radio"),INDEX_NONE,{310,84,117},{346,167,94},{403,124,83}},
 			{TEXT("ritorno"),INDEX_NONE,{302,201,146},{304,68,169},{-192,-68,136}},
+			{TEXT("insieme"),INDEX_NONE,{-392,-118,166},{-341,4,146},{62,70,130}},
 			{TEXT("pavimento"),INDEX_NONE,{120,-78,212},{-67,-93,231},{3,-14,0}},
 			{TEXT("poltrona"),INDEX_NONE,{18,46,133},{84,74,114},{208,210,73}},
 			{TEXT("dal-bar"),INDEX_NONE,{249,-167,169},{308,-110,151},{-62,275,116}},
 			{TEXT("parete"),INDEX_NONE,{-230,60,159},{-198,105,143},{69,447,159}},
 			{TEXT("righe"),INDEX_NONE,{-196,-295,130},{-240,-345,130},{-295,-431,117}},
 			{TEXT("scorte"),INDEX_NONE,{170,-304,171},{226,-286,153},{260,-427,178}},
-			{TEXT("dolci"),INDEX_NONE,{222,-187,134},{281,-192,140},{256,-269,128}}
+			{TEXT("merenda"),INDEX_NONE,{102,-188,153},{187,-198,140},{159,-272,119}},
+			{TEXT("orologio"),INDEX_NONE,{-317,268,187},{-308,353,167},{-430,326,185}},
+			{TEXT("serra"),INDEX_NONE,{-248,312,145},{-161,341,139},{-198,466,123}},
+			{TEXT("coppe"),INDEX_NONE,{-127,165,183},{-42,194,163},{39,279,256}},
+			{TEXT("cuffie"),INDEX_NONE,{305,-8,115},{327,74,98},{403,38,82}},
+			{TEXT("vinile"),INDEX_NONE,{334,-141,145},{353,-88,119},{408,-106,74}},
+			{TEXT("calcio"),INDEX_NONE,{-211,138,149},{-172,243,156},{-310,309,69}},
+			{TEXT("coperta"),INDEX_NONE,{-139,112,112},{-68,182,89},{-173,244,64}},
+			{TEXT("intarsio"),INDEX_NONE,{-29,45,91},{82,24,71},{41,-48,0}},
+			{TEXT("uscita"),INDEX_NONE,{-98,7,157},{-165,67,182},{-448,0,191}},
+			{TEXT("vasi"),INDEX_NONE,{213,331,108},{264,247,76},{375,303,79}},
+			{TEXT("pausa"),INDEX_NONE,{11,199,119},{82,209,87},{44,286,48}},
+			{TEXT("salone"),INDEX_NONE,{274,102,144},{152,118,158},{-217,327,138}},
+			{TEXT("tessuto"),INDEX_NONE,{119,282,81},{52,301,91},{55,420,72}},
+			{TEXT("sciroppi"),INDEX_NONE,{247,-399,161},{288,-398,155},{266,-441,157}},
+			{TEXT("elisir"),INDEX_NONE,{294,-399,168},{327,-395,155},{307,-444,160}},
+			{TEXT("vetrina"),INDEX_NONE,{209,-214,128},{278,-211,133},{246,-263,126}},
+			{TEXT("frutta"),INDEX_NONE,{277,-212,122},{303,-219,121},{292,-266,118}},
+			{TEXT("gassosa"),INDEX_NONE,{-337,-363,141},{-256,-377,135},{-295,-429,134}},
+			{TEXT("chicchi"),INDEX_NONE,{-45,-367,133},{-9,-380,129},{-25,-422,102}},
+			{TEXT("macinino"),INDEX_NONE,{-133,-289,155},{-63,-321,136},{-85,-436,131}},
+			{TEXT("biscotti"),INDEX_NONE,{2,-237,144},{42,-228,131},{19,-276,109}},
+			{TEXT("crema"),INDEX_NONE,{18,-362,119},{69,-361,126},{46,-409,116}},
+			{TEXT("cappuccino"),INDEX_NONE,{62,-201,139},{123,-209,142},{93,-262,111}},
+			{TEXT("morbidi"),INDEX_NONE,{187,193,111},{240,185,109},{223,244,79}},
+			{TEXT("quaderno"),INDEX_NONE,{28,223,111},{76,206,93},{42,280,42}},
+			{TEXT("ampli"),INDEX_NONE,{306,-43,59},{319,34,60},{393,0,42}},
+			{TEXT("legno"),INDEX_NONE,{119,-105,133},{-147,75,118},{0,0,289}},
+			{TEXT("arco"),INDEX_NONE,{-33,23,148},{-324,88,157},{-292,369,151}}
 		};
 		for (const auto& Take : Takes)
 		{
 			if (bLoungeFilm)
 			{
 				Tracks.Add(FTake{Take.Name,INDEX_NONE,Rest+Take.From,Rest+Take.To,Rest+Take.Aim});
-				if (Tracks.Num()==13) { break; }
+				if (Tracks.Num()==18) { break; }
 			}
 			else
 			{

@@ -82,8 +82,8 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		if (bWings && Places.FindChecked(TEXT("ristoro")).IsInside(P))
 		{
 			// Le vele del ristoro hanno luci proprie. Riduciamo il punto di servizio della pianta.
-			It->PointLightComponent->SetIntensity(580.f);
-			It->PointLightComponent->SetSpecularScale(.09f);
+			It->PointLightComponent->SetIntensity(454.f);
+			It->PointLightComponent->SetSpecularScale(.018f);
 		}
 		It->PointLightComponent->SetMaxDrawDistance(1740.f);
 		It->PointLightComponent->SetMaxDistanceFadeRange(480.f);

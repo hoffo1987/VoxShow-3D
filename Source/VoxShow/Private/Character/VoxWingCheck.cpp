@@ -41,6 +41,8 @@ struct FVoxWingCheck
 	int32 Frame = 0;
 	int32 Side = 0;
 	int32 ReturnIndex = INDEX_NONE;
+	bool bLoungeFilm = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmRistoro"));
+	bool bLounge = bLoungeFilm || FParse::Param(FCommandLine::Get(),TEXT("VoxRistoro"));
 	bool bDetails = FParse::Param(FCommandLine::Get(),TEXT("VoxDettagliAli"));
 	bool bFilm = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmAli"));
 	bool bEntry = FParse::Param(FCommandLine::Get(),TEXT("VoxIngresso"));
@@ -192,12 +194,17 @@ struct FVoxWingCheck
 				const double Y = Lane.GetCenter().Y+Offset;
 				if (!Free({X,Y,92},{Lane.Max.X-65,Y,92})) { return false; }
 			}
-			if (!Free({Lanes[0].Max.X-65,Rest.Y+Offset,92},{Rest.X-200,Rest.Y+Offset,92})) { return false; }
+			if (!Free({Lanes[0].Max.X-65,Rest.Y+Offset,92},{Rest.X+286,Rest.Y+Offset,92})) { return false; }
+		}
+		// Dal varco si raggiungono il bar, la seduta centrale e il gioco a sinistra della porta.
+		for (const FVector& End : {FVector(-275,-327,92),FVector(38,-118,92),FVector(35,163,92),FVector(-329,140,92)})
+		{
+			if (!Free(Rest+FVector(End.X,0,92),Rest+End)) { return false; }
 		}
 		UE_LOG(LogVoxShow,Display,TEXT("ali: %d varchi nei due sensi, 8 vetri, 8 tiranti interni, due capsule in foyer, ali e ingresso ristoro"),Count);
 		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
-			FString::Printf(TEXT("Foto/%s%s"),bDetails ? TEXT("DettagliAli") : bFilm ? TEXT("Ali") : bReel ? TEXT("Portone") : bEntry ? TEXT("Ingresso") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
+			FString::Printf(TEXT("Foto/%s%s"),bLoungeFilm ? TEXT("FilmRistoro") : bLounge ? TEXT("Ristoro") : bDetails ? TEXT("DettagliAli") : bFilm ? TEXT("Ali") : bReel ? TEXT("Portone") : bEntry ? TEXT("Ingresso") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
 		return IFileManager::Get().DirectoryExists(*Folder) || IFileManager::Get().MakeDirectory(*Folder,true);
 	}
 
@@ -209,6 +216,46 @@ struct FVoxWingCheck
 		int32 DoorIndex;
 		FVector From, To, Aim;
 	};
+
+	// Le fotografie usano la posizione centrale della carrellata.
+	void ComposeLounge()
+	{
+		const FTake Takes[] = {
+			{TEXT("soglia"),INDEX_NONE,{-697,5,158},{-391,-9,148},{191,0,146}},
+			{TEXT("insieme"),INDEX_NONE,{-392,-118,166},{-341,4,146},{62,70,130}},
+			{TEXT("caffe"),INDEX_NONE,{-257,89,158},{29,101,166},{45,-379,138}},
+			{TEXT("espresso"),INDEX_NONE,{11,-281,149},{108,-293,168},{75,-425,143}},
+			{TEXT("merenda"),INDEX_NONE,{102,-188,153},{187,-198,140},{159,-272,119}},
+			{TEXT("bibite"),INDEX_NONE,{-342,-188,147},{-188,-212,128},{-282,-449,112}},
+			{TEXT("calcio"),INDEX_NONE,{-211,138,149},{-172,243,156},{-310,309,69}},
+			{TEXT("divano"),INDEX_NONE,{215,-83,147},{-148,-92,119},{35,327,133}},
+			{TEXT("tavolo"),INDEX_NONE,{-64,174,130},{61,166,99},{36,279,50}},
+			{TEXT("luci"),INDEX_NONE,{-227,-24,119},{168,18,113},{26,250,283}},
+			{TEXT("ascolto"),INDEX_NONE,{46,-113,167},{84,88,149},{413,0,143}},
+			{TEXT("dischi"),INDEX_NONE,{215,-148,123},{271,-45,111},{410,-82,74}},
+			{TEXT("ritorno"),INDEX_NONE,{302,201,146},{304,68,169},{-192,-68,136}},
+			{TEXT("pavimento"),INDEX_NONE,{120,-78,212},{-67,-93,231},{3,-14,0}},
+			{TEXT("poltrona"),INDEX_NONE,{18,46,133},{84,74,114},{208,210,73}},
+			{TEXT("dal-bar"),INDEX_NONE,{249,-167,169},{308,-110,151},{-62,275,116}},
+			{TEXT("parete"),INDEX_NONE,{-230,60,159},{-198,105,143},{69,447,159}},
+			{TEXT("righe"),INDEX_NONE,{-196,-295,130},{-240,-345,130},{-295,-431,117}},
+			{TEXT("scorte"),INDEX_NONE,{170,-304,171},{226,-286,153},{260,-427,178}},
+			{TEXT("dolci"),INDEX_NONE,{222,-187,134},{281,-192,140},{256,-269,128}}
+		};
+		for (const auto& Take : Takes)
+		{
+			if (bLoungeFilm)
+			{
+				Tracks.Add(FTake{Take.Name,INDEX_NONE,Rest+Take.From,Rest+Take.To,Rest+Take.Aim});
+				if (Tracks.Num()==13) { break; }
+			}
+			else
+			{
+				const FVector Eye = Rest+(Take.From+Take.To)*.5;
+				Views.Add(FView{Take.Name,Eye,(Rest+Take.Aim-Eye).Rotation(),false});
+			}
+		}
+	}
 
 	void ComposeDetails()
 	{
@@ -250,6 +297,7 @@ struct FVoxWingCheck
 
 	void Compose(const FVector& Origin)
 	{
+		if (bLounge) { ComposeLounge(); return; }
 		const double Front = Lanes[0].Min.X;
 		auto Shot = [&](const TCHAR* Name, FVector At, FVector Target, bool bMeasure=false)
 		{
@@ -525,13 +573,13 @@ void UVoxStudioPreview::CheckWings()
 		PendingPhoto = Run.Folder / (File + TEXT(".png"));
 		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
 	};
-	if (Phase == 148 && Run.bDetails)
+	if (Phase == 148 && (Run.bDetails || Run.bLoungeFilm))
 	{
-		constexpr int32 Frames = 60, Warmup = 24;
+		const int32 Frames = Run.bLoungeFilm ? 48 : 60, Warmup = 24;
 		if (!Run.Tracks.IsValidIndex(Run.Index))
 		{
 			UE_LOG(LogVoxShow,Display,TEXT("dettagli: %d fotogrammi"),Run.Index*Frames);
-			FinishCheck(Run.Index>0,TEXT("interfono e decorazioni delle ali"));
+			FinishCheck(Run.Index>0,Run.bLoungeFilm ? TEXT("ripresa della sala ristoro") : TEXT("interfono e decorazioni delle ali"));
 			return;
 		}
 		if (Run.Frame==0 && Run.Index==0)
@@ -544,7 +592,7 @@ void UVoxStudioPreview::CheckWings()
 		const double T = FMath::Max(0.,double(Run.Frame-Warmup)/(Frames-1));
 		const FVector CameraAt = FMath::Lerp(Track.From,Track.To,T*T*(3.-2.*T));
 		Lens->SetWorldLocationAndRotation(CameraAt,(Track.Aim-CameraAt).Rotation());
-		if (Run.Frame>=Warmup) { Save(FString::Printf(TEXT("ali-%04d"),Run.Index*Frames+Run.Frame-Warmup)); }
+		if (Run.Frame>=Warmup) { Save(FString::Printf(TEXT("%s-%04d"),Run.bLoungeFilm ? TEXT("sala") : TEXT("ali"),Run.Index*Frames+Run.Frame-Warmup)); }
 		if (++Run.Frame==Warmup+Frames) { Run.Frame=0; ++Run.Index; }
 		return;
 	}
@@ -569,6 +617,7 @@ void UVoxStudioPreview::CheckWings()
 			if (Run.Index-2 == Run.Views.Num())
 			{
 				SetFirstPerson(true);
+				if (Run.bLounge) { FinishCheck(true,TEXT("fotografie della sala ristoro")); return; }
 				if (Run.bEntry) { Change(156); return; }
 				if (!Run.DoorsAt(*Audio,*Player.Get(),0)) { FinishCheck(false,TEXT("chiusura ante")); return; }
 				for (const auto& Shade : Room.Windows) { Shade->ToggleShade(); }

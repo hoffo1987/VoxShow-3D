@@ -40,6 +40,7 @@ la serata su invito è stata provata con un amico su due PC.
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 | 035 Cinema e visione a tutto schermo | Astra | in revisione nella [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Platea da 280 posti e film locale a tutto schermo. Verificati in entrambe le rese il percorso, la seduta e la continuità del video. |
 | 036 Ingresso e due corridoi | Astra | In revisione nella [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Ingresso nello stile dello studio 01 con intarsi di pietra a filo, marchio in ottone nel sopraluce e vetrata piombata. Le ali hanno otto soffitti diversi, due pavimenti continui, sei soste e pareti libere davanti agli studi 06 e 07. Interfono rifinito e quattro nicchie con strumenti tridimensionali. 28 modelli e nove materiali dedicati. La prova locale resta separata dalla pianta del 031 e dal lavoro sul cinema. |
+| 037 Sala ristoro | Astra | [Sala ristoro](compiti/037-ristoro.md) nella prova a due ali del 036. Diciannove modelli originali, bar, salotto, TV con spia dello studio 01, impianto stereo e calcio balilla. Verificata nelle due rese. Build e 51 test superati. Ramo `astra/037-ristoro`. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
@@ -51,7 +52,7 @@ La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-d
 restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
 
 Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
-Si prende il primo numero libero. Dopo il 035 e il 036 si riparte dal 037.
+Si prende il primo numero libero. Dopo il 037 si riparte dal 038.
 
 ## Aspetta l'utente
 

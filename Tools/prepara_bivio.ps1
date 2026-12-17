@@ -8,6 +8,8 @@ $models = 'SM_Caffe','SM_Pellicola','SM_Plafone',
     'SM_Quinte','SM_Solchi','SM_Felce','SM_Ficus','SM_Tramonto','SM_Partitura','SM_Bussola'
 $wingModels = 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Programma','SM_VoltaRistoro','SM_Cielo02','SM_Cielo03','SM_Cielo04','SM_VoltaCabina','SM_Cielo06','SM_Cielo07','SM_Cielo08','SM_StudioAla01','SM_StudioAla02','SM_StudioAla03','SM_StudioAla04','SM_StudioAla05','SM_StudioAla06','SM_StudioAla07','SM_StudioAla08','SM_ParquetGiorno','SM_ParquetNotte','SM_FregioGiorno','SM_FregioNotte','SM_SogliaRistoro','SM_SogliaCabina'
 $models += $wingModels
+$loungeModels = @(Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py' | Sort-Object Name | ForEach-Object BaseName)
+$models += $loungeModels
 if ($SoloFinitureAli -and ($SoloMappa -or $SoloArredi -or $Modello)) { throw 'Usa -SoloFinitureAli da solo.' }
 if ($SoloMappa -and ($SoloArredi -or $Modello)) { throw 'Usa -SoloMappa da solo.' }
 if ($Modello) {
@@ -33,7 +35,7 @@ foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Frassino','Maglia','A
 if ($SoloArredi) { $assets = @() }
 if (!$SoloMappa -and !$SoloFinitureAli) {
     foreach ($name in $models) {
-        $area = if ($wingModels -contains $name) { 'Ali' } else { 'Ingresso' }
+        $area = if ($loungeModels -contains $name) { 'Ristoro' } elseif ($wingModels -contains $name) { 'Ali' } else { 'Ingresso' }
         $assets += "Content/VoxShow/Modelli/$area/$name.uasset"
     }
 }

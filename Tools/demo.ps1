@@ -5,12 +5,18 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
       [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Bivio, [switch]$FilmAli, [switch]$FilmDettagliAli,
-      [switch]$Ingresso, [switch]$FilmIngresso)
+      [switch]$Ingresso, [switch]$FilmIngresso, [switch]$Ristoro, [switch]$FilmRistoro)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmIngresso) { $Ingresso = $true }
+    if ($FilmRistoro) { $Ristoro = $true }
+    if ($Ristoro) {
+        if ($FilmDettagliAli -or $FilmAli -or $Ingresso) { throw 'Usa una sola ripresa alla volta.' }
+        $Bivio = $true
+        $ControllaCasa = $true
+    }
     if ($FilmDettagliAli -and ($FilmAli -or $Ingresso)) { throw "Scegli una sola ripresa delle ali o dell'ingresso." }
     if ($Ingresso) {
         if ($FilmAli) { throw 'Usa una sola ripresa alla volta.' }
@@ -74,6 +80,9 @@ try {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
     if ($Bivio) {
+        foreach ($model in Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py') {
+            $necessari += "Content\VoxShow\Modelli\Ristoro\$($model.BaseName).uasset"
+        }
         foreach ($model in 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Programma','SM_VoltaRistoro','SM_Cielo02','SM_Cielo03','SM_Cielo04','SM_VoltaCabina','SM_Cielo06','SM_Cielo07','SM_Cielo08','SM_StudioAla01','SM_StudioAla02','SM_StudioAla03','SM_StudioAla04','SM_StudioAla05','SM_StudioAla06','SM_StudioAla07','SM_StudioAla08','SM_ParquetGiorno','SM_ParquetNotte','SM_FregioGiorno','SM_FregioNotte','SM_SogliaRistoro','SM_SogliaCabina') {
             $necessari += "Content\VoxShow\Modelli\Ali\$model.uasset"
         }
@@ -110,6 +119,7 @@ try {
     if ($ControllaCasa) { $prova = if ($CasaPrima) { 'casa-prima' } else { 'casa' } }
     if ($FilmCuffie) { $prova = 'cuffie' }
     if ($Bivio) { $prova = if ($FilmAli) { 'ali' } elseif ($FilmDettagliAli) { 'dettagli-ali' } else { "bivio-$prova" } }
+    if ($Ristoro) { $prova = if ($FilmRistoro) { 'film-ristoro' } else { 'ristoro' } }
     if ($Ingresso) { $prova = if ($FilmIngresso) { 'portone' } else { 'ingresso' } }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
@@ -132,6 +142,8 @@ try {
     if ($Leggera) { $riga += ' -VoxStudioLight' }
     if ($Bivio) { $riga += ' -VoxBivio' }
     if ($Ingresso) { $riga += ' -VoxIngresso' }
+    if ($FilmRistoro) { $riga += ' -VoxFilmRistoro -UseFixedTimeStep -FPS=24' }
+    elseif ($Ristoro) { $riga += ' -VoxRistoro' }
     if ($FilmIngresso) { $riga += ' -VoxFilmIngresso -UseFixedTimeStep -FPS=24' }
     if ($FilmDettagliAli) { $riga += ' -VoxDettagliAli -UseFixedTimeStep -FPS=24' }
     if ($FilmAli) { $riga += ' -VoxFilmAli -UseFixedTimeStep -FPS=24' }
@@ -242,6 +254,13 @@ try {
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }
                 Write-Output ($misura.Line -replace '^.*Display: ', '')
             }
+        } elseif ($FilmRistoro) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\FilmRistoroLeggera' } else { 'Foto\FilmRistoro' })
+            if (!(Select-String -Path $log -Pattern 'dettagli: 624 fotogrammi' -Quiet)) { throw 'Ripresa incompleta del ristoro' }
+            $viste = 0..623 | ForEach-Object { 'sala-{0:D4}' -f $_ }
+        } elseif ($Ristoro) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\RistoroLeggera' } else { 'Foto\Ristoro' })
+            $viste = 'soglia','insieme','caffe','espresso','merenda','bibite','calcio','divano','tavolo','luci','ascolto','dischi','ritorno','pavimento','poltrona','dal-bar','parete','righe','scorte','dolci'
         } elseif ($FilmDettagliAli) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\DettagliAliLeggera' } else { 'Foto\DettagliAli' })
             $fine = Select-String -Path $log -Pattern 'dettagli: (\d+) fotogrammi' | Select-Object -Last 1

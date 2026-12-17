@@ -1,4 +1,4 @@
-"""Arco Cabina. Geometria in galleria.py."""
+"""Tappeto per la sosta."""
 
 import sys
 from pathlib import Path

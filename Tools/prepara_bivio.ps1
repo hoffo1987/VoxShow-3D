@@ -6,7 +6,7 @@ $models = 'SM_Caffe','SM_Pellicola','SM_Plafone',
     'SM_VoxShow','SM_Portone','SM_AntaIngresso','SM_Salotto','SM_TavoloLettura',
     'SM_BancoIngresso','SM_LampadaIngresso','SM_Imbotte','SM_NuvolaIngresso','SM_Accordo','SM_Seminato',
     'SM_Quinte','SM_Solchi','SM_Felce','SM_Ficus','SM_Tramonto','SM_Partitura','SM_Bussola'
-$wingModels = 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Rumoristi','SM_Montaggio','SM_Programma','SM_VoltaRistoro','SM_VoltaCabina','SM_PareteRistoro','SM_PareteCabina','SM_ArcoRistoro','SM_ArcoCabina','SM_DogaCorsia','SM_QuintaMostre','SM_FregioGiorno','SM_FregioNotte','SM_Segnastudio','SM_TestataAli','SM_SogliaRistoro','SM_SogliaCabina'
+$wingModels = 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Rumoristi','SM_Montaggio','SM_Programma','SM_VoltaRistoro','SM_VoltaCabina','SM_PareteRistoro','SM_PareteCabina','SM_VerdeRistoro','SM_VerdeCabina','SM_DogaCorsia','SM_IsolaLana','SM_QuintaMostre','SM_FregioGiorno','SM_FregioNotte','SM_Segnastudio','SM_TestataAli','SM_SogliaRistoro','SM_SogliaCabina'
 $models += $wingModels
 if ($SoloFinitureAli -and ($SoloMappa -or $SoloArredi -or $Modello)) { throw 'Usa -SoloFinitureAli da solo.' }
 if ($SoloMappa -and ($SoloArredi -or $Modello)) { throw 'Usa -SoloMappa da solo.' }
@@ -24,7 +24,7 @@ foreach ($surface in 'Radica','Brunito','Opalina','Saia','Verde','Rosso','Onice'
     }
 }
 if ($SoloFinitureAli) { $assets = @() }
-foreach ($surface in 'Ristoro','Cabina','Feltro') {
+foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Stampe') {
     $assets += "Content/VoxShow/Materiali/M_VoxAli$surface.uasset"
     foreach ($map in 'Tinta','Rilievo','Ruvido') {
         $assets += "Content/VoxShow/Materiali/T_Ali${surface}_$map.uasset"

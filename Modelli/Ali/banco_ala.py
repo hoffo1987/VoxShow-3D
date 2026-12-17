@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model
 
 
-WALNUT, WOOD, GOLD, DARK = "MI_Noce", "MI_Legno", "MI_Ottone", "MI_Metallo"
+WALNUT, WOOD, STEEL, DARK = "MI_Noce", "MI_Legno", "MI_Alluminio", "MI_Metallo"
 BLACK, GLOW, TEAL = "MI_Schermo", "MI_Opale", "MI_Petrolio"
 PAPER, OCHRE, RED = "MI_Avorio", "MI_Ocra", "MI_InOnda"
 
@@ -30,7 +30,7 @@ class Joinery(Model):
         self.rail(mat, (x, d, z), (x, d+length, z), r, sides)
 
     def screw(self, x, d, z, angle=28):
-        self.tube(GOLD, [(x, -d+.12, z, .77), (x, -d-.15, z, .77), (x, -d-.30, z, .57)], 10)
+        self.tube(STEEL, [(x, -d+.12, z, .77), (x, -d-.15, z, .77), (x, -d-.30, z, .57)], 10)
         self.panel(DARK, x, d+.32, z, .93, .08, .14, tilt=angle)
 
     def turn(self, mat, x, d, profile, n=24):
@@ -57,10 +57,34 @@ class Joinery(Model):
             for i in range(len(ring)):
                 self.surface[start+k*len(ring)+i] = (mat, False)
 
-    def canopy(self, x, z, width, depth, r):
-        """Cappello in noce, gola d'ottone e diffusore sotto il bordo anteriore."""
-        self.slab(WALNUT, x, depth*.5, z, width, depth, 6, r, .85, 7)
-        self.rim(GOLD, x, depth*.5, z-.85, width+.22, depth-.04, r+.11,
-                 .32, .93, 7, horizontal=True)
-        self.slab(DARK, x, depth-6, z-3.42, width-2*r, 7, .95, 3.2, .28)
-        self.slab(GLOW, x, depth-6, z-4, width-2*r-2, 5, .61, 2.4, .23, 6)
+    def tag(self, x, d, z, width, height, ink=BLACK):
+        """Etichetta metallica porta-indice, con cartoncino e due righe d'inventario."""
+        self.panel(STEEL, x, d+.24, z, width, .59, height, .43, .14)
+        self.panel(PAPER, x, d+.56, z, width-.86, .16, height-.76, .12)
+        for k, scale in enumerate((.71, .47)):
+            self.panel(ink, x+(scale-.74)*width*.5, d+.67, z+(.14-.29*k)*height,
+                       width*scale, .1, height*.072)
+
+    def hinge(self, x, d, z, r):
+        self.dial(BLACK, x, d, z, r, 1.7)
+        self.dial(STEEL, x, d+1.6, z, r*.75, .59)
+        self.dial(DARK, x, d+2.18, z, r*.43, .35, 8)
+        self.screw(x, d+2.54, z)
+
+    def handle(self, x, d, z, span):
+        """Maniglia a ponte con basette e fissaggi indipendenti."""
+        for s in (-1, 1):
+            u = x+s*span/2
+            self.panel(BLACK, u, d+.26, z, 3.4, .68, 4.3, .64, .18)
+            self.dial(STEEL, u, d+.5, z, .93, 3.58, 12)
+        self.rail(DARK, (x-span/2-1.6, d+4.11, z), (x+span/2+1.6, d+4.11, z), 1.12, 14)
+
+    def shelf(self, x, z, width, depth, offset=0, thickness=3):
+        """Mensola a muro, compresi i tiranti e le viti inferiori delle squadrette."""
+        self.slab(WOOD, x, offset+depth*.5, z, width, depth, thickness, .91, .39)
+        for s in (-1, 1):
+            u, h = x+width*.414*s, z-thickness*.5-.45
+            self.panel(DARK, u, offset+.62, h-8, 3.91, 1.24, 16.91, .71, .23)
+            self.slab(DARK, u, offset+.45*depth, h, 3.91, .89*depth, .91, .82, .17)
+            self.rail(DARK, (u, offset+1, h-12), (u, offset+.69*depth, h), .87)
+            self.screw(u, offset+1.23, h-14.68)

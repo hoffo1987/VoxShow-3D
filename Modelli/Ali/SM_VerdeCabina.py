@@ -1,4 +1,4 @@
-"""Arco Ristoro. Geometria in galleria.py."""
+"""Verde da interni e fioriera."""
 
 import sys
 from pathlib import Path

@@ -1,76 +1,62 @@
-"""Ala del ristoro. Due plafoniere ellittiche sotto il feltro petrolio."""
+"""Ala ristoro. Sospensioni ad anello della sala, in scala per il passaggio."""
 
 import sys
 from math import cos, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from volta import (CENTRES, DARK, ENAMEL, GOLD, NUT, OAK, OPAL, STRIP,
-                   export_static, finish, moulding, pad, rivet, vault)
+from volta import (BLACK, CLAY, DARK, FELT, GOLD, INK, NUT, OPAL, SEAT,
+                   ceiling, cloud, diffuser, export_static, finish, lead,
+                   position, register, suspension)
 
 
-def lantern(m, x, wide):
-    # La prima è quasi circolare, la seconda ha il vetro più allungato.
-    a,b = (88,56) if wide else (69,66)
-    n = 72
+def pendant(m, x, y, radius, drop, edge, phase):
+    # Paraluce esterno ripiegato sui due bordi dell'opalina. Le distanze
+    # sono riferite alla linea media della sospensione.
+    def band(slot, section):
+        n = 80 if radius>40 else 64
+        start = len(m.faces)
+        rings = [[(x+(radius+w)*cos(i*tau/n),y+(radius+w)*sin(i*tau/n),-drop-z)
+                  for i in range(n)] for w,z in section]
+        m.loft(slot,rings,closed=True)
+        for k,(_,z) in enumerate(section):
+            if z == section[(k+1)%len(section)][1]:
+                j = start+n*k
+                m.surface[j:j+n] = [(slot,False)]*n
 
-    def turn(slot, profile, hollow=False):
-        rings = [[(x+(a-inset)*cos(i*tau/n),(b-inset)*sin(i*tau/n),-d)
-                  for i in range(n)] for inset,d in profile]
-        moulding(m,slot,rings,hollow)
-
-    # La corona retroilluminata resta visibile fra mensola e coppa.
-    for sign in (-1,1):
-        for k in (-1,0,1):
-            length = (56 if k==0 else 41) - (8 if wide else 0)
-            u = x+sign*(a-11+length/2)
-            pad(m,NUT,u,10*k,4.92,length,7.34,2.93,3.54,.59,4)
-            pad(m,GOLD,u,10*k,6.41,length-4,2.43,.83,1.17,.23,3)
-    turn(NUT,[(1.4,7.17),(.42,6.88),(0,6.24),(0,4.39),(.54,3.46)])
-    turn(GOLD,[(2,7.46),(1.57,7.22),(1.57,7.01)])
-    turn(STRIP,[(6.32,9.19),(5.65,8.48),(5.65,7.65),(6.16,7.35)])
-    turn(ENAMEL,[(8.62,12.41),(7.52,12.19),(6.91,11.46),(6.91,9.74),
-                 (7.36,9.13),(8.44,8.91)])
-    turn(GOLD,[(7.2,9.86),(8,9.86),(8,11.35),(7.1,11.35),
-               (6.61,11.05),(6.61,10.19)],True)
-    # La battuta interna è realmente forata. Il vetro esce dal collare.
-    turn(GOLD,[(15.37,12.19),(17.58,12.19),(17.58,13.47),(17.04,13.96),
-               (15.94,13.96),(15.37,13.62)],True)
-    turn(OPAL,[(24.13,18.64),(21.72,18.41),(20.07,17.74),
-               (18.71,16.62),(17.67,15.11),(17.32,13.43),(17.32,12.16)])
-    for i in range(8):
-        t = i*tau/8
-        u,v = x+(a-11.82)*cos(t),(b-11.82)*sin(t)
-        rivet(m,u,v,12.41,1.28,37*i+14)
-    if wide:
-        # Ponte con inserti di noce alle estremità e due nastri paralleli.
-        for k in (-1,0,1):
-            length = 88 if k else 115
-            y = k*7.58
-            pad(m,DARK,x,y,19.28,length,4.44,1.83,2.15,.42,4)
-            pad(m,GOLD,x,y,20.18,length-2.9,2.92,.8,1.41,.24,4)
-            pad(m,NUT,x,y,20.64,length-9.2,1.82,.64,.87,.21,3)
-    else:
-        # Due cerchi concentrici sospesi da quattro graffe. Il vetro piano
-        # sotto il risvolto fornisce la battuta per tutte e quattro.
-        for sign in (-1,1):
-            for angle in (0,90):
-                pad(m,DARK,x+(32*sign if not angle else 0),29*sign if angle else 0,
-                    18.97,16,2.69,1.04,1.24,.32,angle=angle)
-        for k in (31.7,39.16):
-            turn(GOLD,[(k,19.21),(k+1.6,19.21),(k+1.6,20.28),
-                       (k+1.29,20.6),(k+.36,20.6),(k,20.29)],True)
-    m.tube(OAK if wide else NUT,
-           [(x,0,-18.48,10.38),(x,0,-20.3,10.38),(x,0,-21.3,9.55)],32)
-    m.tube(GOLD,[(x,0,-21.17,8.16),(x,0,-21.93,7.81),
-                 (x,0,-22.47,6.41),(x,0,-22.64,5.08)],32)
-    m.rod(ENAMEL,(x,0,-22.52),(x,0,-22.85),4.61,32)
+    band(DARK,[(3.26,.45),(2.81,0),(-2.81,0),(-3.26,.45),(-3.26,4.27),
+               (-2.96,4.61),(-2.33,4.61),(-2.33,3.8),(2.33,3.8),(2.33,4.61),
+               (2.96,4.61),(3.26,4.27)])
+    band(OPAL,[(2.34,3.66),(-2.34,3.66),(-2.34,4.79),(-2.09,5.1),
+               (2.09,5.1),(2.34,4.79)])
+    band(edge,[(3.43,.91),(3.18,.91),(3.18,3.47),(3.43,3.47)])
+    band(GOLD,[(3.54,3.42),(3.2,3.42),(3.2,3.81),(3.54,3.81)])
+    for k in range(3):
+        t = phase+k*tau/3
+        u,v = x+radius*cos(t), y+radius*sin(t)
+        suspension(m,u,v,SEAT,drop)
+    # Il pressacavo resta separato dalle tre funi portanti.
+    t = phase+.21
+    lead(m,x+radius*cos(t),y+radius*sin(t),-5.8*cos(t),-5.8*sin(t),drop)
 
 
 def build(name):
-    m = vault(False)
-    for i,x in enumerate(CENTRES):
-        lantern(m,x,i==1)
+    m = ceiling()
+    # Dischi sfalsati nel piano e in altezza. L'anello più piccolo
+    # è eccentrico e ha il proprio cavo di alimentazione.
+    for x,y,a,b,d,mat in ((-122,3,84,76,SEAT,FELT),(295,-3,66,69,SEAT,INK),
+                          (-226,96,44,47,10.5,CLAY),(-5,-73,42,61,13.8,INK),
+                          (310,116,48,31,11.8,FELT),(236,-114,53,32,12.41,CLAY)):
+        first = len(m.vertices)
+        cloud(m,mat,a,b,d)
+        if x == -5:
+            register(m,d,True)
+        position(m,first,x,y,0)
+    diffuser(m,-330,-41,79,69,-12,True)
+    diffuser(m,43,59,73,65,21,True)
+    pendant(m,-126,0,50.7,30.36,NUT,.82)
+    pendant(m,-130,4,30.5,36.69,BLACK,-.17)
+    pendant(m,291,0,43.2,33.15,NUT,1.67)
     return finish(m,name)
 
 

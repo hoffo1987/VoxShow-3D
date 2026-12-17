@@ -265,14 +265,14 @@ struct FVoxWingCheck
 			for (int32 N=I*4; N<I*4+4; ++N)
 			{
 				const double X = Doors[N].X-185.;
-				const FVector Target(X,Y-Sign*156.,(N==1 || N==2) ? 115. : 147.);
-				Shot(*FString::Printf(TEXT("sosta-%02d"),N+1),{X-26,Y+Sign*((N==1 || N==2) ? 106. : 52.),162},Target);
+				const bool bFullHeight = N==1 || N==2 || N==3 || N==5 || N==6;
+				const FVector Target(X,Y-Sign*156.,bFullHeight ? 115. : 147.);
+				Shot(*FString::Printf(TEXT("sosta-%02d"),N+1),{X-26,Y+Sign*(bFullHeight ? 109. : 52.),162},Target);
 			}
 
-			// A sinistra l'arco d'ingresso dal foyer, a destra il terzo arco
-			// fra due campate. La vista lungo la volta include entrambi i vetri.
-			const double Arch = Doors[I*4+(I ? 2 : 0)].X-450.;
-			Shot(I ? TEXT("arco-dx") : TEXT("arco-sx"),{Arch-322,Y-Sign*19,154},{Arch,Y,160});
+			// Stessi punti di osservazione usati prima del rinnovo delle ali.
+			const double Crossing = Doors[I*4+(I ? 2 : 0)].X-450.;
+			Shot(I ? TEXT("arco-dx") : TEXT("arco-sx"),{Crossing-322,Y-Sign*19,154},{Crossing,Y,160});
 			const double Bay = Doors[I*4+1].X;
 			Shot(I ? TEXT("volta-dx") : TEXT("volta-sx"),{Bay-379,Y+Sign*14,147},{Bay-54,Y,304});
 			// Di traverso il lato lungo della plafoniera rimane orizzontale.
@@ -282,6 +282,13 @@ struct FVoxWingCheck
 			Shot(I ? TEXT("fregio-dx") : TEXT("fregio-sx"),{Relief-Sign*36,Y+Sign*29,159},
 				{Relief,Y-Sign*180,165});
 			const double Last = Doors[I*4+3].X;
+			const double Seat = Doors[I*4+(I ? 2 : 1)].X-163;
+			Shot(I ? TEXT("isola-dx") : TEXT("isola-sx"),{Seat-196,Y+Sign*76,152},{Seat,Y-Sign*52,22});
+			const double Sound = Doors[I*4+(I ? 3 : 1)].X+188.;
+			Shot(I ? TEXT("ascolto-dx") : TEXT("ascolto-sx"),{Sound-Sign*25,Y+Sign*41,168},{Sound,Y-Sign*158,144});
+			Shot(I ? TEXT("mixer") : TEXT("giradischi"),{Sound-Sign*41,Y-Sign*48,157},{Sound,Y-Sign*152,98});
+			Shot(I ? TEXT("stampa-dx") : TEXT("stampa-sx"),{Doors[I*4].X+145,Y+Sign*36,166},
+				{Doors[I*4].X+191,Y-Sign*178,166});
 			Shot(I ? TEXT("pavimento-dx") : TEXT("pavimento-sx"),{Last-172,Y-Sign*34,134},{Last,Y,0});
 			Shot(I ? TEXT("arrivo-dx") : TEXT("arrivo-sx"),{Last+27,Y+Sign*28,157},{End-126,Y,163});
 		}

@@ -1,7 +1,7 @@
 """Ferramenta della cabina. Quote in centimetri, profondità positive verso chi guarda."""
 
 import sys
-from math import cos, sin, tau, pi
+from math import cos, sin, pi
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -32,36 +32,32 @@ def turn(m, slot, x, z, profile, n=32):
 
 
 def screw(m, x, d, z, size=.7, angle=27):
-    turn(m,GOLD,x,z,[(d-.12,size),(d+.22,size),(d+.34,size*.76)],12)
+    turn(m,SILVER,x,z,[(d-.12,size),(d+.22,size),(d+.34,size*.76)],12)
     plate(m,DARK,x,d+.341,z,size*1.14,size*.24,.046,angle=angle)
 
 
-def frame(m, slot, x, z, width, height, corner, section, n=6):
-    """Listello piegato sui quattro raccordi. Ogni coppia è rientro, profondità."""
-    def rim(inset, depth):
-        return [(x+sx*(width/2-corner)+(corner-inset)*cos(t),
-                 -depth,z+sz*(height/2-corner)+(corner-inset)*sin(t))
-                for i,(sx,sz) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1)))
-                for t in ((i+j/n)*pi/2 for j in range(n+1))]
-    start = len(m.faces)
-    m.loft(slot,[rim(*p) for p in section],True,closed=True)
-    for k,(a,b) in enumerate(section):
-        if b==section[(k+1)%len(section)][1]:
-            at = start+k*4*(n+1)
-            m.surface[at:at+4*(n+1)] = [(slot,False)]*4*(n+1)
-
-
-def lining(m, slot, x, z, width, height, radius, d, border=1.65):
-    frame(m,slot,x,z,width,height,radius,[(0,d-.61),(0,d-.21),
-          (.22,d),(border-.22,d),(border,d-.21),(border,d-.61)])
-
-
 def plaque(m,x,d,z,w,h,body=PAPER):
-    """Il piano del testo è a quota d verso il corridoio."""
-    plate(m,GOLD,x,d-.73,z,w,h,1.34,1.86,.19)
-    plate(m,body,x,d-.11,z,w-1.6,h-1.6,.22,1.21)
+    """Cartellino infilato nel regolo, piano della scritta alla profondità d."""
+    plate(m,DARK,x,d-.78,z,w,h,1.37,.52,.16)
+    plate(m,body,x,d-.15,z,w-.78,h-.63,.3,.28)
     for s in (-1,1):
-        screw(m,x+s*(w/2-2.37),d,z,.52,29*s)
+        plate(m,SILVER,x,d+.02,z+s*(h*.5-.3),w,.54,.39,.14)
+
+
+def grip(m,x,d,z,length,slot=NUT):
+    """Maniglia tubolare di un cassetto, montata su due boccole."""
+    for s in (-1,1):
+        a=x+s*length*.5
+        disc(m,DARK,a,d-.24,z,1.88,.84,14)
+        disc(m,SILVER,a,d+.42,z,1.05,3.8,14)
+        m.rod(DARK,(a-1.11,-d-4,z),(a+1.11,-d-4,z),1.46,14)
+    m.rod(slot,(x-length*.5,-d-4,z),(x+length*.5,-d-4,z),1.22,16)
+
+
+def marking(m,x,d,z,width,slot=BLACK):
+    """Righe corte per schede di archivio e appunti."""
+    for k,f in enumerate((.52,.94,.71)):
+        plate(m,slot,x+width*(f-.93)*.5,d,z+1.01-k*.92,width*f,.32 if k else .56,.15)
 
 
 def faceted(m,slot,d,outline,thickness=.45):
@@ -71,6 +67,8 @@ def faceted(m,slot,d,outline,thickness=.45):
     m.loft(slot,[[(x,-y,z) for x,z in outline] for y in (d-thickness,d)],False)
 
 
-def star(m,x,d,z,r):
-    faceted(m,GOLD,d,[(x+r*.74*cos(t)**3,z+r*sin(t)**3)
-                       for t in (tau*i/20 for i in range(20))])
+def tilt(m, start, x, y, z, angle):
+    """Posa un gruppo locale inclinato sul piano frontale."""
+    c,s = cos(angle*pi/180),sin(angle*pi/180)
+    for v in m.vertices[start:]:
+        v.x,v.y,v.z = x+v.x*c-v.z*s,y+v.y,z+v.x*s+v.z*c

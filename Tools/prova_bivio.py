@@ -90,7 +90,7 @@ class TestFork(unittest.TestCase):
         import re
         root = Path(__file__).resolve().parents[1]
         models = {p.stem for p in (root/"Modelli/Ali").glob("SM_*.py")}
-        self.assertEqual(len(models),22)
+        self.assertEqual(len(models),23)
         for script in ("prepara_bivio.ps1","demo.ps1"):
             source = (root/"Tools"/script).read_text(encoding="utf-8-sig")
             named = set(re.findall(r"'(SM_\w+)'",source))
@@ -195,22 +195,34 @@ class TestStone(unittest.TestCase):
                     for _, *channels in finish.maps(64)]
         self.assertEqual(hashes(),hashes())
 
-    def test_runner_registration(self):
+    def test_island_materials(self):
         import numpy as np
         import finiture_ali as finish
-        # 1 cm per pixel, verifica anche il centro del medaglione rispetto alla porta.
-        for wine in (False,True):
-            surface = finish.runner(wine,900,192)
+        for blue in (False,True):
+            surface = finish.island(blue,604,314)
             tint, normal, rough = finish.maps(surface)
-            self.assertEqual(tint.shape,(192,900,3))
-            self.assertGreater(tint[96,450,0],tint[96,650,0])
-            self.assertEqual(tint[96,630,0]>tint[96,630,1],wine)
-            self.assertLess(float(np.abs(tint[:,0].astype(float)-tint[:,-1]).mean()),16)
+            self.assertEqual(tint.shape,(314,604,3))
+            self.assertEqual(tint[157,302,0]>tint[157,302,1],not blue)
             self.assertGreater(float(normal[:,:,:2].std()),1)
             self.assertGreater(float(rough.std()),2)
-            again = finish.maps(finish.runner(wine,900,192))
+            again = finish.maps(finish.island(blue,604,314))
             for a,b in zip((tint,normal,rough),again):
                 np.testing.assert_array_equal(a,b)
+
+    def test_oak_and_prints(self):
+        import numpy as np
+        import finiture_ali as finish
+        oak,normal,rough = finish.maps(finish.oak(512))
+        boards = oak[:,:,0].reshape(16,-1)
+        self.assertGreater(np.std(boards.mean(axis=1)),4.)
+        self.assertLess(float(np.corrcoef(boards)[0,1]),.6)
+        self.assertGreater(float(normal[:,:,0].std()),1)
+        self.assertGreater(float(rough.std()),3)
+        prints = finish.maps(finish.prints(192))[0]
+        self.assertEqual(prints.shape,(384,576,3))
+        frames = prints.reshape(2,192,2,288,3).transpose(0,2,1,3,4).reshape(4,-1)
+        for a,b in combinations(frames,2):
+            self.assertGreater(float(np.abs(a.astype(float)-b).mean()),15)
 
     def test_wall_felt(self):
         import numpy as np

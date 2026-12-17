@@ -1,6 +1,6 @@
 """Modello di lavoro delle due ali. Avviare in Blender con -b --factory-startup.
 
-La scena contiene i modelli delle ali e le due trame del pavimento. Porte, finestre,
+La scena contiene i modelli delle ali e le trame del rovere, le stampe e i tappeti. Porte, finestre,
 testi, luci e finiture di gioco vengono invece montati dal livello di prova.
 """
 import math
@@ -20,12 +20,18 @@ def verify(obj):
             raise ValueError(f"{obj.name} ha spigoli aperti o invertiti")
         if obj.name=="SM_DogaCorsia":
             layer = mesh.loops.layers.uv.active
-            bridge = [f for f in mesh.faces if f.normal.z>.99 and f.calc_area()>16]
-            if len(bridge)!=1 or abs(bridge[0].calc_area()-17.28)>.0001:
-                raise ValueError("Superficie della passatoia da controllare")
-            uv = {tuple(round(v,5) for v in loop[layer].uv) for loop in bridge[0].loops}
-            if uv!={(0,0),(1,0),(0,1),(1,1)}:
-                raise ValueError("La campata deve corrispondere a un rapporto del tessuto")
+            boards = [f for f in mesh.faces if f.normal.z>.999 and f.material_index==1]
+            if len(boards)!=144:
+                raise ValueError("Occorrono 48 corsi da tre tavole")
+            for face in boards:
+                coords = [loop[layer].uv for loop in face.loops]
+                if not all(.001<co.x<.999 and 0<co.y<1 for co in coords):
+                    raise ValueError("Taglio del rovere esterno alla tavola")
+                if len({int(co.y*16) for co in coords})!=1:
+                    raise ValueError("Una tavola contiene due venature")
+        if obj.name=="SM_IsolaLana":
+            if abs(obj.dimensions.x-3.02)>.001 or abs(obj.dimensions.y-1.57)>.001:
+                raise ValueError("Controllare l'area della sosta")
     finally:
         mesh.free()
 
@@ -34,7 +40,7 @@ def assemble():
     if not bpy.app.background or bpy.data.filepath or bpy.data.is_dirty:
         raise RuntimeError("Usare un processo separato con -b --factory-startup")
     here = Path(__file__).resolve().parent
-    target = here.parents[1] / "Saved" / "Corridoi-VoxShow-02.blend"
+    target = here.parents[1] / "Saved" / "Corridoi-VoxShow-04.blend"
     if target.exists():
         raise FileExistsError(target)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -60,35 +66,50 @@ def assemble():
         obj.rotation_euler.z = math.radians(-yaw)
         return obj
 
+    finishes = {}
+    def apply_image(obj, name, key):
+        if key not in finishes:
+            path = target.parent / "Modelli" / ("T_Ali"+key+"_Tinta.png")
+            mat = bpy.data.materials.new("Finitura · "+key)
+            nodes = mat.node_tree.nodes
+            sample = nodes.new("ShaderNodeTexImage")
+            sample.image = bpy.data.images.load(str(path))
+            sample.image.pack()
+            sample.location = (-460,0)
+            mat.node_tree.links.new(sample.outputs["Color"],nodes.get("Principled BSDF").inputs["Base Color"])
+            finishes[key] = mat
+        slot = obj.material_slots[obj.data.materials.find(name)]
+        slot.link = "OBJECT"
+        slot.material = finishes[key]
+
     for i,wing in enumerate(("Ristoro","Cabina")):
         sign = i*2-1
         y = 460*sign
         group = bpy.data.collections.new(wing)
         scene.collection.children.link(group)
-        path = target.parent / "Modelli" / ("T_Ali"+wing+"_Tinta.png")
-        mat = bpy.data.materials.new("Passatoia · "+wing)
-        nodes = mat.node_tree.nodes
-        textile = nodes.new("ShaderNodeTexImage")
-        textile.image = bpy.data.images.load(str(path))
-        textile.image.pack()
-        textile.location = (-460,0)
-        mat.node_tree.links.new(textile.outputs["Color"],nodes.get("Principled BSDF").inputs["Base Color"])
-        place("FregioNotte" if i else "FregioGiorno",500,y,0,sign)
-        place("TestataAli",3574,y,267,sign)
+        pictures = place("FregioNotte" if i else "FregioGiorno",500,y,0,sign)
+        apply_image(pictures,"MI_Indaco","Stampe")
+        place("TestataAli",3695,y,259 if i else 292,sign)
         place("Soglia"+wing,0,y,0,sign)
-        for j in range(5):
-            place("Arco"+wing,50+900*j,y,0,sign)
         for j in range(4):
             x = 500+900*j
+            number = i*4+j+1
             place("Parete"+wing,x,y,0,sign)
             place("QuintaMostre",x,y,0,sign)
             place("Volta"+wing,x,y,320,sign)
             floor = place("DogaCorsia",x,y,0,sign)
-            slot = floor.material_slots[0]
-            slot.link = "OBJECT"
-            slot.material = mat
-            place("Segnastudio",x-115,y+134*sign,251,sign)
-            place(furniture[i*4+j],x-185,y-sign*177.68,.51,1,0 if i else 180)
+            floor.scale.x = -1 if j%2 else 1
+            apply_image(floor,"MI_Legno","Rovere")
+            if j%2!=i:
+                rug = place("IsolaLana",x-163,y-sign*52,.52,sign)
+                apply_image(rug,"MI_Tela",wing)
+            if number not in (3,6):
+                fan = number in (1,4,7)
+                pot = place("VerdeCabina" if fan else "VerdeRistoro",x+(394 if j%2 else -298),
+                            y+sign*(129 if fan else 131),.52,1,180 if j%2 else 0)
+                pot.scale *= .72 if number==1 else .78 if number==8 else .89 if number==5 else 1
+            place("Segnastudio",x,y,0,sign)
+            place(furniture[i*4+j],x-185,y-sign*177.63,.51,1,0 if i else 180)
         data = bpy.data.cameras.new(wing)
         camera = bpy.data.objects.new(wing,data)
         group.objects.link(camera)
@@ -98,7 +119,7 @@ def assemble():
         if not i:
             scene.camera = camera
 
-    if len(sources)!=22:
+    if len(sources)!=23:
         raise ValueError("Mancano dei modelli")
     for screen in bpy.data.screens:
         for area in screen.areas:

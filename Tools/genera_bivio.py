@@ -134,7 +134,7 @@ def terrazzo():
 def wing_finishes():
     import materiali
     folder = Path(house.project_dir()) / "Saved" / "Modelli"
-    for finish in ("Ristoro","Cabina","Feltro"):
+    for finish in ("Ristoro","Cabina","Feltro","Rovere","Stampe"):
         maps = tuple(materiali.texture(folder,f"T_Ali{finish}_{k}",k=="Rilievo")
                      for k in ("Tinta","Rilievo","Ruvido"))
         materiali.master(f"M_VoxAli{finish}",maps,tiling=True)

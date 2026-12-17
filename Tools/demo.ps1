@@ -73,10 +73,10 @@ try {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
     if ($Bivio) {
-        foreach ($model in 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Rumoristi','SM_Montaggio','SM_Programma','SM_VoltaRistoro','SM_VoltaCabina','SM_PareteRistoro','SM_PareteCabina','SM_ArcoRistoro','SM_ArcoCabina','SM_DogaCorsia','SM_QuintaMostre','SM_FregioGiorno','SM_FregioNotte','SM_Segnastudio','SM_TestataAli','SM_SogliaRistoro','SM_SogliaCabina') {
+        foreach ($model in 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Rumoristi','SM_Montaggio','SM_Programma','SM_VoltaRistoro','SM_VoltaCabina','SM_PareteRistoro','SM_PareteCabina','SM_VerdeRistoro','SM_VerdeCabina','SM_DogaCorsia','SM_IsolaLana','SM_QuintaMostre','SM_FregioGiorno','SM_FregioNotte','SM_Segnastudio','SM_TestataAli','SM_SogliaRistoro','SM_SogliaCabina') {
             $necessari += "Content\VoxShow\Modelli\Ali\$model.uasset"
         }
-        foreach ($surface in 'Ristoro','Cabina','Feltro') {
+        foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Stampe') {
             $necessari += "Content\VoxShow\Materiali\M_VoxAli$surface.uasset"
             foreach ($map in 'Tinta','Rilievo','Ruvido') {
                 $necessari += "Content\VoxShow\Materiali\T_Ali${surface}_$map.uasset"
@@ -253,9 +253,9 @@ try {
             $viste = 'partenza','bivio','tazza','bobina','panca','ritorno','terza-persona','ristoro','cabina','cinema','platea','stanza-1'
             foreach ($lato in 'sx','dx') {
                 $viste += "imbocco-$lato","fondo-$lato","ala-$lato","porta-$lato"
-                $viste += "arco-$lato","volta-$lato","lampada-$lato","fregio-$lato","pavimento-$lato","arrivo-$lato"
+                $viste += "isola-$lato","ascolto-$lato","stampa-$lato","arco-$lato","volta-$lato","lampada-$lato","fregio-$lato","pavimento-$lato","arrivo-$lato"
             }
-            $viste += 1..8 | ForEach-Object { 'sosta-{0:D2}' -f $_ }
+            $viste += "giradischi","mixer" ; $viste += 1..8 | ForEach-Object { 'sosta-{0:D2}' -f $_ }
             foreach ($vista in 'bivio','ala-sx','ala-dx','cinema','stanza-1') {
                 $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }

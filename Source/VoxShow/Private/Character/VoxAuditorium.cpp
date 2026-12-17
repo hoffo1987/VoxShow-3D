@@ -25,29 +25,37 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	auto* Brushed = Set.Grain(Set.Satin,{.46f,.48f,.5f},1,2);
 	Brushed->SetScalarParameterValue(TEXT("Metallic"),.74f);
 	Brushed->SetScalarParameterValue(TEXT("Roughness"),.32f);
+	// Lo stesso tono di metallo caldo sulle minuterie, lasciando in acciaio
+	// i profili lunghi, le porte e le parti strutturali del soffitto.
+	auto* SatinTrim = Set.Grain(Set.Satin,{.273f,.225f,.165f},1.6f,2.4f);
+	SatinTrim->SetScalarParameterValue(TEXT("Metallic"),.68f);
+	SatinTrim->SetScalarParameterValue(TEXT("Roughness"),.395f);
 	auto* Smoked = Set.Finish({.004f,.007f,.011f},0,.22f);
 	auto* Glass = UMaterialInstanceDynamic::Create(Set.Glass,Set.Stage);
 	Glass->SetVectorParameterValue(TEXT("Tint"),FLinearColor(.059f,.089f,.108f));
 	Glass->SetScalarParameterValue(TEXT("Roughness"),.088f);
 	auto* Veneer = Set.Grain(Set.Timber,{.135f,.069f,.041f},.84f,1.58f);
-	auto* Walnut = Set.Grain(Set.Timber,{.095f,.042f,.024f},1,1);
-	auto* Oak = Set.Grain(Set.Timber,{.215f,.094f,.052f},1,1);
-	auto* Drape = Set.Grain(Velour,{.036f,.042f,.057f},.61f,.61f);
-	auto* Seat = Set.Grain(Velour,{.173f,.035f,.023f},.63f,.63f);
-	auto* Felt = Set.Grain(Set.Wool,{.032f,.046f,.059f},1,1);
-	auto* Inset = Set.Grain(Weave,{.086f,.112f,.135f},.21f,.21f);
-	auto* Indigo = Set.Grain(Set.Wool,{.051f,.069f,.089f},1,1);
-	auto* Carpet = Set.Grain(Weave,{.026f,.034f,.045f},2,9);
-	auto* Runner = Set.Grain(Weave,{.024f,.041f,.066f},.16f,.16f);
-	for (auto* Cloth : {Drape,Seat,Inset,Carpet,Runner}) { Cloth->SetScalarParameterValue(TEXT("Roughness"),.92f); }
-	auto* Binding = Set.Grain(Set.Wool,{.078f,.092f,.135f},.72f,.72f);
-	auto* Canopy = Set.Grain(Set.Wool,{.076f,.093f,.118f},.48f,.48f);
-	auto* Seam = Set.Grain(Set.Wool,{.28f,.071f,.043f},1,1);
+	auto* Walnut = Set.Grain(Set.Timber,{.085f,.039f,.0215f},1,1);
+	auto* Oak = Set.Grain(Set.Timber,{.182f,.087f,.046f},1,1);
+	auto* Drape = Set.Grain(Velour,{.033f,.042f,.048f},.61f,.61f);
+	// Il petrolio compare nel risvolto della fodera e sul bordo della corsia.
+	auto* CartonPrint = Set.Finish({.178f,.0345f,.014f},0,.71f);
+	const FLinearColor SeatColor(.152f,.033f,.0178f);
+	auto* FacingCloth = Set.Grain(Set.Wool,{.025f,.047f,.055f},1.16f,1.16f);
+	auto* Felt = Set.Grain(Set.Wool,{.029f,.045f,.050f},1,1);
+	auto* Inset = Set.Grain(Weave,{.081f,.106f,.112f},.21f,.21f);
+	auto* Graphite = Set.Grain(Set.Wool,{.047f,.070f,.076f},1,1);
+	auto* Carpet = Set.Grain(Weave,{.025f,.034f,.039f},2,9);
+	auto* Runner = Set.Grain(Weave,{.021f,.043f,.058f},.16f,.16f);
+	for (auto* Cloth : {Drape,Inset,Carpet,Runner}) { Cloth->SetScalarParameterValue(TEXT("Roughness"),.92f); }
+	auto* Binding = Set.Grain(Set.Wool,{.058f,.088f,.112f},.72f,.72f);
+	auto* Canopy = Set.Grain(Set.Wool,{.077f,.094f,.105f},.48f,.48f);
+	auto* Seam = Set.Grain(Set.Wool,{.265f,.078f,.037f},1,1);
 	auto* Rubber = Set.Finish({.015f,.019f,.021f},0,.53f);
 	auto* Night = Set.Finish({.024f,.03f,.043f});
 	auto* Ink = Set.Finish({.005f,.006f,.009f});
 	auto* Milk = Set.Finish({1.f,.80f,.58f},2.1f,.55f,TEXT("HouseDiffuser"));
-	auto* Indirect = Set.Finish({.58f,.63f,1.f},.68f,.65f,TEXT("HouseCove"));
+	auto* Indirect = Set.Finish({.654f,.772f,.91f},.68f,.65f,TEXT("HouseCove"));
 	auto* SideLamp = Set.Finish({1.f,.59f,.315f},2.f,.62f,TEXT("HouseSconce"));
 	auto* Guide = Set.Finish({1.f,.57f,.30f},.83f,.68f,TEXT("HouseStep"));
 	auto* Ice = Set.Finish({.65f,.80f,1.f},.03f,.4f,TEXT("HouseOptic"));
@@ -108,8 +116,27 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 		Finish(Batch,Fabric);
 		return Batch;
 	};
-	auto* Chairs = Group(TEXT("SM_Fauteuil"),true,Seat);
-	auto* Markers = Group(TEXT("SM_FilaSala"),false,Felt);
+	// Quattro tagli della stessa impiallacciatura. La distribuzione è fissa,
+	// così le venature rimangono identiche anche nel profilo leggero.
+	UInstancedStaticMeshComponent* Chairs[4];
+	for (int32 I=0;I<4;++I)
+	{
+		auto* Velvet=Set.Grain(Velour,SeatColor,.59f+.029f*I,.635f-.013f*I);
+		Velvet->SetScalarParameterValue(TEXT("Roughness"),.92f);
+		auto* ChairBack=Set.Grain(Set.Timber,{.181f,.083f,.046f},.94f,1.14f);
+		auto* Ply=Set.Grain(Set.Timber,{.084f,.039f,.021f},1.14f,.95f);
+		ChairBack->SetVectorParameterValue(TEXT("OffsetUV"),FLinearColor(.29f*I,.417f*I,0));
+		Ply->SetVectorParameterValue(TEXT("OffsetUV"),FLinearColor(.15f*I,.321f*I,0));
+		auto* Batch=Group(TEXT("SM_Fauteuil"),true,Velvet);
+		Batch->SetMaterialByName(TEXT("MI_Legno"),ChairBack);
+		Batch->SetMaterialByName(TEXT("MI_Noce"),Ply);
+		Batch->SetMaterialByName(TEXT("MI_Alluminio"),SatinTrim);
+		Batch->SetMaterialByName(TEXT("MI_Parete"),FacingCloth);
+		Chairs[I]=Batch;
+	}
+	auto* Aprons = Group(TEXT("SM_FronteFila"),false,FacingCloth);
+	auto* Markers = Group(TEXT("SM_FilaSala"),false,FacingCloth);
+	Markers->SetMaterialByName(TEXT("MI_Ottone"),SatinTrim);
 	Markers->SetMaterialByName(TEXT("MI_Opale"),Guide);
 	// Il singolo UCX del gradino serve a camera e oggetti. Solo la capsula usa la rampa.
 	auto* Treads = Group(TEXT("SM_Corsia"),true,Runner);
@@ -159,8 +186,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 		for (double S : {-1.,1.})
 		{
 			Floor(X,475*S,Z,Pitch,774,Carpet);
-			Box({X-77.,475*S,Z-20},{2,774,39},Walnut);
-			Box({X-77.7,475*S,Z-2.5},{1,774,2},Steel);
+			Aprons->AddInstance(FTransform(FRotator(0,90,0),FVector(X-77.,475*S,Z)));
 			for (int32 Step=0;Step<2;++Step)
 			{
 				const double SX=X-38.5+77*Step, H=Z-17.+17*Step;
@@ -175,16 +201,23 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 		for (int32 N=0;N<Seats;++N)
 		{
 			const FVector At = Chair(Row,N);
-			Chairs->AddInstance(FTransform(FRotator(0,90,0),At));
+			const int32 Cut=(N*3+Row+(N/3)*2+(Row/2)*2)%4;
+			Chairs[Cut]->AddInstance(FTransform(FRotator(0,90,0),At));
 			auto* Number = Label(FString::Printf(TEXT("%c%02d"),'A'+Row,N+1),At+FVector(28.69,0,73),0,4.6,12.7);
 			Number->SetRelativeRotation(FRotator(-10,0,0));
 			if (HasSnack(Row,N))
 			{
-				Detail(TEXT("SM_Popcorn"),At+FVector(-8,0,49.68),N%2 ? 72 : 98,Seat)->SetRelativeRotation(FRotator(2.4,N%2 ? 72 : 98,-3.6));
+				Detail(TEXT("SM_Popcorn"),At+FVector(-8,0,49.68),N%2 ? 72 : 98,CartonPrint)->SetRelativeRotation(FRotator(2.4,N%2 ? 72 : 98,-3.6));
 			}
 		}
 	}
-	Chairs->RegisterComponent();
+	int32 SeatCount=0;
+	for (auto* Batch : Chairs)
+	{
+		Batch->RegisterComponent();
+		SeatCount+=Batch->GetInstanceCount();
+	}
+	Aprons->RegisterComponent();
 	Treads->RegisterComponent();
 	Markers->RegisterComponent();
 	// Pedana leggermente arcuata in due alzate, con battuta antiscivolo.
@@ -251,6 +284,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			const double Skirt=FMath::Clamp(.12*H,32.,79.);
 			Box({X,1012*S,Z+Skirt*.5},{Bay-4,40,Skirt},Walnut);
 			Box({X,992*S,Z+Skirt-3},{Bay-4,3.8,5},Steel);
+			Box({X,990.07*S,Z+Skirt-2.15},{Bay-12,.12,.58},SatinTrim);
 			Box({X,995*S,Z-1},{Bay-4,9,34},Rubber);
 			const bool bPanel = J%2==0;
 			const double Base=Z+Skirt;
@@ -258,15 +292,15 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			auto* Treatment=Detail(bPanel ? TEXT("SM_PannelloSala") : TEXT("SM_AppliqueSala"),{X,1023*S,Base},Facing,Inset);
 			Treatment->SetRelativeScale3D(FVector(S*Bay/308.,1,Span/405.));
 			Treatment->SetMaterialByName(TEXT("MI_Opale"),SideLamp);
-			Treatment->SetMaterialByName(TEXT("MI_Parete"),Indigo);
+			Treatment->SetMaterialByName(TEXT("MI_Parete"),Graphite);
 			auto* Wash=Set.Light(Delta+FVector(X+S*(bPanel?86.:-24.),(bPanel?906.:923.)*S,Base+Span*.60),
-				bPanel ? FLinearColor(.73f,.79f,1.f) : Honey,bPanel ? 243 : 398,494);
+				bPanel ? FLinearColor(.759f,.884f,.947f) : Honey,bPanel ? 243 : 398,494);
 			if (!bPanel) { Wash->ComponentTags.Add(TEXT("CinemaSide")); }
 			if (J==0 || J==2 || J==4 || J==6)
 			{
 				const double Stand=FMath::Min(205.,H*.54);
 				Detail(TEXT("SM_DiffusoreSala"),{X+58,973*S,Z+Stand},Facing,Ink);
-				Set.Light(Delta+FVector(X-27,832*S,Z+Stand+29),{.83f,.86f,1.f},205,441);
+				Set.Light(Delta+FVector(X-27,832*S,Z+Stand+29),{.843f,.90f,.968f},205,441);
 			}
 			const double Pillar=X-Bay*.5;
 			auto* Post=Box({Pillar,1015*S,Z+H*.5},{12,43,H+111},Rubber);
@@ -316,6 +350,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			// Il bordo dell'anello resta sopra la linea dall'ultima fila al bordo alto dello schermo.
 			auto* Pendant=Detail(TEXT("SM_Rosone"),{X+115,0,-18},0,Felt);
 			Pendant->SetRelativeScale3D(FVector(.79,.79,.79));
+			Pendant->SetMaterialByName(TEXT("MI_Ottone"),SatinTrim);
 		}
 		// Luce indiretta sull'intradosso, spenta durante la proiezione.
 		Set.Softbox(Delta+FVector(X,0,-205),Delta+FVector(X,0,-24),{.89f,.83f,.78f},
@@ -328,7 +363,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			{1.f,.844f,.72f},K==2?116:181,742,312,166);
 		for (double S : {-1.,1.})
 		{
-			Set.Light(Delta+FVector(X,656*S,-152),{.58f,.68f,1.f},243,603);
+			Set.Light(Delta+FVector(X,656*S,-152),{.618f,.768f,.906f},243,603);
 		}
 	}
 	// Vetri della cabina, schermi oscuranti, obiettivo e passaggio di ritorno.
@@ -345,7 +380,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			auto* Return=Detail(Y<600 ? TEXT("SM_AppliqueSala") : TEXT("SM_PannelloSala"),{5245,Y*S,-323},90,Inset);
 			Return->SetRelativeScale3D(FVector(S,1,.59));
 			Return->SetMaterialByName(TEXT("MI_Opale"),SideLamp);
-			Return->SetMaterialByName(TEXT("MI_Parete"),Indigo);
+			Return->SetMaterialByName(TEXT("MI_Parete"),Graphite);
 			Set.Light(Delta+FVector(5120,Y*S,-198),Honey,232,395);
 		}
 	}
@@ -360,6 +395,6 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	Anchor->SetActorLocation(Set.Stage->GetActorLocation()+Delta+Screen);
 	Anchor->SetActorScale3D(FVector(Width/100.,1,1));
 	Anchor->Tags.Add(TEXT("VoxCinemaSchermo"));
-	UE_LOG(LogVoxShow,Display,TEXT("cinema: %d file, %d posti, telo %.2f m"),Rows,Chairs->GetInstanceCount(),Width/100.);
+	UE_LOG(LogVoxShow,Display,TEXT("cinema: %d file, %d posti, telo %.2f m"),Rows,SeatCount,Width/100.);
 	return true;
 }

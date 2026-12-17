@@ -11,7 +11,7 @@ from comune import Model, export_static
 
 nickel, wood, panel = "MI_Ottone", "MI_Noce", "MI_Legno"
 black, rubber, fabric = "MI_Tela", "MI_Metallo", "MI_Parete"
-velvet, piping = "MI_Petrolio", "MI_Ocra"
+velvet, piping, trim = "MI_Petrolio", "MI_Ocra", "MI_Alluminio"
 
 
 def back(x, z):
@@ -49,7 +49,7 @@ def casing(m):
     # Telaio portante a U nella sezione, più largo all'altezza delle spalle.
     def wrap(x, h, depth):
         z = h+(1.5-.061*(h-32))*(x/28)**2
-        x *= 1+.00088*(h-70)-.024*exp(-((h-61)/14)**2)
+        x *= 1+.00112*(h-70)-.051*exp(-((h-61)/14)**2)
         return x, back(x, z)+depth, z
 
     def frame(d):
@@ -106,141 +106,239 @@ def casing(m):
     louver(black, [(48.7, -2.9), (48.7, -.57), (59.3, -.57), (59.3, -2.9)], 15.26)
     for i in range(-2, 3):
         h = 54+1.79*i
-        louver(wood, [(h+.29, -.62), (h-.48, 1.95), (h-.42, 2.33),
-                      (h-.18, 2.47), (h+.07, 2.34), (h+.94, -.62)], 15.26)
+        # Impiallacciatura risvoltata sul labbro delle alette. La fibra segue
+        # l'arco invece di saltare alla proiezione planare in corrispondenza del naso.
+        start = len(m.faces)
+        section = [(h+.29, -.62), (h-.46, 1.95), (h-.43, 2.21),
+                   (h-.34, 2.39), (h-.15, 2.47), (h+.031, 2.39),
+                   (h+.16, 2.25), (h+.94, -.62)]
+        louver(wood, section, 15.26)
+        edge = [0.]
+        for a, b in zip(section, section[1:]+section[:1]):
+            edge.append(edge[-1]+dist(a, b)/100)
+        for k in range(18):
+            for j in range(len(section)):
+                for vertex, u, v in zip(m.faces[start], (k, k, k+1, k+1), (j, j+1, j+1, j)):
+                    if v < len(section):
+                        m.custom_uv[vertex] = (u*15.26/900, edge[v]+.116*i)
+                start += 1
     for x in (-19.15, 19.15):
         for z in (47, 92):
             screw(m, (x, back(x, z)+3.46, z), (.0136*x, 1, -.173), .95)
-    # La sede resta centrata sul cartiglio numerato da Unreal.
-    m.box(rubber, (0, 26.84, 73), (16.88, 9.38, 1.43), 2.04, .52, 5, (80, 0, 0))
-    m.box(nickel, (0, 27.1, 73), (16, 8.5, 1.8), 1.8, .55, 5, (80, 0, 0))
-    m.box(black, (0, 28.1, 73), (14.5, 7.1, .6), 1.3, .22, 5, (80, 0, 0))
+    # Il filetto sottile segue la doppia curvatura del guscio nella battuta.
+    m.loft(fabric, [lip(d, h) for d, h in
+                    [(5.66, 3.92), (5.71, 4.12), (5.88, 4.21),
+                     (6.14, 4.17), (6.27, 4.01), (6.27, 3.81)]], closed=True)
+    number_plate(m)
+
+
+def number_plate(m):
+    # La sella del cartiglio appoggia sulla scocca concava. La faccia anteriore
+    # rettifica la curvatura sotto al testo, mantenendo l'inclinazione di 10°.
+    def ring(w, h, r, depth, bend=0):
+        points = []
+        for i, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for j in range(7):
+                a = (i+j/6)*pi/2
+                x = sx*(w*.5-r)+r*cos(a)
+                z = sz*(h*.5-r)+r*sin(a)
+                points.append((x, 26.74+depth+.17633*z-bend*.0068*x*x, 73+z))
+            if i % 2 == 0:
+                points.extend((x, 26.74+depth+.17633*sz*h*.5-bend*.0068*x*x, 73+sz*h*.5)
+                              for x in (sx*(w*.5-r)*.5, 0, -sx*(w*.5-r)*.5))
+        return points[::-1]
+
+    def solid(slot, rings):
+        m.loft(slot, rings)
+        caps = m.faces[-2:]
+        del m.faces[-2:], m.surface[-2:]
+        for face, vertices in zip(caps, (rings[0], rings[-1])):
+            center = len(m.vertices)
+            # La controfaccia aderisce alla scocca, la piastrina resta piana.
+            m.vertices.append(Vector((0, 26.47 if vertices is rings[0] and slot == rubber
+                                      else sum(p[1] for p in vertices)/len(vertices), 73)))
+            for j, v in enumerate(face):
+                m.face((face[j-1], v, center), slot)
+
+    solid(rubber, [ring(*p) for p in [
+        (18.4, 9.84, 3.18, -.27, 1), (18.8, 10.12, 3.31, .12, 1),
+        (18.69, 10.01, 3.24, .38, .9), (18.28, 9.82, 3.15, .55, .4),
+        (17.94, 9.55, 3.03, .76)]])
+    # Cornice metallica satinata con doppio smusso e gola interna.
+    m.loft(trim, [ring(*p) for p in [
+        (17.68, 9.37, 2.95, .63), (17.68, 9.37, 2.95, 1.04),
+        (17.45, 9.14, 2.84, 1.37), (17.04, 8.73, 2.63, 1.59),
+        (16.71, 8.4, 2.47, 1.7), (15.83, 7.52, 2.03, 1.7),
+        (15.37, 7.06, 1.8, 1.55), (15.18, 6.87, 1.71, 1.26),
+        (15.18, 6.87, 1.71, .63)]], closed=True)
+    solid(black, [ring(*p) for p in [
+        (15.49, 7.18, 1.85, .68), (15.49, 7.18, 1.85, 1.25),
+        (14.86, 6.59, 1.61, 1.38)]])
 
 
 def quilt(m, head):
-    # Le fodere sono due pezzi indipendenti, con una piega morbida all'appoggio della nuca.
-    edge = .8 if head else .825
-    half = [.10, .20, .30, .40, .49, .54, .58, .60, .62, .64, .67, .71, .76, edge]
+    # La ripresa converge sulla fascia lombare e si riapre alla radice delle spalle.
+    edge = .79 if head else .815
+    half = [.10, .20, .30, .40, .455, .49, .53, .565, .593, .608, .62,
+            .632, .648, .672, .701, .735, .765, edge]
     half += [edge+(1-edge)*sin(i*pi/16) for i in range(1, 9)]
     cuts = [-u for u in reversed(half)] + [0.] + half
     rings = []
     for u in cuts:
         f = sqrt(max(.0016, 1-(max(0., abs(u)-edge)/(1-edge))**2))
         if head:
-            bottom = 84.4-1.6*u*u+1.6*(1-f)
-            top = 112.3-3.1*u*u-3.1*(1-f)
-            width, mid, front = 28.83, -8.8, -18.4
+            bottom = 85.13-2.51*u*u+1.6*(1-f)
+            top = 111.54+.81*exp(-((abs(u)-.48)/.25)**2)-2.15*u*u-3.68*(1-f)
+            width, mid, front = 28.83, -8.8, -18.25
         else:
             bottom = 35
-            top = 87.6-1.9*u*u-2.1*(1-f)
-            width, mid, front = 27.41, -7, -13.1
-        seam = exp(-((abs(u)-.62)/.032)**2)
-        wing = exp(-((abs(u)-.8)/.16)**2)
+            top = 87.07-2.08*u*u-2.1*(1-f)
+            width, mid, front = 25.49, -7, -13.1
+        delta = abs(u)-.62
+        seam = exp(-(delta/.022)**2)
+        wing = exp(-((abs(u)-.78)/.152)**2)
 
         def point(z, offset):
-            x = u*(width+.029*(z-(98 if head else 70)))
+            if head:
+                dart = .91-4.1*exp(-((z-88)/8.7)**2)
+            else:
+                dart = 1.65-6.2*exp(-((z-61)/13.6)**2)
+            # Lo schienale si restringe fino a lasciare luce ai due appoggi a quota 65.
+            taper = .029*(z-98) if head else .082*(z-70)
+            x = u*(width+taper+dart*(1-u*u))
             return x, back(x, z)+mid+(offset-mid)*f, z
 
         def face(z):
+            # Piccoli richiami di tensione che si esauriscono a pochi cm dal filo.
+            strain = exp(-(delta/.092)**2)*(1-seam)
+            folds = (96, 101.5, 105) if head else (53, 61.2, 73.3, 79)
+            crease = 0.
+            for j, anchor in enumerate(folds):
+                s = (z-anchor-(13-6*j)*delta-.43*u)/(1.11 if head else 1.53)
+                crease += .215*exp(-s*s)-.101*exp(-((s-1.29)/1.13)**2)
             if head:
-                return front-2.2*wing-1.75*exp(-((z-98)/7.8)**2)+.55*seam
-            return front-4.32*wing-3*exp(-((z-60)/10.5)**2)+.67*seam
+                pad = 1.73*exp(-((z-97.6)/7.4)**2)
+                bolster = wing*(3.25+1.52*exp(-((z-96)/5.5)**2))
+            else:
+                pad = 2.98*exp(-((z-58.3)/10.5)**2)-.43*exp(-((z-75)/9.3)**2)
+                bolster = wing*(3.82+1.72*exp(-((z-68)/13)**2))
+            return front-bolster-pad+.65*seam+strain*crease
 
-        # Regioni dorsale e lombare senza spigoli al passaggio fra dorso, ala e bordino.
-        r = 5.2 if head else 4.3
-        high = face(top-r)
-        low = face(bottom+r)
+        r = 5.72 if head else 4.45
+        high, low = face(top-r), face(bottom+r)
         profile = [(bottom, mid-1.35), (bottom, mid+1.35),
                    (bottom+.32, -4.3), (bottom+1.47, -2.35), (bottom+3.1, -1.32),
                    (top-4, -1.32), (top-2.5, -1.72), (top-1.04, -2.88),
                    (top-.27, -4.85), (top, mid),
                    (top-.15, high+4.03), (top-.68, high+2.35),
                    (top-1.7, high+1.12), (top-.67*r, high+.31)]
-        profile += [(z, face(z)) for j in range(13)
-                    for z in [top-r-(top-bottom-2*r)*j/12]]
+        steps = 18 if head else 24
+        profile += [(z, face(z)) for j in range(steps+1)
+                    for z in [top-r-(top-bottom-2*r)*j/steps]]
         profile += [(bottom+.62*r, low+.38), (bottom+1.25, low+1.4),
                     (bottom+.34, low+3.07)]
         rings.append([point(z, d) for z, d in profile])
 
-    # Stendere in base alla lunghezza della stoffa per evitare salti di proiezione sui fianchi.
     start = len(m.vertices)
     first = len(m.faces)
     m.loft(velvet, rings)
-    # La fodera tecnica sul rovescio arriva alla cucitura, dove inizia la faccia in velluto.
     for i in range(len(rings)-1):
         for j in range(9):
             m.surface[first+i*len(rings[0])+j] = fabric, True
-    heights = [0.]
-    for j in range(1, len(rings[0])):
-        heights.append(heights[-1]+dist(rings[len(rings)//2][j-1], rings[len(rings)//2][j]))
-    along = 0.
-    for i, section in enumerate(rings):
-        if i:
-            along += dist(rings[i-1][20], section[20])
-        for j, v in enumerate(heights):
-            m.custom_uv[start+i*len(heights)+j] = (along/24, v/24)
 
-    # Guardolo perimetrale continuo, inclusi i risvolti alle due estremità.
+    # Media delle lunghezze lungo il drittofilo. Le UV sono continue sulle ali.
+    n = len(rings[0])
+    heights = [0.]
+    for j in range(1, n):
+        heights.append(heights[-1]+sum(dist(row[j-1], row[j]) for row in rings)/len(rings))
+    along = 0.
+    for i, row in enumerate(rings):
+        if i:
+            along += sum(dist(rings[i-1][j], row[j]) for j in range(14, n-3))/(n-17)
+        for j, v in enumerate(heights):
+            m.custom_uv[start+i*n+j] = (along/24, v/24)
+
+    # Guardolo continuo sui risvolti, più piccolo nella gola delle riprese.
     def side_edge(section):
-        return [(x, back(x, z)+mid, z) for x, y, z in reversed(section[14:27])]
-    border = side_edge(rings[0])+[r[9] for r in rings]+side_edge(rings[-1])[::-1]
+        return [(x, back(x, z)+mid, z) for x, y, z in reversed(section[12:-2])]
+    border = side_edge(rings[0])+[row[9] for row in rings]+side_edge(rings[-1])[::-1]
     if head:
-        border += [r[0] for r in reversed(rings)]+border[:1]
-    m.tube(piping, [(*p, .172) for p in border], 7)
+        border += [row[0] for row in reversed(rings)]+border[:1]
+    m.tube(piping, [(*p, .165) for p in border], 6)
     for side in (-1, 1):
-        m.tube(piping, [(*p, .117) for p in rings[cuts.index(side*.62)][9:30]], 6)
-        line = rings[cuts.index(side*.60)][11:29]
+        m.tube(piping, [(*p, .104) for p in rings[cuts.index(side*.62)][9:]], 6)
+        line = rings[cuts.index(side*.593)][11:-1]
         for a, b in zip(line, line[1:]):
-            n = max(1, round(dist(a, b)/1.22))
-            for j in range(n):
+            count = max(1, round(dist(a, b)/1.11))
+            for j in range(count):
                 def stitch(t):
-                    return tuple(p+(q-p)*(j+t)/n for p, q in zip(a, b))
-                m.rod(piping, stitch(.17), stitch(.78), .079, 5)
+                    return tuple(p+(q-p)*(j+t)/count for p, q in zip(a, b))
+                m.rod(piping, stitch(.16), stitch(.78), .071, 4)
 
 
 def cushion(m):
-    # Il piano portante del secchiello resta a 49,68 cm sull'asse, in pendenza verso lo schienale.
-    def perimeter(inset, height):
-        path = []
-        for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-            for j in range(7):
-                a = (i+j/6)*pi/2
-                path.append((sx*17 + (9.5-inset)*cos(a), sy*18.5 + (9.5-inset)*sin(a)))
-            path.append((0, sy*(28-inset)) if i % 2 == 0 else (sx*(26.5-inset), 0))
-        # Solo il bordo posteriore rientra sotto lo schienale, compreso il suo cordoncino.
-        return [(x, y-8, height-.062*y+.0021*x*x*(1-inset/8))
-                for x, v in path for y in [v-6.6 if v > 0 else v]]
+    # Il piano portante del secchiello resta a 49,68 cm sull'asse con pendenza di 0,062.
+    # Campionare anche i tratti rettilinei preserva forma, normali e trama sui raccordi.
+    path = []
+    for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for j in range(9):
+            a = (i+j/8)*pi/2
+            path.append((sx*15.25, sy*13.6, cos(a), sin(a)))
+        for j in range(1, 8):
+            t = 1-j/4
+            if i % 2:
+                path.append((sx*15.25, sy*13.6*t, sx, 0))
+            else:
+                path.append((sx*15.25*t, sy*13.6, 0, sy))
 
-    sections = [perimeter(d, z) for d, z in
-                [(5, 35), (2.6, 35.4), (1.3, 36.3), (.45, 37.6), (.1, 39), (0, 42),
-                     (.073, 43), (.45, 45), (1.06, 46.5), (2, 47.5), (3.3, 48.51),
-                     (5, 49.1), (6.5, 49.52), (8, 49.68)]]
+    def perimeter(inset, height):
+        row = []
+        for u, v, nx, ny in path:
+            x = u+(11-inset)*nx
+            y = v+(11-inset)*ny-3.3
+            # Due fianchi rialzati e una lieve concavità fra le ginocchia.
+            y += .69*exp(-(x/6.1)**2)*max(0., -ny)
+            wing = exp(-((abs(x)-21)/4.3)**2-(y/21)**2)
+            lift = (1-inset/10)*(.00157*x*x+2.25*wing*exp(-((height-48.4)/4.3)**2))
+            row.append((x, y-8, height-.062*y+lift))
+        return row
+
+    profile = [(5, 35), (2.65, 35.4), (1.3, 36.3), (.45, 37.6), (.1, 39),
+               (0, 41.64), (.056, 42.37), (.185, 42.95), (.076, 43.52), (.28, 44.68),
+               (.78, 46.14), (1.68, 47.36), (2.93, 48.32), (4.39, 49.02),
+               (6, 49.39), (8, 49.61), (10, 49.68)]
+    sections = [perimeter(d, z) for d, z in profile]
     start = len(m.vertices)
     m.loft(velvet, sections)
-    # Il tessuto del piano prosegue sulla bombatura senza cambiare asse di proiezione.
-    for i, row in enumerate(sections):
-        extra = (13.7, 11.6, 9.7, 7.9, 6.3, 4.7, 3.7, 2.5, 1.53, .88, .43, .14, .04, 0)[i]
-        for j, (x, y, z) in enumerate(row):
-            a, b = row[j-1], row[(j+1) % len(row)]
-            dx, dy = b[0]-a[0], b[1]-a[1]
-            scale = extra/sqrt(dx*dx+dy*dy)
-            m.custom_uv[start] = ((x+dy*scale)/24, (y-dx*scale)/24)
-            start += 1
-    # Triangolazione radiale dei due piani per non creare triangoli piatti sui lati rettilinei.
+    # Sviluppare ogni meridiano lungo il suo arco invece di proiettare il fianco sul piano.
+    for j, (_, _, nx, ny) in enumerate(path):
+        x, y, _ = sections[-1][j]
+        length = 0.
+        for i in reversed(range(len(sections))):
+            if i < len(sections)-1:
+                length += dist(sections[i][j], sections[i+1][j])
+            m.custom_uv[start+i*len(path)+j] = ((x+nx*length)/24, (y+ny*length)/24)
     caps = m.faces[-2:]
     del m.faces[-2:], m.surface[-2:]
     for z, rim in zip((35, 49.68), caps):
         center = len(m.vertices)
         m.vertices.append(Vector((0, -8, z)))
+        m.custom_uv[center] = (0, -8/24)
         for i, v in enumerate(rim):
             m.face((rim[i-1], v, center), velvet, True)
-    edge = perimeter(.073, 43)
-    m.tube(piping, [(*p, .225) for p in edge + edge[:1]], 6)
-    # Punti di selliere sotto al bordino.
-    for i in range(-10, 11):
-        x = i*1.6
-        m.rod(piping, (x-.45, -36, 43.5+.0021*(x-.45)**2),
-              (x+.45, -36, 43.5+.0021*(x+.45)**2), .085, 4)
+
+    # Guardolo a sezione chiusa nella gola e impuntura sul risvolto inferiore.
+    m.loft(piping, [perimeter(.063-.175*cos(i*pi/3), 42.95+.175*sin(i*pi/3))
+                    for i in range(6)], closed=True)
+    row = sections[6]
+    for a, b in zip(row, row[1:]+row[:1]):
+        if min(a[1], b[1]) > -13:
+            continue
+        count = max(1, round(dist(a, b)/1.07))
+        for j in range(count):
+            def stitch(t):
+                return tuple(p+(q-p)*(j+t)/count for p, q in zip(a, b))
+            m.rod(piping, stitch(.18), stitch(.78), .074, 4)
 
 
 def armrest(m, side):
@@ -269,39 +367,136 @@ def armrest(m, side):
     screw(m, (side*36, 3, 38), (side, 0, 0), 1.52)
     for dy in (-4.65, 4.65):
         screw(m, (side*36, 3+dy, 38), (side, 0, 0), .76)
-    # La suola continua sotto il pozzetto, senza spigoli di legno dentro il bicchiere.
-    m.box(rubber, (x, -.76, 57.1), (10.65, 53.84, 2.92), 5.29, 1.35, 4)
-    m.box(black, (x, 4.5, 60), (10.4, 44.6, 5.2), 4.7, 1.6, 3)
-    m.box(nickel, (x, 4.4, 62.3), (10.6, 44.6, 1), 4.7, .4, 4)
-    # Il cuscinetto è convesso anche sopra. Il cordoncino segue tutto il risvolto.
-    def pad(radius, height):
-        return [(x+radius*cos(a), y+radius*sin(a), 65+height)
-                for y, start in ((20.05, 0), (-10.05, pi))
-                for a in (start+j*pi/10 for j in range(11))]
+    # Un unico guscio dal perno al poggiagomito. La testata si raccorda
+    # alla parete interna del pozzetto, senza un cilindro aggiunto davanti.
+    center = -21.90
+    n = 44
 
-    m.loft(velvet, [pad(r, h) for r, h in
-                    [(2.9, -2.9), (4.5, -2.43), (5.15, -1.7), (5.45, 0),
-                     (5.22, 1.35), (4.56, 2.18), (3.25, 2.67), (1.6, 2.9)]])
-    m.loft(piping, [pad(5.43+.16*cos(j*pi/3), .16*sin(j*pi/3))
-                    for j in range(6)], closed=True)
-    # Una parete tornita senza fondo intersecante. Tre linguette comprimibili trattengono la tazza.
-    def cup(r, z):
-        return [(x+r*cos(j*pi/14), -22.3+r*sin(j*pi/14), z) for j in range(28)]
+    def sole(r, h, start, end):
+        nose = [(x+r*cos(a), start+r*sin(a), h) for a in ((i-22)*pi/22 for i in range(23))]
+        rear = [(x+r*cos(a), end+r*sin(a), h) for a in (i*pi/20 for i in range(21))]
+        return nose+rear
 
-    m.loft(rubber, [cup(r, z) for r, z in
-                    [(4.9, 57.39), (5.36, 57.93), (5.39, 62.47), (5.27, 62.87),
-                     (4, 62.87), (3.95, 59.24), (3.7, 58.85), (3.22, 58.55)]])
-    m.loft(nickel, [cup(r, z) for r, z in
-                    [(5.28, 62.68), (5.42, 62.84), (5.42, 63.74),
-                     (5.31, 64.01), (5.06, 64.12), (4.39, 64.12),
-                     (4.17, 64.03), (4.06, 63.78), (4.06, 62.68)]], closed=True)
-    m.rod(black, (x, -22.3, 58.54), (x, -22.3, 58.7), 3.28, 24)
-    m.collar(rubber, (x, -22.3, 58.74), (0, 0, 1), 2.78, 2.5, .15, 20)
+    def circle(r, h):
+        return [(x+r*cos(a), center+r*sin(a), h) for a in ((i-22)*pi/22 for i in range(n))]
+
+    sections = [sole(r, h, a, b) for r, h, a, b in [
+        (3.17, 54.83, -18.2, 20.25), (4.11, 55.09, -19.32, 20.58),
+        (4.65, 55.65, -20.57, 20.77), (5.18, 56.74, -21.42, 20.89),
+        (5.41, 58., center, 20.94), (5.43, 58.55, center, 20.94),
+        (5.37, 58.73, center, 20.94), (5.29, 58.85, center, 20.94),
+        (5.29, 59.08, center, 20.94), (5.42, 59.24, center, 20.94),
+        (5.47, 59.55, center, 20.94), (5.47, 61.68, center, 20.94),
+        (5.39, 62.15, center, 20.94), (5.2, 62.47, center, 20.94),
+        (4.92, 62.66, center, 20.94), (4.69, 62.7, center, 20.94)]]
+    sections += [circle(r, h) for r, h in [
+        (4.35, 62.7), (4.12, 62.6), (4.01, 62.37), (3.97, 61.74),
+        (3.84, 58.42), (3.74, 58), (3.48, 57.76), (3.11, 57.68)]]
+    first = len(m.faces)
+    m.loft(wood, sections)
+    # Sul piano del guscio la normale resta verticale sino all'imbocco.
+    for i, mat in enumerate([wood]*6+[rubber]*3+[fabric]*4+[wood]*3+[rubber]*7):
+        for j in range(n):
+            m.surface[first+i*n+j] = mat, i != 15
+    m.surface[-1] = black, False
+
+    # Labbro satinato largo 4 mm che sporge meno di due millimetri dal piano.
+    m.loft(nickel, [circle(r, h) for r, h in [
+        (4.46, 62.52), (4.46, 62.75), (4.39, 62.84), (4.28, 62.87),
+        (4.13, 62.84), (4.04, 62.76), (4.01, 62.58), (4.06, 62.37)]], closed=True)
+    m.rod(fabric, (x, center, 57.64), (x, center, 57.82), 3.32, 24)
+    m.collar(rubber, (x, center, 57.84), (0, 0, 1), 2.67, 2.43, .14, 24)
+    # Tre labbri elastici che rientrano nella parete a entrambe le estremità.
     for j in range(3):
         a = 2*pi*j/3
-        m.tube(black, [(x+r*cos(a), -22.3+r*sin(a), z, w) for r, z, w in
-                       [(4.08, 59, .19), (3.94, 60, .46),
-                        (3.89, 61.53, .53), (4.06, 62.58, .26)]], 8)
+        m.tube(rubber, [(x+r*cos(a), center+r*sin(a), z, w) for r, z, w in
+                        [(3.94, 58.69, .18), (3.83, 59.19, .32), (3.73, 60.23, .42),
+                         (3.8, 61.07, .36), (4.02, 61.94, .19)]], 9)
+
+    # Campionare separatamente i due archi e le generatrici fra loro.
+    # la zona centrale cede sotto il gomito, l'orlo rimane aderente al guscio.
+    arc, run = 18, 5
+    half = arc+run
+    count = 2*half
+
+    def pad(r, h):
+        row = []
+        def point(u, v):
+            t = (v+11.55)/32.3
+            hollow = sin(pi*min(1., max(0., t)))**2
+            lift = max(h-62.7, 0)
+            z = h+lift*(.051*t-.086*hollow)
+            return x+u*(1-.028*hollow), v, z
+
+        for y, start, sign in ((20.75, 0, -1), (-11.55, pi, 1)):
+            for i in range(arc+1):
+                a = start+i*pi/arc
+                v = r*sin(a)*(1+.27*cos(a)**2 if start else 1)
+                row.append(point(r*cos(a), y+v))
+            for i in range(1, run):
+                row.append(point(sign*r, y+sign*32.3*i/run))
+        return row
+
+    rows = [pad(r, h) for r, h in [
+        (3.7, 62.51), (4.55, 62.64), (5.04, 62.97), (5.29, 63.53),
+        (5.38, 64.15), (5.35, 64.61), (5.19, 65.39), (4.91, 65.95),
+        (4.4, 66.45), (3.75, 66.79), (2.89, 67.03), (1.63, 67.21)]]
+    index = len(m.vertices)
+    m.loft(velvet, rows)
+    # Il dorso è concavo. Chiudere con strisce trasversali e due ventagli
+    # assicura le stesse diagonali in Blender e nel modello importato.
+    del m.faces[-2:], m.surface[-2:]
+    for i in (0, len(rows)-1):
+        def cap(indices):
+            m.face(indices if i else reversed(indices), velvet, bool(i))
+        base = index+i*count
+        for end in (0, half):
+            a, b = rows[i][end], rows[i][end+arc]
+            center = len(m.vertices)
+            p = (Vector(a)+Vector(b))*.5
+            m.vertices.append(p)
+            m.custom_uv[center] = (p.x/24, p.y/24)
+            for k in range(arc):
+                cap([center, base+end+k, base+end+k+1])
+        for k in range(run):
+            left = base+arc+k
+            right = base+(count-k)%count
+            strip = [left, left+1, base+count-k-1, right]
+            if k == 0:
+                strip.append(len(m.vertices)-2)
+            elif k == run-1:
+                strip.insert(2, len(m.vertices)-1)
+            # Impedisce una triangolazione con punti collineari sul diametro.
+            if k == 0:
+                cap([strip[4], strip[0], strip[1]])
+                cap([strip[4], strip[1], strip[2]])
+                cap([strip[4], strip[2], strip[3]])
+            elif k == run-1:
+                cap([strip[2], strip[3], strip[4]])
+                cap([strip[2], strip[4], strip[0]])
+                cap([strip[2], strip[0], strip[1]])
+            else:
+                cap(strip)
+
+    # La trama continua dalla cresta fino al bordo inferiore del cuscinetto.
+    distance = 0.
+    for i in reversed(range(len(rows))):
+        if i+1 < len(rows):
+            distance += dist(rows[i][0], rows[i+1][0])
+        for j, (u, v, _) in enumerate(rows[i]):
+            a = min(arc, j%half)*pi/arc+(pi if j >= half else 0)
+            extra = 1.63+distance-abs(rows[i][0][0]-x)
+            m.custom_uv[index+i*count+j] = ((u+extra*cos(a))/24, (v+extra*sin(a))/24)
+
+    m.loft(piping, [pad(5.36+.127*cos(j*pi/3), 64.41+.127*sin(j*pi/3))
+                    for j in range(6)], closed=True)
+    for k in range(count):
+        a, b = rows[6][k], rows[6][(k+1)%count]
+        stitches = max(1, round(dist(a, b)/1.69))
+        for j in range(stitches):
+            def stitch(t):
+                return tuple(p+(q-p)*(j+t)/stitches for p, q in zip(a, b))
+            m.rod(piping, stitch(.18), stitch(.74), .058, 5)
     m.collision((x, 0, 54), (10, 54, 22))
 
 
@@ -331,7 +526,7 @@ def build(name):
         armrest(m, side)
     m.collision((0, -6, 24), (69, 59, 48))
     m.collision((0, 20, 78), (55, 25, 61))
-    obj = m.finish(name, 35000)
+    obj = m.finish(name, 51000)
     if obj:
         uv = obj.data.uv_layers.active.data
         for face in obj.data.polygons:

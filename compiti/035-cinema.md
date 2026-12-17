@@ -46,9 +46,9 @@ schermo da 11,20 × 6,30 m. L'allestimento è in `VoxAuditorium.cpp`, agganciato
 volume della cabina. Il tag `VoxCinemaSchermo` conserva la direzione verso
 il pubblico e la larghezza in metri in scala X. Nessuna scrittura sulla mappa.
 
-I quattordici modelli in `Modelli/Stanze/` sono generati in Blender e importati da
+I quindici modelli in `Modelli/Stanze/` sono generati in Blender e importati da
 FBX. Nella verifica finale in Blender MCP ogni modello ha una mappa UV e da
-tre a otto materiali. Le prove in Unreal hanno guidato le correzioni agli
+tre a nove materiali. Le prove in Unreal hanno guidato le correzioni agli
 ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
 
 | Zona | Modelli | Dettagli |
@@ -56,13 +56,33 @@ ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
 | Soffitto | `SM_CieloSala`, `SM_Rosone` | Sei campate a sezione curva con gole e faretti. Una sospensione centrale a due anelli con vetro, giunti e tiranti. |
 | Pareti | `SM_PannelloSala`, `SM_AppliqueSala`, `SM_DiffusoreSala` | Quattro vele imbottite per campata, canaline incassate e fascia traforata. Diffusori con sospensioni e griglia incrociata. |
 | Proiezione | `SM_TendaSala`, `SM_PortaleSala`, `SM_MascheraSala` | Teli su binari, orli piombati, pieghe con trama continua e cornice nera attorno al film. |
-| Platea | `SM_Fauteuil`, `SM_Popcorn`, `SM_Corsia`, `SM_FilaSala` | Scocca a doppio guscio con cinque alette curve, poggiatesta, supporto lombare, portabicchiere e impunture. Targa di fila con luce di cortesia e gradini con segnapasso incassati. |
+| Platea | `SM_Fauteuil`, `SM_Popcorn`, `SM_Corsia`, `SM_FilaSala`, `SM_FronteFila` | Scocca a doppio guscio con cinque alette curve, poggiatesta, supporto lombare, portabicchiere e impunture. Targa di fila con luce di cortesia e gradini con segnapasso incassati. |
 | Fondo e uscite | `SM_LanternaSala`, `SM_PortaSala` | Ghiera ottica, lamelle di ventilazione, porte a due battenti con visori, maniglioni a spinta, cerniere a tre nodi e chiudiporta a slitta. |
 
 `Modelli/finiture.py` genera per il velluto e il tessuto a spina di pesce
-le mappe di tinta, normale e ruvidità. Le sedute, le targhe e le pedate
-usano tre gruppi di istanze. In alto Unreal carica 62 modelli Nanite su 62. La prova controlla anche gli
-avvisi sui materiali incompatibili con Nanite e con le istanze.
+le mappe di tinta, normale e ruvidità. Nel profilo alto Unreal carica 63 modelli
+Nanite su 63. La prova controlla anche gli avvisi sui materiali incompatibili
+con Nanite e con le istanze.
+
+### Finiture delle file
+
+La struttura rimane grigia. Un tono petrolio appena accennato lega il feltro
+ai tessuti dello studio. Il velluto terracotta riprende il divano, il metallo
+caldo si limita alle cornici dei numeri, alle targhe, a un filo lungo il
+basamento delle pareti e ai profili della sospensione.
+
+Il cuscino contiene due rilievi laterali, con un incavo al centro e cuciture
+che seguono il risvolto. Lo schienale si restringe fra i braccioli. Le piccole
+pieghe si concentrano alle cuciture del poggiatesta e del sostegno lombare.
+Il portabicchiere è ricavato nel bracciolo. La ghiera sporge 1,7 mm. La
+cornice del numero segue il guscio e si appiattisce sotto alla scritta.
+
+Le poltrone usano quattro gruppi di istanze con venature sfalsate sullo
+schienale e lievi differenze nella trama del velluto. Targhe, gradini e
+frontali hanno ciascuno un proprio gruppo. La poltrona ha 49.392 triangoli
+in Blender e una riserva da 28.800 nel profilo leggero. Il frontale da
+774 × 34 cm è suddiviso in sette pannelli, con giunti e terminali protetti
+verso le corsie. Ogni frontale ha 8.952 triangoli.
 
 ### Montaggio di porte e scale
 
@@ -120,9 +140,9 @@ l'avanzamento del video durante il focus, il ritorno alla stessa inquadratura,
 la percorrenza della corsia fino alla ribalta e ritorno, le luci, la pausa,
 la ripresa e l'inversione del focus in piedi. Controlla che la guida si spenga
 al buio e risponda ad **H**. Ho spostato le luci da **L** a **I** perché **L**
-azionava anche la chiave delle porte. Trentasette immagini per profilo,
+azionava anche la chiave delle porte. Quarantuno immagini per profilo,
 comprese le riprese oblique delle uscite e i primi piani di maniglione, cerniere,
-scocca, cuciture, targhe e segnapasso.
+scocca, bracciolo, poggiatesta, numero, rivestimento, targhe e segnapasso.
 
 Con `-Verifica -FilmCinema` la ripresa inizia dall'ingresso con le luci accese.
 Per ogni profilo vengono catturati 212 fotogrammi della transizione luminosa e
@@ -133,8 +153,8 @@ la ricostruzione temporale. Le clip escludono la guida.
 Nelle viste `accesa`, `transizione` e `buio` la camera è immobile. Sui PNG a
 1920 × 1080 ho escluso il rettangolo del telo con un margine (da x 680 a
 1239, da y 345 a 744). La media dei valori 0,2126 R + 0,7152 G + 0,0722 B
-sul resto dell'immagine, in scala 0–255, passa da 47,45 a 7,96 a 0,97 in
-alta qualità e da 39,29 a 4,08 a 0,57 in leggera. È una misura del contrasto
+sul resto dell'immagine, in scala 0–255, passa da 47,13 a 7,94 a 0,89 in
+alta qualità e da 38,97 a 4,07 a 0,57 in leggera. È una misura del contrasto
 dei fotogrammi del corto di prova. Il contributo del telo varia con il film.
 
 i5-14400F, RX 9060 XT, 16 GB. Mediana e p95 in millisecondi, 180 fotogrammi
@@ -144,18 +164,18 @@ In leggero la risoluzione interna è all'80%.
 
 | Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Platea | 1,78 / 2,16 | 7,84 / 11,85 | 14,75 / 15,19 | 16,67 / 16,68 |
-| Alto | Palco | 1,79 / 2,22 | 16,60 / 17,74 | 15,20 / 15,95 | 16,67 / 16,74 |
-| Leggero | Platea | 1,74 / 2,01 | 4,60 / 5,76 | 9,48 / 9,77 | 16,67 / 16,68 |
-| Leggero | Palco | 1,73 / 2,13 | 3,87 / 5,08 | 9,84 / 10,50 | 16,67 / 16,68 |
+| Alto | Platea | 1,72 / 1,95 | 7,58 / 9,19 | 14,24 / 14,67 | 16,67 / 16,68 |
+| Alto | Palco | 1,66 / 1,83 | 16,61 / 17,20 | 15,16 / 15,51 | 16,67 / 16,68 |
+| Leggero | Platea | 2,11 / 3,05 | 5,44 / 8,56 | 10,82 / 11,15 | 16,67 / 16,70 |
+| Leggero | Palco | 1,87 / 2,31 | 3,89 / 6,11 | 11,34 / 11,92 | 16,67 / 16,68 |
 
 ## Ripetibilità e integrazione
 
 La base include il 034, commit `e8273a3`. Il personaggio della copia locale è
 quello del 017, con le 36 forme verificate prima di questa revisione. Nella
 versione precedente erano state provate anche le due visite complete della
-Stanza 1 e le viste sul microfono. I controlli di questa revisione riguardano
-il cinema e il cammino attraverso la casa.
+Stanza 1 e le viste sul microfono. In questa revisione ho ripetuto
+il percorso del cinema, i controlli sulle sedute e le riprese in sala.
 
 Il piano di collisione per i passi del personaggio nel vano scala rimane
 continuo. Per camera e oggetti restano i venti gradini da 24 cm di pedata.
@@ -166,9 +186,9 @@ personaggio, un piano che passa per i centri delle 28 pedate. Il bordo di
 ciascun gradino può differire dalla superficie di appoggio di 8,5 cm. La prova
 percorre la corsia centrale nelle due direzioni per due giri consecutivi,
 senza riposizionare il personaggio. In entrambi i profili la prima risalita
-ha richiesto 14,95 s camminando e la seconda 6,77 s correndo.
+ha richiesto 14,93 s camminando e la seconda 6,75 s correndo.
 
-Con `-Verifica -ControllaCasa` sono stati controllati gli 11 varchi e due
+Nella versione `1073c08`, con `-Verifica -ControllaCasa`, ho controllato gli 11 varchi e due
 giri della scala fra cabina e platea in entrambi i profili. La risalita
 della scala ha richiesto 3,57 e 3,58 s in alto, 3,57 s in entrambe le risalite in leggero.
 

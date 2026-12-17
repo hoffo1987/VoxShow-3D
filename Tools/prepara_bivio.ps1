@@ -14,7 +14,7 @@ if ($Modello) {
 $assets = @('Content/VoxShow/Mappa/L_Bivio.umap',
     'Content/VoxShow/Materiali/M_VoxGraniglia.uasset','Content/VoxShow/Materiali/T_Graniglia_Tinta.uasset',
     'Content/VoxShow/Materiali/T_Graniglia_Ruvido.uasset','Content/VoxShow/Materiali/T_Graniglia_Rilievo.uasset')
-foreach ($surface in 'Radica','Brunito','Opalina','Saia') {
+foreach ($surface in 'Radica','Brunito','Opalina','Saia','Verde','Rosso','Onice') {
     $assets += "Content/VoxShow/Materiali/M_VoxFoyer$surface.uasset"
     foreach ($map in 'Tinta','Rilievo','Ruvido') {
         $assets += "Content/VoxShow/Materiali/T_Foyer${surface}_$map.uasset"

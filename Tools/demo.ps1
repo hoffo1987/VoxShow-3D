@@ -80,7 +80,7 @@ try {
         }
         $necessari += 'Content\VoxShow\Materiali\M_VoxGraniglia.uasset','Content\VoxShow\Materiali\T_Graniglia_Tinta.uasset',
             'Content\VoxShow\Materiali\T_Graniglia_Ruvido.uasset','Content\VoxShow\Materiali\T_Graniglia_Rilievo.uasset'
-        foreach ($surface in 'Radica','Brunito','Opalina','Saia') {
+        foreach ($surface in 'Radica','Brunito','Opalina','Saia','Verde','Rosso','Onice') {
             $necessari += "Content\VoxShow\Materiali\M_VoxFoyer$surface.uasset"
             foreach ($map in 'Tinta','Rilievo','Ruvido') {
                 $necessari += "Content\VoxShow\Materiali\T_Foyer${surface}_$map.uasset"
@@ -224,7 +224,8 @@ try {
             $viste = 'partenza','bivio','tazza','bobina','panca','ritorno','terza-persona','ingresso','portone','maniglia',
                 'marchio','lacca','banco','registro','tavolo','soffitto','seminato','scaglie','soglia','atrio',
                 'lago','disco','felce','ficus','note','rientro','battenti','ventaglio','rosetta','cerniera',
-                'medaglione','battuta','interno','vetrata','tessere','trama','interruttore','retro','porcellana'
+                'medaglione','battuta','interno','vetrata','tessere','trama','interruttore','retro','porcellana',
+                'sopraluce','intarsio','onice','filo'
             foreach ($vista in 'bivio','ingresso','portone','banco','soglia') {
                 $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }

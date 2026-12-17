@@ -66,20 +66,20 @@ funzioni della serata restano fuori dalla prova locale.
 
 Lo studio 01 guida materiali e colori. Il noce si ritrova nel portone, nell'imbotte e
 nel banco. Il feltro petrolio riveste i pannelli acustici e il divano riprende la stoffa
-color ruggine. Il motivo curvo della passatoia dello studio diventa un intarsio in ottone
-e graniglia. `Tools/seminato.py` genera dallo stesso impasto tre mappe raccordabili da
-1024 × 1024 per colore, normali e rugosità. Sul bancone il disegno ha una scala più fine.
+color ruggine. Il motivo curvo della passatoia dello studio diventa un intarsio in pietra
+e ottone. `Tools/seminato.py` genera per la graniglia chiara tre mappe raccordabili da
+2048 × 2048 per colore, normali e rugosità. Sul bancone il disegno ha una scala più fine.
 Nella moquette del bivio il nastro si divide e termina prima dei corridoi.
 
-I 17 modelli nuovi includono un trittico del lago al tramonto, un disco inciso, due
+I 18 modelli nuovi includono un trittico del lago al tramonto, un disco inciso, due
 battute musicali su feltro, una felce e un ficus in vasi diversi. Le quinte variano per
 sezione e passo delle doghe. Le isole laterali a soffitto hanno quattro profili diversi.
 Gli arredi sono scenografici. Gli interni dello studio, delle ali e del cinema restano invariati.
 
 Il disegno del marchio viene da `src/renderer/assets/logo-classico.svg` del gioco 2D.
 `SM_VoxShow.py` ricostruisce i contorni del disegno, la cornice e il mirino con la spia rossa.
-Le facce chiare sono in rilievo su fondi metallici. L'insegna sul setto riprende quella
-sopra il portone. Al rientro dagli studi due pannelli indicano la direzione del portone
+Sul setto il marchio conserva la cornice e le facce chiare. Nel sopraluce le lettere
+sono in ottone. Al rientro dagli studi due pannelli indicano la direzione del portone
 con la sagoma dei battenti. La tazza e la bobina restano come riferimenti per orientarsi.
 
 Il nuovo vestibolo occupa 250 cm dietro la soglia a X −1140 e ha lo stesso riverbero
@@ -87,6 +87,55 @@ del foyer. Il portone si apre verso il vestibolo al passaggio. Le due ante hanno
 e collisioni indipendenti. La posizione iniziale e le aperture verso gli studi restano fisse.
 I controlli dell'ingresso includono le collisioni a portone chiuso e il percorso del
 personaggio oltre la soglia e di nuovo verso gli studi.
+
+### Intarsio e sopraluce
+
+La graniglia copre 240 cm per lato a parità di pezzatura. Nel campo di pietra verde
+sono ricavate undici sedi, una per la curva e dieci per i dischi. `SM_Seminato.py`
+triangola il fondo con i contorni delle sedi come vincoli. Le pietre hanno i vertici
+di bordo in comune a quota 0,9 mm rispetto al piano esterno. L'ottone sporge di altri
+0,24 mm. I due dischi maggiori sono stati distanziati dai filetti e dai dischi vicini.
+
+Il campo ha vene di quarzo, il rosso noduli e strati più chiari, l'onice coste sottili.
+Ogni pietra ha mappe indipendenti per colore, rilievo e rugosità. Un solo taglio da
+672 × 312 cm a 2048 × 2048 copre tutto il verde senza ripetizioni. Le coordinate
+del rosso e dell'onice a 1024 × 1024 seguono lo sviluppo delle
+curve e cambiano in corrispondenza delle giunzioni trasversali. La prova Python misura
+la correlazione di colore, rilievo e rugosità fra le tre famiglie.
+
+Un unico vetro fumé largo 325 cm raccorda le due luci laterali del portone.
+`SM_Portone.py` usa le stesse curve vettoriali di `SM_VoxShow.py`, senza gli angoli
+dell'inquadratura. Il vetro si spiana sotto le lettere, larghe insieme circa 79 cm.
+La O conserva il rosso in lacca. I filetti incontrano gli anelli sopra i medaglioni.
+
+Il controllo in Blender confronta la superficie rivolta verso l'alto con l'area della
+sagoma calcolata sui raccordi del bordo. Verifica anche le quote e la chiusura
+della mesh. Il campo misura 19,49125 m². L'importazione in Unreal conta 17.492
+triangoli per `SM_Seminato`, incluse le diramazioni, e 43.884 per `SM_Portone`
+con il marchio incorporato. I 18 modelli del rinnovo totalizzano 404.696 triangoli
+prima delle istanze.
+
+Confermati in Blender i 91 angoli di apertura e le distanze del secondo passaggio.
+Superate le prove Python della pianta (64), dell'importatore (3) e del bivio (11).
+Compilati editor e gioco Development. Superati tutti i 51 test di Unreal in 47 s.
+Il registro conserva i 14 «Condition failed» della base 034 all'avvio e i due avvisi
+dei test video già descritti nel secondo passaggio.
+
+Verificati apertura, passaggio e richiusura nei due profili. Acquisite 43 viste
+per profilo, comprese `sopraluce`, `intarsio`, `onice` e `filo`. La nuova registrazione
+in prima persona dura 17,58 s. Il video locale a 1080p e la copia per telefono a
+960 × 540 contengono entrambi 422 fotogrammi a 24 fps, senza audio.
+
+I tempi GPU riportano mediana e 95° percentile
+in millisecondi, su 180 campioni validi per vista, con un giocatore a 1920 × 1080.
+
+| Vista | GPU alto | GPU leggero |
+|---|---:|---:|
+| Bivio | 11,12 / 11,26 | 5,16 / 5,78 |
+| Ingresso | 13,22 / 13,63 | 6,67 / 6,76 |
+| Portone | 14,23 / 14,57 | 5,93 / 6,01 |
+| Banco | 12,78 / 12,98 | 6,45 / 6,52 |
+| Soglia | 13,26 / 13,43 | 6,18 / 8,76 |
 
 ### Secondo passaggio su portone e arredi
 
@@ -274,17 +323,17 @@ python -B Tools/prova_bivio.py
 .\Prova-Corridoi.cmd
 ```
 
-Il preparatore acquisisce e rilascia i 42 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
-5 materiali, 15 texture e la mappa. Con `-SoloMappa` ricrea solo gli ultimi 21 file.
+Il preparatore acquisisce e rilascia i 54 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
+8 materiali, 24 texture e la mappa. Con `-SoloMappa` ricrea solo gli ultimi 33 file.
 Con `-SoloArredi` e `-Modello` si possono rigenerare singoli pezzi.
 Il generatore combina due moduli del 031, legge le misure da `Data/pianta.json`
 e tiene `L_Casa` e la partita in rete separate. `Prova-Sala.cmd` mantiene l'avvio del 031.
 
 Per vedere insieme i modelli in Blender, dalla radice del progetto esegui
 `blender -b --factory-startup --python-exit-code 1 --python Modelli/Ingresso/raccolta.py`.
-La raccolta in scala si trova in `Saved/Ingresso-VoxShow-02.blend`. La procedura si ferma
+La raccolta in scala si trova in `Saved/Ingresso-VoxShow-03.blend`. La procedura si ferma
 se il file esiste già. Il portone è animato dal fotogramma 1 al 96 a 24 fps. Le camere
-di dettaglio inquadrano anche il cardine e la vetrata. Luci e materiali definitivi
+di dettaglio inquadrano anche il cardine, la vetrata, il sopraluce e il nastro. Luci e materiali definitivi
 sono applicati in Unreal.
 
 `Prova-Corridoi.cmd -Leggera` disattiva Lumen e Nanite. Si cammina con WASD, si guarda

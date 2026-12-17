@@ -121,11 +121,11 @@ def terrazzo():
     import seminato
 
     folder = Path(house.project_dir()) / "Saved" / "Modelli"
-    seminato.generate(folder)
+    seminato.generate(folder, size=2048, span=2)
     maps = tuple(materiali.texture(folder, "T_Graniglia_"+k, k=="Rilievo")
                  for k in ("Tinta","Rilievo","Ruvido"))
     materiali.master("M_VoxGraniglia", maps, tiling=True)
-    for finish in ("Radica", "Brunito", "Opalina", "Saia"):
+    for finish in ("Radica", "Brunito", "Opalina", "Saia", "Verde", "Rosso", "Onice"):
         maps = tuple(materiali.texture(folder, f"T_Foyer{finish}_{k}", k=="Rilievo")
                      for k in ("Tinta","Rilievo","Ruvido"))
         materiali.master(f"M_VoxFoyer{finish}", maps, tiling=True)

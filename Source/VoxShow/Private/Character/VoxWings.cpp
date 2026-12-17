@@ -42,7 +42,8 @@ bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& 
 	Brass->SetScalarParameterValue(TEXT("Roughness"),.42f);
 	auto* Timber = Set.Grain(Set.Timber,{.414f,.185f,.074f},.84f,1.05f);
 	auto* DarkOak = Set.Grain(Set.Timber,{.13f,.051f,.029f},2,1);
-	auto* Ivory = Set.Grain(Stone,{.62f,.60f,.57f},6.02f,5.17f);
+	// Il modulo da 240 cm contiene quattro volte le scaglie del precedente.
+	auto* Ivory = Set.Grain(Stone,{.62f,.60f,.57f},3.01f,2.585f);
 	Ivory->SetScalarParameterValue(TEXT("Roughness"),.325f);
 	auto* Landing = Set.Grain(Set.Wool,{.122f,.104f,.084f},32,9);
 	auto* Honey = Set.Grain(Set.Wool,{.144f,.112f,.079f},9,92);

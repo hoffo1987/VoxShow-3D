@@ -45,8 +45,8 @@ def bezel():
             yield 501+u*cos(rot)-v*sin(rot), 300+u*sin(rot)+v*cos(rot)
 
 
-def build(name):
-    m = Model()
+def lettering(m, corners=True):
+    """Lo stesso disegno vettoriale per il fondale e i caratteri del sopraluce."""
     def sign(points, slot="MI_Ocra", holes=(), lip=.23):
         start = len(m.faces)
         plate(m, list(map(xy, points)), [list(map(xy, h)) for h in holes], bevel=lip, slot=slot)
@@ -79,13 +79,19 @@ def build(name):
           (392.25,526),(377.75,526)])
     sign(ellipse(548,489,38.75,38.25),holes=[ellipse(548,489,24.25,23.75)])
     sign(line([(649,452),(673,526),(698,466),(723,526),(747,452)]))
-    for x,dx in ((118.5,1),(881.5,-1)):
-        for y,dy in ((136,1),(557.5,-1)):
-            sign(line([(x+59.5*dx,y),(x,y),(x,y+59*dy)],1.9),"MI_Ceramica",lip=.12)
+    if corners:
+        for x,dx in ((118.5,1),(881.5,-1)):
+            for y,dy in ((136,1),(557.5,-1)):
+                sign(line([(x+59.5*dx,y),(x,y),(x,y+59*dy)],1.9),"MI_Ceramica",lip=.12)
     for p in ((207,224),(272,380),(331,240),(675,383),(728,300),(779,227),(501,210),
               (501,390),(410,300),(592,300),(260,470),(387,490),(548,458),(673,522)):
         x,z = xy(p)
         m.rod("MI_Metallo",(x,0,z),(x,-.85,z),.94,12)
+
+
+def build(name):
+    m = Model()
+    lettering(m)
     return m.finish(name,22000)
 
 

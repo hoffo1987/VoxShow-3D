@@ -13,7 +13,10 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	auto* Alloy = FinishMap(TEXT("Brunito"));
 	auto* Diffuser = FinishMap(TEXT("Opalina"));
 	auto* Twill = FinishMap(TEXT("Saia"));
-	if (!Wood || !Alloy || !Diffuser || !Twill) { return false; }
+	auto* Serpentine = FinishMap(TEXT("Verde"));
+	auto* Limestone = FinishMap(TEXT("Rosso"));
+	auto* Onyx = FinishMap(TEXT("Onice"));
+	if (!Wood || !Alloy || !Diffuser || !Twill || !Serpentine || !Limestone || !Onyx) { return false; }
 	const double Back = Entry+250.;
 	const double Mid = (Back+Portal-10.)*.5;
 	const double Length = Portal-10.-Back;
@@ -72,20 +75,25 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 		Slot(Mark,TEXT("MI_InOnda"),Red);
 		Slot(Mark,TEXT("MI_Ocra"),Amber);
 	};
-	auto Polish = [&](FLinearColor Color,float Rate)
+	auto Polish = [&](UMaterialInterface* Surface,FLinearColor Color,float Span,float Roughness)
 	{
-		auto* Material = Set.Grain(Stone,Color,Rate,Rate);
-		Material->SetScalarParameterValue(TEXT("Roughness"),.318f);
+		auto* Material = Set.Grain(Surface,Color,1.f/Span,1.f/Span);
+		Material->SetScalarParameterValue(TEXT("Roughness"),Roughness);
+		Material->SetScalarParameterValue(TEXT("Specular"),.393f);
 		return Material;
 	};
 
-	// Il seminato gira attorno al nastro color ruggine del tappeto dello studio.
-	// Le facce hanno UV in metri, salvo la trama da 24 cm del rivestimento.
+	// UV in metri. Il verde è tagliato in pianta, il rosso e l'onice seguono
+	// lo sviluppo dei nastri e il bordo. Ogni pietra ha una lucidatura propria.
 	auto* Inlay = Item(TEXT("SM_Seminato"),{Mid,0,0});
-	Slot(Inlay,TEXT("MI_Petrolio"),Polish({.042f,.114f,.15f},.2f));
-	Slot(Inlay,TEXT("MI_Ocra"),Polish({.99f,.505f,.098f},.2f));
-	Slot(Inlay,TEXT("MI_Argilla"),Polish({.694f,.145f,.065f},.833f));
-	Slot(Inlay,TEXT("MI_Avorio"),Polish({.99f,.98f,.95f},.833f));
+	// Un solo taglio da 672 × 312 cm sopra un'impronta di 662 × 298 cm.
+	auto* Slab = Set.Grain(Serpentine,{.79f,.77f,.81f},1.f/6.72f,1.f/3.12f);
+	Slab->SetScalarParameterValue(TEXT("Roughness"),.307f);
+	Slab->SetScalarParameterValue(TEXT("Specular"),.393f);
+	Slot(Inlay,TEXT("MI_Petrolio"),Slab);
+	Slot(Inlay,TEXT("MI_Ocra"),Polish(Onyx,{.83f,.445f,.14f},.76f,.264f));
+	Slot(Inlay,TEXT("MI_Argilla"),Polish(Limestone,{.91f,.86f,.86f},1.28f,.352f));
+	Slot(Inlay,TEXT("MI_Avorio"),Polish(Onyx,{.881f,.921f,.998f},.57f,.312f));
 	Slot(Inlay,TEXT("MI_InOnda"),Set.Grain(Set.Wool,{.317f,.074f,.034f},1,1));
 	Inlay->SetCastShadow(false);
 	Box({Portal,0,.1},{4,496,.2},Brass);
@@ -161,7 +169,7 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	Slot(Lake,TEXT("MI_Smalto"),Set.Finish({.057f,.287f,.281f}));
 	// Banco. Spazio per passare dietro e vedere le finiture anche da vicino.
 	auto* Counter = Item(TEXT("SM_BancoIngresso"),{-652,197,0},180,true);
-	Slot(Counter,TEXT("MI_Ceramica"),Polish({.84f,.783f,.661f},1.43f));
+	Slot(Counter,TEXT("MI_Ceramica"),Polish(Stone,{.84f,.783f,.661f},1.4f,.318f));
 	auto* Lamp = Item(TEXT("SM_LampadaIngresso"),{-591,197,104},180);
 	Slot(Lamp,TEXT("MI_Opale"),Tungsten);
 	Set.Light(O+FVector(-591,197,141),Warm,107,195);
@@ -181,15 +189,26 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	auto* Frame = Item(TEXT("SM_Portone"),{Pivot,0,0},-90);
 	// La lastra cannettata è opalina. A luce radente si devono ancora
 	// distinguere le coste dal fermavetro e dai traversi in ottone.
-	auto* Glass = Set.Grain(Diffuser,{.183f,.36f,.371f},1,1);
-	Glass->SetScalarParameterValue(TEXT("Roughness"),.224f);
-	Glass->SetScalarParameterValue(TEXT("Glow"),.31f);
-	Glass->SetScalarParameterValue(TEXT("Specular"),.51f);
+	auto* Glass = Set.Grain(Diffuser,{.068f,.174f,.181f},1,1);
+	Glass->SetScalarParameterValue(TEXT("Roughness"),.293f);
+	Glass->SetScalarParameterValue(TEXT("Glow"),.135f);
+	Glass->SetScalarParameterValue(TEXT("Specular"),.395f);
+	// Le lettere sono parte del sopraluce. Sul fondo fumé la O resta una
+	// gemma di lacca rossa, con il resto del disegno in ottone chiaro.
+	auto* Smoke = Set.Grain(Diffuser,{.025f,.071f,.082f},.93f,1);
+	Smoke->SetScalarParameterValue(TEXT("Roughness"),.352f);
+	Smoke->SetScalarParameterValue(TEXT("Glow"),.10f);
+	auto* Lettering = Set.Grain(Alloy,{.98f,.716f,.391f},3.12f,3.12f);
+	Lettering->SetScalarParameterValue(TEXT("Metallic"),.55f);
+	Lettering->SetScalarParameterValue(TEXT("Roughness"),.365f);
+	Slot(Frame,TEXT("MI_Smalto"),Smoke);
+	Slot(Frame,TEXT("MI_Avorio"),Lettering);
+	Slot(Frame,TEXT("MI_Ocra"),Lettering);
+	Slot(Frame,TEXT("MI_InOnda"),Set.Finish({.638f,.067f,.018f},.195f,.26f));
 	Slot(Frame,TEXT("MI_Opale"),Glass);
 	Slot(Frame,TEXT("MI_Schermo"),Black);
 	Slot(Frame,TEXT("MI_Metallo"),Bronze);
 	Slot(Frame,TEXT("MI_Miele"),Edge);
-	Logo({Pivot+7.61,0,260},-90,.664);
 	for (int32 I=0; I<2; ++I)
 	{
 		const double S = I ? -1. : 1.;
@@ -202,7 +221,7 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 		Box({Back+7.9,S*233,161},{2.4,5.3,159},Walnut);
 		Box({Back+9.7,S*233,161},{2.3,2.4,144},Edge);
 	}
-	Set.Softbox(O+FVector(Back+139,0,256),O+FVector(Back,0,139),Day,244,354,274,96);
+	Set.Softbox(O+FVector(Back+139,0,256),O+FVector(Back,0,139),Day,183,354,274,96);
 
 	// Vestibolo chiuso, con parete di vetro diffusore e pedana scanalata.
 	Box({Entry+125,0,315},{250,422,10},Ink);

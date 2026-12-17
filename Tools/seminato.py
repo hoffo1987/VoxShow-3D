@@ -13,7 +13,8 @@ def png(path, size, rgb):
                      + chunk(b"IDAT",zlib.compress(scan,3)) + chunk(b"IEND",b""))
 
 
-def generate(folder, size=1024):
+def generate(folder, size=1024, span=1):
+    """span misura il lato in moduli da 120 cm, mantenendo la pezzatura."""
     rng = random.Random(3601)
     count = size*size
     albedo = bytearray(count*3)
@@ -25,7 +26,8 @@ def generate(folder, size=1024):
         for x in range(size):
             i = y*size+x
             n = rng.randrange(-8,9)
-            noise = n+round(4*waves[(x*4+2*y)%size]+3*waves[(9*y-5*x)%size])
+            noise = n+round(4*waves[(x*4+2*y)%size]+3*waves[(9*y-5*x)%size]+
+                            3*waves[(x-y)%size]+2*waves[(2*x+3*y)%size])
             albedo[3*i:3*i+3] = bytes((218+noise,201+noise,174+noise))
             rough[3*i:3*i+3] = bytes([139+n])*3
             height[i] = 126 + n//4
@@ -35,9 +37,9 @@ def generate(folder, size=1024):
     palette = [(252,239,209),(189,161,122),(121,91,72),(81,106,103),(158,92,62),
                (240,210,165),(239,226,194),(230,180,112),(180,154,139),(110,95,81)]
     for number, lo, hi in ((780,8,19),(4400,3,8.5),(22000,.9,3.)):
-        for _ in range(number):
+        for _ in range(number*span**2):
             x0,y0 = rng.randrange(size),rng.randrange(size)
-            r = rng.uniform(lo,hi)*size/1024
+            r = rng.uniform(lo,hi)*size/(1024*span)
             stretch = rng.uniform(.38,.93)
             a = rng.random()*math.tau
             c,s = math.cos(a),math.sin(a)

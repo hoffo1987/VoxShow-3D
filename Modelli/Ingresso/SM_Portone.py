@@ -5,7 +5,9 @@ from math import cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comune import Model, export_static
+from SM_VoxShow import lettering
 
 
 WOOD, BRASS, BRONZE = "MI_Noce", "MI_Ottone", "MI_Metallo"
@@ -148,6 +150,50 @@ def sparkle(m, x, z, depth, width, height):
                    for d, s in ((0, 1), (.48, .82))], False)
 
 
+def transom(m):
+    """Vetro unico, lettere intarsiate e due serie di filetti raccordati ai montanti."""
+    # Il fermavetro prosegue sopra entrambe le ante. Il canneté resta sul
+    # fondo e la faccia centrale si spiana sotto la foglia di ottone.
+    face = len(m.faces)
+    glazing(m, 0, 228., 292., 325., 17., 17., 74, 5.5)
+    glass_vertices = set()
+    for i in range(face,len(m.faces)):
+        if m.surface[i][0] == GLASS:
+            m.surface[i] = ("MI_Smalto", m.surface[i][1])
+            glass_vertices.update(m.faces[i])
+    for index in glass_vertices:
+        v = m.vertices[index]
+        if abs(v.x)<57. and v.y < -5.85:
+            t = max(0.,min(1.,(abs(v.x)-44.)/13.))
+            v.y = -6.09+(v.y+6.09)*t*t*(3.-2.*t)
+
+    # Il frontale diventa la sede del marchio. Gli inserti affondano nella
+    # lastra di 0,6 mm. Agli estremi lo spessore visibile è inferiore a 7 mm.
+    start, face = len(m.vertices), len(m.faces)
+    lettering(m,corners=False)
+    for v in m.vertices[start:]:
+        v.x = (v.x+.4025)*.505
+        v.y = -5.85+v.y*.24
+        v.z = 260.5+v.z*.505
+    for i in range(face,len(m.faces)):
+        slot, smooth = m.surface[i]
+        if slot == "MI_Metallo":
+            m.surface[i] = (BRONZE,smooth)
+    # Le tre righe riprendono i traversi delle ante. Gli occhielli sono
+    # centrati sullo stesso asse dei due medaglioni fissi.
+    for s in (-1,1):
+        x = s*137.73
+        for k in (-1,0,1):
+            z = 260.+k*4.1
+            start = 46.5+abs(k)*11.
+            stop = 128.65+abs(k)*.98
+            for a,b in ((start,stop),(275.46-stop,159.97)):
+                w = .92 if k==0 else .52
+                m.box(BRASS,(s*(a+b)/2,-6.41,z),(b-a,.94,w),.31,.10,3)
+        m.collar(BRASS,(x,-6.5,260.),(0,1,0),9.38,8.48,1.22,48)
+        sparkle(m,x,260.,5.87,5.08,7.36)
+
+
 def finish(m, name):
     # Venatura del noce lungo i montanti e il canneté.
     obj = m.finish(name, 45000)
@@ -155,10 +201,10 @@ def finish(m, name):
     uv = data.uv_layers.active
     for p in data.polygons:
         material = data.materials[p.material_index].name
-        if material == GLASS:
+        if material in (GLASS, "MI_Smalto"):
             for i in p.loop_indices:
                 pos = data.vertices[data.loops[i].vertex_index].co
-                low, span = (2.295,.61) if pos.z>2.22 else (.50,1.615)
+                low, span = (2.28,.64) if pos.z>2.22 else (.50,1.615)
                 uv.data[i].uv = (pos.x*1.72,(pos.z-low)/span)
         if material in (WOOD,BRASS,BRONZE) and abs(p.normal.z) < .7:
             for i in p.loop_indices:
@@ -204,15 +250,7 @@ def build(name):
             a = tau*(i+.5)/8
             screw(m,x+7.28*cos(a),-5.8,111+7.28*sin(a),45*i,.47)
 
-        # Le bacchette sul sopraluce divergono dalla targa come due fasci.
-        glazing(m, s*117.6, 229.5, 290.5, 89.2, 10, 10, 23, 5.5)
-        for k in range(-2, 3):
-            m.rod(BRASS, (s*69, -7.08, 260+k*1.6), (s*161, -7.08, 260+k*10), .75, 8)
-        m.box(BRASS, (s*69., -6.8, 260), (2.1, 3.8, 76), .68, steps=2)
-
-    # La superficie utile per le lettere è X ±67 cm, Z da 222 a 298 cm.
-    # Il pannello è cieco. Il piano di attacco in Blender è Y = −7,5 cm.
-    m.box(INK, (0, -6.25, 260), (138, 2.5, 76))
+    transom(m)
     m.box(BRASS, (0, -5.93, 221.8), (345.4, 3.62, .4), .18, steps=1)
     # Cornice in noce, con luce indiretta dietro il bordo di ottone.
     for z in (223.35,296.5):

@@ -9,7 +9,36 @@ import runpy
 import sys
 
 import bpy
+import bmesh
 from mathutils import Vector
+
+
+def check_inlay(obj):
+    """Confronta l'area in pianta con il contorno, escludendo le diramazioni."""
+    mesh = bmesh.new()
+    try:
+        mesh.from_mesh(obj.data)
+        mesh.normal_update()
+        if any(not e.is_manifold or not e.is_contiguous for e in mesh.edges):
+            raise ValueError("Il seminato ha un bordo aperto o invertito")
+        # Raccordi di 24 segmenti per quadrante. La lama esterna ha raggio
+        # 54,08 cm. L'area proiettata conta una sola volta ogni punto a vista.
+        radius = .5408
+        target = 5.54*1.9+2*radius*(5.54+1.9)+48*radius**2*math.sin(math.tau/96)
+        area = 0.
+        for face in mesh.faces:
+            if face.normal.z <= 0 or face.verts[0].co.x > 3.5:
+                continue
+            area += face.normal.z*face.calc_area()
+            metal = obj.data.materials[face.material_index].name == "MI_Ottone"
+            for v in face.verts:
+                if abs(v.co.z-.0009) > .000001 and not (metal and abs(v.co.z-.00114) < .000001):
+                    raise ValueError("Quota del seminato fuori tolleranza")
+        if abs(area-target) > .00005:
+            raise ValueError(f"Area del seminato {area:.7f} anziché {target:.7f} m²")
+        return round(area,5)
+    finally:
+        mesh.free()
 
 
 def assemble():
@@ -17,7 +46,7 @@ def assemble():
         raise RuntimeError("Usare un processo separato con -b --factory-startup")
     here = Path(__file__).resolve().parent
     sys.path.insert(0,str(here))
-    target = here.parents[1] / "Saved" / "Ingresso-VoxShow-02.blend"
+    target = here.parents[1] / "Saved" / "Ingresso-VoxShow-03.blend"
     if target.exists():
         raise FileExistsError(target)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -59,7 +88,6 @@ def assemble():
             door.rotation_euler.z = math.radians(90+sign*90*t*t*(3-2*t))
             door.keyframe_insert(data_path="rotation_euler",index=2,frame=i)
     scene.frame_set(1)
-    put("VoxShow",-1127.84,0,260,-90,.664)
     put("VoxShow",-2.2,0,165,90,1.03)
     put("Caffe",-2.19,-169,166,90,.571)
     put("Pellicola",-2.19,169,166,90,.571)
@@ -71,6 +99,7 @@ def assemble():
     put("Accordo",-648,309,191,180)
     for label in ("Seminato","Quinte","Solchi"):
         put(label,-784,0,0)
+    print("Pavimento a filo, superficie in m²",check_inlay(shapes["SM_Seminato"]))
     put("Tramonto",-683,-308,176)
     put("Partitura",-842,308,176,180)
     put("Felce",-499,-261,0,-35)
@@ -129,6 +158,8 @@ def assemble():
 
     scene.camera = camera("Partenza",(-9.35,0,1.62),(0,0,1.62))
     camera("Portone",(-7.75,0,1.6),(-11.4,0,1.52))
+    camera("Sopraluce",(-9.57,-.62,2.12),(-11.34,0,2.60))
+    camera("Intarsio",(-8.48,.61,1.12),(-7.72,0,0))
     camera("Bussola",(-11.64,0,1.62),(-13.89,0,1.56))
     camera("Cerniera",(-11.79,.68,1.22),(-11.4,1.02,1.11))
     camera("Salotto",(-8.86,-.21,1.45),(-6.63,2.22,1))

@@ -245,6 +245,10 @@ struct FVoxWingCheck
 			Shot(TEXT("interruttore"),{-559,155,140},{-594,199,113});
 			Shot(TEXT("retro"),{-765,291,142},{-673,215,78});
 			Shot(TEXT("porcellana"),{-611,-134,94},{-643,-170,49});
+			Shot(TEXT("sopraluce"),{-957,61,212},{-1134,0,260});
+			Shot(TEXT("intarsio"),{-848,61,112},{-772,0,0});
+			Shot(TEXT("onice"),{-605,-49,71},{-548,-72,0});
+			Shot(TEXT("filo"),{-753,-39,33},{-775,4,0});
 			return;
 		}
 		for (int32 I=0; I<2; ++I)

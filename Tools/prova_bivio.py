@@ -149,7 +149,23 @@ class TestStone(unittest.TestCase):
             xyz = (normal.astype(np.float32)-128)/127
             self.assertTrue((xyz[:,:,2] > 0).all())
             self.assertLess(float(np.max(np.abs(np.linalg.norm(xyz,axis=2)-1))),.008)
-        self.assertEqual(labels,["Radica","Brunito","Opalina","Saia"])
+        self.assertEqual(labels,["Radica","Brunito","Opalina","Saia","Rosso","Onice","Verde"])
+
+    def test_slab(self):
+        import finiture_ingresso as finish
+        sizes = {name: image.shape for name,image,_,_ in finish.maps(64,slab=128)}
+        self.assertEqual(sizes.pop("Verde"),(128,128,3))
+        self.assertEqual(set(sizes.values()),{(64,64,3)})
+
+    def test_inlay_has_independent_stones(self):
+        import finiture_ingresso as finish
+        import numpy as np
+        layers = [maps for name, *maps in finish.maps(192)
+                  if name in {"Verde","Rosso","Onice"}]
+        # La stessa grana ritinta avrebbe una correlazione quasi unitaria.
+        for channel in zip(*layers):
+            corr = np.corrcoef([im[:,:,0].ravel() for im in channel])
+            self.assertLess(float(np.max(np.abs(corr-np.eye(3)))),.25)
 
     def test_surface_seed(self):
         import finiture_ingresso as finish

@@ -17,6 +17,7 @@
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxAudio.h"
 #include "Packs/VoxPacks.h"
+#include "Scene/VoxComputer.h"
 #include "Scene/VoxDubStation.h"
 #include "Scene/VoxScene.h"
 #include "Scene/VoxSceneMix.h"
@@ -359,6 +360,8 @@ void UVoxDubbing::MakeStations(UWorld& World)
 		PlatesRev = -1;
 		UE_LOG(LogVoxShow, Display, TEXT("stanza: %d stanze di doppiaggio, %d postazioni messe da qui, %d con schermo e microfono dello studio"),
 			Rooms, Made, InStudios);
+		// Il computer di ogni studio (compito 026), con lo stesso tempo: la casa li ha già arredati.
+		UE_LOG(LogVoxShow, Display, TEXT("computer: %d computer nelle stanze di doppiaggio"), AVoxComputer::Furnish(World));
 	}
 }
 

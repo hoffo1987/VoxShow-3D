@@ -17,12 +17,16 @@
 #                                                                          microfono, dall'ingresso, la porta, mentre
 #                                                                          registra e con la take pronta, con i messaggi
 #                                                                          a schermo, in Saved\Foto\Stanza\
+#   ... -Computer                                                          il computer della stanza (compito 026,
+#                                                                          Vox.ProvaComputer foto): da lontano, il
+#                                                                          cast, pronti per il via e nel doppiaggio,
+#                                                                          in Saved\Foto\Computer\
 #   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 15 viste in Saved\Foto\Partita
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
-    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$Stanza, [switch]$SenzaBuild, [switch]$Leggera,
+    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$Stanza, [switch]$Computer, [switch]$SenzaBuild, [switch]$Leggera,
     [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa)
 
 . "$PSScriptRoot\comune.ps1"
@@ -42,18 +46,18 @@ if ($Gruppo) {
     }
     $Modello = 'SK_Persona'
 }
-if ($Stanza -and ($Modello -or $Livello -or $Gruppo -or $Casa)) {
-    Write-Output 'foto: -Stanza fa le sue foto. Non specificare anche un modello, un livello o -Gruppo.'
+if (($Stanza -or $Computer) -and ($Modello -or $Livello -or $Gruppo -or $Casa -or ($Stanza -and $Computer))) {
+    Write-Output 'foto: -Stanza e -Computer fanno le loro foto. Usane uno, senza modello, livello o -Gruppo.'
     exit 2
 }
-if (-not $Casa -and -not $Modello -and -not $Livello -and -not $Stanza) {
+if (-not $Casa -and -not $Modello -and -not $Livello -and -not $Stanza -and -not $Computer) {
     Write-Output 'foto: quale modello? -Modello SM_Leggio (i nomi sono quelli degli script in Modelli\), oppure -Livello <mappa>'
     exit 2
 }
 Stop-VoxSeEditorAperto 'foto' 'servono la RAM e la scheda video libere'
 
 if (-not $SenzaBuild) {
-    $buildArgs = if ($Casa -or $Stanza) { '-SenzaMappa','-SenzaModelli' } else { @() }
+    $buildArgs = if ($Casa -or $Stanza -or $Computer) { '-SenzaMappa','-SenzaModelli' } else { @() }
     $esitoBuild = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') @buildArgs
     $codiceBuild = $LASTEXITCODE
     if ($codiceBuild -ne 0) {
@@ -76,6 +80,12 @@ if ($Stanza) {
     $comando = 'au.LinearGainScalarForFinalOutut 0, Vox.Ospita, Vox.ProvaStanza foto esci'
     $extra = " -VoxLan `"-VoxPacks=$packStanza`""
     $ConSuono = $true
+} elseif ($Computer) {
+    # Da soli, come host della serata, con un pack di prova in una cartella a parte (il video non serve).
+    $packComputer = Join-Path $Saved 'Temp\foto-computer'
+    $mappa = '/Game/VoxShow/Mappa/L_Casa'
+    $comando = 'Vox.Ospita, Vox.ProvaComputer foto esci'
+    $extra = " -VoxLan `"-VoxPacks=$packComputer`""
 } elseif ($Casa) {
     $mappa = '/Game/VoxShow/Mappa/L_Casa'
     $comando = 't.MaxFPS 0,Vox.FotoCasa esci'
@@ -94,7 +104,7 @@ $suono = if ($ConSuono) { '' } else { ' -nosound' }
 $riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono$extra `"-abslog=$log`" `"-ExecCmds=$comando`""
 if ($Casa) { $riga += ' -ForceRes -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false' }
 if ($Leggera) { $riga += ' -VoxStudioLight' }
-elseif ($Gruppo -or $Casa -or $Stanza) { $riga += " -Vox$Profilo" }
+elseif ($Gruppo -or $Casa -or $Stanza -or $Computer) { $riga += " -Vox$Profilo" }
 if ($Software) { $riga += ' -VoxSoftware' }
 $inizio = Get-Date
 $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden

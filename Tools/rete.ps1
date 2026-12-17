@@ -38,6 +38,9 @@
 #      l'host non la può prendere. L'ospite, col microfono finto, registra la prima battuta, riascolta l'originale e la
 #      sua take, la rifà e la manda con Invio; registra la seconda, la scarta, la rifà e finisce. All'host deve
 #      arrivare la take rifatta, e l'ospite deve risultare finito con due take.
+#  11. Il computer della stanza (compito 026, Vox.ProvaComputer): un host e un ospite davanti ai computer delle stanze
+#      1 e 2. Ogni scelta è un clic che passa dallo schermo: l'host sceglie la scena, l'ospite prende Uno, l'host apre
+#      Due e lo dà a sé, sceglie 5 minuti e dà il via. Il computer dell'ospite deve passare al doppiaggio col timer.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -53,11 +56,12 @@
 #   ... -SoloScena                                                        solo la 8 (due istanze)
 #   ... -SoloCinema                                                       solo la 9 (due istanze)
 #   ... -SoloStanza                                                       solo la 10 (due istanze)
+#   ... -SoloComputer                                                     solo la 11 (due istanze)
 #   ... -ConVideo                                                         nella 9 l'host ha la scheda video (una finestra
 #                                                                         piccola): si misura anche il video a tempo
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$SoloStanza, [switch]$ConVideo, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$SoloStanza, [switch]$SoloComputer, [switch]$ConVideo, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -86,7 +90,7 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema, $SoloStanza | Where-Object { $_ }).Count
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema, $SoloStanza, $SoloComputer | Where-Object { $_ }).Count
 $dueSole = $solo1 -gt 0
 $ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
@@ -482,6 +486,46 @@ try {
         $tenutaD = if ($arrivataD -match 'impronta (\w+)') { $Matches[1] }
         $giustaD = if ($rifattaD -and $tenutaD -eq $rifattaD -and $primaD -ne $rifattaD) { "l'host ha la take rifatta: $tenutaD" }
         $null = Test-Passo "stanza: all'host arriva la take rifatta, non la prima" $giustaD $hostD.Log
+    }
+    Stop-VoxIstanze
+    }
+
+    # 11. Il computer della stanza: host e ospite ci cliccano sopra (il puntatore passa dallo schermo, compito 026).
+    if (-not $dueSole -or $SoloComputer) {
+    $provaPc = Join-Path $Saved 'Temp\computer-prova'
+    Remove-Item $provaPc -Recurse -Force -ErrorAction SilentlyContinue
+    $packPc = Join-Path $provaPc 'pack'
+    # Con la scheda video (finestre piccole, luce leggera): lo schermo del computer si disegna solo così, e il clic passa
+    # dal pulsante disegnato.
+    $hostC = Start-VoxIstanza 'computer-host' "-nosteam -VoxLan -VoxStudioLight -VoxMaxGiocatori=2 `"-VoxPacks=$packPc`" `"-ExecCmds=Vox.Ospita, Vox.ProvaComputer host`"" -ConVideo
+    $prontoC = Wait-VoxRiga $hostC 'computer-prova: (host: pack pronto|FALLITO)'
+    $prontoC = if ($prontoC -match 'pack pronto') { $prontoC }
+    $apertaC = if ($prontoC) { Wait-VoxRiga $hostC 'rete: serata aperta' 60 }
+    if (Test-Passo "computer: l'host scrive il pack e apre la serata" $(if ($apertaC) { $prontoC }) $hostC.Log) {
+        $ospiteC = Start-VoxIstanza 'computer-ospite' "-nosteam -VoxLan -VoxStudioLight `"-VoxPacks=$packPc`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaComputer esci`"" -ConVideo
+        $fineC = Wait-VoxRiga $ospiteC 'computer-prova: (FATTO|FALLITO)' ($Attesa * 3)
+        $null = Test-Passo "computer: la prova dell'ospite arriva in fondo" ($(if ($fineC -match 'FATTO') { $fineC })) $ospiteC.Log
+        $fineHC = Wait-VoxRiga $hostC 'computer-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "computer: e quella dell'host" ($(if ($fineHC -match 'FATTO') { $fineHC })) $hostC.Log
+        $passiC = @(
+            @($hostC, 'computer: [1-9]\d* computer nelle stanze di doppiaggio', "l'host ha i computer nelle stanze"),
+            @($ospiteC, 'computer: [1-9]\d* computer nelle stanze di doppiaggio', "anche l'ospite"),
+            @($hostC, 'computer: clic su «.+» \(scena:', "l'host sceglie la scena con un clic sullo schermo"),
+            @($hostC, "serata: l'host ha scelto «Prova computer»", 'la serata ha la scena'),
+            @($ospiteC, 'computer: il puntatore va su prendo:Uno', "il puntatore dell'ospite va sul pulsante"),
+            @($hostC, 'serata: .+ prende Uno', "l'ospite prende Uno dal suo computer"),
+            @($hostC, 'serata: .+ prende Due', "l'host prende Due dal cast"),
+            @($hostC, 'serata: si comincia «Prova computer» .+, timer di 5 minuti', "il via dal computer con 5 minuti"),
+            @($ospiteC, 'computer-prova: ospite: il doppiaggio parte, il computer conta Doppiaggio', "il computer dell'ospite passa al doppiaggio")
+        )
+        foreach ($passo in $passiC) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "computer: $($passo[2])" $trovata $passo[0].Log
+        }
+        $timerC = Wait-VoxRiga $ospiteC 'computer-prova: ospite: .+ \(timer di (\d+) s\)' 5
+        $secondiC = if ($timerC -match 'timer di (\d+) s') { [int]$Matches[1] }
+        $timerOk = if ($secondiC -ge 280 -and $secondiC -le 300) { "l'ospite vede $secondiC s" }
+        $null = Test-Passo "computer: l'ospite vede il timer di 5 minuti" $timerOk $ospiteC.Log
     }
     Stop-VoxIstanze
     }

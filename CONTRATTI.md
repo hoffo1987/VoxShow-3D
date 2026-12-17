@@ -42,6 +42,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     esempio i pack installati) stanno in `Saved/TestData/`.
 - **Token dell'interfaccia.** In `Data/ui-token.json`: colori per ruolo, sei misure di testo, spazi, raggi, durate.
   Astra li propone, il codice li legge, nessun valore scritto a mano nei widget (la regola dei token di VoxShow).
+  Nel gioco li dà `FVoxUiTokens::Get()` (`UI/VoxUiTokens.h`); se il file manca o non si legge usa
+  `FVoxUiTokens::Defaults()`, una copia degli stessi valori che il test `VoxShow.Computer.Token` tiene uguale al file.
 - **La pianta.** `Data/pianta.json` descrive la casa, in centimetri:
   - `wall` (spessore, altezza), `door` (larghezza, altezza);
   - `corridor`: lungo l'asse X da 0 (sala ristoro) a `length` (stanza del proiettore), centrato su y = 0, con le luci;
@@ -506,3 +508,34 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `Vox.ProvaStanza [esci]`, con `-VoxPacks=` e `-VoxTakeDir=` e il suono acceso ma muto; la lancia
     `Tools/rete.ps1 -SoloStanza`. `Vox.ProvaStanza foto [esci]` fa cinque foto della stanza in `Saved/Foto/Stanza`
     (al microfono, dall'ingresso, la porta, mentre registra, con la take pronta); la lancia `Tools/foto.ps1 -Stanza`.
+- **Il computer della stanza** (compito 026).
+  - Ogni stanza di doppiaggio con un solo `SM_Computer` dentro il volume ha un `AVoxComputer` (`Scene/VoxComputer.h`).
+    Lo mette ogni PC per sé, con le postazioni (`AVoxComputer::Furnish`, da `UVoxDubbing::MakeStations`): non si
+    replica, mostra lo stato della serata di quel PC e manda le richieste con `UVoxEveningClient`.
+  - Lo schermo è un `UWidgetComponent` di 1600 × 900 pixel sul vetro del modello: 60 × 33,75 cm, centro a
+    (0; 3,1; 31) nel modello in Unreal, rivolto verso +Y, 0,5 cm davanti al vetro (copre le scritte che ci disegna
+    `VoxDemoRoom` nello studio 1, a 0,275 cm). Senza un socket `Schermo` nel modello il computer usa questi numeri; se
+    Astra sposta il vetro, vanno cambiati in `VoxComputer.cpp`.
+  - I colori dello schermo sono quelli dei token: la vista del computer ha l'esposizione manuale a 1, senza curva del
+    tonemapper, bagliore, vignettatura e grana (misurato sulle foto: sfondo `#101C20`, ambra `#F9A22B` per `#F0A43A`).
+  - Si usa con E guardandolo da meno di 220 cm, solo dalla stanza giusta: la propria, o una libera (la prima cosa che
+    offre è prenderla). La vista va sullo schermo in 0,35 s, alla distanza che lo fa entrare tutto nella finestra
+    (anche 21:9), il proprio corpo si nasconde, il mouse clicca sullo schermo e la rotella scorre gli elenchi. E, Esc o
+    un passo riportano a camminare. Mentre lo si usa `AVoxPlayerController::IsMenuOpen()` è vero: non si guarda
+    intorno, non si salta, i tasti del doppiaggio e la presa degli oggetti non valgono.
+  - La pagina la scrive `VoxComputer::MakePage` (`Scene/VoxComputerPage.h`) senza mondo né widget, così i test la
+    controllano tutta. Dice la fase e il timer, chi c'è e a che punto è, e offre pulsanti con un `Id` fisso: in attesa
+    `scena:<pack>` (solo l'host), `personaggio:<nome>` per aprire un personaggio e `dai:<nome>:<giocatore>` per darlo
+    (vuoto per toglierlo, solo l'host), `prendo:<nome>` e `lascio:<nome>` (gli altri), `timer:<minuti>` (0, 5, 10,
+    15, 20, 30) e `via`; nel doppiaggio `finito`, `nonfinito` e `chiudi` (l'host); al rullo `proietta` e `inattesa`; al
+    cinema `ferma`, `rivedi`, `inattesa`; in una stanza libera `stanza`. Un solo pulsante ambra (`bPrimary`) per
+    pagina. Il via spento dice perché (manca la scena, chi non ce l'ha con la percentuale, nessun personaggio).
+  - Il disegno è `SVoxComputerScreen` (Slate) con i token: intestazione con la fase e il timer, i giocatori, due
+    colonne (scene e personaggi, o le proprie battute e gli altri), sotto il timer, una nota e i pulsanti.
+  - Righe del registro: `computer:` (ogni clic: «clic su «etichetta» (id)») e `computer-prova:`. La prova è
+    `Vox.ProvaComputer host` e `Vox.ProvaComputer [esci]` con `-VoxPacks=`; ogni scelta passa dallo schermo
+    (`AVoxComputer::Click`: il puntatore va sul pulsante, preme e rilascia). I pulsanti scattano quando si preme
+    (`EButtonClickMethod::MouseDown`): con il puntatore del mondo Slate perde il «sopra il pulsante» prima del
+    rilascio. La lancia `Tools/rete.ps1 -SoloComputer`, con due finestre piccole (lo schermo si disegna solo con la
+    scheda video) e un pack di prova con un video vero di 12 s.
+    `Vox.ProvaComputer foto [esci]` fa quattro foto in `Saved/Foto/Computer`; la lancia `Tools/foto.ps1 -Computer`.

@@ -40,6 +40,7 @@ la serata su invito è stata provata con un amico su due PC.
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 | [035 Cinema e cabina di proiezione](compiti/035-cinema.md) | Astra | in revisione nella [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Sala da 280 posti, 17 modelli per la platea e 12 per cabina e salita. Volta a costole, pannelli fonoassorbenti, moquette e parquet a spina, nuova scala e anta rivestita. Proiettore da 35 mm, banco di montaggio con attrezzi appesi e cartelle a molla, soffitto con tre bocche a pale curve e due sospensioni a lamelle. Sette finiture della cabina, orologio funzionante e consolle con indicatori della luminosità del video. Luce riflessa dal film, pausa e focus a tutto schermo. Avvio locale con `Prova-Cinema.cmd` e `Prova-Cabina.cmd`. |
 | 036 Ingresso e due corridoi | Astra | in revisione nella [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Bivio, otto studi e cammino fino alla platea nella prova locale. Verificati i due profili sulla base 034. La pianta condivisa rimane quella del 031. |
+| [038 Luce della casa](compiti/038-illuminazione.md) | Astra | in revisione sul 035. Luce comune a partita e prova locale. High, Medium, Epic e leggero. Verifiche a 1080p con PerfToolset, Unreal Insights e pacchetto Windows Development. Nel foyer con sette copie animate, 9,27 ms mediani in High sulla RX 9060 XT. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
@@ -51,7 +52,7 @@ La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-d
 restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
 
 Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
-Si prende il primo numero libero. Dopo il 035 e il 036 si riparte dal 037.
+Si prende il primo numero libero. Il 037 è in lavorazione sul ramo del ristoro. Dopo il 038 si riparte dal 039.
 
 ## Aspetta l'utente
 

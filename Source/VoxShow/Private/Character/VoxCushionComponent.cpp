@@ -87,6 +87,8 @@ bool UVoxCushionComponent::Fit(UStaticMeshComponent& Core)
 	}
 	LastRotation = Core.GetComponentQuat();
 	SetBoundsScale(1.25f);
+	// La fodera è procedurale. Fuori dalla stanza si esclude tutta la superficie.
+	SetCullDistance(2400.f);
 	return !Panels.IsEmpty();
 }
 

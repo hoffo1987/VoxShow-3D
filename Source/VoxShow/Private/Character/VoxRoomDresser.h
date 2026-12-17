@@ -188,6 +188,15 @@ struct FVoxRoomDresser
 	// Le luci di riempimento senza ombre non devono illuminare lo studio accanto.
 	// I muri sono quelli di AVoxRoom in spazio mondo, la posizione è locale al palco.
 	FBox StudioBounds = FBox(ForceInit);
+	bool bHouseAccents = false;
+	void Accent(ULocalLightComponent* Source) const
+	{
+		if (!bHouseAccents) { return; }
+		Source->SetMaxDrawDistance(2150.f);
+		Source->SetMaxDistanceFadeRange(610.f);
+		Source->SetIndirectLightingIntensity(0.f);
+		Source->ComponentTags.Add(TEXT("VoxHouseAccent"));
+	}
 	float FillRadius(FVector Position, float Requested) const
 	{
 		if (!StudioBounds.IsValid) { return Requested; }
@@ -212,6 +221,7 @@ struct FVoxRoomDresser
 		// Il rimbalzo dei LED non deve disegnare una sorgente circolare sulla vetrata.
 		Bulb->SetSpecularScale(.045f);
 		Bulb->SetCastShadows(false);
+		Accent(Bulb);
 		if (bCinemaLighting) { Bulb->ComponentTags.Add(TEXT("CinemaLight")); }
 		Bulb->RegisterComponent();
 		return Bulb;
@@ -232,6 +242,7 @@ struct FVoxRoomDresser
 		Panel->SetSourceHeight(Height);
 		Panel->SetSpecularScale(bShadow ? .88f : .19f);
 		Panel->SetCastShadows(bShadow);
+		Accent(Panel);
 		// Ombra corta in centimetri mondo, adatta alle pinze e ai bordi del tessuto.
 		// Il contributo indiretto di Lumen proviene soprattutto dalle luci principali.
 		if (bShadow)

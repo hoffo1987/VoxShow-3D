@@ -11,6 +11,13 @@ import modelli
 
 
 class ModelImportTests(unittest.TestCase):
+    def test_dynamic_lighting_keeps_authored_uvs(self):
+        with patch.dict(sys.modules, {"unreal": Mock()}):
+            ui = modelli._options(False)
+        settings = ui.get_editor_property("static_mesh_import_data")
+        settings.set_editor_property.assert_any_call("generate_lightmap_u_vs", False)
+        settings.set_editor_property.assert_any_call("auto_generate_collision", True)
+
     def run_import(self, names, materials, importer):
         with tempfile.TemporaryDirectory() as tmp:
             source, result = Path(tmp) / "lista.json", Path(tmp) / "esito.json"

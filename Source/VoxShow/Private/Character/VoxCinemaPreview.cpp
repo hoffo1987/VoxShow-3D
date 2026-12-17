@@ -40,9 +40,17 @@ void UVoxStudioPreview::StartCinema()
 		{
 			Upstairs.Add(It->GetLightComponent());
 		}
+		for (auto* C : It->GetComponentsByTag(ULightComponent::StaticClass(), TEXT("VoxHouseLight")))
+		{
+			Upstairs.Add(CastChecked<ULightComponent>(C));
+		}
 	}
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
+		for (auto* C : It->GetComponentsByTag(ULightComponent::StaticClass(), TEXT("VoxHouseAccent")))
+		{
+			Upstairs.Add(CastChecked<ULightComponent>(C));
+		}
 		for (auto* C : It->GetComponentsByTag(UStaticMeshComponent::StaticClass(), TEXT("VoxDemoCinema")))
 		{
 			CinemaScreen = CastChecked<UStaticMeshComponent>(C);

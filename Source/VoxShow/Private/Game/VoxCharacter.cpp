@@ -1,6 +1,7 @@
 #include "Game/VoxCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "World/VoxHouseLighting.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Character/VoxBodyMesh.h"
@@ -89,6 +90,10 @@ void AVoxCharacter::BeginPlay()
 		return;
 	}
 
+	if (const auto* Lighting = GetWorld()->GetSubsystem<UVoxHouseLighting>())
+	{
+		Lighting->SetCamera(*Camera);
+	}
 	bReportRemote = FParse::Param(FCommandLine::Get(), TEXT("VoxLan"));
 	if (IOnlineSubsystem* System = Online::GetSubsystem(GetWorld()))
 	{
@@ -134,6 +139,19 @@ void AVoxCharacter::BeginPlay()
 		UE_LOG(LogVoxShow, Warning, TEXT("personaggio: manca SK_Persona, uso il segnaposto. Generare con Tools/modelli.ps1"));
 	}
 	RefreshName();
+	if (auto* Lighting = GetWorld()->GetSubsystem<UVoxHouseLighting>())
+	{
+		Lighting->RegisterBody(*GetMesh());
+	}
+}
+
+void AVoxCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (auto* Lighting = GetWorld()->GetSubsystem<UVoxHouseLighting>())
+	{
+		Lighting->UnregisterBody(*GetMesh());
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AVoxCharacter::PossessedBy(AController* NewController)

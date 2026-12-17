@@ -94,6 +94,34 @@ Per isolare un effetto usa `.\Tools\demo.ps1 -SenzaLumen` o `.\Tools\demo.ps1 -S
 Quest'ultimo disattiva anche le ombre virtuali. Le opzioni durano una sessione. Entrambi gli avvii
 usano una finestra di 1600 × 900.
 
+La [luce della casa](compiti/038-illuminazione.md) si attiva al caricamento di
+`L_Casa` sia in partita sia nella prova. La camera limita le variazioni di
+esposizione quando si passa dal copione allo schermo. Le prime aperture dopo
+il cambio di renderer possono richiedere diversi minuti per gli shader e la
+preparazione delle mesh. I profili scelti da riga di comando durano un avvio.
+
+| Avvio del gioco | Prova con `Tools\demo.ps1` | Caratteristiche |
+| --- | --- | --- |
+| `-VoxHigh` | `-Profilo High` (predefinito) | Obiettivo 60 fps a 1080p. Lumen, TSR, Nanite e luci dinamiche. |
+| `-VoxMedium` | `-Profilo Medium` | Lumen con campo di irradianza, riflessi in spazio schermo e ombre virtuali. |
+| `-VoxEpic` | `-Profilo Epic` | Più campioni per le ombre, cronologia TSR al 200%. |
+| `-VoxStudioLight` | `-Leggera` | Compatibilità senza Nanite, Lumen o DXR. Risoluzione interna all'80% e ombre tradizionali fino a 1024. |
+
+Per isolare il costo di DXR aggiungi `-VoxSoftware` al gioco o `-Software`
+alla prova High o Epic. Su schede compatibili il progetto abilita il supporto
+a ray tracing hardware, proxy dedicati e MegaLights.
+
+Per ripetere il confronto a 1080p usa i comandi `-Verifica -ControllaCasa`
+e `-Verifica -ControllaCasa -Leggera` qui sotto. Per vedere i volti in partita
+usa `.\Tools\foto.ps1 -Gruppo -SoloLuceCasa -Risoluzione 1920x1080 -SenzaBuild`
+dopo la compilazione. Lo scatto con sette copie animate nel foyer non aggiunge
+una luce sulla camera. Accetta anche `-Profilo`, `-Leggera` e `-Software`.
+
+`.\Tools\profilo_ue.ps1 -Profilo High` acquisisce la prova separata di otto
+secondi con Unreal Insights e Memory Insights. Conserva la traccia locale e
+i due CSV in `Saved/ProfiliUE/`. L'audit Python dei pacchetti è descritto
+nel [resoconto delle verifiche](compiti/038-illuminazione.md).
+
 | Comandi | Azione |
 | --- | --- |
 | WASD, mouse | Cammina e guarda intorno. In vista esterna, da fermo, puoi girare attorno al personaggio. |

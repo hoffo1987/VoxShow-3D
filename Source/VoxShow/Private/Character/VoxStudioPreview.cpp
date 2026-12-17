@@ -83,36 +83,6 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	Boom->bUsePawnControlRotation = true;
 	Boom->ProbeSize = 12.f;
 	Boom->RegisterComponent();
-	Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
-	Lens->PostProcessSettings.MotionBlurAmount = 0.f;
-	Lens->PostProcessSettings.bOverride_AutoExposureBias = true;
-	Lens->PostProcessSettings.AutoExposureBias = -1.46f;
-	Lens->PostProcessSettings.bOverride_AutoExposureSpeedUp = true;
-	// La vetrata scura e il foglio bianco sono nello stesso ambiente.
-	// Limita l'adattamento fra le due inquadrature a circa un quarto di stop.
-	Lens->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
-	Lens->PostProcessSettings.AutoExposureMinBrightness = .88f;
-	Lens->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
-	Lens->PostProcessSettings.AutoExposureMaxBrightness = 1.04f;
-	Lens->PostProcessSettings.AutoExposureSpeedUp = 1.6f;
-	Lens->PostProcessSettings.bOverride_AutoExposureSpeedDown = true;
-	Lens->PostProcessSettings.AutoExposureSpeedDown = 1.3f;
-	Lens->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
-	Lens->PostProcessSettings.LocalExposureShadowContrastScale = .84f;
-	Lens->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
-	Lens->PostProcessSettings.LocalExposureHighlightContrastScale = .76f;
-	Lens->PostProcessSettings.bOverride_VignetteIntensity = true;
-	Lens->PostProcessSettings.VignetteIntensity = .26f;
-	Lens->PostProcessSettings.bOverride_BloomIntensity = true;
-	Lens->PostProcessSettings.BloomIntensity = .27f;
-	Lens->PostProcessSettings.bOverride_LumenSceneLightingQuality = true;
-	Lens->PostProcessSettings.LumenSceneLightingQuality = 1.4f;
-	Lens->PostProcessSettings.bOverride_LumenSceneDetail = true;
-	Lens->PostProcessSettings.LumenSceneDetail = 1.35f;
-	Lens->PostProcessSettings.bOverride_LumenFinalGatherQuality = true;
-	Lens->PostProcessSettings.LumenFinalGatherQuality = 2.f;
-	Lens->PostProcessSettings.bOverride_LumenReflectionQuality = true;
-	Lens->PostProcessSettings.LumenReflectionQuality = 2.f;
 #if WITH_EDITOR
 	// Stessa voce sintetica del 007. Nessun ingresso, acquisizione o file di take.
 	USoundWave* Sample = LoadObject<USoundWave>(nullptr, TEXT("/Game/VoxShow/Modelli/Prova/S_ProvaVoce.S_ProvaVoce"));
@@ -910,7 +880,12 @@ void UVoxStudioPreview::CheckDemo()
 			}
 		}
 		for (const TCHAR* Name : {TEXT("r.Nanite"), TEXT("r.Shadow.Virtual.Enable"), TEXT("r.DynamicGlobalIlluminationMethod"),
-			TEXT("r.ReflectionMethod"), TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow")})
+			TEXT("r.ReflectionMethod"), TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow"),
+			TEXT("r.AntiAliasingMethod"), TEXT("r.ScreenPercentage"), TEXT("r.TSR.History.ScreenPercentage"),
+			TEXT("r.TSR.History.UpdateQuality"), TEXT("r.Shadow.MaxResolution"), TEXT("r.SSR.HalfResSceneColor"),
+			TEXT("sg.GlobalIlluminationQuality"), TEXT("sg.ShadowQuality"), TEXT("sg.ReflectionQuality"),
+			TEXT("r.Lumen.FinalGatherMethod"), TEXT("r.Lumen.HardwareRayTracing.HitLighting.Allowed"),
+			TEXT("r.Substrate"), TEXT("r.DefaultFeature.TonemappingMethod"), TEXT("r.PSOPrecaching")})
 		{
 			if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
 			{

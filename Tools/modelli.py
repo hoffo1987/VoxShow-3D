@@ -136,7 +136,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal, foliage=False):
+def _options(skeletal):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -157,8 +157,8 @@ def _options(skeletal, foliage=False):
         data.set_editor_property("combine_meshes", True)
         # Le UCX_ del modello vincono; senza, la scatola automatica (CONTRATTI.md, «Modelli»).
         data.set_editor_property("auto_generate_collision", True)
-        # UV1 e UV2 della pianta comandano il movimento delle foglie.
-        data.set_editor_property("generate_lightmap_u_vs", not foliage)
+        # Illuminazione dinamica. Conservare anche UV1 e UV2 delle foglie.
+        data.set_editor_property("generate_lightmap_u_vs", False)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
     data.set_editor_property("convert_scene", True)
     data.set_editor_property("force_front_x_axis", False)
@@ -237,7 +237,7 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal, name == "SM_Pianta"))
+    task.set_editor_property("options", _options(skeletal))
     path = f"{ROOT}/{area}/{name}"
     if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
         # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
@@ -259,6 +259,16 @@ def import_one(item):
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked,
               "triangoli_fonte": source}
     if not skeletal and area == "Stanze":
+        # Interchange può mantenere l'opzione di costruzione della mesh
+        # precedente anche se l'importatore FBX ha ricevuto False.
+        editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+        build = editor.get_lod_build_settings(mesh, 0)
+        flag = "generate_lightmap_u_vs" if hasattr(build, "generate_lightmap_u_vs") else "generate_lightmap_uvs"
+        if build.get_editor_property(flag):
+            build.set_editor_property(flag, False)
+            editor.set_lod_build_settings(mesh, 0, build)
+        if editor.get_lod_build_settings(mesh, 0).get_editor_property(flag):
+            raise RuntimeError(f"{name}: generazione UV per lightmap ancora attiva")
         fraction = fallback_fraction(name, source)
         result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")

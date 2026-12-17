@@ -5,7 +5,8 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
       [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Cinema, [switch]$FilmCinema, [string]$VideoCinema,
-      [switch]$Cabina, [switch]$FilmCabina, [switch]$FilmBanco, [switch]$FilmDettagli)
+      [switch]$Cabina, [switch]$FilmCabina, [switch]$FilmBanco, [switch]$FilmDettagli,
+      [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software)
 
 $ErrorActionPreference = 'Stop'
 try {
@@ -126,21 +127,25 @@ try {
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
     $nanite = [int](-not ($Leggera -or $SenzaNanite))
+    $riflessi = if ($Profilo -eq 'Medium') { 0 } else { $lumen }
     $limite = if ($SoloMicrofono) { 0 } else { 60 }
-    $qualita = "t.MaxFPS $limite,r.Nanite $nanite,r.Shadow.Virtual.Enable $nanite,r.Lumen.DiffuseIndirect.Allow $lumen,r.Lumen.Reflections.Allow $lumen"
+    $qualita = "t.MaxFPS $limite"
+    # -VoxStudioLight applica in C++ lo stesso profilo anche fuori dalla demo.
+    if (-not $Leggera) {
+        $qualita += ",r.Nanite $nanite,r.Shadow.Virtual.Enable $nanite,r.Lumen.DiffuseIndirect.Allow $lumen,r.Lumen.Reflections.Allow $riflessi"
+        $qualita += ',r.ScreenPercentage 100'
+    }
     # Quando un bordo chiaro scopre lo sfondo scuro, scarta più rapidamente i vecchi campioni.
     # Conserva la risoluzione e la storia completa di TSR nelle zone stabili.
     $qualita += ',r.TSR.ShadingRejection.Mode 0,r.TSR.ShadingRejection.SampleCount 1'
-    # Fuori dalle stanze le sei facce d'ombra di ogni lampada puntiforme
-    # costano soprattutto con le mesh di riserva. Sfuma le luci entro 10,44 m.
-    if ($Leggera) { $qualita += ',r.ScreenPercentage 80,r.BloomQuality 2,r.LightMaxDrawDistanceScale 0.6' }
-    else { $qualita += ',r.ScreenPercentage 100,r.BloomQuality 5' }
     # La prova usa il suono locale. Steam, chat vocale e microfono restano disattivati solo per questo avvio.
     $dimensioni = if ($SoloMicrofono -or $FilmLeggio -or $FilmCuffie -or $ControllaLuci -or $ControllaArredi -or $FilmSeduta -or $ControllaCasa -or (($Cinema -or $Cabina) -and $Verifica)) { '-ResX=1920 -ResY=1080 -ForceRes' } else { '-ResX=1600 -ResY=900' }
     $riga = "`"$Uproject`" /Game/VoxShow/Mappa/L_Casa -game -VoxDemo -windowed $dimensioni " +
         '-nosplash -NoP4 -nosteam -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false ' +
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
     if ($Leggera) { $riga += ' -VoxStudioLight' }
+    else { $riga += " -Vox$Profilo" }
+    if ($Software) { $riga += ' -VoxSoftware' }
     if ($Cinema) { $riga += ' -VoxCinema' }
     if ($Cabina) { $riga += ' -VoxCabina' }
     if ($FilmCabina) { $riga += ' -VoxFilmCabina -UseFixedTimeStep -FPS=30' }
@@ -179,7 +184,13 @@ try {
         if ($p.ExitCode -ne 0 -or -not $esito -or $esito.Line -notmatch 'sala: OK') {
             throw "Verifica fallita (codice $($p.ExitCode)). $($esito.Line) Registro in $log"
         }
-        foreach ($coppia in "r.Nanite=$nanite", "r.Shadow.Virtual.Enable=$nanite", "r.Lumen.DiffuseIndirect.Allow=$lumen", "r.Lumen.Reflections.Allow=$lumen") {
+        $livello = if ($Leggera) { 2 } else { @{ Medium=1; High=2; Epic=3 }[$Profilo] }
+        $opzioni = @("r.Nanite=$nanite", "r.Shadow.Virtual.Enable=$nanite", "r.Lumen.DiffuseIndirect.Allow=$lumen", "r.Lumen.Reflections.Allow=$riflessi",
+                     "sg.GlobalIlluminationQuality=$livello", "sg.ShadowQuality=$livello", "sg.ReflectionQuality=$livello", "r.AntiAliasingMethod=4")
+        if ($Leggera) {
+            $opzioni += 'r.ScreenPercentage=80','r.Shadow.MaxResolution=1024','r.TSR.History.ScreenPercentage=100','r.TSR.History.UpdateQuality=2','r.SSR.HalfResSceneColor=1'
+        }
+        foreach ($coppia in $opzioni) {
             if (-not (Select-String -Path $log -SimpleMatch "studio: $coppia" -Quiet)) { throw "Opzione grafica inattesa. Atteso $coppia. Registro in $log" }
         }
         if ($nanite -and -not (Select-String -Path $log -Pattern 'studio: Nanite=([1-9][0-9]*)/\1 SM6=1' -Quiet)) {
@@ -238,6 +249,10 @@ try {
             $viste = 0..134 | ForEach-Object { 'seduta-{0:D3}' -f $_ }
         }
         if ($ControllaCasa) {
+            $pannelli = if ($Leggera) { 68 } else { 36 }
+            if (-not $CasaPrima -and -not (Select-String -Path $log -SimpleMatch "luce: casa, 17 sorgenti sostituite, $pannelli pannelli, demo=1" -Quiet)) {
+                throw "Illuminazione della casa incompleta. Vedi $log"
+            }
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CasaLeggera' } else { 'Foto\Casa' })
             $viste = 'corridoio','targa','ingresso','foyer','accoglienza','ristoro','ristoro-tavolo','stanza-2','stanza-3','stanza-4','stanza-5','stanza-6','stanza-7','stanza-8','cabina'
             if ($CasaPrima) { $cartella += 'Prima' }

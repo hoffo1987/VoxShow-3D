@@ -91,6 +91,13 @@ def texture(folder, name, normal):
     compression = mode.TC_NORMALMAP if normal else mode.TC_MASKS if rough else mode.TC_DEFAULT
     tex.set_editor_property("compression_settings", compression)
     tex.set_editor_property("srgb", not normal and not rough)
+    # Solo i rivestimenti estesi ad alta risoluzione beneficiano delle pagine
+    # SVT. Le piccole mappe ripetute restano nel normale streaming delle mip.
+    if name.startswith(("T_Passatoia_", "T_Parquet_", "T_Fono_", "T_Cielo_")):
+        width, height = tex.blueprint_get_size_x(), tex.blueprint_get_size_y()
+        use_svt = (max(width, height) >= 4096 and min(width, height) > 0
+                   and not (width & (width-1) or height & (height-1)))
+        tex.set_editor_property("virtual_texture_streaming", use_svt)
     if normal:
         tex.set_editor_property("flip_green_channel", False)
     save(tex)
@@ -248,14 +255,18 @@ def master(name, maps=None, tiling=False):
         edge = expr(ue.MaterialExpressionFresnel, -775, -190, exponent=3., base_reflect_fraction=.094)
         link(edge, prop.MP_OPACITY)
     elif maps:
+        def sampler(index, kind):
+            prefix = "SAMPLERTYPE_VIRTUAL_" if maps[index].get_editor_property("virtual_texture_streaming") else "SAMPLERTYPE_"
+            return getattr(ue.MaterialSamplerType, prefix + kind)
+
         color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
-                     sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+                     sampler_type=sampler(0, "COLOR"))
         relief = expr(ue.MaterialExpressionTextureSample, -340, 580, texture=maps[1],
-                      sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+                      sampler_type=sampler(1, "NORMAL"))
         if tiling:
             coord = coordinates()
             rough_map = expr(ue.MaterialExpressionTextureSample, -990, 275, texture=maps[2],
-                             sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_MASKS)
+                             sampler_type=sampler(2, "MASKS"))
             scale = expr(ue.MaterialExpressionVectorParameter, -1540, 50, parameter_name="RepeatUV",
                          default_value=ue.LinearColor(1., 1., 0., 0.))
             mask = expr(ue.MaterialExpressionComponentMask, -1280, 50, r=True, g=True, b=False, a=False)
@@ -285,6 +296,9 @@ def master(name, maps=None, tiling=False):
                 raise RuntimeError("profilo del tessuto mancante")
             albedo = multiply(albedo, add, -220, 210)
         if name == "M_VoxFodera":
+            # Spostamento di mezzo passo. La simulazione limita la flessione
+            # a 6,6 cm prima della correzione di contatto.
+            base.set_editor_property("max_world_position_offset_displacement", 9.)
             # UV0 resta alla trama. Gli altri canali contengono i due scarti dal punto
             # medio fra le pose, in centimetri mondo. La matrice del componente
             # fornisce già al renderer traslazione e rotazione della parte rigida.
@@ -304,6 +318,8 @@ def master(name, maps=None, tiling=False):
         elif name == "M_VoxLamina":
             link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
         elif name.startswith("M_VoxArchetto_"):
+            # L'apertura è limitata a 0,55 cm da FVoxStudioProp.
+            base.set_editor_property("max_world_position_offset_displacement", 1.)
             link(_bow(expr, connect), prop.MP_WORLD_POSITION_OFFSET)
         link(albedo, prop.MP_BASE_COLOR)
         link(relief, prop.MP_NORMAL)

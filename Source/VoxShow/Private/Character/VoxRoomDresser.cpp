@@ -29,7 +29,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	auto* Dark = Set.Finish({.016f,.026f,.034f});
 	auto* Edge = Set.Grain(Set.Satin,{.546f,.284f,.105f},2,2);
 	Edge->SetScalarParameterValue(TEXT("Metallic"),.68f);
-	auto* Glow = Set.Finish({1.f,.586f,.261f},1.7f);
+	auto* Glow = Set.Finish({1.f,.662f,.364f},3.2f);
 	auto* Grain = Set.Grain(Set.Timber,{.265f,.102f,.043f},1.1f,1.08f);
 	auto* Oak = Set.Grain(Set.Timber,{.124f,.045f,.021f},1.24f,1.18f);
 	auto* Felt = Set.Grain(Set.Wool,{.027f,.078f,.087f},1,1);
@@ -65,20 +65,12 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		Set.Prop(TEXT("Cylinder"),At,0,false,{Radius/50.,Radius/50.,.052},Oak);
 		Set.Prop(TEXT("Cylinder"),At-FVector(0,0,2.8),0,false,{Radius/51.,Radius/51.,.017},Edge);
 		Set.Prop(TEXT("Cylinder"),At-FVector(0,0,3.8),0,false,{Radius/55.,Radius/55.,.013},Glow);
-		Set.Light(At-FVector(0,0,15),Amber,68,263);
 	};
 	// Corridoio. Soglie e finestre libere, luce concentrata sui numeri e sulle stampe.
 	const FVector Hall = Floor(TEXT("corridoio")) - FVector(Places.FindChecked(TEXT("corridoio")).GetExtent().X,0,0);
-	// Le luci puntiformi di servizio delle stanze proiettano sei ombre ciascuna.
-	// Dal corridoio si vedono solo attraverso le porte e le finestre vicine.
-	for (TActorIterator<APointLight> It(World); It; ++It)
-	{
-		if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
-		const FVector P = It->GetActorLocation();
-		if (Places.FindChecked(TEXT("corridoio")).IsInside(P) || Places.FindChecked(TEXT("foyer")).IsInside(P)) { continue; }
-		It->PointLightComponent->SetMaxDrawDistance(1740.f);
-		It->PointLightComponent->SetMaxDistanceFadeRange(480.f);
-	}
+	// Le chiavi delle plafoniere arrivano da UVoxHouseLighting anche in partita.
+	// Qui rimangono i soli accenti delle finiture aggiunte nella prova.
+	Set.bHouseAccents = true;
 	for (int32 I=0; I<8; ++I)
 	{
 		const double X = 300.+600.*I;
@@ -109,7 +101,8 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		Set.Block(Door+FVector(-115,-Sign*3.1,198),{58,1,1.9},Mark);
 		Text(*FString::Printf(TEXT("%02d"),N),Door+FVector(-115,-Sign*3.7,167),-90*Sign,45,49);
 		Text(TEXT("STUDIO"),Door+FVector(-115,-Sign*3.7,132),-90*Sign,9,47);
-		Set.Light(Door+FVector(-115,-Sign*65,191),Tone,47,172);
+		Set.Softbox(Door+FVector(-115,-Sign*83,226),Door+FVector(-115,0,156),
+			FMath::Lerp(Tone,Amber,.31f),49,154,54,24);
 		Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby);
 		if (N==1) { continue; }
 		Set.StudioBounds = Places.FindChecked(Id);
@@ -184,6 +177,8 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		{
 			auto* Front = Set.Label(Words,Foot,0,Size,17.8f);
 			auto* BackPage = Set.Label(Words,Foot,0,Size,17.8f);
+			Front->SetCullDistance(680.f);
+			BackPage->SetCullDistance(680.f);
 			Front->SetTextRenderColor(FColor(5,4,3));
 			Script.AddLine(X,Y,*Front,*BackPage);
 		};
@@ -201,11 +196,12 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		Furniture(TEXT("SM_Nuvola"),Center+FVector(0,0,316));
 		Set.Block(Center+Back+FVector(0,-2*Sign,283),{865,7,9},Oak);
 		Set.Block(Center+Back+FVector(0,-6*Sign,281),{858,2,2},Mark);
-		Set.Softbox(Center+FVector(0,Sign*75,245),Center+Back+FVector(0,0,144),Tone,219,225,224,68);
+		Set.Softbox(Center+FVector(0,Sign*43,245),Center+Back+FVector(0,0,144),Tone,174,257,224,68);
 		Set.Light(Desk+FVector(0,-Sign*29,160),Amber,85,236);
 		Set.Softbox(Center+FVector(Side*212,0,190),Center+FVector(Side*110,0,138),
 			{1.f,.66f,.49f},202,228,206,132);
-		Set.Light(Center+FVector(Side*322,0,264),Tone,84,266);
+		Set.Softbox(Center+FVector(Side*222,0,226),Center+FVector(Side*422,0,264),
+			FMath::Lerp(Tone,FLinearColor::White,.32f),116,216,284,46);
 		Set.Softbox(Center+FVector(0,-Sign*92,220),Center+FVector(Side*116,0,143),
 			Amber,132,208,116,76);
 		Set.StudioBounds.Init();
@@ -240,7 +236,8 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	Furniture(TEXT("SM_Libro"),Lobby+FVector(73,132,103),14);
 	Furniture(TEXT("SM_Occhiali"),Lobby+FVector(72,134,106),27);
 	Furniture(TEXT("SM_Tappeto"),Lobby+FVector(0,-100,.1),0,false,.89);
-	Set.Softbox(Lobby+FVector(0,142,276),Lobby+FVector(0,338,174),Amber,324,462,290,78);
+	Set.Softbox(Lobby+FVector(0,142,276),Lobby+FVector(0,338,174),{1.f,.789f,.577f},261,394,290,78);
+	Set.Softbox(Lobby+FVector(0,99,89),Lobby+FVector(0,82,8),Amber,43,135,258,8);
 	for (double Side : {-1.,1.})
 	{
 		Furniture(TEXT("SM_Archivio"),Lobby+FVector(Side*349,308,0),180,true);
@@ -307,6 +304,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		Set.Softbox(Rest+FVector(270,330*Side,277),Rest+FVector(270,428*Side,112),Amber,212,340,220,72);
 	}
 
+	Set.bHouseAccents = false;
 	// Sotto la cabina. Sostituiamo soltanto nella demo il cubo del pavimento
 	// con tre porzioni dello stesso materiale e il vano delle scale.
 	const FBox& Studio = Places.FindChecked(TEXT("proiettore"));

@@ -54,6 +54,13 @@ void AVoxScreen::SetWidth(float Centimeters)
 	ApplySize();
 }
 
+void AVoxScreen::SetMaxHeight(float Centimeters)
+{
+	// Senza un telo a riposo ApplySize usa il formato del video: largo al massimo Width, alto al massimo questo.
+	CanvasHeight = FMath::Max(0.f, Centimeters);
+	ApplySize();
+}
+
 void AVoxScreen::SetCinemaCanvas(float WidthCm, float HeightCm, UMaterialInterface* Standby, UMaterialInterface* Projection)
 {
 	// In platea il decoder è già aperto durante il conto alla rovescia. Alla prima proiezione

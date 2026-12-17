@@ -1,0 +1,558 @@
+#include "Scene/VoxComputerPage.h"
+
+namespace
+{
+	FVoxComputerButton AskButton(const FString& Id, const FString& Label, EVoxEveningAsk Ask, const FString& A = FString(),
+		const FString& B = FString(), int32 N = 0)
+	{
+		FVoxComputerButton Button;
+		Button.Id = Id;
+		Button.Label = Label;
+		Button.Do = EVoxComputerDo::Ask;
+		Button.Ask = Ask;
+		Button.A = A;
+		Button.B = B;
+		Button.N = N;
+		return Button;
+	}
+
+	FString Percent(int32 Load)
+	{
+		return FString::Printf(TEXT("%d%%"), Load);
+	}
+
+	FString CountLines(int32 N)
+	{
+		return N == 1 ? FString(TEXT("1 battuta")) : FString::Printf(TEXT("%d battute"), N);
+	}
+
+	FString CountCharacters(int32 N)
+	{
+		return N == 1 ? FString(TEXT("1 personaggio")) : FString::Printf(TEXT("%d personaggi"), N);
+	}
+
+	/** Chi ha il personaggio, se è nella serata. */
+	const FVoxEveningPlayer* Holder(const FVoxEveningView& View, const FString& Character)
+	{
+		const FVoxEveningPlayer* Who = View.FindPlayer(View.ClaimOf(Character));
+		return Who && Who->bHere ? Who : nullptr;
+	}
+
+	/** Quante battute si doppierebbero dando il via adesso (come FVoxEvening::Start). */
+	int32 DubbedLines(const FVoxEveningView& View)
+	{
+		int32 Count = 0;
+		for (const FVoxEveningClip& Clip : View.Scene.Clips)
+		{
+			Count += Clip.Characters.ContainsByPredicate([&View](const FString& Character) { return Holder(View, Character) != nullptr; }) ? 1 : 0;
+		}
+		return Count;
+	}
+
+	void AddPlayers(FVoxComputerPage& Page, const FVoxEveningView& View, const FString& Me)
+	{
+		for (const FVoxEveningPlayer& Player : View.Players)
+		{
+			if (!Player.bHere)
+			{
+				continue;
+			}
+			FVoxComputerChip& Chip = Page.Players.AddDefaulted_GetRef();
+			Chip.Name = Player.Name;
+			Chip.bHost = Player.bHost;
+			Chip.bMe = Player.Key == Me;
+			switch (View.Phase)
+			{
+			case EVoxEveningPhase::Attesa:
+				if (!View.Scene.IsSet())
+				{
+					break;
+				}
+				if (Player.bHasScene)
+				{
+					Chip.State = TEXT("ha la scena");
+					Chip.Tone = EVoxComputerTone::Ready;
+				}
+				else if (Player.SceneLoad >= 0)
+				{
+					Chip.State = FString::Printf(TEXT("scena al %s"), *Percent(Player.SceneLoad));
+				}
+				else
+				{
+					Chip.State = TEXT("senza scena");
+					Chip.Tone = EVoxComputerTone::Missing;
+				}
+				break;
+			case EVoxEveningPhase::Doppiaggio:
+			case EVoxEveningPhase::Montaggio:
+				if (Player.Lines == 0)
+				{
+					Chip.State = TEXT("guarda");
+				}
+				else if (Player.bDone)
+				{
+					Chip.State = TEXT("finito");
+					Chip.Tone = EVoxComputerTone::Ready;
+				}
+				else
+				{
+					Chip.State = FString::Printf(TEXT("%d/%d take"), Player.Takes, Player.Lines);
+				}
+				break;
+			default:
+				if (Player.ReelLoad >= 100)
+				{
+					Chip.State = TEXT("rullo pronto");
+					Chip.Tone = EVoxComputerTone::Ready;
+				}
+				else if (Player.ReelLoad >= 0)
+				{
+					Chip.State = FString::Printf(TEXT("rullo al %s"), *Percent(Player.ReelLoad));
+				}
+				break;
+			}
+		}
+	}
+
+	FVoxComputerRow SceneRow(const FVoxEveningView& View)
+	{
+		FVoxComputerRow Row;
+		Row.Name = View.Scene.Title;
+		Row.Detail = CountLines(View.Scene.Clips.Num()) + TEXT(" · ") + CountCharacters(View.Scene.Characters.Num());
+		return Row;
+	}
+
+	void Waiting(FVoxComputerPage& Page, const FVoxComputerInput& In, const FVoxEveningView& View, const FVoxEveningPlayer& Me)
+	{
+		const bool bScene = View.Scene.IsSet();
+		if (Me.bHost)
+		{
+			Page.Left.Title = TEXT("Scene su questo PC");
+			Page.Left.Empty = TEXT("Nessun pack su questo PC.");
+			for (const FVoxComputerInput::FPack& Pack : In.Packs)
+			{
+				FVoxComputerRow& Row = Page.Left.Rows.AddDefaulted_GetRef();
+				Row.Name = Pack.Title;
+				Row.Detail = CountLines(Pack.Lines) + TEXT(" · ") + CountCharacters(Pack.Characters);
+				Row.bOn = bScene && Pack.Key == In.ScenePackKey;
+				if (Row.bOn)
+				{
+					Row.State = TEXT("scelta");
+					Row.Tone = EVoxComputerTone::Ready;
+				}
+				Row.Click = AskButton(TEXT("scena:") + Pack.Key, Pack.Title, EVoxEveningAsk::Scena, Pack.Key);
+				Row.Click.bOn = Row.bOn;
+			}
+			// La scena scelta in cima, così si vede senza scorrere; le altre restano nell'ordine dei pack.
+			Page.Left.Rows.StableSort([](const FVoxComputerRow& A, const FVoxComputerRow& B) { return A.bOn && !B.bOn; });
+		}
+		else
+		{
+			Page.Left.Title = TEXT("La scena");
+			Page.Left.Empty = TEXT("L'host non l'ha ancora scelta.");
+			if (bScene)
+			{
+				FVoxComputerRow Row = SceneRow(View);
+				if (Me.bHasScene)
+				{
+					Row.State = TEXT("ce l'hai");
+					Row.Tone = EVoxComputerTone::Ready;
+				}
+				else
+				{
+					Row.State = Me.SceneLoad >= 0 ? FString::Printf(TEXT("arriva: %s"), *Percent(Me.SceneLoad)) : FString(TEXT("non ce l'hai"));
+					Row.Tone = Me.SceneLoad >= 0 ? EVoxComputerTone::Normal : EVoxComputerTone::Missing;
+				}
+				Page.Left.Rows.Add(Row);
+			}
+		}
+
+		Page.Right.Title = TEXT("Personaggi");
+		Page.Right.Empty = bScene ? TEXT("La scena non ha personaggi.") : TEXT("Prima si sceglie la scena.");
+		for (const FVoxEveningCharacter& Character : View.Scene.Characters)
+		{
+			FVoxComputerRow& Row = Page.Right.Rows.AddDefaulted_GetRef();
+			const FVoxEveningPlayer* Who = Holder(View, Character.Name);
+			const bool bMine = Who && Who->Key == In.Me;
+			Row.Name = Character.Name;
+			Row.Detail = CountLines(Character.Lines);
+			Row.State = !Who ? FString(TEXT("libero")) : bMine ? FString(TEXT("tuo")) : Who->Name;
+			Row.Tone = bMine ? EVoxComputerTone::Ready : EVoxComputerTone::Normal;
+			Row.bOn = bMine;
+			if (Me.bHost)
+			{
+				// L'host apre il personaggio e sceglie a chi darlo, sé compreso.
+				Row.Click.Id = TEXT("personaggio:") + Character.Name;
+				Row.Click.Label = Character.Name;
+				Row.Click.Do = EVoxComputerDo::Select;
+				Row.Click.A = Character.Name;
+				Row.Click.bOn = In.Selected == Character.Name;
+				if (Row.Click.bOn)
+				{
+					Row.bOn = true;
+					for (const FVoxEveningPlayer& Player : View.Players)
+					{
+						if (Player.bHere)
+						{
+							FVoxComputerButton& Choice = Row.Choices.Add_GetRef(AskButton(FString::Printf(TEXT("dai:%s:%s"), *Character.Name, *Player.Key),
+								Player.Key == In.Me ? FString(TEXT("A me")) : Player.Name, EVoxEveningAsk::Assegna, Character.Name, Player.Key));
+							Choice.bOn = Who == &Player;
+						}
+					}
+					FVoxComputerButton& Nobody = Row.Choices.Add_GetRef(AskButton(FString::Printf(TEXT("dai:%s:"), *Character.Name), TEXT("Nessuno"),
+						EVoxEveningAsk::Assegna, Character.Name));
+					Nobody.bOn = Who == nullptr;
+				}
+			}
+			else if (bMine)
+			{
+				Row.Buttons.Add(AskButton(TEXT("lascio:") + Character.Name, TEXT("Lascio"), EVoxEveningAsk::Lascio, Character.Name));
+			}
+			else if (!Who)
+			{
+				Row.Buttons.Add(AskButton(TEXT("prendo:") + Character.Name, TEXT("Prendo"), EVoxEveningAsk::Prendo, Character.Name));
+			}
+		}
+
+		const int32 Dubbed = bScene ? DubbedLines(View) : 0;
+		if (!Me.bHost)
+		{
+			Page.Lead = !bScene ? TEXT("L'host sta scegliendo la scena.")
+				: !Me.bHasScene ? TEXT("La scena sta arrivando dall'host.")
+				: TEXT("Prendi i personaggi che vuoi doppiare.");
+			Page.Note = TEXT("Il via lo dà l'host.");
+			return;
+		}
+		Page.Lead = !bScene ? TEXT("Scegli la scena.")
+			: Dubbed == 0 ? TEXT("Apri un personaggio e scegli chi lo doppia.")
+			: TEXT("Scegli il timer e dai il via.");
+		Page.OptionsTitle = TEXT("Timer");
+		for (const int32 Minutes : VoxComputer::TimerChoices)
+		{
+			FVoxComputerButton& Option = Page.Options.AddDefaulted_GetRef();
+			Option.Id = FString::Printf(TEXT("timer:%d"), Minutes);
+			Option.Label = Minutes == 0 ? FString(TEXT("Senza")) : FString::Printf(TEXT("%d min"), Minutes);
+			Option.Do = EVoxComputerDo::Timer;
+			Option.N = Minutes;
+			Option.bOn = In.Minutes == Minutes;
+		}
+		TArray<FString> Missing;
+		for (const FVoxEveningPlayer& Player : View.Players)
+		{
+			if (Player.bHere && !Player.bHasScene)
+			{
+				Missing.Add(Player.SceneLoad >= 0 ? FString::Printf(TEXT("%s (%s)"), *Player.Name, *Percent(Player.SceneLoad)) : Player.Name);
+			}
+		}
+		Page.NoteTone = EVoxComputerTone::Missing;
+		if (!bScene)
+		{
+			Page.Note = TEXT("Manca la scena.");
+		}
+		else if (Missing.Num() > 0)
+		{
+			Page.Note = FString::Printf(TEXT("Non hanno ancora la scena: %s."), *FString::Join(Missing, TEXT(", ")));
+		}
+		else if (Dubbed == 0)
+		{
+			Page.Note = TEXT("Nessuno ha un personaggio.");
+		}
+		FVoxComputerButton& Go = Page.Actions.Add_GetRef(AskButton(TEXT("via"), TEXT("Via!"), EVoxEveningAsk::Via, FString(), FString(), In.Minutes));
+		Go.bPrimary = true;
+		Go.bEnabled = Page.Note.IsEmpty();
+		if (Go.bEnabled)
+		{
+			Page.Note = FString::Printf(TEXT("Si doppiano %d battute su %d."), Dubbed, View.Scene.Clips.Num());
+			Page.NoteTone = EVoxComputerTone::Ready;
+		}
+	}
+
+	void Dubbing(FVoxComputerPage& Page, const FVoxComputerInput& In, const FVoxEveningView& View, const FVoxEveningPlayer& Me)
+	{
+		const bool bMontage = View.Phase == EVoxEveningPhase::Montaggio;
+		Page.TimerEnd = bMontage ? 0.0 : View.TimerEnd;
+		Page.Left.Title = TEXT("I tuoi personaggi");
+		Page.Left.Empty = TEXT("Nessuno: in questo giro guardi.");
+		for (const FVoxEveningCharacter& Character : View.Scene.Characters)
+		{
+			if (View.ClaimOf(Character.Name) == In.Me)
+			{
+				FVoxComputerRow& Row = Page.Left.Rows.AddDefaulted_GetRef();
+				Row.Name = Character.Name;
+				Row.Detail = CountLines(Character.Lines);
+			}
+		}
+		Page.Right.Title = TEXT("A che punto sono");
+		int32 NotDone = 0;
+		for (const FVoxEveningPlayer& Player : View.Players)
+		{
+			if (!Player.bHere)
+			{
+				continue;
+			}
+			FVoxComputerRow& Row = Page.Right.Rows.AddDefaulted_GetRef();
+			Row.Name = Player.Name;
+			Row.bOn = Player.Key == In.Me;
+			if (Player.Lines == 0)
+			{
+				Row.Detail = TEXT("guarda");
+				continue;
+			}
+			Row.Detail = FString::Printf(TEXT("%d take su %s"), Player.Takes, *CountLines(Player.Lines));
+			Row.State = Player.bDone ? TEXT("finito") : TEXT("doppia");
+			Row.Tone = Player.bDone ? EVoxComputerTone::Ready : EVoxComputerTone::Normal;
+			NotDone += Player.bDone ? 0 : 1;
+		}
+		if (Me.Lines == 0)
+		{
+			Page.Lead = bMontage ? TEXT("Il doppiaggio è chiuso: si aspettano le ultime take.") : TEXT("Non hai battute in questo giro: guarda gli altri.");
+		}
+		else if (Me.bDone)
+		{
+			Page.Lead = bMontage ? TEXT("Hai finito: si aspettano gli altri.") : TEXT("Hai finito. Per rifare una battuta, torna a doppiare.");
+		}
+		else
+		{
+			Page.Lead = bMontage ? TEXT("Il doppiaggio è chiuso: manda le ultime take e dì che hai finito.")
+				: TEXT("Al microfono: R registra, O fa sentire l'originale, Invio manda la take.");
+		}
+		if (NotDone > 0)
+		{
+			Page.Note = NotDone == 1 ? FString(TEXT("Manca 1 giocatore.")) : FString::Printf(TEXT("Mancano %d giocatori."), NotDone);
+		}
+		if (Me.bHost)
+		{
+			Page.Actions.Add(AskButton(TEXT("chiudi"), bMontage ? TEXT("Non aspettare più") : TEXT("Chiudi il doppiaggio"), EVoxEveningAsk::Chiudi));
+		}
+		if (Me.Lines > 0 && !Me.bDone)
+		{
+			FVoxComputerButton& Done = Page.Actions.Add_GetRef(AskButton(TEXT("finito"), TEXT("Ho finito"), EVoxEveningAsk::Finito));
+			Done.bPrimary = true;
+		}
+		else if (Me.Lines > 0 && !bMontage)
+		{
+			Page.Actions.Add(AskButton(TEXT("nonfinito"), TEXT("Torno a doppiare"), EVoxEveningAsk::NonFinito));
+		}
+	}
+
+	void Reel(FVoxComputerPage& Page, const FVoxComputerInput& In, const FVoxEveningView& View, const FVoxEveningPlayer& Me)
+	{
+		Page.Left.Title = TEXT("La scena");
+		Page.Left.Rows.Add(SceneRow(View));
+		Page.Right.Title = TEXT("Il rullo sui PC");
+		for (const FVoxEveningPlayer& Player : View.Players)
+		{
+			if (!Player.bHere)
+			{
+				continue;
+			}
+			FVoxComputerRow& Row = Page.Right.Rows.AddDefaulted_GetRef();
+			Row.Name = Player.Name;
+			Row.bOn = Player.Key == In.Me;
+			Row.State = Player.ReelLoad >= 100 ? FString(TEXT("pronto")) : Player.ReelLoad >= 0 ? Percent(Player.ReelLoad) : FString(TEXT("in arrivo"));
+			Row.Tone = Player.ReelLoad >= 100 ? EVoxComputerTone::Ready : EVoxComputerTone::Normal;
+		}
+		if (View.Phase == EVoxEveningPhase::Rullo)
+		{
+			Page.Lead = Me.bHost ? TEXT("Il rullo è pronto: proiettalo al cinema.") : TEXT("Il rullo è pronto: l'host lo proietta al cinema.");
+			if (Me.bHost)
+			{
+				Page.Actions.Add(AskButton(TEXT("inattesa"), TEXT("Un altro giro"), EVoxEveningAsk::InAttesa));
+				Page.Actions.Add_GetRef(AskButton(TEXT("proietta"), TEXT("Proietta"), EVoxEveningAsk::Proietta)).bPrimary = true;
+			}
+			return;
+		}
+		Page.Lead = View.bShowWaiting ? TEXT("Il rullo è sul proiettore: parte quando tutti sono pronti.") : TEXT("Si proietta: tutti al cinema!");
+		if (Me.bHost)
+		{
+			Page.Actions.Add(AskButton(TEXT("inattesa"), TEXT("Un altro giro"), EVoxEveningAsk::InAttesa));
+			Page.Actions.Add(AskButton(TEXT("ferma"), TEXT("Ferma"), EVoxEveningAsk::Ferma));
+			Page.Actions.Add_GetRef(AskButton(TEXT("rivedi"), TEXT("Rivedi da capo"), EVoxEveningAsk::Rivedi)).bEnabled = !View.bShowWaiting;
+		}
+	}
+}
+
+FString VoxComputer::RoomName(const FString& RoomId)
+{
+	FString Name = RoomId.Replace(TEXT("_"), TEXT(" ")).TrimStartAndEnd();
+	if (Name.IsEmpty())
+	{
+		return TEXT("Stanza");
+	}
+	Name[0] = FChar::ToUpper(Name[0]);
+	return Name;
+}
+
+FVoxComputerPage VoxComputer::MakePage(const FVoxComputerInput& In)
+{
+	FVoxComputerPage Page;
+	Page.Heading = RoomName(In.Room);
+	if (!In.View)
+	{
+		Page.Lead = TEXT("Nessuna serata: aprila dal menu (Esc).");
+		return Page;
+	}
+	const FVoxEveningView& View = *In.View;
+	switch (View.Phase)
+	{
+	case EVoxEveningPhase::Attesa:
+		Page.Phase = TEXT("In attesa");
+		break;
+	case EVoxEveningPhase::Doppiaggio:
+		Page.Phase = TEXT("Doppiaggio");
+		Page.PhaseTone = EVoxComputerTone::Missing;
+		break;
+	case EVoxEveningPhase::Montaggio:
+		Page.Phase = TEXT("Montaggio");
+		break;
+	case EVoxEveningPhase::Rullo:
+		Page.Phase = TEXT("Rullo pronto");
+		Page.PhaseTone = EVoxComputerTone::Ready;
+		break;
+	case EVoxEveningPhase::Proiezione:
+		Page.Phase = TEXT("Al cinema");
+		Page.PhaseTone = EVoxComputerTone::Ready;
+		break;
+	}
+	AddPlayers(Page, View, In.Me);
+	const FVoxEveningPlayer* Me = View.FindPlayer(In.Me);
+	if (!Me)
+	{
+		Page.Lead = TEXT("L'host non ti conosce ancora: aspetta un momento.");
+		return Page;
+	}
+	const FVoxEveningPlayer* Owner = View.RoomOwner(In.Room);
+	if (Owner && Owner->Key != In.Me)
+	{
+		Page.Lead = FString::Printf(TEXT("È la stanza di %s."), *Owner->Name);
+		if (View.Scene.IsSet())
+		{
+			Page.Left.Title = TEXT("La scena");
+			Page.Left.Rows.Add(SceneRow(View));
+		}
+		return Page;
+	}
+	Page.bUsable = true;
+	if (!Owner)
+	{
+		Page.Lead = TEXT("Questa stanza è libera.");
+		if (!Me->Room.IsEmpty())
+		{
+			Page.Note = FString::Printf(TEXT("Se la prendi, lasci la %s."), *RoomName(Me->Room).ToLower());
+		}
+		FVoxComputerButton& Take = Page.Actions.Add_GetRef(AskButton(TEXT("stanza"), TEXT("Prendi questa stanza"), EVoxEveningAsk::Stanza, In.Room));
+		Take.bPrimary = true;
+		return Page;
+	}
+	switch (View.Phase)
+	{
+	case EVoxEveningPhase::Attesa:
+		Waiting(Page, In, View, *Me);
+		break;
+	case EVoxEveningPhase::Doppiaggio:
+	case EVoxEveningPhase::Montaggio:
+		Dubbing(Page, In, View, *Me);
+		break;
+	default:
+		Reel(Page, In, View, *Me);
+		break;
+	}
+	return Page;
+}
+
+TArray<const FVoxComputerButton*> FVoxComputerPage::AllButtons() const
+{
+	TArray<const FVoxComputerButton*> Buttons;
+	for (const FVoxComputerList* List : { &Left, &Right })
+	{
+		for (const FVoxComputerRow& Row : List->Rows)
+		{
+			if (!Row.Click.Id.IsEmpty())
+			{
+				Buttons.Add(&Row.Click);
+			}
+			for (const FVoxComputerButton& Button : Row.Buttons)
+			{
+				Buttons.Add(&Button);
+			}
+			for (const FVoxComputerButton& Button : Row.Choices)
+			{
+				Buttons.Add(&Button);
+			}
+		}
+	}
+	for (const FVoxComputerButton& Button : Options)
+	{
+		Buttons.Add(&Button);
+	}
+	for (const FVoxComputerButton& Button : Actions)
+	{
+		Buttons.Add(&Button);
+	}
+	return Buttons;
+}
+
+const FVoxComputerButton* FVoxComputerPage::FindButton(const FString& Id) const
+{
+	for (const FVoxComputerButton* Button : AllButtons())
+	{
+		if (Button->Id == Id)
+		{
+			return Button;
+		}
+	}
+	return nullptr;
+}
+
+int32 FVoxComputerPage::CountPrimary() const
+{
+	int32 Count = 0;
+	for (const FVoxComputerButton* Button : AllButtons())
+	{
+		Count += Button->bPrimary ? 1 : 0;
+	}
+	return Count;
+}
+
+FString FVoxComputerPage::Describe() const
+{
+	auto Button = [](const FVoxComputerButton& B)
+	{
+		return FString::Printf(TEXT("[%s|%s|%d%d%d]"), *B.Id, *B.Label, B.bPrimary, B.bOn, B.bEnabled);
+	};
+	auto List = [&Button](const FVoxComputerList& L)
+	{
+		FString Text = L.Title + TEXT("/") + L.Empty + TEXT(":");
+		for (const FVoxComputerRow& Row : L.Rows)
+		{
+			Text += FString::Printf(TEXT("{%s|%s|%s|%d|%d"), *Row.Name, *Row.Detail, *Row.State, static_cast<int32>(Row.Tone), Row.bOn);
+			Text += Row.Click.Id.IsEmpty() ? FString() : Button(Row.Click);
+			for (const FVoxComputerButton& B : Row.Buttons)
+			{
+				Text += Button(B);
+			}
+			for (const FVoxComputerButton& B : Row.Choices)
+			{
+				Text += Button(B);
+			}
+			Text += TEXT("}");
+		}
+		return Text;
+	};
+	FString Text = FString::Printf(TEXT("%s|%s|%d|%.3f|%s|%d\n"), *Heading, *Phase, static_cast<int32>(PhaseTone), TimerEnd, *Lead, bUsable);
+	for (const FVoxComputerChip& Chip : Players)
+	{
+		Text += FString::Printf(TEXT("(%s|%s|%d|%d%d)"), *Chip.Name, *Chip.State, static_cast<int32>(Chip.Tone), Chip.bHost, Chip.bMe);
+	}
+	Text += TEXT("\n") + List(Left) + TEXT("\n") + List(Right) + TEXT("\n") + OptionsTitle + TEXT(":");
+	for (const FVoxComputerButton& B : Options)
+	{
+		Text += Button(B);
+	}
+	Text += FString::Printf(TEXT("\n%s|%d:"), *Note, static_cast<int32>(NoteTone));
+	for (const FVoxComputerButton& B : Actions)
+	{
+		Text += Button(B);
+	}
+	return Text;
+}

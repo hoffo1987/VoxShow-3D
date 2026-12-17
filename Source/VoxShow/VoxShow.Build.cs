@@ -22,5 +22,8 @@ public class VoxShow : ModuleRules
 		// La take (compito 010): il microfono a 48 kHz, fuori dalla chat vocale. Il plugin AudioCapture porta il
 		// microfono di Windows (WASAPI).
 		PrivateDependencyModuleNames.Add("AudioCaptureCore");
+
+		// Il computer della stanza (compito 026): lo schermo nel mondo e il puntatore che ci clicca sopra.
+		PrivateDependencyModuleNames.Add("UMG");
 	}
 }

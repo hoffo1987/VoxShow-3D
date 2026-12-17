@@ -132,6 +132,10 @@ public:
 	/** Rifà anta, telaio e targhetta dalle proprietà (le prove la chiamano dopo averle cambiate). */
 	void Layout();
 
+	/** Cambia solo il testo della targhetta, su questo PC: chi ha la stanza (compito 025). Label resta. */
+	void ShowPlate(const FString& Text);
+	FString GetPlateText() const;
+
 protected:
 	UFUNCTION()
 	void OnRep_State();

@@ -3,12 +3,14 @@
 #include "CoreMinimal.h"
 #include "Game/VoxEvening.h"
 #include "GameFramework/PlayerController.h"
+#include "Scene/VoxComputer.h"
 #include "World/VoxDoor.h"
 #include "VoxPlayerController.generated.h"
 
 class STextBlock;
 class SWidget;
 class UInputAction;
+class UVoxDubbing;
 class UInputMappingContext;
 struct FInputActionValue;
 
@@ -28,10 +30,19 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
+	virtual void OnUnPossess() override;
 
-	bool IsMenuOpen() const { return bMenuOpen; }
+	/** Il menu, o il computer della stanza (compito 026): i tasti del gioco non valgono, si usa il mouse. */
+	bool IsMenuOpen() const { return bMenuOpen || UsedComputer.IsValid(); }
 	void SetMenuOpen(bool bOpen);
-	void ToggleMenu() { SetMenuOpen(!bMenuOpen); }
+	/** Esc: chiude il computer se lo si usa, altrimenti apre o chiude il menu. */
+	void ToggleMenu();
+
+	/** Il computer della stanza (AVoxComputer::Begin): la vista va sullo schermo, il mouse ci clicca sopra. */
+	void EnterComputer(AVoxComputer& Computer);
+	/** Si torna a camminare (E, Esc, un passo). */
+	void LeaveComputer();
+	AVoxComputer* GetUsedComputer() const { return UsedComputer.Get(); }
 
 	/** Microfono sempre aperto (falso) o solo tenendo premuto T (vero). Si sceglie nel menu e resta per la volta dopo. */
 	bool IsPushToTalk() const { return bPushToTalk; }
@@ -72,6 +83,8 @@ private:
 	void UseKey();
 	void StartTalk();
 	void StopTalk();
+	/** I tasti della stanza di doppiaggio (compito 025): valgono solo nella propria stanza, durante il doppiaggio. */
+	void DubKey(void (UVoxDubbing::*Key)());
 	void CreateInputActions();
 	void HideHint();
 	AVoxDoor* FindDoorInReach() const;
@@ -100,10 +113,15 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> TalkAction;
 
+	/** R, O, P, Invio, frecce, Backspace: il registratore della stanza (UVoxDubbing). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInputAction>> DubActions;
+
 	TSharedPtr<SWidget> Menu;
 	TSharedPtr<SWidget> Hint;
 	TSharedPtr<STextBlock> HintText;
 	FTimerHandle HintTimer;
 	bool bMenuOpen = false;
+	TWeakObjectPtr<AVoxComputer> UsedComputer;
 	bool bPushToTalk = false;
 };

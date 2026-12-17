@@ -42,6 +42,8 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     esempio i pack installati) stanno in `Saved/TestData/`.
 - **Token dell'interfaccia.** In `Data/ui-token.json`: colori per ruolo, sei misure di testo, spazi, raggi, durate.
   Astra li propone, il codice li legge, nessun valore scritto a mano nei widget (la regola dei token di VoxShow).
+  Nel gioco li dà `FVoxUiTokens::Get()` (`UI/VoxUiTokens.h`); se il file manca o non si legge usa
+  `FVoxUiTokens::Defaults()`, una copia degli stessi valori che il test `VoxShow.Computer.Token` tiene uguale al file.
 - **La pianta.** `Data/pianta.json` descrive la casa, in centimetri:
   - `wall` (spessore, altezza), `door` (larghezza, altezza);
   - `corridor`: lungo l'asse X da 0 (sala ristoro) a `length` (stanza del proiettore), centrato su y = 0, con le luci;
@@ -455,3 +457,85 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `Vox.Rivedi`, `Vox.Ferma`. La prova è `Vox.ProvaCinema host` o `Vox.ProvaCinema [esci]`, con `-VoxPacks=` e
     `-VoxTakeDir=` e il suono acceso (muto con `au.LinearGainScalarForFinalOutut 0`); la lancia
     `Tools/rete.ps1 -SoloCinema`.
+- **Doppiaggio nella stanza** (compito 025).
+  - Come il doppiaggio di VoxShow 2D 0.9.6 (`dubbing.js`: `recStart`, `recStop`, `playOriginal`, `playMine`, `goNext`,
+    `goPrev`, `dropTake`; i tasti R, O, P, Invio, frecce, Backspace), ma nella stanza: ognuno ha la sua stanza di
+    doppiaggio, con uno schermo, un'asta col microfono e un cartello.
+  - La stanza: `FVoxEveningPlayer::Room` (id della stanza, vuoto se nessuna) e `FVoxEveningView::RoomOwner(stanza)`
+    (chi ce l'ha ed è presente). La chiede `EVoxEveningAsk::Stanza` (A = id, vuoto per lasciarla) e la decide l'host
+    con `FVoxEvening::TakeRoom`: una stanza a testa; la stanza di chi c'è non si prende («la stanza … è di …»); chi è
+    uscito la tiene finché un altro non la prende. L'host accetta solo le `AVoxRoom` con `Kind` `dubbing`. Chi entra
+    in una stanza libera la prende da sé (`UVoxDubbing`, al massimo una richiesta ogni 2 s); la targhetta della porta
+    dice l'etichetta e sotto il nome, accorciato oltre 14 lettere (`AVoxDoor::ShowPlate`, «Stanza 2\nNome»); le porte
+    della casa non hanno l'etichetta (il numero è sulla targa di Astra) e la targhetta dice solo il nome.
+  - La postazione è `AVoxDubStation` (`Scene/VoxDubStation.h`), con `RoomId`: lo schermo (`GetScreenTransform`, largo
+    `ScreenWidth`), la capsula del microfono (`GetCapsule`), il posto di chi doppia (`GetDubberSpot`), la
+    distanza da cui il microfono si usa (`MicReach`, 150 cm, `IsAtMic`) e il cartello (`SetSign`). Il cartello è un
+    `FVoxDubSign` in quattro parti: `Title` (battuta e personaggio), `Body` (la frase e il tempo), `State` (lo stato
+    della take nel colore `StateColor`, con gli avvisi) e `Keys` (solo i tasti che servono adesso); la
+    postazione lo dispone su un pannello scuro, un modello vero lo può mostrare come vuole. Il gioco mette una
+    postazione in ogni stanza di doppiaggio che non ne ha una nella mappa:
+    - negli studi della casa di Astra (024) usa i suoi oggetti (`FindStudioParts`, `FitStudio`): l'unico
+      `SM_Schermo` e l'unico `SM_Microfono` dentro il volume della stanza. Il video va sul telo (240 × 135 cm nel
+      modello, col centro a 70 cm dall'origine e la faccia 3,57 cm davanti, per la scala del componente;
+      `ScreenWidth`, `ScreenMaxHeight` e `AVoxScreen::SetMaxHeight`). La capsula è quella di `FVoxBoom::VoiceTarget`
+      (nello spazio della testata del microfono, a (−29,1; −2,5; 86)); chi doppia sta 40 cm dietro la capsula,
+      rivolto allo schermo. Il cartello è una striscia appoggiata a terra sotto il telo, inclinata di 22° verso la
+      parete e larga quanto il telo: titolo e frase a sinistra, stato e tasti a destra. L'asta semplice non si vede.
+      Se Astra cambia il telo o la testata del microfono, vanno cambiate anche queste misure;
+    - altrove, in una mappa senza arredi, una postazione semplice contro la parete lontana dalla porta (`PlaceIn`),
+      con l'asta di forme semplici e il cartello accanto al quadro.
+
+    Con `-VoxDemo` il gioco non ne mette.
+  - Il registratore è `FVoxDubDesk` (`Game/VoxDubDesk.h`), senza mondo: le battute di questo PC in ordine, quella
+    corrente, lo stato della take di ognuna (`EVoxDubTake`: nessuna, registro, elaboro, da inviare, invio, inviata,
+    invio fallito), «ho finito». Una take rifatta che non si fa lascia quella di prima; Backspace scarta solo una take
+    nuova (torna quella all'host, se c'era); le frecce e Invio aspettano la fine della take; Invio manda la take da
+    inviare o fallita e va avanti, all'ultima battuta dice «ho finito»; tornare indietro o registrare lo ritira.
+  - Il doppiaggio su ogni PC è `UVoxDubbing` (sottosistema del mondo): in Doppiaggio, e in Montaggio finché non si ha
+    finito, prepara la scena della stanza con `FVoxScene::PrepareNow` senza le battute di questo PC (gli originali
+    li legge a parte, per O), accende lo schermo sulla postazione della sua stanza e mostra ogni battuta da
+    `FVoxScene::PreRoll` prima. R registra con `FVoxTakeRecording` dal microfono (o da `FakeVoice`) solo a meno di
+    `MicReach` dalla capsula; O e P suonano la scena con l'originale o la take, fino a `FVoxScene::PlayTail` dopo la
+    battuta; Invio manda con `UVoxTakeMail::Send`. Lo stato dell'invio viene da `UVoxTakeMail` (con l'impronta), e una
+    take già all'host da prima (`AVoxPlayerState::FindTake`) conta come inviata. «Ho finito» va all'host con
+    `UVoxEveningClient::RequestDone` (che aspetta le take in viaggio), il ritiro con `RequestNotDone`. In Montaggio la
+    registrazione si ferma e le take da inviare partono da sole.
+  - I tasti (`AVoxPlayerController`, azioni `Registra`, `Originale`, `TuaTake`, `Invia`, `BattutaPrima`,
+    `BattutaDopo`, `Scarta`) valgono solo nella propria stanza, a menu chiuso.
+  - Righe del registro: `stanza:` e `stanza-prova:`. Comandi: `Vox.Stanza <id>|lascio`,
+    `Vox.Doppia registra|originale|mia|invio|indietro|avanti|scarta`. La prova è `Vox.ProvaStanza host` o
+    `Vox.ProvaStanza [esci]`, con `-VoxPacks=` e `-VoxTakeDir=` e il suono acceso ma muto; la lancia
+    `Tools/rete.ps1 -SoloStanza`. `Vox.ProvaStanza foto [esci]` fa cinque foto della stanza in `Saved/Foto/Stanza`
+    (al microfono, dall'ingresso, la porta, mentre registra, con la take pronta); la lancia `Tools/foto.ps1 -Stanza`.
+- **Il computer della stanza** (compito 026).
+  - Ogni stanza di doppiaggio con un solo `SM_Computer` dentro il volume ha un `AVoxComputer` (`Scene/VoxComputer.h`).
+    Lo mette ogni PC per sé, con le postazioni (`AVoxComputer::Furnish`, da `UVoxDubbing::MakeStations`): non si
+    replica, mostra lo stato della serata di quel PC e manda le richieste con `UVoxEveningClient`.
+  - Lo schermo è un `UWidgetComponent` di 1600 × 900 pixel sul vetro del modello: 60 × 33,75 cm, centro a
+    (0; 3,1; 31) nel modello in Unreal, rivolto verso +Y, 0,5 cm davanti al vetro (copre le scritte che ci disegna
+    `VoxDemoRoom` nello studio 1, a 0,275 cm). Senza un socket `Schermo` nel modello il computer usa questi numeri; se
+    Astra sposta il vetro, vanno cambiati in `VoxComputer.cpp`.
+  - I colori dello schermo sono quelli dei token: la vista del computer ha l'esposizione manuale a 1, senza curva del
+    tonemapper, bagliore, vignettatura e grana (misurato sulle foto: sfondo `#101C20`, ambra `#F9A22B` per `#F0A43A`).
+  - Si usa con E guardandolo da meno di 220 cm, solo dalla stanza giusta: la propria, o una libera (la prima cosa che
+    offre è prenderla). La vista va sullo schermo in 0,35 s, alla distanza che lo fa entrare tutto nella finestra
+    (anche 21:9), il proprio corpo si nasconde, il mouse clicca sullo schermo e la rotella scorre gli elenchi. E, Esc o
+    un passo riportano a camminare. Mentre lo si usa `AVoxPlayerController::IsMenuOpen()` è vero: non si guarda
+    intorno, non si salta, i tasti del doppiaggio e la presa degli oggetti non valgono.
+  - La pagina la scrive `VoxComputer::MakePage` (`Scene/VoxComputerPage.h`) senza mondo né widget, così i test la
+    controllano tutta. Dice la fase e il timer, chi c'è e a che punto è, e offre pulsanti con un `Id` fisso: in attesa
+    `scena:<pack>` (solo l'host), `personaggio:<nome>` per aprire un personaggio e `dai:<nome>:<giocatore>` per darlo
+    (vuoto per toglierlo, solo l'host), `prendo:<nome>` e `lascio:<nome>` (gli altri), `timer:<minuti>` (0, 5, 10,
+    15, 20, 30) e `via`; nel doppiaggio `finito`, `nonfinito` e `chiudi` (l'host); al rullo `proietta` e `inattesa`; al
+    cinema `ferma`, `rivedi`, `inattesa`; in una stanza libera `stanza`. Un solo pulsante ambra (`bPrimary`) per
+    pagina. Il via spento dice perché (manca la scena, chi non ce l'ha con la percentuale, nessun personaggio).
+  - Il disegno è `SVoxComputerScreen` (Slate) con i token: intestazione con la fase e il timer, i giocatori, due
+    colonne (scene e personaggi, o le proprie battute e gli altri), sotto il timer, una nota e i pulsanti.
+  - Righe del registro: `computer:` (ogni clic: «clic su «etichetta» (id)») e `computer-prova:`. La prova è
+    `Vox.ProvaComputer host` e `Vox.ProvaComputer [esci]` con `-VoxPacks=`; ogni scelta passa dallo schermo
+    (`AVoxComputer::Click`: il puntatore va sul pulsante, preme e rilascia). I pulsanti scattano quando si preme
+    (`EButtonClickMethod::MouseDown`): con il puntatore del mondo Slate perde il «sopra il pulsante» prima del
+    rilascio. La lancia `Tools/rete.ps1 -SoloComputer`, con due finestre piccole (lo schermo si disegna solo con la
+    scheda video) e un pack di prova con un video vero di 12 s.
+    `Vox.ProvaComputer foto [esci]` fa quattro foto in `Saved/Foto/Computer`; la lancia `Tools/foto.ps1 -Computer`.

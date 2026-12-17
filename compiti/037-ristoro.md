@@ -64,3 +64,6 @@ La conversione delle coordinate dal gioco a Blender inverte Y. La scala di lavor
 - Venti viste del ristoro a 1920 × 1080 in entrambe le configurazioni, oltre alle due viste iniziali.
   Nella resa leggera senza Lumen e Nanite il soffitto rimane più scuro e le ombre di contatto sono più deboli.
   Prove sul PC di sviluppo. Multiplayer e prestazioni su altre macchine restano da verificare.
+- Ripresa di 624 fotogrammi a 24 fotogrammi al secondo, da tredici punti di vista.
+  La versione per telefono si trova in `Saved/Foto/Telefono/Ristoro-037.mp4` e quella a piena
+  risoluzione in `Saved/Ristoro-037.mp4`. Immagini e file Blender rimangono sul PC.

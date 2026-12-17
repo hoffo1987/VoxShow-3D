@@ -1774,6 +1774,29 @@ void UVoxStudioPreview::CheckProps()
 	case 128:
 	case 131:
 	{
+		// Inquadrature ripetibili prima del lancio, senza la rivista in campo.
+		if (bFilmLeaves && Phase == 128)
+		{
+			struct FPlantView { FVector Eye, Target; float Fov; const TCHAR* File; };
+			static const FPlantView Shots[] = {
+				{{174,210,100},{375,212,77},72,TEXT("strelitzia.png")},
+				{{285,227,139},{375,235,126},33,TEXT("strelitzia-fiore.png")},
+				{{284,115,157},{375,212,106},55,TEXT("strelitzia-profilo.png")}
+			};
+			if (PlantView < int32(UE_ARRAY_COUNT(Shots)))
+			{
+				const auto& Shot = Shots[PlantView];
+				Lens->SetFieldOfView(Shot.Fov);
+				Lens->SetWorldLocationAndRotation(Origin+Shot.Eye,(Shot.Target-Shot.Eye).Rotation());
+				if (CheckSeconds >= 1.2f)
+				{
+					Foto(Shot.File);
+					++PlantView;
+					CheckSeconds = 0.f;
+				}
+				return;
+			}
+		}
 		// Due voli paralleli della stessa rivista, uno a un metro dalla pianta e uno nella chioma.
 		// La camera è ancora staccata dal giocatore dopo le viste di dettaglio.
 		Room.ResetItems();

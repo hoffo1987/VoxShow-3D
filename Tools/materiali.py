@@ -327,7 +327,7 @@ def master(name, maps=None, tiling=False):
                 connect(z, offset, "B")
                 connect(offset, switch, "Previous Frame" if previous else "Current Frame")
             link(switch, prop.MP_WORLD_POSITION_OFFSET)
-        elif name == "M_VoxLamina":
+        elif name in {"M_VoxLamina", "M_VoxStrelitzia"}:
             link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
         elif name.startswith("M_VoxArchetto_"):
             # L'apertura è limitata a 0,55 cm da FVoxStudioProp.
@@ -359,6 +359,21 @@ def master(name, maps=None, tiling=False):
     # La generazione usa -nullrhi. La prima foto compila gli shader col renderer attivo.
     save(base)
     return base
+
+
+def strelitzia(folder):
+    """Un atlante mobile per la chioma, uno statico per gres e terriccio."""
+    for surface in ("Strelitzia", "Gres"):
+        maps = [texture(folder, f"T_{surface}_{kind}", kind == "Rilievo")
+                for kind in ("Tinta", "Rilievo", "Ruvido")]
+        parent = master("M_Vox"+surface, maps, tiling=True)
+        mi = get_or_create("MI_"+surface, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(mi, parent)
+        for key, value in (("Roughness", .48), ("Specular", .33)):
+            if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                raise RuntimeError(f"manca {key} su {surface}")
+        LIB.update_material_instance(mi)
+        save(mi)
 
 
 def _bow(expr, connect):

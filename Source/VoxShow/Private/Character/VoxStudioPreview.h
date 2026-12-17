@@ -183,6 +183,7 @@ private:
 	int32 PropFrame = 0;
 	bool bFilmLeaves = false;
 	int32 LeafFrame = 0;
+	int32 PlantView = 0;
 	double PeakLeafBend = 0.;
 	bool bPassedPlant = false;
 	float CheckSeconds = 0.f;

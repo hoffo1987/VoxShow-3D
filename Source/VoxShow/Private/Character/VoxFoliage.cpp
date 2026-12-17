@@ -82,19 +82,26 @@ bool FVoxFoliage::Add(UStaticMeshComponent& Pot)
 	Pot.SetEvaluateWorldPositionOffset(true);
 	// Oltre la stanza la flessione delle singole lamine non è più leggibile.
 	Pot.SetWorldPositionOffsetDisableDistance(1200);
+	// La nuova pianta raggruppa tutta la chioma in un atlante. Accettiamo
+	// ancora le sette sezioni della versione precedente fino alla reimportazione.
+	int32 AtlasCount = 0;
 	for (int32 I=0; I<Pot.GetNumMaterials(); ++I)
 	{
 		auto* Source = Pot.GetMaterial(I);
-		if (Source && Source->GetMaterial()->GetFName() == TEXT("M_VoxLamina"))
+		if (!Source) { continue; }
+		const FName Parent = Source->GetMaterial()->GetFName();
+		const bool bAtlas = Parent == TEXT("M_VoxStrelitzia");
+		if (bAtlas || Parent == TEXT("M_VoxLamina"))
 		{
+			AtlasCount += bAtlas ? 1 : 0;
 			auto* Surface = Pot.CreateDynamicMaterialInstance(I);
 			if (!Surface) { return false; }
 			Plant.Surfaces.Add(Surface);
 		}
 	}
-	if (Plant.Surfaces.Num() != 7)
+	if (AtlasCount > 1 || Plant.Surfaces.Num() != (AtlasCount ? 1 : 7))
 	{
-		UE_LOG(LogVoxShow,Error,TEXT("foglie: %d materiali mobili su 7, rigenerare SM_Pianta"),Plant.Surfaces.Num());
+		UE_LOG(LogVoxShow,Error,TEXT("foglie: %d materiali mobili (%d atlanti), rigenerare SM_Pianta"),Plant.Surfaces.Num(),AtlasCount);
 		return false;
 	}
 	return true;

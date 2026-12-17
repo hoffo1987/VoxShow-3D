@@ -333,7 +333,7 @@ void UVoxStudioPreview::CheckCinema()
 		break;
 	case 161:
 	{
-		if (CinemaFade>0.f) { return; }
+		if (bHouseLights && CinemaFade>0.f) { return; }
 		struct FView { const TCHAR* File; FVector From; FVector To; float FOV; };
 		static const FView Views[]={
 			{TEXT("platea"),{4620,0,-288},{2400,0,-395},88},
@@ -352,11 +352,40 @@ void UVoxStudioPreview::CheckCinema()
 			{TEXT("diffusione"),{3300,471,-333},{3526,1011,-346},61},
 			{TEXT("sospensione"),{4353,105,-413},{3964,0,-104},62},
 			{TEXT("uscita"),{2803,608,-662},{2626,987,-702},66},
-			{TEXT("cassa"),{3194,733,-610},{2968,976,-647},47},
+			{TEXT("uscita-frontale"),{2682,628,-691},{2682,1040,-691},72},
+			{TEXT("uscita-palco"),{2556,712,-673},{2682,1040,-692},83},
+			{TEXT("uscita-opposta"),{2930,-730,-684},{2682,-1040,-692},80},
+			{TEXT("maniglione"),{2713,912,-691},{2636,1038,-713},57},
+			{TEXT("cerniera"),{2640,953,-629},{2593,1039,-618},47},
+			{TEXT("cuscini"),{4404,144,-348},{4529,207,-394},60},
+			{TEXT("scocca"),{4638,54,-355},{4556,135,-402},57},
+			{TEXT("targa"),{4031,17,-530},{4071,89,-541},53},
+			{TEXT("gradino"),{3919,19,-553},{3992,64,-584},58},
+			{TEXT("scala-laterale"),{3124,-911,-665},{3541,-936,-700},79},
+			{TEXT("cassa"),{3194,733,-610},{3004,976,-647},47},
 			{TEXT("laterale"),{4968,795,-236},{2400,0,-448},75}
 		};
 		const int32 N = CinemaFrame/44;
-		if (N>=int32(UE_ARRAY_COUNT(Views))) { bHouseLights=false; SetFirstPerson(true); Step(); break; }
+		if (N>=int32(UE_ARRAY_COUNT(Views)))
+		{
+			if (bHouseLights)
+			{
+				bHouseLights=false;
+				Lens->SetWorldLocationAndRotation(CinemaOrigin+FVector(3892,3,-508),FRotator(-19,6,0));
+				Lens->SetFieldOfView(77);
+				return;
+			}
+			if (CinemaFade<1.f) { return; }
+			if (CinemaFrame==44*int32(UE_ARRAY_COUNT(Views)))
+			{
+				Photo(TEXT("passi-buio"));
+				++CinemaFrame;
+				return;
+			}
+			SetFirstPerson(true);
+			Step();
+			break;
+		}
 		const auto& Shot=Views[N];
 		Lens->SetWorldLocationAndRotation(CinemaOrigin+Shot.From,(Shot.To-Shot.From).Rotation());
 		Lens->SetFieldOfView(Shot.FOV);

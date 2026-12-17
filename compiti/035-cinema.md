@@ -46,9 +46,9 @@ schermo da 11,20 × 6,30 m. L'allestimento è in `VoxAuditorium.cpp`, agganciato
 volume della cabina. Il tag `VoxCinemaSchermo` conserva la direzione verso
 il pubblico e la larghezza in metri in scala X. Nessuna scrittura sulla mappa.
 
-I tredici modelli in `Modelli/Stanze/` sono generati in Blender e importati da
+I quattordici modelli in `Modelli/Stanze/` sono generati in Blender e importati da
 FBX. Nella verifica finale in Blender MCP ogni modello ha una mappa UV e da
-tre a sette materiali. Le prove in Unreal hanno guidato le correzioni agli
+tre a otto materiali. Le prove in Unreal hanno guidato le correzioni agli
 ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
 
 | Zona | Modelli | Dettagli |
@@ -56,13 +56,31 @@ ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
 | Soffitto | `SM_CieloSala`, `SM_Rosone` | Sei campate a sezione curva con gole e faretti. Una sospensione centrale a due anelli con vetro, giunti e tiranti. |
 | Pareti | `SM_PannelloSala`, `SM_AppliqueSala`, `SM_DiffusoreSala` | Quattro vele imbottite per campata, canaline incassate e fascia traforata. Diffusori con sospensioni e griglia incrociata. |
 | Proiezione | `SM_TendaSala`, `SM_PortaleSala`, `SM_MascheraSala` | Teli su binari, orli piombati, pieghe con trama continua e cornice nera attorno al film. |
-| Platea | `SM_Fauteuil`, `SM_Popcorn`, `SM_Corsia` | Guscio ventilato, poggiatesta, cerniere, portabicchiere, numero sul retro e impunture. Biglietti, secchielli e segnapasso schermati. |
-| Fondo e uscite | `SM_LanternaSala`, `SM_PortaSala` | Ghiera ottica, lamelle di ventilazione, doppia porta con maniglioni, cerniere e chiudiporta. |
+| Platea | `SM_Fauteuil`, `SM_Popcorn`, `SM_Corsia`, `SM_FilaSala` | Scocca a doppio guscio con cinque alette curve, poggiatesta, supporto lombare, portabicchiere e impunture. Targa di fila con luce di cortesia e gradini con segnapasso incassati. |
+| Fondo e uscite | `SM_LanternaSala`, `SM_PortaSala` | Ghiera ottica, lamelle di ventilazione, porte a due battenti con visori, maniglioni a spinta, cerniere a tre nodi e chiudiporta a slitta. |
 
 `Modelli/finiture.py` genera per il velluto e il tessuto a spina di pesce
-le mappe di tinta, normale e ruvidità. I posti e la passatoia sono istanziati.
-In alto Unreal carica 61 modelli Nanite su 61. La prova controlla anche gli
+le mappe di tinta, normale e ruvidità. Le sedute, le targhe e le pedate
+usano tre gruppi di istanze. In alto Unreal carica 62 modelli Nanite su 62. La prova controlla anche gli
 avvisi sui materiali incompatibili con Nanite e con le istanze.
+
+### Montaggio di porte e scale
+
+Nella vista `uscita` precedente il portale copriva le cerniere di un battente.
+Ho spostato le due uscite di 56 cm verso la platea e ridotto da 308 a 236 cm
+la campata adiacente. Ogni vano misura 212 × 247 cm, con la faccia finita
+della parete a 10,40 m dall'asse. Il coprifilo da 225 cm lascia 28,5 cm verso il
+portale e 27,5 verso il primo montante. Il controllo usa le scatole di ingombro
+in Unreal e interrompe la costruzione se si toccano. Le ante hanno una propria
+collisione. La prima lastra dei visori è traslucida e separata dalla geometria
+Nanite. Nella verifica Blender nessun vertice sul retro del filo parete
+oltrepassa la luce del vano.
+
+Le 84 pedate includono naso, battistrada, alzata, due lenti orizzontali e due
+frontali. Terminano sullo zoccolo finito. La scala centrale è larga 176 cm,
+le laterali 128 cm. I 28 indicatori di fila poggiano sulle pedane in asse
+con il perno del bracciolo. I cartellini numerati seguono l'inclinazione
+dello schienale.
 
 ## Luce e proiezione
 
@@ -102,7 +120,9 @@ l'avanzamento del video durante il focus, il ritorno alla stessa inquadratura,
 la percorrenza della corsia fino alla ribalta e ritorno, le luci, la pausa,
 la ripresa e l'inversione del focus in piedi. Controlla che la guida si spenga
 al buio e risponda ad **H**. Ho spostato le luci da **L** a **I** perché **L**
-azionava anche la chiave delle porte. Ventisei immagini per profilo.
+azionava anche la chiave delle porte. Trentasette immagini per profilo,
+comprese le riprese oblique delle uscite e i primi piani di maniglione, cerniere,
+scocca, cuciture, targhe e segnapasso.
 
 Con `-Verifica -FilmCinema` la ripresa inizia dall'ingresso con le luci accese.
 Per ogni profilo vengono catturati 212 fotogrammi della transizione luminosa e
@@ -113,8 +133,8 @@ la ricostruzione temporale. Le clip escludono la guida.
 Nelle viste `accesa`, `transizione` e `buio` la camera è immobile. Sui PNG a
 1920 × 1080 ho escluso il rettangolo del telo con un margine (da x 680 a
 1239, da y 345 a 744). La media dei valori 0,2126 R + 0,7152 G + 0,0722 B
-sul resto dell'immagine, in scala 0–255, passa da 43,83 a 7,58 a 0,97 in
-alta qualità e da 35,88 a 3,88 a 0,57 in leggera. È una misura del contrasto
+sul resto dell'immagine, in scala 0–255, passa da 47,45 a 7,96 a 0,97 in
+alta qualità e da 39,29 a 4,08 a 0,57 in leggera. È una misura del contrasto
 dei fotogrammi del corto di prova. Il contributo del telo varia con il film.
 
 i5-14400F, RX 9060 XT, 16 GB. Mediana e p95 in millisecondi, 180 fotogrammi
@@ -124,10 +144,10 @@ In leggero la risoluzione interna è all'80%.
 
 | Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Platea | 1,65 / 1,86 | 6,63 / 8,24 | 14,31 / 14,72 | 16,67 / 16,68 |
-| Alto | Palco | 1,63 / 1,80 | 16,68 / 17,51 | 15,22 / 15,58 | 16,67 / 16,67 |
-| Leggero | Platea | 1,56 / 1,68 | 3,95 / 5,24 | 6,45 / 6,69 | 16,67 / 16,68 |
-| Leggero | Palco | 1,59 / 1,96 | 3,43 / 5,79 | 6,87 / 9,10 | 16,67 / 16,68 |
+| Alto | Platea | 1,78 / 2,16 | 7,84 / 11,85 | 14,75 / 15,19 | 16,67 / 16,68 |
+| Alto | Palco | 1,79 / 2,22 | 16,60 / 17,74 | 15,20 / 15,95 | 16,67 / 16,74 |
+| Leggero | Platea | 1,74 / 2,01 | 4,60 / 5,76 | 9,48 / 9,77 | 16,67 / 16,68 |
+| Leggero | Palco | 1,73 / 2,13 | 3,87 / 5,08 | 9,84 / 10,50 | 16,67 / 16,68 |
 
 ## Ripetibilità e integrazione
 
@@ -146,11 +166,11 @@ personaggio, un piano che passa per i centri delle 28 pedate. Il bordo di
 ciascun gradino può differire dalla superficie di appoggio di 8,5 cm. La prova
 percorre la corsia centrale nelle due direzioni per due giri consecutivi,
 senza riposizionare il personaggio. In entrambi i profili la prima risalita
-ha richiesto 14,93 s camminando e la seconda 6,75 s correndo.
+ha richiesto 14,95 s camminando e la seconda 6,77 s correndo.
 
 Con `-Verifica -ControllaCasa` sono stati controllati gli 11 varchi e due
 giri della scala fra cabina e platea in entrambi i profili. La risalita
-della scala ha richiesto 3,57 e 3,58 s in alto, 3,57 e 3,56 s in leggero.
+della scala ha richiesto 3,57 e 3,58 s in alto, 3,57 s in entrambe le risalite in leggero.
 
 Compilati editor e gioco in Development. Superati i 51 test di VoxShow,
 i 64 controlli della pianta e le 3 prove di `Tools/prova_modelli.py`. Il

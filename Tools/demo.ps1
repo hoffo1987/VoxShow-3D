@@ -58,6 +58,7 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_Fauteuil.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Popcorn.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Corsia.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_FilaSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_TendaSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Rosone.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_PortaleSala.uasset'
@@ -224,7 +225,7 @@ try {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CinemaLeggera' } else { 'Foto\Cinema' })
             if ($FilmCinema) { $viste = @(0..211 | ForEach-Object { 'luci-{0:D3}' -f $_ }) + @(0..132 | ForEach-Object { 'focus-{0:D3}' -f $_ }) }
             else {
-                $viste = 'platea','ingresso','schermo','palco','balconata','poltrone','popcorn','applique','volta','passatoia','retro','sipario','fila','diffusione','sospensione','uscita','cassa','accesa','transizione','buio','pausa','laterale','seduto','sfocatura','film','ritorno'
+                $viste = 'platea','ingresso','schermo','palco','balconata','poltrone','popcorn','applique','volta','passatoia','retro','sipario','fila','diffusione','sospensione','uscita','uscita-frontale','uscita-palco','uscita-opposta','maniglione','cerniera','cuscini','scocca','targa','gradino','scala-laterale','cassa','passi-buio','accesa','transizione','buio','pausa','laterale','seduto','sfocatura','film','ritorno'
                 $misure = Select-String -Path $log -Pattern '(platea|palco): 180 campioni,'
                 if ($misure.Count -ne 2) { throw "Misure della platea incomplete. Vedi $log" }
                 $misure | ForEach-Object { Write-Output ($_.Line -replace '^.*Display: ', '') }

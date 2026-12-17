@@ -340,7 +340,7 @@ La demo usa soltanto l'audio già presente nel file. Microfono, invio di dati,
 sincronizzazione fra giocatori e salvataggio delle take restano fuori dalla prova.
 
 Per aggiornare una copia del 031 con i materiali già pronti, blocca con Git LFS
-ciascuno dei tredici file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
+ciascuno dei quattordici file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
 con estensione `.uasset`. Blocca anche gli asset in `Content/VoxShow/Materiali/`
 per `M_VoxSuperficie`, `M_VoxSatinato`, `M_VoxLegno`, `M_VoxPanno`, `M_VoxTelaCinema`,
 `M_VoxVelluto`, `M_VoxDamasco` e le sei texture `T_Velluto_*` e `T_Damasco_*`
@@ -353,16 +353,22 @@ Rilascia i tuoi blocchi dopo l'importazione anche in caso di errore.
 python -B -c "from pathlib import Path; import sys; sys.path.insert(0,'Modelli'); import finiture; finiture.cinema(Path('Saved/Modelli/fbx'))"
 $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 & (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$script" -unattended -nullrhi -nosplash -nosound -NoP4
-.\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_FilaSala,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala -RiusaMateriali
 .\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
 .\Tools\demo.ps1 -Verifica -Cinema
 .\Tools\demo.ps1 -Verifica -Cinema -Leggera
 .\Tools\demo.ps1 -Verifica -FilmCinema
+.\Tools\demo.ps1 -Verifica -FilmCinema -Leggera
 ```
 
 Le prove salvano in `Saved/Foto/Cinema` o `CinemaLeggera` e usano il video
 senza uscita audio. Le riprese delle luci e del focus usano il passo fisso per la camera.
 Le misure della platea e della vista dal palco usano 180 fotogrammi in tempo reale.
+Per controllare il montaggio delle porte, confronta `uscita-frontale.png`,
+`uscita-palco.png` e `uscita-opposta.png`. Le due righe `cinema: uscita` nel
+registro indicano le distanze fra i bordi dei modelli importati. Guarda anche
+`scocca.png`, `targa.png`, `gradino.png` e `passi-buio.png` per i particolari
+delle file e delle scale.
 
 ### Controllare i giocatori
 

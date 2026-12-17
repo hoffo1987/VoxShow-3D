@@ -48,6 +48,8 @@ class ModelImportTests(unittest.TestCase):
     def test_repeated_meshes(self):
         for name, source, target in (("SM_Piega", 13028, 3500), ("SM_Finestra", 9168, 5000),
                                      ("SM_Leggio", 19736, 5000), ("SM_Porta", 3500, 3500),
+                                     ("SM_Fauteuil", 34232, 20800), ("SM_Corsia", 18104, 14800),
+                                     ("SM_FilaSala", 7684, 7684), ("SM_PortaSala", 41152, 41152),
                                      ("SM_Pianta", 291350, 43702.5)):
             self.assertAlmostEqual(source * modelli.fallback_fraction(name, source), target)
         with self.assertRaises(ValueError):

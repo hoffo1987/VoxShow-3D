@@ -53,7 +53,7 @@ TEST_SOUND = "S_ProvaVoce"
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
-    "SM_Fauteuil": 4, "SM_Corsia": 1, "SM_PortaleSala": 1, "SM_TendaSala": 1, "SM_Popcorn": 1,
+    "SM_Fauteuil": 4, "SM_Corsia": 1, "SM_FilaSala": 1, "SM_PortaleSala": 1, "SM_TendaSala": 1, "SM_Popcorn": 1,
     "SM_Rosone": 1, "SM_CieloSala": 1, "SM_AppliqueSala": 1, "SM_PannelloSala": 1,
     "SM_DiffusoreSala": 1, "SM_PortaSala": 1, "SM_LanternaSala": 1, "SM_MascheraSala": 1,
     "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
@@ -78,7 +78,8 @@ FALLBACK_BUDGET = {
     "SM_Banco": 24000, "SM_Rack": 24000,
     # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
     "SM_Leggio": 5000, "SM_BaseLeggio": 3500, "SM_SteloLeggio": 3500, "SM_Fogli": 5000,
-    "SM_Fauteuil": 13500, "SM_Corsia": 6500, "SM_CieloSala": 25500, "SM_AppliqueSala": 16700,
+    "SM_Fauteuil": 20800, "SM_Corsia": 14800, "SM_FilaSala": 8500, "SM_PortaSala": 48000,
+    "SM_CieloSala": 25500, "SM_AppliqueSala": 16700,
     "SM_Telaio": 5000, "SM_Cuffie": 32000, "SM_Asta": 5000,
     "SM_Avambraccio": 5000, "SM_Bilanciere": 5000, "SM_Morsetto": 4000,
     "SM_Computer": 9000, "SM_Schermo": 5000,

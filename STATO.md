@@ -45,6 +45,7 @@ la serata su invito è stata provata con un amico su due PC.
 | [039 Integrazione degli ambienti](compiti/039-integrazione-ambienti.md) | Astra | In `main` con la [#38](https://github.com/hoffo1987/VoxShow-3D/pull/38). Dal foyer alle due ali, al ristoro, alla cinepresa, alla cabina e alla platea del 035. Verificati entrambi i profili, cinema, cabina e 51 test. Avvio da `Prova-Corridoi.cmd`. |
 | [040 Oggetti in rete](compiti/040-oggetti-in-rete.md) | Astra | [#40](https://github.com/hoffo1987/VoxShow-3D/pull/40). Windows 0.0.4. Presa, rotazione, rilascio, lancio e posa del braccio per host e ospiti. 30 oggetti negli otto studi e in platea. Verificati prese simultanee, contesa, rientro, ritardo simulato e 90 controlli di rete con video. |
 | [041 Ristoro interattivo](compiti/041-ristoro-interattivo.md) | Astra | Windows 0.0.5. Separati 275 pezzi dagli arredi del ristoro. Verificati 305 punti di presa e 305 lanci tra host e ospite. Sul distributore, in vetrina, al banco, sul tavolino e allo stereo provati anche ritardo e perdita di pacchetti. |
+| [044 Il gioco 2D per gli agenti](compiti/044-agenti-gioco-2d.md) | Claude | da rivedere: `AGENTS.md` dice dove sono sul PC il codice e il gioco di VoxShow 2D, da guardare prima di inventare come funziona una cosa. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
@@ -57,8 +58,8 @@ restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della 
 
 Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
 Si prende il primo numero libero. Il 042 e il 043 sono già occupati dalle richieste aperte
-[#41](https://github.com/hoffo1987/VoxShow-3D/pull/41) e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42).
-Si riparte dal 044, controllando anche le richieste successive.
+[#41](https://github.com/hoffo1987/VoxShow-3D/pull/41) e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42), il 044
+è di Claude. Si riparte dal 045, controllando anche le richieste successive.
 
 ## Aspetta l'utente
 

@@ -97,6 +97,12 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
             }
             $impronta += $tessuto
         }
+        if ($_.BaseName -eq 'SM_Lettura') {
+            foreach ($parte in 'paralume','cordone','superfici') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
+        }
         if ($_.BaseName -eq 'SK_Persona') {
             $impronta += $tessuto
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'punti.py') -Algorithm SHA256).Hash
@@ -112,6 +118,12 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
                 foreach ($parte in "M_Vox$serie","MI_$serie","T_${serie}_Tinta","T_${serie}_Rilievo","T_${serie}_Ruvido") {
                     $asset += Join-Path $materiali "$parte.uasset"
                 }
+            }
+        }
+        if ($nome -eq 'SM_Lettura') {
+            foreach ($parte in 'M_VoxPiantana','M_VoxParalume','MI_Piantana','MI_Paralume','MI_OttoneLettura',
+                               'T_Piantana_Tinta','T_Piantana_Rilievo','T_Piantana_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
             }
         }
         if ($nome -eq 'SM_Cuffie') {

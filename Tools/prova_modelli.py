@@ -42,6 +42,18 @@ class ModelImportTests(unittest.TestCase):
         importer.assert_called_once()
         self.assertEqual(modelli.STUDIO_UCX["SM_Pianta"], 1)
 
+    def test_lamp_keeps_its_shade_and_cable(self):
+        materials = Mock()
+        importer = Mock(return_value={"nome": "SM_Lettura", "ok": True})
+        code, _ = self.run_import(["SM_Lettura"], materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        materials.prepare.assert_not_called()
+        materials.piantana.assert_called_once_with(Path("fbx"))
+        self.assertEqual(modelli.STUDIO_UCX["SM_Lettura"], 2)
+        fraction = modelli.fallback_fraction("SM_Lettura", 176000)
+        self.assertEqual(fraction, .25)
+        self.assertFalse(modelli.use_explicit_tangents("SM_Lettura", fraction))
+
     def test_isolated_failures(self):
         def import_one(item):
             if item["nome"] == "SM_Porta":

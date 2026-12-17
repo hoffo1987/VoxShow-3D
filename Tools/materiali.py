@@ -192,6 +192,7 @@ def master(name, maps=None, tiling=False):
     if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
         base.set_editor_property("used_with_nanite", True)
     if name in {"M_Vox"+key for key in BOOTH_FINISHES} or name in {
+                "M_VoxPiantana", "M_VoxParalume",
                 "M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco",
                 "M_VoxMoquetteCinema", "M_VoxFonoCinema", "M_VoxNoceCinema", "M_VoxSmaltoCinema"}:
         base.set_editor_property("used_with_instanced_static_meshes", True)
@@ -286,6 +287,15 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
+        if name == "M_VoxParalume":
+            # R governa la ruvidità. G misura la luce filtrata, dal bordo
+            # ripiegato fino al vetro della lampadina. Da spenta resta la seta.
+            transmission = expr(ue.MaterialExpressionMultiply, -470, -690, const_b=2.)
+            connect(rough_map, transmission, "A", "G")
+            glow = expr(ue.MaterialExpressionScalarParameter, -435, -515, parameter_name="Glow", default_value=0.)
+            light = multiply(transmission, glow, -680, -180)
+            link(multiply(albedo, light, -460, 45), prop.MP_EMISSIVE_COLOR)
+            albedo = color
         if name in {"M_VoxFoyerOpalina","M_VoxRistoroOpalino"}:
             emission = expr(ue.MaterialExpressionScalarParameter, -35, -505, parameter_name="Glow", default_value=0.)
             link(multiply(albedo, emission, -395, 180), prop.MP_EMISSIVE_COLOR)
@@ -372,6 +382,28 @@ def strelitzia(folder):
         for key, value in (("Roughness", .48), ("Specular", .33)):
             if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
                 raise RuntimeError(f"manca {key} su {surface}")
+        LIB.update_material_instance(mi)
+        save(mi)
+
+
+def piantana(folder):
+    """Un atlante comune. Solo la seta e la lampadina rispondono all'interruttore."""
+    maps = [texture(folder, f"T_Piantana_{kind}", kind == "Rilievo")
+            for kind in ("Tinta", "Rilievo", "Ruvido")]
+    body = master("M_VoxPiantana", maps, tiling=True)
+    shade = master("M_VoxParalume", maps, tiling=True)
+    for slot, parent, params in (
+            ("MI_Piantana", body, {"Roughness": .48, "Specular": .34}),
+            ("MI_OttoneLettura", body, {"Roughness": .44, "Specular": .49, "Metallic": .84}),
+            ("MI_Paralume", shade, {"Roughness": .62, "Specular": .31, "Glow": 2.45})):
+        mi = get_or_create(slot, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(mi, parent)
+        if parent == shade and not LIB.set_material_instance_vector_parameter_value(
+                mi, "Tint", ue.LinearColor(1., .675, .39, 1.)):
+            raise RuntimeError(f"manca Tint su {slot}")
+        for key, value in params.items():
+            if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                raise RuntimeError(f"manca {key} su {slot}")
         LIB.update_material_instance(mi)
         save(mi)
 

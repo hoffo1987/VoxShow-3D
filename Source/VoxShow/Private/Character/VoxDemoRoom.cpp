@@ -417,9 +417,21 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 	if (!bReady || !Headphones) { return false; }
 	auto* Lamp = Furnish(TEXT("SM_Lettura"),{347,298,.3},0,true);
 	Bind(Lamp, EVoxControl::Lamp);
-	auto* Linen = Set.Finish({1.f,.675f,.39f}, 2.45f, .93f);
-	Bulb = Linen;
-	SetVoxDemoSlot(Lamp, TEXT("MI_Opale"), Linen);
+	// La luce attraversa le pieghe e la fodera secondo la mappa del tessuto.
+	// Conservare il materiale importato anche al primo spegnimento.
+	const int32 ShadeSlot = Lamp ? Lamp->GetMaterialIndex(TEXT("MI_Paralume")) : INDEX_NONE;
+	if (ShadeSlot != INDEX_NONE)
+	{
+		Bulb = Lamp->CreateDynamicMaterialInstance(ShadeSlot);
+		if (!Bulb.IsValid()) { return false; }
+	}
+	else
+	{
+		// Compatibilità con la piantana già importata prima del nuovo atlante.
+		auto* Linen = Set.Finish({1.f,.675f,.39f}, 2.45f, .93f);
+		Bulb = Linen;
+		SetVoxDemoSlot(Lamp, TEXT("MI_Opale"), Linen);
+	}
 	auto* Filament = Set.Light({347,298,140}, Warm, 159, 318);
 	Filament->SetSourceRadius(5.f);
 	Reading.Add(Filament);

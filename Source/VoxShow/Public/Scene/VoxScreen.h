@@ -30,6 +30,9 @@ public:
 	/** Larghezza del quadro in centimetri; l'altezza segue il video (16:9 finché non si sa). */
 	void SetWidth(float Centimeters);
 
+	/** Al massimo alto così (il telo di uno studio): un video più stretto del telo si restringe e resta al centro. */
+	void SetMaxHeight(float Centimeters);
+
 	/** Un solo piano per il telo a riposo e il film, sempre entro il boccascena. */
 	void SetCinemaCanvas(float WidthCm, float HeightCm, UMaterialInterface* Standby, UMaterialInterface* Projection);
 	bool IsOnCanvas() const { return bOnCanvas; }

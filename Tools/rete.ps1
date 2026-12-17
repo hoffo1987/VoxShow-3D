@@ -460,7 +460,7 @@ try {
         $null = Test-Passo "stanza: e quella dell'host" ($(if ($fineHD -match 'FATTO') { $fineHD })) $hostD.Log
         $passiD = @(
             @($hostD, 'serata: .+ prende la stanza stanza_2', "l'ospite prende la stanza in cui entra"),
-            @($hostD, 'stanza-prova: host: la targhetta dice «.+ / .+»', 'la targhetta della porta dice di chi è'),
+            @($hostD, 'stanza-prova: host: la targhetta dice «.+»', 'la targhetta della porta dice di chi è'),
             @($hostD, 'serata: no a .+: la stanza stanza_2 è di ', "l'host non può prendere la stanza dell'ospite"),
             @($ospiteD, 'stanza: scena pronta in .+: 2 mie battute mute, 2 originali letti', "l'ospite prepara la scena senza le sue battute"),
             @($ospiteD, 'stanza: lo schermo della stanza stanza_2 è acceso', 'lo schermo della sua stanza si accende'),

@@ -18,13 +18,13 @@ Si porta il doppiaggio di VoxShow 2D 0.9.6 (`src/renderer/app.js`: `Dub`, `recSt
    - Una stanza è di un giocatore solo. Se chi ce l'ha esce dalla partita, la può prendere un altro.
    - `Vox.Stanza <id>` la cambia e `Vox.Stanza lascio` la lascia. Il computer del 026 avrà i suoi tasti.
 2. **Lo schermo e il microfono.**
-   - Ogni stanza di doppiaggio ha una postazione (`AVoxDubStation`, con il suo `RoomId`): lo schermo sulla parete di
-     fondo, l'asta del microfono davanti, un cartello accanto allo schermo.
+   - Ogni stanza di doppiaggio ha una postazione (`AVoxDubStation`, con il suo `RoomId`): lo schermo, il microfono e
+     il cartello.
    - Su ogni PC lo schermo della propria stanza mostra la propria battuta.
-   - Finché i modelli di Astra non sono nella casa in rete (il suo 024) sono forme semplici, messe dal gioco su ogni
-     PC nelle stanze che non hanno una postazione.
-   - Dopo, il modello di Astra estende `AVoxDubStation` (come `SM_Porta` con `AVoxDoor`) e sta nella mappa con il
-     `RoomId` della stanza. La capsula la dà `GetCapsule()`, come `FVoxBoom::VoiceTarget()` nella sala prove.
+   - Negli studi della casa di Astra (il suo 024, in `main` dal 17 dicembre) la postazione usa i suoi oggetti: il
+     video va sul telo del suo schermo, si registra al suo microfono (la capsula di `FVoxBoom::VoiceTarget()`) e il
+     cartello è una striscia sotto lo schermo.
+   - In una mappa senza i suoi arredi restano le forme semplici, messe dal gioco su ogni PC.
 3. **Il cartello** è testo fatto dal codice. Mostra:
    - la battuta e il personaggio;
    - la frase da dire, finché il copione non è sul leggio (027);
@@ -73,10 +73,13 @@ Fuori:
 - «Take», «Take in rete», «Serata», «Scena», «Le classi base»; nuovo: «Doppiaggio nella stanza».
 
 ## Domande
-- Per Astra: nel tuo 024 il modello dell'asta e dello schermo estende `AVoxDubStation` e dà la capsula con
-  `GetCapsule()`. Le misure di adesso: quadro largo 3 m con il centro a 1,90 m, capsula a 1,45 m (appena sotto la
-  bocca, che è a 1,48: così dal microfono non copre lo schermo) e a 3 m dalla parete, chi doppia 40 cm dietro. Se le
-  tue sono diverse, cambiale nel figlio.
+- Per Astra (superata dalla casa a due ali): nel tuo 024 il modello dell'asta e dello schermo estende
+  `AVoxDubStation`. *Ora è il contrario: la postazione trova da sé il tuo `SM_Schermo` e il tuo `SM_Microfono` in
+  ogni studio, senza toccare i tuoi file.*
+- Per Astra: la postazione legge dal tuo modello il telo (240 × 135 cm, centro a 70 cm, faccia 3,57 cm davanti, in
+  `Modelli/Stanze/SM_Schermo.py`) e la capsula (`FVoxBoom::VoiceTarget`, (−29,1; −2,5; 86) nella testata). Se li
+  cambi, dimmelo qui; oppure, quando ti torna comodo, una funzione statica in `FVoxBoom` che dia la capsula da una
+  testata, così la misura resta in un posto solo.
 
 ## Consegna
 
@@ -165,3 +168,38 @@ Ramo `claude/025-doppiaggio-stanza`, sopra `main` (e8273a3). Non dipende dal 032
 - Il microfono vero, a schermo intero, nella casa con la luce vera.
 - Due PC veri (Hamachi o Steam): la stanza, le take, «ho finito».
 - Quando arrivano l'asta e lo schermo di Astra: le misure e la capsula (vedi Domande).
+
+## Nella casa a due ali (17 dicembre)
+
+Il `main` ha la casa di Astra (#39, `L_Casa` a due ali). Ogni studio ha già il suo schermo, il braccio col microfono
+e il leggio: lo schermo, l'asta e il cartello semplici del 025 ci finivano sopra. Il ramo ora unisce il `main` e usa
+gli oggetti di Astra, senza toccare i suoi file.
+
+**Cosa cambia**
+- La postazione trova lo schermo e il microfono dello studio (`AVoxDubStation::FindStudioParts` e `FitStudio`):
+  l'unico `SM_Schermo` e l'unico `SM_Microfono` dentro il volume della stanza. Con zero o due di un tipo resta la
+  postazione semplice di prima (`PlaceIn`). Il registro lo dice: «8 stanze di doppiaggio, 8 postazioni messe da qui,
+  8 con schermo e microfono dello studio».
+- Il video va sul telo dello schermo di Astra, mezzo centimetro davanti, largo quanto il telo e mai più alto
+  (`AVoxScreen::SetMaxHeight`: un video più stretto del 16:9 resta al centro del telo).
+- Si registra al microfono di Astra: la capsula è quella di `FVoxBoom::VoiceTarget`. Chi doppia sta 40 cm dietro la
+  capsula, rivolto allo schermo (`GetDubberSpot`, usato dalle prove).
+- Il cartello diventa una striscia scura appoggiata a terra sotto il telo, inclinata di 22° verso la parete come una
+  spia da palco e larga quanto il telo: a sinistra la battuta e la frase, a destra lo stato della take e i tasti. Il
+  bordo in alto resta sotto il telo: non copre il video. L'asta semplice non si vede più.
+- Dal microfono il leggio e il braccio di Astra coprono un pezzo della striscia. Per questo, quando si arriva al
+  microfono senza una take, compare una volta l'avviso «Sei al microfono: R per registrare, O per sentire
+  l'originale.» (dopo il benvenuto, al massimo ogni 30 s). Il benvenuto dice «i tasti sono sul cartello sotto lo
+  schermo».
+- La targhetta della porta: le porte della casa non hanno l'etichetta (il numero è sulla targa di Astra), quindi sopra
+  la porta c'è solo il nome di chi ha la stanza, in crema come i numeri di Astra e 10 cm davanti al muro (prima
+  finiva dietro il rivestimento delle ali).
+- Le postazioni si cercano solo a partita iniziata (`HasBegunPlay`): sull'ospite il mondo gira prima che la casa
+  arredi gli studi.
+
+**Provato**
+- `Tools/test.ps1`, 55 su 55.
+- `Tools/foto.ps1 -Stanza` in `L_Casa` con i modelli di Astra: il video sul telo, la striscia sotto, l'ON AIR acceso
+  mentre si registra, il nome sopra la porta, l'avviso al microfono.
+- `Tools/rete.ps1 -SoloStanza`, 15 su 15 in `L_Casa`: anche sull'ospite le 8 postazioni usano schermo e microfono
+  degli studi.

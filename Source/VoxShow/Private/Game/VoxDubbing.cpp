@@ -37,6 +37,9 @@ namespace VoxDubbing
 	constexpr double RetryAfter = 10.0;
 	/** Ogni quanto si cercano le stanze, finché la mappa non ne ha. */
 	constexpr double LookForRoomsEvery = 1.0;
+	/** Il benvenuto resta a schermo tanto; l'avviso del microfono non torna prima di tanto. */
+	constexpr float WelcomeSeconds = 6.f;
+	constexpr double MicHintEvery = 30.0;
 	/** Le righe del cartello, in caratteri (lettere da 7 cm: circa 1,2 m). */
 	constexpr int32 SignWidth = 32;
 	/** Sulla targhetta della porta un nome lungo si accorcia: deve stare sopra la porta. */
@@ -263,9 +266,23 @@ void UVoxDubbing::Tick(float DeltaTime)
 	if (bActive && !bWasActive && Desk.Current() && !bWelcomed)
 	{
 		bWelcomed = true;
-		Say(FString::Printf(TEXT("Questa è la tua stanza: %d battute da doppiare. Vai al microfono, i tasti sono sul cartello accanto allo schermo."), Desk.Num()), 6.f);
+		const AVoxDubStation* Station = FindStation(MyRoom);
+		Say(FString::Printf(TEXT("Questa è la tua stanza: %d battute da doppiare. Vai al microfono, i tasti sono sul cartello %s."),
+			Desk.Num(), Station && Station->IsInStudio() ? TEXT("sotto lo schermo") : TEXT("accanto allo schermo")), VoxDubbing::WelcomeSeconds);
+		QuietUntil = FPlatformTime::Seconds() + VoxDubbing::WelcomeSeconds;
 	}
 	bWasActive = bActive;
+	const bool bAtMic = bActive && IsAtMyMic();
+	const double Now = FPlatformTime::Seconds();
+	const FVoxDubLine* Line = Desk.Current();
+	if (bAtMic && !bWasAtMic && Now >= QuietUntil && Now - LastMicHint >= VoxDubbing::MicHintEvery
+		&& Line && Line->State == EVoxDubTake::None && !Desk.IsDone() && !Recording.IsValid())
+	{
+		LastMicHint = Now;
+		Say(TEXT("Sei al microfono: R per registrare, O per sentire l'originale."));
+	}
+	// Chi arriva al microfono durante il benvenuto lo vede dopo, se è ancora lì.
+	bWasAtMic = bAtMic && Now >= QuietUntil;
 }
 
 void UVoxDubbing::MakeStations(UWorld& World)
@@ -274,6 +291,12 @@ void UVoxDubbing::MakeStations(UWorld& World)
 	{
 		// La sala prove di Astra ha la sua asta e il suo schermo.
 		bStationsMade = true;
+		return;
+	}
+	// La casa arreda gli studi nel suo BeginPlay: sull'ospite il mondo gira già prima, mentre aspetta lo stato della
+	// partita. Le postazioni si cercano dopo, se no non trovano schermo e microfono di Astra.
+	if (!World.HasBegunPlay())
+	{
 		return;
 	}
 	for (TActorIterator<AVoxDubStation> It(&World); It; ++It)
@@ -285,6 +308,11 @@ void UVoxDubbing::MakeStations(UWorld& World)
 	}
 	int32 Rooms = 0;
 	int32 Made = 0;
+	int32 InStudios = 0;
+	// Gli studi della casa di Astra hanno già schermo e microfono: la postazione usa quelli.
+	TArray<UStaticMeshComponent*> StudioScreens;
+	TArray<UStaticMeshComponent*> StudioMics;
+	AVoxDubStation::FindStudioParts(World, StudioScreens, StudioMics);
 	for (TActorIterator<AVoxRoom> It(&World); It; ++It)
 	{
 		if (It->Kind != VoxDubbing::DubbingKind)
@@ -313,7 +341,14 @@ void UVoxDubbing::MakeStations(UWorld& World)
 		{
 			continue;
 		}
-		Station->PlaceIn(**It, bDoor ? &DoorAt : nullptr);
+		if (Station->FitStudio(**It, StudioScreens, StudioMics))
+		{
+			++InStudios;
+		}
+		else
+		{
+			Station->PlaceIn(**It, bDoor ? &DoorAt : nullptr);
+		}
 		Stations.Add(It->RoomId, Station);
 		++Made;
 	}
@@ -322,7 +357,8 @@ void UVoxDubbing::MakeStations(UWorld& World)
 		bStationsMade = true;
 		// Le targhette si rifanno con le postazioni nuove, anche se la serata intanto non è cambiata.
 		PlatesRev = -1;
-		UE_LOG(LogVoxShow, Display, TEXT("stanza: %d stanze di doppiaggio, %d postazioni messe da qui"), Rooms, Made);
+		UE_LOG(LogVoxShow, Display, TEXT("stanza: %d stanze di doppiaggio, %d postazioni messe da qui, %d con schermo e microfono dello studio"),
+			Rooms, Made, InStudios);
 	}
 }
 
@@ -460,8 +496,10 @@ void UVoxDubbing::UpdatePlates(const FVoxEveningView& View)
 		}
 		const FVoxEveningPlayer* Owner = VoxDubbing::OwnerOf(View, Room.ToString());
 		const FString Who = Owner && Owner->Name.Len() > VoxDubbing::PlateName ? Owner->Name.Left(VoxDubbing::PlateName - 2) + TEXT("..") : (Owner ? Owner->Name : FString());
-		// Il nome sotto, sulla seconda riga: su una riga sola un nome lungo arriva alla finestra accanto alla porta.
-		Door->ShowPlate(Owner ? FString::Printf(TEXT("%s\n%s"), *Door->Label, *Who) : Door->Label);
+		// Il nome sotto, sulla seconda riga: su una riga sola un nome lungo arriva alla finestra accanto alla porta. Le
+		// porte della casa non hanno l'etichetta (il numero dello studio è sulla targa di Astra): lì solo il nome.
+		const FString Plate = Door->Label.IsEmpty() ? Who : (Owner ? FString::Printf(TEXT("%s\n%s"), *Door->Label, *Who) : Door->Label);
+		Door->ShowPlate(Plate);
 	}
 }
 
@@ -624,6 +662,8 @@ void UVoxDubbing::EnsureScreen()
 			return;
 		}
 		Screen->SetWidth(Station->ScreenWidth);
+		// Sul telo di uno studio il video resta dentro il telo anche se è più stretto del 16:9.
+		Screen->SetMaxHeight(Station->ScreenMaxHeight);
 		if (bMute)
 		{
 			Screen->GetSound()->SetVolumeMultiplier(0.f);

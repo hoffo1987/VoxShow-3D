@@ -172,4 +172,11 @@ private:
 	bool bWasActive = false;
 	/** Il benvenuto nella stanza si dice una volta a giro, non a ogni rientro. */
 	bool bWelcomed = false;
+	/**
+	 * Arrivando al microfono senza take, un avviso con i tasti: dal microfono leggio e braccio coprono una parte del
+	 * cartello. Non prima che il benvenuto sia finito, e non più spesso di MicHintEvery.
+	 */
+	bool bWasAtMic = false;
+	double QuietUntil = 0.0;
+	double LastMicHint = -1000.0;
 };

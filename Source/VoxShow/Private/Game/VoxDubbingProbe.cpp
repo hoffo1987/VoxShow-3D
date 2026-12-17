@@ -319,8 +319,10 @@ namespace VoxDubbingProbe
 						Plate = *Door;
 					}
 				}
-				// Il nome sulla seconda riga (un nome lungo si accorcia).
-				if (Guest->Room != TargetRoom.ToString() || !Plate || !Plate->GetPlateText().Contains(TEXT("\n") + Guest->Name.Left(8)))
+				// Il nome (un nome lungo si accorcia); sotto l'etichetta, se la porta ne ha una.
+				const FString Said = Plate ? Plate->GetPlateText() : FString();
+				const FString Wanted = Guest->Name.Left(8);
+				if (Guest->Room != TargetRoom.ToString() || !Plate || !(Said.StartsWith(Wanted) || Said.Contains(TEXT("\n") + Wanted)))
 				{
 					return true;
 				}
@@ -748,7 +750,10 @@ namespace VoxDubbingProbe
 			if (StoodAt <= 0.0)
 			{
 				const FVector Opening = Door->GetOpeningCenter();
-				const FVector Inward = (Station->GetActorLocation() - Opening).GetSafeNormal2D();
+				// Dalla porta verso il centro della stanza: negli studi della casa lo schermo è su una parete di lato.
+				const AVoxRoom* Room = Dubbing.FindRoom(TargetRoom);
+				const FVector Inside = Room ? Room->GetSpaceBounds().GetCenter() : Station->GetActorLocation();
+				const FVector Inward = (Inside - Opening).GetSafeNormal2D();
 				const FVector Screen = Station->GetScreenTransform().GetLocation();
 				const float Half = Pawn->GetSimpleCollisionHalfHeight();
 				FVector Feet;

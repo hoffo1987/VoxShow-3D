@@ -9,6 +9,7 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UTextRenderComponent;
+class UWorld;
 
 /** Il cartello del registratore, in quattro parti: titolo, testo, stato della take e tasti. Le parti vuote spariscono. */
 struct FVoxDubSign
@@ -36,11 +37,13 @@ struct FVoxDubSign
  * cartello del registratore. Non è replicata: ogni PC mette la sua in ogni stanza di doppiaggio della mappa che non ne
  * ha una (UVoxDubbing), contro la parete di fondo, quella senza la porta.
  *
- * Finché i modelli di Astra non sono nella casa in rete, l'asta è fatta di forme semplici. Il suo modello la estende
- * (o mette una postazione nella mappa con lo stesso RoomId) e dà la capsula vera con GetCapsule, come
- * FVoxBoom::VoiceTarget nella sala prove.
+ * Negli studi della casa di Astra (compito 024) la postazione usa i suoi oggetti (FitStudio): il video va sul telo del
+ * suo schermo, la voce sulla capsula del suo microfono (come FVoxBoom::VoiceTarget) e il cartello diventa una striscia
+ * inclinata sotto lo schermo. Dove i suoi modelli non ci sono (mappa senza arredi) resta l'asta di forme semplici, con
+ * il cartello accanto al quadro (PlaceIn).
  *
- * Nello spazio dell'attore: l'origine è sul pavimento, al centro della parete di fondo; +X va nella stanza.
+ * Nello spazio dell'attore: l'origine è sul pavimento, contro la parete dello schermo, sotto il suo centro; +X va nella
+ * stanza.
  */
 UCLASS()
 class VOXSHOW_API AVoxDubStation : public AActor
@@ -57,6 +60,10 @@ public:
 	/** La larghezza del quadro, in cm. */
 	UPROPERTY(EditAnywhere, Category = "VoxShow")
 	float ScreenWidth = 300.f;
+
+	/** L'altezza massima del quadro, in cm (il telo di Astra); 0: l'altezza segue il video. */
+	UPROPERTY(EditAnywhere, Category = "VoxShow")
+	float ScreenMaxHeight = 0.f;
 
 	/** Si registra solo entro questa distanza dalla capsula (in pianta), come nella sala prove di Astra. */
 	static constexpr float MicReach = 150.f;
@@ -80,9 +87,26 @@ public:
 	/** Mette la postazione contro la parete della stanza opposta alla porta (Door: un punto della porta, se si sa). */
 	void PlaceIn(const AVoxRoom& Room, const FVector* Door);
 
+	/** Gli schermi e i microfoni degli studi di Astra in World (i modelli SM_Schermo e SM_Microfono), in un giro solo. */
+	static void FindStudioParts(UWorld& World, TArray<UStaticMeshComponent*>& Screens, TArray<UStaticMeshComponent*>& Mics);
+
+	/**
+	 * Se nella stanza ci sono uno schermo e un microfono di Astra (da FindStudioParts), la postazione li usa: va sotto
+	 * lo schermo, prende le misure del telo, nasconde l'asta semplice e mette il cartello inclinato. Falso se non ci
+	 * sono, o se ce n'è più di uno (allora PlaceIn).
+	 */
+	bool FitStudio(const AVoxRoom& Room, const TArray<UStaticMeshComponent*>& Screens, const TArray<UStaticMeshComponent*>& Mics);
+
+	/** Vero se la postazione usa lo schermo e il microfono di uno studio di Astra. */
+	bool IsInStudio() const { return bStudio; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
 	TObjectPtr<USceneComponent> Base;
+
+	/** Il cartello ruota intorno a questo punto: il suo bordo in basso. */
+	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
+	TObjectPtr<USceneComponent> SignPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "VoxShow")
 	TObjectPtr<UStaticMeshComponent> MicFoot;
@@ -115,8 +139,16 @@ private:
 	FVoxDubSign SignText;
 	bool bSignShown = false;
 
+	/** Lo studio di Astra: il suo microfono, il centro del telo (un filo davanti) e dove guarda. */
+	bool bStudio = false;
+	TWeakObjectPtr<UStaticMeshComponent> StudioMic;
+	FVector ScreenCenter = FVector::ZeroVector;
+	FVector ScreenFacing = FVector::ForwardVector;
+
 	/** Il colore delle forme semplici (il materiale di base dell'engine con il suo parametro Color). */
 	void Paint(UStaticMeshComponent* Part, const FLinearColor& Color);
 	/** Mette le righe una sotto l'altra e il pannello dietro. */
 	void LayOutSign();
+	/** Negli studi: titolo e battuta a sinistra, stato e tasti a destra, su una striscia larga quanto il telo. */
+	void LayOutStrip();
 };

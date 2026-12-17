@@ -21,6 +21,8 @@ namespace
 	constexpr float LeafGap = 2.f;
 	constexpr float LeafThickness = 4.f;
 	constexpr float PlateSize = 18.f;
+	// Davanti al muro: nelle ali il rivestimento di Astra sporge, e la sua targa dello studio sta a 8,5 cm dal muro.
+	constexpr float PlateOut = 10.f;
 }
 
 AVoxDoor::AVoxDoor()
@@ -46,8 +48,8 @@ AVoxDoor::AVoxDoor()
 	Plate->SetHorizontalAlignment(EHTA_Center);
 	Plate->SetVerticalAlignment(EVRTA_TextCenter);
 	Plate->SetWorldSize(PlateSize);
-	// Scura: i muri provvisori sono chiari, una scritta chiara non si leggerebbe.
-	Plate->SetTextRenderColor(FColor(40, 30, 24));
+	// Crema come i numeri degli studi di Astra (VoxRoomDresser): i muri della casa sono scuri.
+	Plate->SetTextRenderColor(FColor(255, 221, 158));
 	Plate->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -68,6 +70,11 @@ void AVoxDoor::ShowPlate(const FString& Text)
 	if (Plate && Plate->Text.ToString() != Text)
 	{
 		Plate->SetText(FText::FromString(Text));
+	}
+	// Nella casa le porte non hanno l'etichetta (le targhe degli studi sono di Astra): si vede solo il nome, se c'è.
+	if (Plate)
+	{
+		Plate->SetVisibility(!Text.IsEmpty());
 	}
 }
 
@@ -108,7 +115,7 @@ void AVoxDoor::Layout()
 	Leaf->SetVisibility(bHasLeaf);
 	Leaf->SetCollisionEnabled(bHasLeaf ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	// La targhetta sta sopra l'apertura, sulla faccia del muro verso il corridoio, e guarda il corridoio.
-	Plate->SetRelativeLocation(FVector(-(WallThickness / 2.f + 1.f), 0.f, OpeningHeight + PlateSize + 8.f));
+	Plate->SetRelativeLocation(FVector(-(WallThickness / 2.f + PlateOut), 0.f, OpeningHeight + PlateSize + 8.f));
 	Plate->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
 	Plate->SetText(FText::FromString(Label));
 	Plate->SetVisibility(!Label.IsEmpty());

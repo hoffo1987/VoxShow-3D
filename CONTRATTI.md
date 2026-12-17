@@ -464,17 +464,27 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     con `FVoxEvening::TakeRoom`: una stanza a testa; la stanza di chi c'è non si prende («la stanza … è di …»); chi è
     uscito la tiene finché un altro non la prende. L'host accetta solo le `AVoxRoom` con `Kind` `dubbing`. Chi entra
     in una stanza libera la prende da sé (`UVoxDubbing`, al massimo una richiesta ogni 2 s); la targhetta della porta
-    dice l'etichetta e sotto il nome, accorciato oltre 14 lettere (`AVoxDoor::ShowPlate`, «Stanza 2\nNome»).
+    dice l'etichetta e sotto il nome, accorciato oltre 14 lettere (`AVoxDoor::ShowPlate`, «Stanza 2\nNome»); le porte
+    della casa non hanno l'etichetta (il numero è sulla targa di Astra) e la targhetta dice solo il nome.
   - La postazione è `AVoxDubStation` (`Scene/VoxDubStation.h`), con `RoomId`: lo schermo (`GetScreenTransform`, largo
-    `ScreenWidth`, 300 cm), la capsula del microfono (`GetCapsule`), il posto di chi doppia (`GetDubberSpot`), la
+    `ScreenWidth`), la capsula del microfono (`GetCapsule`), il posto di chi doppia (`GetDubberSpot`), la
     distanza da cui il microfono si usa (`MicReach`, 150 cm, `IsAtMic`) e il cartello (`SetSign`). Il cartello è un
     `FVoxDubSign` in quattro parti: `Title` (battuta e personaggio), `Body` (la frase e il tempo), `State` (lo stato
-    della take nel colore `StateColor`, con gli avvisi) e `Keys` (solo i tasti che servono adesso); la postazione
-    semplice lo dispone su un pannello scuro accanto allo schermo, un modello vero lo può mostrare come vuole. Le
-    stanze senza
-    una postazione nella mappa ne hanno una semplice messa dal gioco contro la parete lontana dalla porta (`PlaceIn`);
-    l'asta e lo schermo veri di Astra estendono `AVoxDubStation`, con `RoomId` e le funzioni virtuali. Con `-VoxDemo`
-    il gioco non ne mette.
+    della take nel colore `StateColor`, con gli avvisi) e `Keys` (solo i tasti che servono adesso); la
+    postazione lo dispone su un pannello scuro, un modello vero lo può mostrare come vuole. Il gioco mette una
+    postazione in ogni stanza di doppiaggio che non ne ha una nella mappa:
+    - negli studi della casa di Astra (024) usa i suoi oggetti (`FindStudioParts`, `FitStudio`): l'unico
+      `SM_Schermo` e l'unico `SM_Microfono` dentro il volume della stanza. Il video va sul telo (240 × 135 cm nel
+      modello, col centro a 70 cm dall'origine e la faccia 3,57 cm davanti, per la scala del componente;
+      `ScreenWidth`, `ScreenMaxHeight` e `AVoxScreen::SetMaxHeight`). La capsula è quella di `FVoxBoom::VoiceTarget`
+      (nello spazio della testata del microfono, a (−29,1; −2,5; 86)); chi doppia sta 40 cm dietro la capsula,
+      rivolto allo schermo. Il cartello è una striscia appoggiata a terra sotto il telo, inclinata di 22° verso la
+      parete e larga quanto il telo: titolo e frase a sinistra, stato e tasti a destra. L'asta semplice non si vede.
+      Se Astra cambia il telo o la testata del microfono, vanno cambiate anche queste misure;
+    - altrove, in una mappa senza arredi, una postazione semplice contro la parete lontana dalla porta (`PlaceIn`),
+      con l'asta di forme semplici e il cartello accanto al quadro.
+
+    Con `-VoxDemo` il gioco non ne mette.
   - Il registratore è `FVoxDubDesk` (`Game/VoxDubDesk.h`), senza mondo: le battute di questo PC in ordine, quella
     corrente, lo stato della take di ognuna (`EVoxDubTake`: nessuna, registro, elaboro, da inviare, invio, inviata,
     invio fallito), «ho finito». Una take rifatta che non si fa lascia quella di prima; Backspace scarta solo una take

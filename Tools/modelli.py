@@ -63,7 +63,7 @@ def use_explicit_tangents(name, fraction):
     # In UE 5.9 NaniteBuilder azzera X e Y nella riserva ridotta. Solo
     # con tangenti implicite chiama CalcTangents (MikkTSpace) dopo il taglio.
     # La riserva integrale conserva invece i vettori della mesh originale.
-    return name not in CINEMA_MODELS or fraction >= 1.
+    return fraction >= 1. or (name not in CINEMA_MODELS and name != "SM_Pianta")
 
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
@@ -85,7 +85,7 @@ STUDIO_UCX = {
     "SM_Archivio": 12, "SM_Divano": 10, "SM_Seduta": 1, "SM_Scrivania": 6, "SM_Banco": 3,
     "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
     "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
-    "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1,
+    "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1, "SM_Pianta": 1,
 }
 
 
@@ -139,7 +139,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal):
+def _options(skeletal, name=None):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -162,6 +162,10 @@ def _options(skeletal):
         data.set_editor_property("auto_generate_collision", True)
         # Illuminazione dinamica. Conservare anche UV1 e UV2 delle foglie.
         data.set_editor_property("generate_lightmap_u_vs", False)
+        if name == "SM_Pianta":
+            # Sulle chiusure sottili di guaine e fiori il ricalcolo per
+            # triangolo può annullare la normale continua prodotta da Blender.
+            data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
     data.set_editor_property("convert_scene", True)
     data.set_editor_property("force_front_x_axis", False)
@@ -240,7 +244,7 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal))
+    task.set_editor_property("options", _options(skeletal, name))
     path = f"{ROOT}/{area}/{name}"
     if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
         # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
@@ -267,8 +271,11 @@ def import_one(item):
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         build = editor.get_lod_build_settings(mesh, 0)
         flag = "generate_lightmap_u_vs" if hasattr(build, "generate_lightmap_u_vs") else "generate_lightmap_uvs"
-        if build.get_editor_property(flag):
+        keep_normals = name == "SM_Pianta" and build.get_editor_property("recompute_normals")
+        if build.get_editor_property(flag) or keep_normals:
             build.set_editor_property(flag, False)
+            if keep_normals:
+                build.set_editor_property("recompute_normals", False)
             editor.set_lod_build_settings(mesh, 0, build)
         if editor.get_lod_build_settings(mesh, 0).get_editor_property(flag):
             raise RuntimeError(f"{name}: generazione UV per lightmap ancora attiva")
@@ -492,6 +499,8 @@ def main(argv):
                     materiali.pop_screen()
                 elif item["nome"] == "SM_Cuffie":
                     materiali.headphones()
+                elif item["nome"] == "SM_Pianta":
+                    materiali.strelitzia(Path(item["fbx"]).parent)
                 result = import_one(item)
                 if result["ok"] and result["nome"].startswith("SK_"):
                     anims, skeleton, warnings = prepare_character(result["nome"], result["asset"], folder_out)

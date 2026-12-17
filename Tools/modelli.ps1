@@ -92,7 +92,10 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
             $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\leggio.py') -Algorithm SHA256).Hash
         }
         if ($_.BaseName -eq 'SM_Pianta') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\vaso.py') -Algorithm SHA256).Hash
+            foreach ($parte in 'vaso','regina','superfici') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
         }
         if ($_.BaseName -eq 'SK_Persona') {
             $impronta += $tessuto
@@ -104,6 +107,13 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         $nome = $_.BaseName
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
+        if ($nome -eq 'SM_Pianta') {
+            foreach ($serie in 'Strelitzia','Gres') {
+                foreach ($parte in "M_Vox$serie","MI_$serie","T_${serie}_Tinta","T_${serie}_Rilievo","T_${serie}_Ruvido") {
+                    $asset += Join-Path $materiali "$parte.uasset"
+                }
+            }
+        }
         if ($nome -eq 'SM_Cuffie') {
             foreach ($parte in 'M_VoxArchetto_Studio_Satinato','M_VoxArchetto_Fibra','M_VoxArchetto_Vena','MI_Metallo_Cuffie','MI_Alluminio_Cuffie','MI_Ottone_Cuffie','MI_Opale_Cuffie','MI_Suola_Cuffie','MI_Legno_Cuffie','MI_Tela_Cuffie') {
                 $asset += Join-Path $Progetto "Content\VoxShow\Materiali\$parte.uasset"

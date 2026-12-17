@@ -3,10 +3,7 @@
 import copy
 import os
 from pathlib import Path
-import random
-import struct
 import sys
-import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import genera_mappa as house  # noqa: E402
@@ -16,6 +13,8 @@ AXIS = 460
 LENGTH = 3700
 PORTAL = -418
 BACK = -1140
+ENTRY = BACK - 250
+VESTIBULE = 211
 SPAWN = -935
 FRONT = 310
 OPEN = 260
@@ -80,7 +79,15 @@ def layout(plan):
     for name, a, b, half in (("Ingresso", BACK, PORTAL, FRONT), ("Bivio", PORTAL, 0, outer)):
         box("Pavimento " + name, a, b, -half, half, -10, 0, "floor")
         box("Cielo " + name, a, b, -half, half, h, h + 10, "ceiling")
-    box("Fondo ingresso", BACK - t, BACK, -FRONT, FRONT)
+    # Il portone si apre verso un atrio riparato. I battenti sono mobili
+    # nella visita locale. Il volume vocale del foyer si estende fino al vetro.
+    box("Pavimento atrio", ENTRY, BACK, -VESTIBULE, VESTIBULE, -10, 0, "floor")
+    box("Cielo atrio", ENTRY, BACK, -VESTIBULE, VESTIBULE, h, h + 10, "ceiling")
+    box("Fondo atrio", ENTRY-t, ENTRY, -VESTIBULE-t, VESTIBULE+t)
+    box("Sopraluce", BACK-t, BACK, -104, 104, 222)
+    for sign in (-1, 1):
+        box(f"Vetrata atrio {sign}", ENTRY, BACK-t, *sorted((sign*VESTIBULE, sign*(VESTIBULE+t))))
+        box(f"Spalla ingresso {sign}", BACK-t, BACK, *sorted((sign*104, sign*FRONT)))
     box("Architrave", PORTAL - t / 2, PORTAL + t / 2, -OPEN, OPEN, CLEAR)
     box("Setto", 0, t, -inner + t, inner - t)
     for s in (-1, 1):
@@ -101,50 +108,23 @@ def layout(plan):
              has_leaf=False, width=144, height=220, space_a="proiettore", space_b="cinema", yaw=270,
              location=(x+228, y+24, -110)),
         dict(type="room", id="foyer", name="Luogo Foyer", folder="Generato/Luoghi", label="Foyer",
-             kind="foyer", reverb=plan["kinds"]["foyer"]["reverb"], center=(BACK / 2, 0, h / 2),
-             size=(-BACK, outer * 2, h)),
+             kind="foyer", reverb=plan["kinds"]["foyer"]["reverb"], center=(ENTRY / 2, 0, h / 2),
+             size=(-ENTRY, outer * 2, h)),
         dict(type="spawn", name="Partenza", folder="Generato", location=(SPAWN, 0, 100), yaw=0)
     ])
     return pieces
 
 
 def terrazzo():
-    """Graniglia raccordabile da un metro. Ogni scaglia è una sezione irregolare."""
-    import unreal
+    """Le mappe hanno la stessa scala e lo stesso seme anche sul banco."""
     import materiali
+    import seminato
 
-    size = 1024
-    rng = random.Random(33)
-    colors = [(208, 183, 142), (243, 230, 211), (179, 150, 128),
-              (129, 116, 105), (203, 198, 185), (246, 239, 218)]
-    pixels = bytearray()
-    for noise in rng.choices(range(-9, 10), k=size*size):
-        pixels.extend((229 + noise, 219 + noise, 200 + noise))
-    for _ in range(14500):
-        x, y = rng.randrange(size), rng.randrange(size)
-        chip = bytes(rng.choice(colors))
-        radius = rng.uniform(.7, 4.)
-        slope = rng.uniform(-.6, .6)
-        aspect = rng.uniform(.38, 1.1)
-        for dy in range(-int(radius), int(radius)+1):
-            span = (radius**2-dy**2)**.5*aspect
-            center = x + dy*slope
-            for dx in range(round(center-span), round(center+span)):
-                index = 3*((y+dy) % size*size + dx % size)
-                pixels[index:index+3] = chip
-
-    def chunk(tag, data):
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag+data))
-
-    rows = b"".join(b"\0"+pixels[i:i+size*3] for i in range(0, len(pixels), size*3))
     folder = Path(house.project_dir()) / "Saved" / "Modelli"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder/"T_Graniglia_Tinta.png").write_bytes(
-        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-    tint = materiali.texture(folder, "T_Graniglia_Tinta", False)
-    grain = [unreal.load_asset(materiali.ROOT+"/T_Smalto_"+kind) for kind in ("Rilievo", "Ruvido")]
-    materiali.master("M_VoxGraniglia", (tint, *grain), tiling=True)
+    seminato.generate(folder)
+    maps = tuple(materiali.texture(folder, "T_Graniglia_"+k, k=="Rilievo")
+                 for k in ("Tinta","Rilievo","Ruvido"))
+    materiali.master("M_VoxGraniglia", maps, tiling=True)
 
 
 def main():

@@ -42,6 +42,8 @@ struct FVoxWingCheck
 	int32 Side = 0;
 	int32 ReturnIndex = INDEX_NONE;
 	bool bFilm = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmAli"));
+	bool bEntry = FParse::Param(FCommandLine::Get(),TEXT("VoxIngresso"));
+	bool bReel = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmIngresso"));
 	FString Folder;
 	FVector Start;
 	FBox Lanes[2];
@@ -76,6 +78,16 @@ struct FVoxWingCheck
 		Booth = Projector.GetCenter();
 		Start.Z = Rest.Z = Booth.Z = 0;
 		if (!Start.Equals(FVector(-935,0,0),1.) || !Lobby.IsInsideOrOn(Start)) { return false; }
+		if (!Studio.Entrance[0].IsValid() || !Studio.Entrance[1].IsValid() ||
+			Studio.EntranceTravel>0.f || !FMath::IsNearlyEqual(Lobby.Min.X,-1390.,.1)) { return false; }
+		for (int32 I=0; I<2; ++I)
+		{
+			FHitResult Hit;
+			const FVector At(-1135.45,I ? -50. : 50.,100);
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(VoxEntryLeaf),false,&Pawn);
+			if (!Pawn.GetWorld()->LineTraceSingleByChannel(Hit,At+FVector(80,0,0),At-FVector(80,0,0),ECC_Pawn,Params)
+				|| Hit.GetComponent()!=Studio.Entrance[I].Get()) { return false; }
+		}
 
 		// In mezzo alle ali la distanza geometrica consentirebbe di parlarsi.
 		// La voce arriva invece soltanto dal foyer, oltre la distanza di udibilità.
@@ -184,7 +196,7 @@ struct FVoxWingCheck
 		UE_LOG(LogVoxShow,Display,TEXT("ali: %d varchi nei due sensi, 8 vetri, 8 tiranti interni, due capsule in foyer, ali e ingresso ristoro"),Count);
 		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
-			FString::Printf(TEXT("Foto/%s%s"),bFilm ? TEXT("Ali") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
+			FString::Printf(TEXT("Foto/%s%s"),bFilm ? TEXT("Ali") : bReel ? TEXT("Portone") : bEntry ? TEXT("Ingresso") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
 		return IFileManager::Get().DirectoryExists(*Folder) || IFileManager::Get().MakeDirectory(*Folder,true);
 	}
 
@@ -196,10 +208,32 @@ struct FVoxWingCheck
 			Views.Add(FView{Name,At,(Target-At).Rotation(),bMeasure});
 		};
 		Shot(TEXT("bivio"),{Front-446,0,162},{Front,0,164},true);
-		Shot(TEXT("tazza"),{Front-137,-59,162},{Front,-139,165});
-		Shot(TEXT("bobina"),{Front-143,71,162},{Front,138,169});
-		Shot(TEXT("panca"),Start+FVector(-72,-4,150),{Front-544,-280,39});
-		Shot(TEXT("ritorno"),{Front-77,-36,162},Start+FVector(0,4,125));
+		Shot(TEXT("tazza"),{Front-105,-99,162},{Front,-165,166});
+		Shot(TEXT("bobina"),{Front-102,108,162},{Front,166,166});
+		Shot(TEXT("panca"),{-886,21,145},{-663,-222,100});
+		Shot(TEXT("ritorno"),{Front-185,-12,162},Start+FVector(0,4,131));
+		Shot(TEXT("ingresso"),{-486,0,162},{-1002,0,132},true);
+		Shot(TEXT("portone"),{-802,0,157},{-1140,0,153},true);
+		Shot(TEXT("maniglia"),{-1068,81,143},{-1127,0,111});
+		Shot(TEXT("marchio"),{-154,11,166},{-1,0,166});
+		Shot(TEXT("lacca"),{-79,-92,171},{-4,-10,163});
+		Shot(TEXT("banco"),{-829,-31,154},{-650,225,129},true);
+		Shot(TEXT("registro"),{-633,112,149},{-667,202,105});
+		Shot(TEXT("tavolo"),{-682,-91,111},{-639,-179,50});
+		Shot(TEXT("soffitto"),{-1025,-24,166},{-713,0,301});
+		Shot(TEXT("seminato"),{-925,15,162},{-730,0,0});
+		Shot(TEXT("scaglie"),{-594,123,53},{-584,152,0});
+		Shot(TEXT("soglia"),{-1053,0,162},{-344,0,130},true);
+		if (bEntry)
+		{
+			Shot(TEXT("lago"),{-682,-141,172},{-683,-308,176});
+			Shot(TEXT("disco"),{-823,-196,160},{-933,-302,171});
+			Shot(TEXT("felce"),{-572,-146,121},{-499,-261,80});
+			Shot(TEXT("ficus"),{-825,62,132},{-962,244,110});
+			Shot(TEXT("note"),{-794,147,160},{-838,308,176});
+			Shot(TEXT("rientro"),{-139,-395,162},{-404,-414,157});
+			return;
+		}
 		for (int32 I=0; I<2; ++I)
 		{
 			const double Y = Lanes[I].GetCenter().Y;
@@ -280,6 +314,25 @@ struct FVoxWingCheck
 		{
 			Route.Add(FStep{{X,ToY,0},FRotator(Pitch,Yaw,0),Space,bLock});
 		};
+		if (Side==0 && !bFilm)
+		{
+			// La prima tappa va oltre la soglia. Il ritorno passa di nuovo
+			// dal centro del portone e ne controlla anche la richiusura.
+			Go(-1296,0,180,Foyer);
+			Go(-925,0,0,Foyer);
+			Go(-779,0,-61,Foyer);
+			if (bEntry)
+			{
+				Go(-636,-62,-88,Foyer,false,-23);
+				Go(-675,42,90,Foyer,false,-13);
+				Go(-505,50,45,Foyer);
+				Go(-316,0,0,Foyer);
+				Go(-157,0,0,Foyer);
+				Go(-319,16,180,Foyer);
+				Go(-634,0,180,Foyer);
+				return;
+			}
+		}
 		Go(Front-401,Sign*88,Sign*12,Foyer);
 		Go(Front-225,Sign*192,Sign*52,Foyer);
 		Go(Front-164,Sign*320,Sign*57,Foyer);
@@ -357,7 +410,7 @@ void UVoxStudioPreview::CheckWings()
 		BoothFloor = Wings->Booth;
 		bShowControls = false;
 		Wings->Compose(Origin);
-		Change(Wings->bFilm ? 156 : 148);
+		Change(Wings->bFilm || Wings->bReel ? 156 : 148);
 		return;
 	}
 
@@ -388,6 +441,7 @@ void UVoxStudioPreview::CheckWings()
 			if (Run.Index-2 == Run.Views.Num())
 			{
 				SetFirstPerson(true);
+				if (Run.bEntry) { Change(156); return; }
 				if (!Run.DoorsAt(*Audio,*Player.Get(),0)) { FinishCheck(false,TEXT("chiusura ante")); return; }
 				for (const auto& Shade : Room.Windows) { Shade->ToggleShade(); }
 				Change(154);
@@ -434,6 +488,7 @@ void UVoxStudioPreview::CheckWings()
 	{
 		if (CheckSeconds < .7f) { return; }
 		Run.MakeRoute();
+		if (Run.bReel) { PC->SetControlRotation(FRotator(0,180,0)); }
 		Change(157);
 		return;
 	}
@@ -446,6 +501,11 @@ void UVoxStudioPreview::CheckWings()
 
 	// La direzione di marcia e la mira restano indipendenti, come su tastiera
 	// e mouse. Non si sposta mai la capsula assegnandole la meta direttamente.
+	if (Run.bReel && (Run.Index<Run.Route.Num() || CheckSeconds<1.f))
+	{
+		Save(FString::Printf(TEXT("atrio-%04d"),Run.Frame++));
+		if (Run.Frame<=28) { return; }
+	}
 	if (Run.bFilm && (Run.Index<Run.Route.Num() || CheckSeconds<1.f))
 	{
 		Save(FString::Printf(TEXT("%s-%04d"),Run.Suffix(),Run.Frame++));
@@ -453,6 +513,13 @@ void UVoxStudioPreview::CheckWings()
 	}
 	if (Run.Index == Run.Route.Num())
 	{
+		if (Run.bEntry)
+		{
+			if (CheckSeconds<1.f) { return; }
+			if (Run.bReel) { UE_LOG(LogVoxShow,Display,TEXT("ingresso: %d fotogrammi"),Run.Frame); }
+			FinishCheck(Room.EntranceTravel==0.f,TEXT("portone, ingresso e bivio nei due sensi"));
+			return;
+		}
 		if (Run.bFilm) { PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Run.Route.Last().Look,GetWorld()->GetDeltaSeconds(),3.2f)); }
 		if (CheckSeconds < 1.f) { return; }
 		if (Run.bFilm) { UE_LOG(LogVoxShow,Display,TEXT("ali: %s %d fotogrammi"),Run.Suffix(),Run.Frame); }
@@ -496,7 +563,9 @@ void UVoxStudioPreview::CheckWings()
 	Delta.Z = 0;
 	const double Distance = Delta.Size();
 	const float Dt = GetWorld()->GetDeltaSeconds();
-	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Step.Look,Dt,Run.bFilm ? 3.2f : 7.f));
+	const bool bTurn = !Run.Side && !Run.bFilm && Run.Index==0 && CheckSeconds>=(Run.bReel ? 3.f : 1.65f);
+	const auto Look = bTurn ? FRotator::ZeroRotator : Step.Look;
+	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Look,Dt,Run.bReel ? 2.85f : Run.bFilm ? 3.2f : 7.f));
 	if (CheckSeconds > 8.f || Here.Z<75. || Here.Z>114.)
 	{
 		UE_LOG(LogVoxShow,Display,TEXT("ali: %s tratto %d, da %s verso %s"),Run.Suffix(),Run.Index,*Here.ToString(),*Step.Goal.ToString());
@@ -506,12 +575,25 @@ void UVoxStudioPreview::CheckWings()
 	const bool bCruise = Run.bFilm && Run.Index+1<Run.Route.Num();
 	if (Distance > (bCruise ? 21. : 5.))
 	{
-		const double Limit = Run.bFilm ? 245. : 350.;
+		const double Limit = Run.bReel ? 178. : Run.bFilm ? 245. : 350.;
 		Movement->MaxWalkSpeed = float(bCruise ? Limit : FMath::Clamp(Distance*7.,55.,Limit));
 		Player->AddMovementInput(Delta/Distance);
 		return;
 	}
 	if (!bCruise) { Movement->StopMovementImmediately(); }
+	if (!Run.Side && !Run.bFilm && Run.Index==0)
+	{
+		if (Room.EntranceTravel!=1.f) { FinishCheck(false,TEXT("apertura del portone")); return; }
+		if (CheckSeconds< (Run.bReel ? 5.3f : 2.7f)) { return; }
+		if (!Run.bReel) { Save(TEXT("atrio")); }
+		UE_LOG(LogVoxShow,Display,TEXT("ingresso: due ante aperte, atrio %s"),*Here.ToString());
+	}
+	if (!Run.Side && !Run.bFilm && Run.Index==2)
+	{
+		if (Room.EntranceTravel>0.f && CheckSeconds<2.f) { return; }
+		if (Room.EntranceTravel!=0.f) { FinishCheck(false,TEXT("richiusura del portone")); return; }
+		UE_LOG(LogVoxShow,Display,TEXT("ingresso: rientro e richiusura %s"),*Here.ToString());
+	}
 	if (Audio->SpaceAt(Here) != Step.Space)
 	{
 		UE_LOG(LogVoxShow,Display,TEXT("ali: atteso %s a %s, trovato %s"),*Step.Space.ToString(),*Here.ToString(),*Audio->SpaceAt(Here).ToString());

@@ -1,15 +1,19 @@
 ﻿# Dopo demo.ps1 -Verifica -FilmAli. Considera solo i fotogrammi contati da questa esecuzione.
-param([switch]$Leggera)
+param([switch]$Leggera, [switch]$Ingresso)
 . "$PSScriptRoot\comune.ps1"
-$log = Join-Path $Logs $(if ($Leggera) { 'ali-leggera.log' } else { 'ali.log' })
-$folder = Join-Path $Saved $(if ($Leggera) { 'Foto\AliLeggera' } else { 'Foto\Ali' })
+$capture = if ($Ingresso) { 'Portone' } else { 'Ali' }
+$log = Join-Path $Logs $(if ($Leggera) { "$capture-leggera.log" } else { "$capture.log" })
+$folder = Join-Path $Saved $(if ($Leggera) { "Foto\${capture}Leggera" } else { "Foto\$capture" })
 if (!(Select-String -Path $log -Pattern 'sala: OK' -Quiet)) { throw "Verifica incompleta in $log" }
 
-foreach ($side in 'sx','dx') {
-    $end = Select-String -Path $log -Pattern "ali: $side (\d+) fotogrammi" | Select-Object -Last 1
+$takes = if ($Ingresso) { 'atrio' } else { 'sx','dx' }
+foreach ($side in $takes) {
+    $pattern = if ($Ingresso) { 'ingresso: (\d+) fotogrammi' } else { "ali: $side (\d+) fotogrammi" }
+    $end = Select-String -Path $log -Pattern $pattern | Select-Object -Last 1
     if (!$end) { throw "Nessun conteggio per $side in $log" }
     $frames = [int]$end.Matches[0].Groups[1].Value
     $stem = if ($Leggera) { "Camminata-leggera-$side" } else { "Camminata-$side" }
+    if ($Ingresso) { $stem = if ($Leggera) { 'Ingresso-leggera' } else { 'Ingresso' } }
     $film = Join-Path $Saved "$stem.mp4"
     $inputFiles = Join-Path $folder "$side-%04d.png"
     & ffmpeg -v error -y -threads 2 -framerate 24 -start_number 0 -i $inputFiles -frames:v $frames -c:v libx264 -threads 3 -crf 17 -preset fast -pix_fmt yuv420p -movflags +faststart $film

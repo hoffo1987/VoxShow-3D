@@ -62,7 +62,10 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         if ($_.BaseName -in 'SM_Microfono','SM_Morsetto','SM_Avambraccio','SM_Bilanciere') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\braccio.py') -Algorithm SHA256).Hash
         }
-        if ($_.BaseName -in 'SM_Caffe','SM_Pellicola') {
+        if ($_.BaseName -eq 'SM_AntaIngresso') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Portone.py') -Algorithm SHA256).Hash
+        }
+        if ($_.BaseName -in 'SM_Caffe','SM_Pellicola','SM_VoxShow') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'insegna.py') -Algorithm SHA256).Hash
         }
         if ($_.BaseName -eq 'SM_Seduta') {

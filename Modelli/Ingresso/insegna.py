@@ -31,7 +31,7 @@ def _contour(points, hole):
             for v, a, b in zip(loop, normals, normals[1:]+normals[:1])]
 
 
-def plate(m, outline, holes=(), bevel=.52):
+def plate(m, outline, holes=(), bevel=.52, slot=BRASS):
     """Lastra da 26 mm con raccordi pieni sui bordi esterni e interni."""
     contours = [_contour(outline, False)] + [_contour(h, True) for h in holes]
     start = len(m.vertices)
@@ -46,7 +46,7 @@ def plate(m, outline, holes=(), bevel=.52):
                 m.vertices.append(Vector((x, -depth, z)))
                 if k:
                     a, b = first+i, first+(i+1) % len(loop)
-                    m.face((a-width, b-width, b, a), BRASS, True)
+                    m.face((a-width, b-width, b, a), slot, True)
 
     # La fresatura non interrompe la faccia piana. Riutilizza la stessa
     # triangolazione sul retro per tenere chiusi i bordi dei passanti.
@@ -56,8 +56,8 @@ def plate(m, outline, holes=(), bevel=.52):
     for i, j, k in tessellate_polygon(caps):
         if (vertices[j]-vertices[i]).cross(vertices[k]-vertices[i]) < 0:
             j, k = k, j
-        m.face((start+k, start+j, start+i), BRASS)
-        m.face((front+i, front+j, front+k), BRASS)
+        m.face((start+k, start+j, start+i), slot)
+        m.face((front+i, front+j, front+k), slot)
 
 
 def mounts(m, positions):

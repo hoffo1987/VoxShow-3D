@@ -1,10 +1,20 @@
 ﻿# Richiede la base del 031 già pronta. Non rigenera la mappa condivisa né le finiture dello studio.
-param([switch]$SoloMappa)
+param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello)
 
 . "$PSScriptRoot\comune.ps1"
-$models = 'SM_Caffe','SM_Pellicola','SM_Nastro','SM_Intarsio','SM_Plafone'
+$models = 'SM_Caffe','SM_Pellicola','SM_Plafone',
+    'SM_VoxShow','SM_Portone','SM_AntaIngresso','SM_Salotto','SM_TavoloLettura',
+    'SM_BancoIngresso','SM_LampadaIngresso','SM_Imbotte','SM_NuvolaIngresso','SM_Accordo','SM_Seminato',
+    'SM_Quinte','SM_Solchi','SM_Felce','SM_Ficus','SM_Tramonto','SM_Partitura'
+if ($SoloMappa -and ($SoloArredi -or $Modello)) { throw 'Usa -SoloMappa da solo.' }
+if ($Modello) {
+    foreach ($name in $Modello) { if ($models -notcontains $name) { throw "Modello sconosciuto $name" } }
+    $models = @($models | Where-Object { $Modello -contains $_ })
+}
 $assets = @('Content/VoxShow/Mappa/L_Bivio.umap',
-    'Content/VoxShow/Materiali/M_VoxGraniglia.uasset','Content/VoxShow/Materiali/T_Graniglia_Tinta.uasset')
+    'Content/VoxShow/Materiali/M_VoxGraniglia.uasset','Content/VoxShow/Materiali/T_Graniglia_Tinta.uasset',
+    'Content/VoxShow/Materiali/T_Graniglia_Ruvido.uasset','Content/VoxShow/Materiali/T_Graniglia_Rilievo.uasset')
+if ($SoloArredi) { $assets = @() }
 if (!$SoloMappa) {
     $assets += $models | ForEach-Object { "Content/VoxShow/Modelli/Ingresso/$_.uasset" }
 }
@@ -51,10 +61,12 @@ try {
         if ($LASTEXITCODE -eq 2) { exit 2 }
         if ($LASTEXITCODE) { throw 'Importazione degli arredi non riuscita.' }
     }
-    Assert-VoxBivioIdle
-    & "$PSScriptRoot\genera_mappa.ps1" -Bivio
-    if ($LASTEXITCODE -eq 2) { exit 2 }
-    if ($LASTEXITCODE) { throw 'Generazione di L_Bivio non riuscita.' }
+    if (!$SoloArredi) {
+        Assert-VoxBivioIdle
+        & "$PSScriptRoot\genera_mappa.ps1" -Bivio
+        if ($LASTEXITCODE -eq 2) { exit 2 }
+        if ($LASTEXITCODE) { throw 'Generazione di L_Bivio non riuscita.' }
+    }
 } finally {
     $failed = @()
     foreach ($lock in $held) {

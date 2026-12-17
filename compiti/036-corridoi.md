@@ -30,7 +30,7 @@ Modelli del 007. Ambienti e scala del 031. Prova separata in L_Bivio.
 
 Il foyer ha due passaggi aperti con SpaceA foyer e SpaceB corridoio_sx e corridoio_dx
 a X 0 e Y ±460, 360 × 320 cm. I dieci varchi restanti partono dalla rispettiva ala.
-Ristoro aperto su 280 cm. In cabina si conserva l'anta. La panca a nastro è a sinistra
+Ristoro aperto su 280 cm. In cabina si conserva l'anta. Il salotto è a sinistra
 del portale. Le otto soste sono centrate 185 cm prima della porta sulla parete interna.
 Partenza in prima persona con il campo visivo di gioco e la mira orizzontale.
 
@@ -62,7 +62,69 @@ La pellicola e il programma di *Il traghetto* sono disegni di scena. La cabina, 
 la scala, la sala e lo schermo riprendono il 031. La riproduzione sincronizzata e le
 funzioni della serata restano fuori dalla prova locale.
 
-### Esito della visita
+### Ingresso rinnovato
+
+Lo studio 01 guida materiali e colori. Il noce si ritrova nel portone, nell'imbotte e
+nel banco. Il feltro petrolio riveste i pannelli acustici e il divano riprende la stoffa
+color ruggine. Il motivo curvo della passatoia dello studio diventa un intarsio in ottone
+e graniglia. `Tools/seminato.py` genera dallo stesso impasto tre mappe raccordabili da
+1024 × 1024 per colore, normali e rugosità. Sul bancone il disegno ha una scala più fine.
+Nella moquette del bivio il nastro si divide e termina prima dei corridoi.
+
+I 17 modelli nuovi includono un trittico del lago al tramonto, un disco inciso, due
+battute musicali su feltro, una felce e un ficus in vasi diversi. Le quinte variano per
+sezione e passo delle doghe. Le isole laterali a soffitto hanno quattro profili diversi.
+Gli arredi sono scenografici. Gli interni dello studio, delle ali e del cinema restano invariati.
+
+Il disegno del marchio viene da `src/renderer/assets/logo-classico.svg` del gioco 2D.
+`SM_VoxShow.py` ricostruisce i contorni del disegno, la cornice e il mirino con la spia rossa.
+Le facce chiare sono in rilievo su fondi metallici. L'insegna sul setto riprende quella
+sopra il portone. Al rientro dagli studi due pannelli indicano la direzione del portone
+con la sagoma dei battenti. La tazza e la bobina restano come riferimenti per orientarsi.
+
+Il nuovo vestibolo occupa 250 cm dietro la soglia a X −1140 e ha lo stesso riverbero
+del foyer. Il portone si apre verso il vestibolo al passaggio. Le due ante hanno perni
+e collisioni indipendenti. La posizione iniziale e le aperture verso gli studi restano fisse.
+I controlli dell'ingresso includono le collisioni a portone chiuso e il percorso del
+personaggio oltre la soglia e di nuovo verso gli studi.
+
+### Verifiche dell'ingresso rinnovato
+
+- In Blender MCP ho costruito e triangolato in memoria le 17 mesh senza modificare
+  la scena già aperta. Nessun bordo aperto, triangolo degenere o lato condiviso con
+  verso incoerente. Esportazione in un processo Blender 5.3.1 separato. I 17 modelli
+  importati in Unreal contano complessivamente 265.560 triangoli, prima delle istanze.
+  La raccolta Blender comprende anche i due simboli di direzione e tre inquadrature.
+- Compilati editor e gioco Development. Verifiche Python superate sulla pianta (64),
+  sull'importatore (3) e su mappa e materiali del bivio (7). In Unreal 51 test
+  superati su 51. Nel registro di avvio restano i 14 «Condition failed» della base 034.
+- In entrambi i profili il personaggio parte da X −935, raggiunge X −1291 dietro le
+  due ante aperte, rientra e verifica la richiusura. Confermati i 12 varchi al piano,
+  le otto finestre e il passaggio parallelo di due capsule. Foto a 1920 × 1080 in
+  `Saved/Foto/Ingresso` e `Saved/Foto/IngressoLeggera`, 26 per profilo. La galleria
+  locale `Saved/Ingresso.html` permette di confrontare le tre viste con la stessa
+  inquadratura della versione precedente. In leggero si perde luce indiretta
+  soprattutto sulle fasce del soffitto e negli angoli dietro le piante.
+- La visita in prima persona `Saved/Ingresso.mp4` attraversa il portone e inquadra
+  il salotto, il banco e l'insegna prima di tornare verso il vestibolo. Il filmato
+  locale dura 17,58 secondi, 422 fotogrammi a 24 fps a 1920 × 1080, senza audio.
+- Ripetuto nel profilo alto il giro completo della mappa di prova. Il personaggio
+  entra negli otto studi, raggiunge ristoro, cabina, scala e platea e torna nel foyer.
+  La verifica riguarda il livello del 036, senza integrare il ramo del cinema.
+
+Tempi GPU e intervallo fra fotogrammi in millisecondi, mediana e 95° percentile.
+Il limite è di 60 fotogrammi al secondo. Ogni vista usa 180 campioni validi
+prima dell'acquisizione delle immagini. Il test locale è con un solo giocatore.
+
+| Vista | GPU alto | Intervallo alto | GPU leggero | Intervallo leggero |
+|---|---:|---:|---:|---:|
+| Bivio | 11,17 / 11,34 | 16,67 / 16,69 | 5,31 / 8,22 | 16,67 / 16,71 |
+| Ingresso | 12,30 / 12,74 | 16,67 / 16,68 | 6,83 / 7,15 | 16,67 / 16,69 |
+| Portone | 12,90 / 13,15 | 16,67 / 16,68 | 6,09 / 6,19 | 16,67 / 16,69 |
+| Banco | 12,62 / 12,94 | 16,67 / 16,69 | 6,88 / 7,00 | 16,67 / 16,68 |
+| Soglia | 13,01 / 13,37 | 16,67 / 16,68 | 6,02 / 7,97 | 16,67 / 16,77 |
+
+### Esito della visita precedente
 
 - Pianta del 031 verificata in 64 casi su 64. Cinque prove del bivio superate, incluse
   la chiusura del perimetro su sette sezioni orizzontali e la posizione del cinema.
@@ -155,10 +217,16 @@ python -B Tools/prova_bivio.py
 .\Prova-Corridoi.cmd
 ```
 
-Il preparatore acquisisce e rilascia gli otto blocchi LFS necessari per i cinque modelli
-di `Modelli/Ingresso`, la graniglia e la mappa. Con `-SoloMappa` ricrea soltanto gli ultimi
-tre file. Il generatore combina due moduli del 031, legge le misure da `Data/pianta.json`
+Il preparatore acquisisce e rilascia i 25 blocchi LFS per i 20 modelli di `Modelli/Ingresso`,
+il materiale della graniglia, le tre texture e la mappa. Con `-SoloMappa` ricrea solo
+gli ultimi cinque file. Con `-SoloArredi` e `-Modello` si possono rigenerare singoli pezzi.
+Il generatore combina due moduli del 031, legge le misure da `Data/pianta.json`
 e tiene `L_Casa` e la partita in rete separate. `Prova-Sala.cmd` mantiene l'avvio del 031.
+
+Per vedere insieme i modelli in Blender, dalla radice del progetto esegui
+`blender -b --factory-startup --python-exit-code 1 --python Modelli/Ingresso/raccolta.py`.
+La raccolta in scala si trova in `Saved/Ingresso-VoxShow.blend`. La procedura si ferma
+se il file esiste già. Luci e materiali definitivi sono applicati in Unreal.
 
 `Prova-Corridoi.cmd -Leggera` disattiva Lumen e Nanite. Si cammina con WASD, si guarda
 con il mouse e si corre con Maiusc. V cambia la vista, R riporta all'ingresso, H nasconde
@@ -168,6 +236,11 @@ studio 01. Le otto soste, compreso l'interfono, sono scenografia. La scala e lo 
 usano il 031, con platea a −3,60 m. La prova non avvia la sessione Steam o la registrazione.
 
 ### Riferimenti di allestimento
+
+- Per i dettagli tecnici dell'ingresso, il seminato del [Curzon Hoxton](https://www.caspermuellerkneer.com/project/curzon-cinema-hoxton),
+  i profili metallici del [Curzon Bloomsbury](https://www.t-sa.co.uk/project/curzon-bloomsbury/)
+  e lo spazio di accoglienza di [Music Studio](https://www.madane.in/projects/music-studio).
+  La direzione visiva viene dalla sala di registrazione di VoxShow.
 
 - [WBUR di Boston](https://schooldesigns.com/Projects/boston-university-wbur-radio-station/)
   e [ERF Media House](https://www.concept-a.net/en/projects/erf-media-house) per i vetri
@@ -185,6 +258,10 @@ usano il 031, con platea a −3,60 m. La prova non avvia la sessione Steam o la 
 
 ```powershell
 .\Tools\test.ps1 -SenzaBuild
+.\Tools\demo.ps1 -Verifica -Ingresso
+.\Tools\demo.ps1 -Verifica -Ingresso -Leggera
+.\Tools\demo.ps1 -Verifica -FilmIngresso
+.\Tools\film_ali.ps1 -Ingresso
 .\Tools\demo.ps1 -Bivio -Verifica -ControllaCasa
 .\Tools\demo.ps1 -Bivio -Verifica -ControllaCasa -Leggera
 .\Tools\demo.ps1 -Bivio -Verifica

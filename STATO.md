@@ -39,7 +39,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 | 035 Cinema e visione a tutto schermo | Astra | in revisione nella [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Platea da 280 posti e film locale a tutto schermo. Verificati in entrambe le rese il percorso, la seduta e la continuità del video. |
-| 036 Ingresso e due corridoi | Astra | in revisione nella [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Bivio, otto studi e cammino fino alla platea nella prova locale. Verificati i due profili sulla base 034. La pianta condivisa rimane quella del 031. |
+| 036 Ingresso e due corridoi | Astra | In revisione nella [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Ingresso rinnovato sullo stile dello studio 01 con insegna 3D del gioco originale, portone automatico, vestibolo e 17 nuovi modelli. La prova locale resta separata dalla pianta condivisa del 031 e dal lavoro sul cinema. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

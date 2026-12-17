@@ -499,6 +499,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 		FinishCheck(false, TEXT("giocatore non disponibile"));
 		return;
 	}
+	Room.UpdateEntrance(Player->GetActorLocation(), DeltaSeconds);
 	if (bSpeaking)
 	{
 		VoiceTime += DeltaSeconds;

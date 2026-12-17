@@ -19,6 +19,7 @@
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
+	TWeakObjectPtr<UStaticMeshComponent> Entrance[2];
 	TMap<FName, UStaticMesh*> Models;
 	UMaterialInterface* Surface = nullptr;
 	UMaterialInterface* Wool = nullptr;
@@ -269,4 +270,5 @@ inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);
 bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places);
+void DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal, UMaterialInterface* Stone);
 void DressVoxDisplays(FVoxRoomDresser& Set, FVector Wall, int32 Number);

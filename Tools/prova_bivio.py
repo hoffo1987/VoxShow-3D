@@ -2,10 +2,14 @@
 
 from collections import defaultdict, deque
 from itertools import combinations
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+import zlib
 
 import genera_bivio as fork
 import genera_mappa as house
+import seminato
 
 
 def bounds(item):
@@ -73,6 +77,17 @@ class TestFork(unittest.TestCase):
             self.assertEqual(windows[key]["location"], (x+213, y, 117))
             self.assertEqual(windows[key]["yaw"], 180 if i < 4 else 0)
 
+    def test_entry(self):
+        self.assertEqual(bounds(self.rooms["foyer"])[0][0], fork.ENTRY)
+        walls = [p for p in self.boxes if p["material"]=="wall"]
+        for x in range(fork.ENTRY+46, fork.SPAWN, 4):
+            for y in (-83,0,83):
+                for z in (5,95,190):
+                    self.assertFalse(any(inside((x,y,z), w) for w in walls))
+                    self.assertTrue(inside((x,y,z),self.rooms["foyer"]))
+        self.assertTrue(any(inside((fork.BACK-10,0,241),w) for w in walls))
+        self.assertTrue(any(inside((fork.ENTRY-10,0,121),w) for w in walls))
+
     def test_sight(self):
         starts = [p for p in self.pieces if p["type"] == "spawn"]
         self.assertEqual(len(starts), 1)
@@ -117,6 +132,33 @@ class TestFork(unittest.TestCase):
                     self.assertEqual(sum(a < x < b and c < y < d for ((a, b), (c, d), _) in slabs),
                                      1, (m, x, y, z))
                 todo.extend(((i+1,j), (i-1,j), (i,j+1), (i,j-1)))
+
+
+class TestStone(unittest.TestCase):
+    def test_texture_set(self):
+        size = 96
+        with TemporaryDirectory() as output:
+            path = Path(output)
+            seminato.generate(path, size)
+            maps = {}
+            for name in ("Tinta", "Rilievo", "Ruvido"):
+                image = (path / f"T_Graniglia_{name}.png").read_bytes()
+                self.assertEqual(image[16:24], size.to_bytes(4, "big")*2)
+                self.assertEqual(image[37:41], b"IDAT")
+                data = zlib.decompress(image[41:41+int.from_bytes(image[33:37], "big")])
+                stride = 3*size+1
+                self.assertEqual(len(data), stride*size)
+                self.assertEqual(data[::stride], bytes(size))
+                maps[name] = b"".join(data[i+1:i+stride] for i in range(0, len(data), stride))
+            self.assertGreater(len(set(maps["Tinta"])), 64)
+            normal = maps["Rilievo"]
+            self.assertLess(min(normal[::3]), 128)
+            self.assertGreater(max(normal[1::3]), 128)
+            self.assertGreater(min(normal[2::3]), 200)
+            polish = maps["Ruvido"]
+            self.assertEqual(polish[::3], polish[1::3])
+            self.assertEqual(polish[::3], polish[2::3])
+            self.assertGreater(max(polish)-min(polish), 50)
 
 
 if __name__ == "__main__":

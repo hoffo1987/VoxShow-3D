@@ -587,7 +587,30 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetScreen(true);
 	SetOnAir(false);
 	Set.StudioBounds.Init();
-	return bReady && (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima")) || DressVoxHouse(Set,World,Red));
+	if (!bReady) { return false; }
+	if (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return true; }
+	if (!DressVoxHouse(Set,World,Red)) { return false; }
+	for (int32 I=0; I<2; ++I) { Entrance[I] = Set.Entrance[I]; }
+	return true;
+}
+
+void FVoxDemoRoom::UpdateEntrance(const FVector& Position, float Delta)
+{
+	if (!Entrance[0].IsValid() || !Entrance[1].IsValid()) { return; }
+	const FVector Center = (Entrance[0]->GetComponentLocation()+Entrance[1]->GetComponentLocation())*.5;
+	const FVector Local = Position-Center;
+	// Si apre verso la bussola. Tenere libere le ante finché il giocatore
+	// non è tornato dalla parte interna, fuori dal raggio delle maniglie.
+	const double Reach = EntranceTravel>0.f ? 189. : 165.;
+	const bool bOpen = Local.X < 0. || (Local.X<Reach && FMath::Abs(Local.Y)<149.);
+	const float To = bOpen ? 1.f : 0.f;
+	if (EntranceTravel==To) { return; }
+	EntranceTravel=FMath::FInterpConstantTo(EntranceTravel,To,Delta,bOpen ? 2.45f : 1.32f);
+	const float Angle=90.f*FMath::SmoothStep(0.f,1.f,EntranceTravel);
+	for (int32 I=0; I<2; ++I)
+	{
+		Entrance[I]->SetRelativeRotation(FRotator(0,-90.f+(I ? Angle : -Angle),0));
+	}
 }
 
 void FVoxDemoRoom::SetLighting(int32 Mode)

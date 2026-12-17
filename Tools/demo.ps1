@@ -4,11 +4,18 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
-      [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Bivio, [switch]$FilmAli)
+      [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Bivio, [switch]$FilmAli,
+      [switch]$Ingresso, [switch]$FilmIngresso)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
+    if ($FilmIngresso) { $Ingresso = $true }
+    if ($Ingresso) {
+        if ($FilmAli) { throw 'Usa una sola ripresa alla volta.' }
+        $Bivio = $true
+        $ControllaCasa = $true
+    }
     if ($FilmAli) { $Bivio = $true; $ControllaCasa = $true }
     if ($Bivio -and $CasaPrima) { throw 'Il confronto prima degli arredi si usa nella mappa 031.' }
     $livello = if ($Bivio) { 'L_Bivio' } else { 'L_Casa' }
@@ -66,10 +73,13 @@ try {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
     if ($Bivio) {
-        foreach ($pezzo in 'Caffe','Pellicola','Nastro','Intarsio','Plafone') {
+        foreach ($pezzo in 'Caffe','Pellicola','Plafone','Accordo','VoxShow','BancoIngresso','LampadaIngresso',
+            'Salotto','TavoloLettura','Imbotte','Seminato','NuvolaIngresso','AntaIngresso','Portone',
+            'Quinte','Solchi','Felce','Ficus','Tramonto','Partitura') {
             $necessari += "Content\VoxShow\Modelli\Ingresso\SM_$pezzo.uasset"
         }
-        $necessari += 'Content\VoxShow\Materiali\M_VoxGraniglia.uasset','Content\VoxShow\Materiali\T_Graniglia_Tinta.uasset'
+        $necessari += 'Content\VoxShow\Materiali\M_VoxGraniglia.uasset','Content\VoxShow\Materiali\T_Graniglia_Tinta.uasset',
+            'Content\VoxShow\Materiali\T_Graniglia_Ruvido.uasset','Content\VoxShow\Materiali\T_Graniglia_Rilievo.uasset'
     }
     foreach ($file in $necessari) {
         if (-not (Test-Path -LiteralPath (Join-Path $Progetto $file) -PathType Leaf)) {
@@ -84,6 +94,7 @@ try {
     if ($ControllaCasa) { $prova = if ($CasaPrima) { 'casa-prima' } else { 'casa' } }
     if ($FilmCuffie) { $prova = 'cuffie' }
     if ($Bivio) { $prova = if ($FilmAli) { 'ali' } else { "bivio-$prova" } }
+    if ($Ingresso) { $prova = if ($FilmIngresso) { 'portone' } else { 'ingresso' } }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
@@ -104,6 +115,8 @@ try {
         "`"-ExecCmds=$qualita`" `"-abslog=$log`""
     if ($Leggera) { $riga += ' -VoxStudioLight' }
     if ($Bivio) { $riga += ' -VoxBivio' }
+    if ($Ingresso) { $riga += ' -VoxIngresso' }
+    if ($FilmIngresso) { $riga += ' -VoxFilmIngresso -UseFixedTimeStep -FPS=24' }
     if ($FilmAli) { $riga += ' -VoxFilmAli -UseFixedTimeStep -FPS=24' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
@@ -194,7 +207,23 @@ try {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SedutaLeggera' } else { 'Foto\Seduta' })
             $viste = 0..134 | ForEach-Object { 'seduta-{0:D3}' -f $_ }
         }
-        if ($FilmAli) {
+        if ($FilmIngresso) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\PortoneLeggera' } else { 'Foto\Portone' })
+            $fine = Select-String -Path $log -Pattern 'ingresso: (\d+) fotogrammi' | Select-Object -Last 1
+            if (!$fine) { throw 'Manca la ripresa del portone' }
+            $conteggio = [int]$fine.Matches[0].Groups[1].Value
+            $viste = for ($i=0; $i -lt $conteggio; $i++) { 'atrio-{0:D4}' -f $i }
+        } elseif ($Ingresso) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\IngressoLeggera' } else { 'Foto\Ingresso' })
+            $viste = 'partenza','bivio','tazza','bobina','panca','ritorno','terza-persona','ingresso','portone','maniglia',
+                'marchio','lacca','banco','registro','tavolo','soffitto','seminato','scaglie','soglia','atrio',
+                'lago','disco','felce','ficus','note','rientro'
+            foreach ($vista in 'bivio','ingresso','portone','banco','soglia') {
+                $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
+                if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }
+                Write-Output ($misura.Line -replace '^.*Display: ', '')
+            }
+        } elseif ($FilmAli) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\AliLeggera' } else { 'Foto\Ali' })
             $viste = foreach ($lato in 'sx','dx') {
                 $fine = Select-String -Path $log -Pattern "ali: $lato (\d+) fotogrammi" | Select-Object -Last 1

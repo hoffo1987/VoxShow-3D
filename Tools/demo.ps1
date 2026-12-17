@@ -5,13 +5,14 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
       [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Cinema, [switch]$FilmCinema, [string]$VideoCinema,
-      [switch]$Cabina, [switch]$FilmCabina, [switch]$FilmBanco)
+      [switch]$Cabina, [switch]$FilmCabina, [switch]$FilmBanco, [switch]$FilmDettagli)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
+    if ($FilmDettagli) { $FilmBanco = $true }
     if ($FilmBanco) { $FilmCabina = $true }
     if ($FilmCabina) { $Cabina = $true }
     if ($FilmCabina -and -not $Verifica) { throw 'Usa -FilmCabina con -Verifica.' }
@@ -120,6 +121,7 @@ try {
     if ($Cinema) { $prova = if ($FilmCinema) { 'focus' } else { 'cinema' } }
     if ($Cabina) { $prova = if ($FilmCabina) { 'visita-cabina' } else { 'cabina' } }
     if ($FilmBanco) { $prova = 'visita-banco' }
+    if ($FilmDettagli) { $prova = 'visita-dettagli' }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
     $lumen = [int](-not ($Leggera -or $SenzaLumen))
@@ -143,6 +145,7 @@ try {
     if ($Cabina) { $riga += ' -VoxCabina' }
     if ($FilmCabina) { $riga += ' -VoxFilmCabina -UseFixedTimeStep -FPS=30' }
     if ($FilmBanco) { $riga += ' -VoxFilmBanco' }
+    if ($FilmDettagli) { $riga += ' -VoxFilmDettagli' }
     if ($VideoCinema) { $riga += " -VoxCinemaVideo=`"$VideoCinema`"" }
     if ($FilmCinema) { $riga += ' -VoxFilmCinema -UseFixedTimeStep -FPS=30' }
     if ($Verifica) {
@@ -261,8 +264,9 @@ try {
             $viste = 'salita','passaggio','discesa','corrimano','sbarco','cabina','proiettore','trasporto','ottica','bobina','pannello','banco','giuntatrice','riavvolgitore','archivio','ritorno','insieme','macchina'
             $viste += 'pavimento','orologio','binari','parete-scala','alzata','ingranaggi','plancia'
             $viste += 'strumenti','tavolo','visore','quadranti','mixer','tastiera','mobile','volta-cabina','aspirazione','interruttori','pedana','documenti','raccoglitori','cassetti','pannelli'
+            $viste += 'rastrelliera','lame','nastri','molle','intradosso-cabina','sospensione','raccordi','diffusori-cabina'
             if ($FilmCabina) {
-                $prefisso = if ($FilmBanco) { 'banco' } else { 'visita' }
+                $prefisso = if ($FilmDettagli) { 'dettagli' } elseif ($FilmBanco) { 'banco' } else { 'visita' }
                 $viste = @(0..374 | ForEach-Object { "$prefisso-{0:D3}" -f $_ })
             }
         }

@@ -381,6 +381,7 @@ $check = (Resolve-Path .\Tools\prova_superfici_cinema.py).Path
 .\Tools\demo.ps1 -Verifica -Cabina -Leggera
 .\Tools\demo.ps1 -Verifica -FilmCabina
 .\Tools\demo.ps1 -Verifica -FilmBanco
+.\Tools\demo.ps1 -Verifica -FilmDettagli
 .\Tools\demo.ps1 -Verifica -ControllaCasa
 .\Tools\demo.ps1 -Verifica -ControllaCasa -Leggera
 ```
@@ -401,12 +402,16 @@ per i frontali delle file e le scale. Fra le 48 viste per profilo ci sono anche
 `intradosso.png`, `quinta.png`, `gradinata.png`, `traversa.png` e
 `ripresa-aria.png` per volta, pannelli fonoassorbenti e pavimentazione.
 
-La verifica della cabina salva 40 viste in `Saved/Foto/Cabina` o
+La verifica della cabina salva 48 viste in `Saved/Foto/Cabina` o
 `CabinaLeggera`. Per il parquet e la salita guarda `pavimento.png`,
 `parete-scala.png` e `alzata.png`. Per la cabina guarda anche `binari.png`,
 `orologio.png`, `ingranaggi.png`, `aspirazione.png` e `pedana.png`.
 Per il banco guarda `strumenti.png`, `tavolo.png`, `visore.png`, `documenti.png`
 e `cassetti.png`. Per la consolle guarda `quadranti.png`, `mixer.png` e `tastiera.png`.
+I primi piani della parete sono `nastri.png`, `rastrelliera.png`, `lame.png` e
+`molle.png`. Quelli del soffitto sono `intradosso-cabina.png`, `sospensione.png`,
+`raccordi.png` e `diffusori-cabina.png`. La ripresa `-FilmDettagli` segue questi
+due gruppi e salva la sequenza da `dettagli-000.png` a `dettagli-374.png` a 30 fps.
 La ripresa `-FilmBanco` produce i fotogrammi da `banco-000.png` a `banco-374.png`.
 Per codificarla usa il comando della salita qui sotto con `banco-%03d.png`
 come sequenza d'ingresso e `Banco.mp4` come nome del video.

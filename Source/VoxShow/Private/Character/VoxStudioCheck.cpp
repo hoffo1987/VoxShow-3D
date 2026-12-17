@@ -679,6 +679,7 @@ void UVoxStudioPreview::CheckProps()
 				VideoLevel[0],VideoLevel[1],BoothSpill->Intensity);
 		}
 		const bool bBenchFilm=bMovie && FParse::Param(FCommandLine::Get(),TEXT("VoxFilmBanco"));
+		const bool bDetailFilm=bBenchFilm && FParse::Param(FCommandLine::Get(),TEXT("VoxFilmDettagli"));
 		const bool bLight=FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
 			(bLight?TEXT("Foto/CabinaLeggera"):TEXT("Foto/Cabina")));
@@ -726,6 +727,14 @@ void UVoxStudioPreview::CheckProps()
 			{TEXT("raccoglitori"),{-136,169,160},{-153,309,151},72},
 			{TEXT("cassetti"),{-147,-152,81},{-210,-278,59},65},
 			{TEXT("pannelli"),{-5,-213,178},{31,-326,188},61},
+			{TEXT("rastrelliera"),{-94,-189,172},{-73,-320,188},59},
+			{TEXT("lame"),{-55,-229,184},{-73,-319,190},59},
+			{TEXT("nastri"),{-148,-207,179},{-184,-317,185},58},
+			{TEXT("molle"),{58,-246,191},{44,-325,207},57},
+			{TEXT("intradosso-cabina"),{-127,-183,148},{-57,26,295},90},
+			{TEXT("sospensione"),{-118,-118,205},{-66,-211,263},88},
+			{TEXT("raccordi"),{-202,-22,215},{-157,-64,298},72},
+			{TEXT("diffusori-cabina"),{-55,79,213},{-63,0,295},84},
 		};
 		const FIntPoint Size=FilmPlayer->GetVideoTrackDimensions(INDEX_NONE,INDEX_NONE);
 		const FVector Display=BoothReturn->GetRelativeScale3D();
@@ -754,7 +763,16 @@ void UVoxStudioPreview::CheckProps()
 					V.To=FMath::Lerp(Aim,Final,T);
 					V.Fov=Fov;
 				};
-				if (F<81) { Dolly(0,81,{-147,-75,143},{-62,-133,167},{-73,-305,133},{-66,-307,151},90); }
+				if (bDetailFilm)
+				{
+					// Cinque passaggi dal piano del banco alle sospensioni e sopra la lanterna.
+					if (F<75) { Dolly(0,75,{-131,-80,144},{-89,-134,166},{-65,-300,136},{-72,-309,160},90); }
+					else if (F<158) { Dolly(75,158,{-179,-203,175},{-60,-204,183},{-184,-316,183},{-70,-323,189},66); }
+					else if (F<226) { Dolly(158,226,{-88,-217,189},{13,-218,174},{-84,-318,186},{36,-322,189},59); }
+					else if (F<299) { Dolly(226,299,{-166,-96,171},{-37,-128,181},{-82,-201,255},{-29,-209,269},84); }
+					else { Dolly(299,375,{-148,-118,201},{-14,-120,187},{-89,0,295},{-37,0,293},82); }
+				}
+				else if (F<81) { Dolly(0,81,{-147,-75,143},{-62,-133,167},{-73,-305,133},{-66,-307,151},90); }
 				else if (F<165) { Dolly(81,165,{-120,-210,151},{7,-220,150},{-149,-311,103},{20,-305,105},68); }
 				else if (F<235) { Dolly(165,235,{-186,206,151},{-182,137,123},{-248,189,102},{-269,171,122},64); }
 				else if (F<297) { Dolly(235,297,{-88,92,118},{-84,141,166},{-223,168,62},{-273,174,154},73); }
@@ -789,7 +807,7 @@ void UVoxStudioPreview::CheckProps()
 		const bool bSave=bMovie ? PropFrame>=30 : PropFrame%38==37;
 		if (bSave)
 		{
-			const TCHAR* Prefix=bBenchFilm ? TEXT("banco") : TEXT("visita");
+			const TCHAR* Prefix=bDetailFilm ? TEXT("dettagli") : (bBenchFilm ? TEXT("banco") : TEXT("visita"));
 			PendingPhoto=Folder/(bMovie ? FString::Printf(TEXT("%s-%03d.png"),Prefix,PropFrame-30) : FString(V.File)+TEXT(".png"));
 			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
 		}

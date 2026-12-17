@@ -60,10 +60,10 @@ class ModelImportTests(unittest.TestCase):
                                      ("SM_ScalaCabina", 119984, 98700), ("SM_VanoScala", 84416, 73500),
                                      ("SM_Proiettore", 171058, 171058), ("SM_Rullo", 30216, 24500),
                                      ("SM_ArchivioCabina", 129896, 124300), ("SM_BancoCabina", 185522, 179800),
-                                     ("SM_ConsolleCabina", 116288, 103500), ("SM_SoffittoCabina", 93716, 86700),
+                                     ("SM_ConsolleCabina", 116288, 103500), ("SM_SoffittoCabina", 200870, 195800),
                                      ("SM_FilaSala", 9890, 8500), ("SM_PortaSala", 55864, 48000),
                                      ("SM_ParquetCabina", 40140, 36000), ("SM_BoiserieCabina", 44020, 41000),
-                                     ("SM_FoderaCabina", 17080, 17080), ("SM_PareteBanco", 84004, 62300),
+                                     ("SM_FoderaCabina", 17080, 17080), ("SM_PareteBanco", 135286, 109000),
                                      ("SM_CieloSala", 84464, 25500), ("SM_AppliqueSala", 43106, 23200),
                                      ("SM_Pianta", 291350, 43702.5)):
             self.assertAlmostEqual(source * modelli.fallback_fraction(name, source), target)

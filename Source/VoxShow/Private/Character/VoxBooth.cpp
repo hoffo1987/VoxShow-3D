@@ -135,6 +135,8 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	auto* Ceiling=Part(TEXT("SM_SoffittoCabina"),FVector::ZeroVector,0);
 	Ceiling->SetMaterialByName(TEXT("MI_Parete"),Baffle);
 	Ceiling->SetMaterialByName(TEXT("MI_Petrolio"),Fabric);
+	auto* Reflector=Metal({.285f,.324f,.341f},.384f,.63f);
+	Ceiling->SetMaterialByName(TEXT("MI_Alluminio"),Reflector);
 	auto* Joinery=Part(TEXT("SM_BoiserieCabina"),FVector::ZeroVector,0);
 	Joinery->SetMaterialByName(TEXT("MI_Petrolio"),Fabric);
 	Joinery->SetMaterialByName(TEXT("MI_Parete"),Baffle);
@@ -385,5 +387,15 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	}
 	Set.Softbox(Booth+FVector(-15,0,269),Booth+FVector(-16,0,56),{1.f,.797f,.625f},394,517,168,96,!bLight);
 	Set.Light(Booth+FVector(-85,8,236),Neutral,198,352);
+	// La luce indiretta delle sospensioni sfiora la fibra e i bordi dei
+	// setti. Il fascio è corto e rivolto in alto, lontano dai quadranti.
+	for (double S : {-1.,1.})
+	{
+		const FVector Source(-61.,S>0 ? 161. : -211.,S>0 ? 285. : 267.);
+		auto* Uplight=Set.Softbox(Booth+Source,Booth+FVector(-64,S*118.,307),{1.f,.806f,.642f},49,165,208,16);
+		Uplight->SetSpecularScale(.07f);
+		Uplight->SetMaxDrawDistance(1280);
+		Uplight->SetMaxDistanceFadeRange(380);
+	}
 	Set.Light(Booth+FVector(-222,-166,169),Warm,97,214);
 }

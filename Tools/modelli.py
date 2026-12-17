@@ -92,8 +92,8 @@ FALLBACK_BUDGET = {
     "SM_ParquetCabina": 36000, "SM_BoiserieCabina": 41000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 17080,
     "SM_Ribalta": 24000, "SM_DiffusoreSala": 24400,
     "SM_ScalaCabina": 98700, "SM_VanoScala": 73500, "SM_ConsolleCabina": 103500,
-    "SM_BancoCabina": 179800, "SM_ArchivioCabina": 124300, "SM_SoffittoCabina": 86700,
-    "SM_Rullo": 24500, "SM_Proiettore": 171058, "SM_PareteBanco": 62300,
+    "SM_BancoCabina": 179800, "SM_ArchivioCabina": 124300, "SM_SoffittoCabina": 195800,
+    "SM_Rullo": 24500, "SM_Proiettore": 171058, "SM_PareteBanco": 109000,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
     "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,

@@ -54,8 +54,8 @@ il pubblico e la larghezza in metri in scala X. Nessuna scrittura sulla mappa.
 
 I 17 modelli della sala e i 12 della scala e della cabina in
 `Modelli/Stanze/` sono generati in Blender e importati da FBX.
-Contando una sola volta ogni modello, i sorgenti hanno 1.892.992 triangoli,
-le riserve del profilo leggero 1.510.054. L'importazione riconosce 94 volumi
+Contando una sola volta ogni modello, i sorgenti hanno 2.051.428 triangoli,
+le riserve del profilo leggero 1.665.854. L'importazione riconosce 94 volumi
 di collisione UCX. La scena decide quali attivare.
 Le prove in Unreal hanno guidato le correzioni agli
 ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
@@ -180,8 +180,12 @@ e il rinvio fra obiettivo e lanterna sono elementi scenografici.
 piedini e angolari. Il riavvolgitore porta un tratto di pellicola perforata.
 Sul banco ci sono giuntatrice, visore a prisma, piano luminoso, lampada
 snodata, forbici, scheda, matite e sfridi. La seduta è rivestita in vinile.
-`SM_PareteBanco` raccoglie tre supporti per i nastri, ganci per le forbici,
-sette punzoni, un campione di controllo e due cartelle con clip metalliche. Una barra schermata
+`SM_PareteBanco` porta tre rotoli su mozzi con galletti. I lembi liberi
+seguono l'uscita dalla spira e si torcono con tre cadute diverse. Le forbici
+e la pinza per le tacche poggiano sui ganci. Sette utensili con impugnature
+e punte diverse entrano nelle boccole della rastrelliera. Accanto al
+campione di controllo, due cartelle hanno fermagli con molle contrapposte,
+occhielli di sospensione e linguette per i fogli. Una barra schermata
 illumina il piano. `SM_ArchivioCabina` conserva le copie in scatole con
 chiusure a leva e in raccoglitori mantenuti verticali dai fermalibri.
 
@@ -195,9 +199,22 @@ La prova del monitor e delle bobine si avvia e si arresta con **P**.
 I sette materiali della cabina hanno ciascuno tre mappe da 2048 × 2048.
 Al frassino del parquet si affiancano il panno delle pareti, la fibra
 del soffitto, il vinile, la lacca, il metallo spazzolato e il linoleum
-da taglio. `SM_SoffittoCabina` comprende le sospensioni, le canaline
-e le tre bocche di ripresa a vortice sopra la lanterna. Il pavimento
-include botole, tappetino nervato e tacche di registro sul basamento.
+da taglio. In `SM_SoffittoCabina` le canaline passano sotto le doghe e
+raggiungono due scatole ispezionabili. Due sospensioni a doppio riflettore
+hanno diffusori opalini, lamelle inclinate e tiranti con registri. Due luci
+radenti da 49 lm mettono in risalto i pannelli in fibra e i fissaggi.
+Ognuna delle tre bocche di ripresa sopra la lanterna ha 18 pale curve,
+un'ogiva e un imbocco svasato.
+
+Il generatore verifica il passaggio dei fasci sotto le doghe, comprese le
+curve al binario e i tiranti tra due listelli. Per ogni faccia calcola un
+limite inferiore della distanza dai volumi delle doghe e dei pettini.
+Se resta meno di 1,3 cm la generazione fallisce. In Blender risultano
+almeno 4,16 cm per guaine e giunti, 1,62 cm per staffe e tiranti, 3,72 cm
+per scatole e raccordi e 4,26 cm per il collettore. Per controllare la
+posa in Unreal guarda `volta-cabina.png`, `raccordi.png` e `binari.png`.
+
+Il pavimento include botole, tappetino nervato e tacche di registro sul basamento.
 La luce di servizio della pianta cadeva sotto una delle bocchette e ne
 bruciava il centro. Nella demo cede il posto a una sorgente rettangolare
 più bassa, rivolta verso il pavimento. La mappa su disco resta invariata.
@@ -258,14 +275,21 @@ Confronta il centro di ogni bobina con la posizione iniziale del perno
 (tolleranza di 0,1 mm), verifica l'angolo in base alla lunghezza di
 pellicola trascinata a ogni fotogramma della ripresa, controlla il
 montaggio del rivestimento sull'anta, la lettura del video, il ritorno a zero
-dei due strumenti e salva 40 viste. `-Verifica -FilmBanco` segue il banco,
+dei due strumenti e salva 48 viste. `-Verifica -FilmBanco` segue il banco,
 gli strumenti, il monitor e la macchina per 375 fotogrammi a 30 fps.
-Sulla copia Astra, `Saved/Foto/Cabina-035-Officina/` contiene i quaranta
-JPEG, `Foto-cabina.zip` e la ripresa nelle due versioni `Banco-e-regia.mp4`
+Sulla copia Astra, `Saved/Foto/Cabina-035-Officina/` conserva i quaranta
+JPEG precedenti, `Foto-cabina.zip` e la ripresa nelle due versioni `Banco-e-regia.mp4`
 (1280 × 720) e `Officina-HD.mp4` (1920 × 1080), entrambe senza audio.
 Nel filmato al fotogramma 150 le letture normalizzate dei due strumenti
 sono 0,376 e 0,471. Il riflesso sulla consolle raggiunge 12,01 lm in
 quell'istante e si spegne all'arresto.
+
+`-Verifica -FilmDettagli` mostra il banco, le lame, le schede, le
+sospensioni e i cavi lungo le doghe in cinque riprese per un totale di
+375 fotogrammi a 30 fps. In `Saved/Foto/Cabina-035-Finale/` si trovano
+i 48 JPEG, `Foto.zip`, `Dettagli.mp4` (1280 × 720) e `Dettagli-HD.mp4`
+(1920 × 1080), entrambi senza audio.
+
 `-Verifica -FilmCabina` riprende la salita e il movimento della macchina
 per 375 fotogrammi a 30 fps. Il collaudo del cammino usa separatamente
 `-ControllaCasa` e la capsula del personaggio.
@@ -288,8 +312,9 @@ dei fotogrammi del corto di prova. Il contributo del telo varia con il film.
 i5-14400F, RX 9060 XT, 16 GB. Mediana e p95 in millisecondi, 180 fotogrammi
 in tempo reale per vista a 1920 × 1080 prima della scrittura del PNG.
 Limite di 60 fps, sala illuminata con video in riproduzione.
-In leggero la risoluzione interna è all'80%. Misure della nuova cabina
-prima della regolazione della distanza di disegno nel corridoio.
+In leggero la risoluzione interna è all'80%. Queste misure precedono la
+regolazione della distanza di disegno nel corridoio e l'ultimo intervento
+sul soffitto e sugli attrezzi.
 
 | Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
@@ -352,12 +377,15 @@ triangoli di otto riserve, suddiviso le fasce dello zoccolo e separato
 le normali dei bordi delle perforazioni della pellicola sul banco.
 Con i nuovi modelli della cabina il primo controllo ha trovato altri sei
 punti difettosi. Le soglie per il banco, l'archivio e la parete degli strumenti
-sono ora di 179.800, 124.300 e 62.300 triangoli. Per il proiettore le tre
+sono ora di 179.800, 124.300 e 109.000 triangoli. Per il proiettore le tre
 riduzioni successive hanno lasciato un difetto, risolto a geometria piena.
+Per il soffitto con le canaline ribassate il controllo ha trovato quattro
+coppie di tangenti e binormali quasi nulle con 178.700 triangoli, tre con
+188.800 e nessuna con 195.800. Ho mantenuto quest'ultima soglia.
 Durante l'importazione Unreal può ancora segnalare normali e binormali
 quasi nulle mentre ricostruisce le mesh. La prova in un secondo processo
-legge i dati salvati con Geometry Script. Su 1.965.515 normali dei sorgenti
-e 1.783.183 elementi per ciascuno dei tre assi delle riserve il conteggio
+legge i dati salvati con Geometry Script. Su 2.115.669 normali dei sorgenti
+e 1.956.976 elementi per ciascuno dei tre assi delle riserve il conteggio
 dei vettori non finiti o quasi nulli è zero alla tolleranza 0,0001.
 La prova controlla anche le opzioni Nanite e istanze dei materiali, lo
 spazio colore e la compressione delle texture.

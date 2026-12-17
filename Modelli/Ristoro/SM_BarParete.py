@@ -81,12 +81,13 @@ def shelf(m,x,w,z):
     m.box(NUT,(x,448,z-2.41),(w,43,4.82),1.24,.41)
     m.box(GLOW,(x,436,z-4.91),(w-8,4,1.27),.72,.24)
     m.box(GOLD,(x,426.48,z-2.11),(w,.89,.73),.23,.1)
-    # Barre anticaduta basse, utili in particolare per la bottiglieria.
+    # Il corrimano corre sulla costa. Rimane libero il piano di ogni ripiano
+    # per far scorrere bicchieri e bottiglie sotto la mensola successiva.
     for i in range(4):
         u=x+(w*.5-5)*(2*i/3-1)
-        m.post(GOLD,u,429,[(z-.41,1.36),(z+.74,1.36),(z+1,.83),(z+5.23,.83)],12)
-        m.post(DARK,u,429,[(z+4.41,1.22),(z+5.17,1.22),(z+5.91,.73)],12)
-    m.rod(GOLD,(x-w/2+5,429,z+3.81),(x+w/2-5,429,z+3.81),.69)
+        m.wheel(GOLD,u,426.67,z-2.41,1.36,1.27,16)
+        m.wheel(DARK,u,425.41,z-2.41,.91,.77,16)
+    m.rod(GOLD,(x-w/2+5,425.19,z-2.41),(x+w/2-5,425.19,z-2.41),.69)
     for s in (-1,1):
         u=x+s*(w/2-4)
         m.box(DARK,(u,449,z-5.67),(2.77,39,2.11),.41,.14)
@@ -94,24 +95,25 @@ def shelf(m,x,w,z):
 
 
 def frame(m,x,w):
-    # Le testate ellittiche incontrano i montanti verticali. Il profilo
-    # superiore è più profondo del labbro in ottone per schermare la luce.
+    # La luce sotto l'arco lascia sfilare i pacchi di caffè a sinistra
+    # e i bricchi alti fino a 252,95 cm sul ripiano di destra.
+    radius, rise = (17,15) if w<140 else (12,11)
+    spring = 255-rise
     for s in (-1,1):
-        radius=23 if w<140 else 28
         xc=x+s*(w*.5-radius)
         outline=[(xc+s*radius,256.7)]
         for k in range(19):
             t=pi*k/36
-            outline.append((xc+s*radius*cos(t),233+20*sin(t)))
+            outline.append((xc+s*radius*cos(t),spring+rise*sin(t)))
         if s>0:
             outline.reverse()
         m.loft(NUT,[[(u,y,z) for u,z in outline] for y in (424.31,411.87)],False)
         for d,r,slot in ((0,1.46,TEAL),(.91,.67,GOLD)):
-            m.pipe(slot,r,[(xc+s*(radius-d)*cos(a),411.51,233+(20-d)*sin(a))
+            m.pipe(slot,r,[(xc+s*(radius-d)*cos(a),411.51,spring+(rise-d)*sin(a))
                          for a in (pi*j/36 for j in range(19))],10)
-    m.rod(GOLD,(x-w/2+radius,411.51,252.13),(x+w/2-radius,411.51,252.13),.71)
-    m.box(TEAL,(x,419,253.71),(w-2*radius+1,14.4,1.87),.71,.41)
-    m.box(GLOW,(x,421,252.31),(w-2*radius,5.51,1.27),1.71,.41)
+    m.rod(GOLD,(x-w/2+radius,411.51,254.13),(x+w/2-radius,411.51,254.13),.71)
+    m.box(TEAL,(x,419,255.71),(w-2*radius+1,14.4,1.87),.71,.41)
+    m.box(GLOW,(x,421,254.31),(w-2*radius,5.51,1.27),1.71,.41)
 
 
 def joinery(m):

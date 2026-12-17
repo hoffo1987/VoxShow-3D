@@ -8,6 +8,7 @@ from random import Random
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bar import (Bar, export_static, NUT, OAK, DARK, BLACK, SILVER, GOLD, TEAL, IVORY,
                  RUST, PAPER, HONEY, WEAVE, FELT, OCHRE)
+from loose import mark
 
 
 def stool(m,x,y,angle,slot):
@@ -96,7 +97,8 @@ def espresso(m,x,y,angle,slot):
     m.post(IVORY,x,y,[(106,5),(106.41,6.76),(107.61,9.24),(107.86,9.31),
                       (108.17,8.93),(106.97,5.27),(106.81,3.74)],32)
     m.wrap(GOLD,x,y,107.94,9.33,9.01,.24,32)
-    m.mug(x,y,106.8,slot,41,True,n=26)
+    cup = len(m.vertices)
+    m.mug(x,y,106.81,slot,41,True,n=26)
     for i in range(5 if slot==TEAL else 0):
         h=2.57-i*.34
         for s in (-1,1):
@@ -112,26 +114,25 @@ def espresso(m,x,y,angle,slot):
             ring=[(x+s*2.47*sin(t)**3,y+s*(1.97*cos(t)-.81*cos(t*2)-.33*cos(t*3)-.14*cos(t*4)),
                   111.81+i*.11) for t in (-tau*j/32 for j in range(32))]
             m.loft(("MI_Camoscio","MI_Corteccia","MI_Camoscio")[i],[[(u,v,h-.19) for u,v,h in ring],ring],False)
+    spoon = len(m.vertices)
     m.rod(SILVER,(x-6.41,y-3.84,107.46),(x+8.81,y-6.11,108.81),.41,10)
     m.loft(SILVER,[[(x-5.31+r*2.11*cos(a),y-4.14+r*1.41*sin(a),z)
                     for a in (i*tau/16 for i in range(16))]
                    for r,z in ((.41,107.5),(1,108.31),(.97,108.42),(.48,107.72))])
     m.yaw(start,x,y,angle)
+    mark(m, start, "il piattino", "Ceramic", .16, "plate", end=cup, surface=106.81)
+    mark(m, cup, "la tazzina di caffè", "Ceramic", .135, "hull", end=spoon)
+    mark(m, spoon, "il cucchiaino", "Metal", .024, "hull")
 
 
 def trays(m):
     # Cassettina bassa con bustine di zucchero e salviette ripiegate.
+    start = len(m.vertices)
     m.box(NUT,(62,271,107.13),(36,24,2.26),1.14,.42)
     for s in (-1,1):
         m.box(OAK,(62+17.36*s,271,110.81),(1.31,24,7),.41,.21)
         m.box(OAK,(62,271+s*11.51,110.81),(34,1.31,7),.41,.21)
     m.box(NUT,(62,271,111.61),(1.42,22,6.83),.54,.21)
-    for i in range(12):
-        y=261.76+i*1.63
-        slot=(RUST,IVORY,TEAL)[i%3]
-        m.box(slot,(54,y,115.81),(12.71,1.32,15.46),.46,.21,2,(-5,0,0))
-        m.box(DARK,(54,y+.62,123.67),(13,.54,1.16))
-        m.front(IVORY if slot!=IVORY else TEAL,54,y-.34,120,7.17,.71,.64)
     for i in range(18):
         m.box(PAPER,(70,271,108.52+i*.54),(13.61,19,.56),.31,.11,2,(0,0,3*cos(i)))
     m.box(DARK,(70,271,118.61),(1.14,21,1.14),.41,.19)
@@ -142,6 +143,23 @@ def trays(m):
     for x in (47,77):
         for h in (109.31,112.13):
             m.pin(x,258.9,h,.51,31)
+    # Il fermo tiene le salviette a destra. Il vano dello zucchero
+    # rimane vuoto per consentire di sfilare le bustine una per volta.
+    boxes = [((62,271,107.13), (36,24,2.26)),
+             ((44.64,271,110.81), (1.31,24,7)),
+             ((62,271,111.61), (1.42,22,6.83)),
+             ((70.7,271,113.58), (17.18,22,10.64))]
+    for side in (-1, 1):
+        boxes.append(((62,271+side*11.51,110.81), (34,1.31,7)))
+    mark(m, start, "il portazucchero", "Wood", .54, "box", boxes=boxes)
+    for i in range(12):
+        start = len(m.vertices)
+        y=261.65+i*1.70
+        slot=(RUST,IVORY,TEAL)[i%3]
+        m.box(slot,(54,y,116.02),(12.71,1.32,15.46),.46,.21,2)
+        m.box(DARK,(54,y,123.75),(13,.54,1.16))
+        m.front(IVORY if slot!=IVORY else TEAL,54,y-.42,120,7.17,.71,.64)
+        mark(m, start, "la bustina di zucchero", "Food", .012, "box", pull=(0,0,20))
     # Scontrino doppio e matita, al riparo dal vassoio.
     start=len(m.vertices)
     m.box(NUT,(96,287,106.61),(22.41,27.61,1.22),1.47,.31)
@@ -152,19 +170,31 @@ def trays(m):
         if j<4:
             m.box(TEAL,(91,295.11-2.61*j,108.27),(7.81+1.61*sin(j*3),.31,.16))
             m.box(NUT,(100,295.11-2.61*j,108.27),(2.47,.31,.16))
-    m.rod(RUST,(100,277,108.73),(105,293,108.73),.53,6)
-    m.rod(GOLD,(104.6,291.71,108.73),(105,293,108.73),.59,10)
-    m.tube(OAK,[(100,277,108.73,.54),(99.41,275.11,108.73,.16)],6)
-    m.rod(DARK,(99.53,275.51,108.73),(99.32,274.84,108.73),.17,6)
+    pencil = len(m.vertices)
+    m.rod(RUST,(100,277,108.87),(105,293,108.87),.53,6)
+    m.rod(GOLD,(104.6,291.71,108.87),(105,293,108.87),.59,10)
+    m.tube(OAK,[(100,277,108.87,.54),(99.41,275.11,108.87,.16)],6)
+    m.rod(DARK,(99.53,275.51,108.87),(99.32,274.84,108.87),.17,6)
     m.yaw(start,96,287,-11)
+    mark(m, start, "il portaconto", "Wood", .24, "tray", end=pencil, surface=108.25)
+    mark(m, pencil, "la matita", "Wood", .014, "hull")
 
 
 def biscuits(m):
     # Biscotti al cacao e mandorle sul piatto, già offerti agli ospiti.
     x,y=22,285
+    plate = len(m.vertices)
     m.post(TEAL,x,y,[(106,7.44),(106.41,8.44),(108.44,13.61),
                       (109,13.44),(106.84,8.47)],32)
     m.rim(IVORY,x,y,108.71,13.54,.21)
+    for i in range(23):
+        a=tau*i/23
+        q=8.5+.6*cos(4*a)
+        u,v=x+q*cos(a),y+q*sin(a)
+        h=106.86+.415*(q-5.27)
+        m.post(("MI_Terra","MI_FibraSecca","MI_Pelle")[i%3],u,v,
+               [(h-.11,.14),(h+.15,.197),(h+.29,.11)],6)
+    mark(m, plate, "il piatto dei cantucci", "Ceramic", .4, "plate", surface=106.84)
     for k in range(3):
         start=len(m.vertices)
         u,v,h=x,y+4.91*(k-1),106.81
@@ -189,13 +219,7 @@ def biscuits(m):
                   .44,.21,3,(12,7,23*j+14*k))
             m.rod("MI_Terra",(u+a,v-.3,h+3.19),(u+a+.43,v-.46,h+3.26),.112,6)
         m.yaw(start,u,v,-5+4*k)
-    for i in range(23):
-        a=tau*i/23
-        q=8.5+.6*cos(4*a)
-        u,v=x+q*cos(a),y+q*sin(a)
-        h=106.86+.415*(q-5.27)
-        m.post(("MI_Terra","MI_FibraSecca","MI_Pelle")[i%3],u,v,
-               [(h-.11,.14),(h+.15,.197),(h+.29,.11)],6)
+        mark(m, start, "il cantuccio", "Biscuit", .031, "hull")
 
 
 def citrus(m,leaves):
@@ -225,14 +249,17 @@ def citrus(m,leaves):
         m.tube(OAK,[(x+trunk,y+1,h-21,1.14),(x+.76*radius*cos(t),y+.76*radius*sin(t),h-8,.87),
                    (bx,by,h,.38)],8)
         if k%2==0:
+            # Il rametto termina nel calice. Quest'ultimo resta sul frutto.
+            m.rod(OAK,(bx,by,h),(bx,by,h-2.63),.33,7)
+            start = len(m.vertices)
             m.post('MI_Stelo',bx,by,[(h-3.41,1.91),(h-2.44,.63)],10)
-            m.rod(OAK,(bx,by,h),(bx,by,h-6),.33,7)
             m.post("MI_Sepalo",bx,by,[(h-12.14,.91),(h-11.71,2.26),(h-10.43,3.84),
                       (h-8,4.61),(h-6.67,4.49),(h-4.77,3.91),(h-3.63,2.71),
                       (h-3,1.83),(h-3.22,.81)],20)
             for i in range(5):
                 a=tau*i/5
                 m.rod("MI_Stelo",(bx,by,h-2.93),(bx+1.92*cos(a),by+1.92*sin(a),h-3.14),.25,6)
+            mark(m, start, "l’arancia del banco", "Food", .24, "ellipsoid")
         # Foglie piegate sulla nervatura centrale.
         for j in range(8):
             a=t+j*2.4

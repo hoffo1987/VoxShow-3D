@@ -4,6 +4,7 @@
 #include "VoxStudioProp.h"
 #include "VoxGrabComponent.h"
 #include "VoxHouse.h"
+#include "VoxLoungeItems.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
@@ -19,15 +20,39 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "PhysicsEngine/ConvexElem.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
 
 #if !UE_BUILD_SHIPPING
 namespace VoxPropProbe
 {
+	constexpr int32 ItemCount = 30 + VoxLoungeItemCount;
+	constexpr int32 LoungeFirst = 26;
+	constexpr int32 LoungeEnd = LoungeFirst + VoxLoungeItemCount;
+
 	const FVector GuestSpot(600, -460, 94);
 	const FVector StartSpot(690, -460, 22);
 	const FVector HostSpot = GuestSpot + FVector(135,85,0);
+
+	// Distanze dal pezzo sul ripiano all'ospite, poi dall'ospite all'host.
+	// La direzione del lancio porta verso una zona libera della sala.
+	struct FLoungeSample
+	{
+		const TCHAR* Name;
+		const TCHAR* Mesh;
+		FVector Stand;
+		FVector Camera;
+		double Yaw;
+	};
+	const FLoungeSample Samples[] = {
+		{TEXT("ristoro-spuma"), TEXT("SM_Spuma_P016"), {0,120,94}, {120,82,0}, 75.},
+		{TEXT("ristoro-cornetto"), TEXT("SM_BarDolci_P002"), {0,116,94}, {-128,80,0}, 104.},
+		{TEXT("ristoro-granatina"), TEXT("SM_BarScorte_P003"), {0,88,94}, {-124,238,0}, 180.},
+		{TEXT("ristoro-cappuccino"), TEXT("SM_SalottoPausa_P004"), {0,-130,94}, {-125,-122,0}, -90.},
+		{TEXT("ristoro-disco"), TEXT("SM_Dischi_P032"), {-158,0,94}, {-90,-115,0}, 180.},
+	};
 
 	void Report(const FString& Text)
 	{
@@ -76,21 +101,51 @@ namespace VoxPropProbe
 		return nullptr;
 	}
 
-	// Gli occhiali, le cuffie e le bobine possono avere un foro proprio al centro.
-	// Cerca un punto fisicamente puntabile sulla mesh, scartando gli ostacoli davanti.
-	bool FindAim(const AVoxStudioProp& Item, const FVector& Eye, FRotator& AimRotation, const APawn* Player = nullptr)
+	// Per le forme sottili si punta prima al centro dei volumi di collisione. Il centro
+	// della mesh visibile può cadere sopra un piatto o nel vuoto tra i due auricolari.
+	TArray<FVector> AimPoints(const AVoxStudioProp& Item)
 	{
-		const FBox Box = Item.Body->GetStaticMesh()->GetBoundingBox();
-		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxProbeReach), false, Player);
-		for (double Z : {0., .7, -.7})
-		for (double X : {0., .55, -.55, .88, -.88})
-		for (double Y : {0., .55, -.55, .88, -.88})
+		TArray<FVector> Points;
+		const FTransform Transform = Item.Body->GetComponentTransform();
+		const UStaticMesh* Mesh = Item.Body->GetStaticMesh();
+		const FBox Box = Mesh->GetBoundingBox();
+		if (const UBodySetup* Body = Mesh->GetBodySetup())
 		{
-			const FVector At = Item.GetActorTransform().TransformPosition(Box.GetCenter() + FVector(X,Y,Z)*Box.GetExtent());
+			for (const FKConvexElem& Hull : Body->AggGeom.ConvexElems)
+			{
+				const int32 N = Hull.VertexData.Num();
+				if (!N) { continue; }
+				FVector Mid = FVector::ZeroVector;
+				for (const FVector& V : Hull.VertexData) { Mid += V; }
+				Mid /= N;
+				const FTransform Local = Hull.GetTransform();
+				Points.Add(Transform.TransformPosition(Local.TransformPosition(Mid)));
+				// Vicino ai bordi si raggiungono anche gli oggetti dietro un'alzatina.
+				for (int32 I=0; I<N; I+=FMath::DivideAndRoundUp(N, 12))
+				{
+					const FVector P = FMath::Lerp(Mid, Hull.VertexData[I], .91);
+					Points.Add(Transform.TransformPosition(Local.TransformPosition(P)));
+				}
+			}
+		}
+		for (double Z : {0., .87, -.87})
+		for (double X : {0., .55, -.55, .91, -.91})
+		for (double Y : {0., .55, -.55, .91, -.91})
+		{
+			Points.Add(Transform.TransformPosition(Box.GetCenter() + FVector(X,Y,Z)*Box.GetExtent()));
+		}
+		return Points;
+	}
+
+	bool FindAim(const AVoxStudioProp& Item, const FVector& Eye, const TArray<FVector>& Points,
+		const FCollisionQueryParams& Query, FRotator& AimRotation)
+	{
+		for (const FVector& At : Points)
+		{
 			const FVector Ray = (At - Eye).GetSafeNormal();
 			FHitResult Hit;
 			if (Item.GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + 225.*Ray, ECC_PhysicsBody, Query)
-				&& Hit.GetActor() == &Item)
+				&& Hit.IsValidBlockingHit() && Hit.GetActor() == &Item)
 			{
 				AimRotation = Ray.Rotation();
 				return true;
@@ -101,21 +156,27 @@ namespace VoxPropProbe
 
 	// Prima di spostare qualunque oggetto cerchiamo, alla sua posizione naturale, un posto
 	// per la capsula del giocatore con visuale libera da una quota di 162 cm dal pavimento.
-	bool Reachable(const AVoxStudioProp& Item)
+	bool Reachable(const AVoxStudioProp& Item, const FCollisionQueryParams& Query, FVector& Eye)
 	{
 		const FVector Center = Item.Body->Bounds.Origin;
+		const bool bLounge = Item.Slot >= LoungeFirst && Item.Slot < LoungeEnd;
+		const TArray<FVector> Points = AimPoints(Item);
 		UWorld* World = Item.GetWorld();
 		const FCollisionShape Capsule = FCollisionShape::MakeCapsule(34.f,88.f);
-		for (double Radius : {95., 135., 65., 165., 195.})
-		for (int32 I=0; I<24; ++I)
+		for (double Radius : {95., 135., 65., 45., 55., 75., 85., 110., 155., 175., 195., 214.})
+		for (int32 I=0; I<36; ++I)
 		{
-			const FVector Start = Center + FRotator(0.,15.*I,0.).Vector()*Radius + FVector(0,0,30);
+			const double Yaw = 90.*(I%4) + 10.*(I/4);
+			const FVector Start = Center + FRotator(0.,Yaw,0.).Vector()*Radius + FVector(0,0,30);
 			FHitResult Floor;
-			if (!World->LineTraceSingleByChannel(Floor, Start, Start-FVector(0,0,230), ECC_Pawn) ||
-				!Floor.IsValidBlockingHit() || Floor.ImpactNormal.Z < .7 || Floor.ImpactPoint.Z > Center.Z) { continue; }
+			if (!World->LineTraceSingleByChannel(Floor, Start, Start-FVector(0,0,340), ECC_Pawn) ||
+				!Floor.IsValidBlockingHit() || Floor.ImpactNormal.Z < .7 || Floor.ImpactPoint.Z > Center.Z ||
+				(bLounge && FMath::Abs(Floor.ImpactPoint.Z) > 3.)) { continue; }
 			if (World->OverlapBlockingTestByChannel(Floor.ImpactPoint+FVector(0,0,90), FQuat::Identity, ECC_Pawn, Capsule)) { continue; }
+			Eye = Floor.ImpactPoint+FVector(0,0,162);
+			if (FVector::Dist(Eye, Center) > 225. + Item.Body->Bounds.SphereRadius) { continue; }
 			FRotator Target;
-			if (FindAim(Item, Floor.ImpactPoint+FVector(0,0,162), Target)) { return true; }
+			if (FindAim(Item, Eye, Points, Query, Target)) { return true; }
 		}
 		return false;
 	}
@@ -128,7 +189,7 @@ namespace VoxPropProbe
 		bool Tick()
 		{
 			const double Age = FPlatformTime::Seconds() - Since;
-			if (Age > ((Step == 0 || Step == 12) ? 160. : 30.)) { return Fail(TEXT("tempo scaduto")); }
+			if (Age > ((Step == 0 || Step == 12 || Step == 20) ? 160. : 30.)) { return Fail(TEXT("tempo scaduto")); }
 			if (!GEngine) { return true; }
 			for (const FWorldContext& Context : GEngine->GetWorldContexts())
 			{
@@ -147,9 +208,33 @@ namespace VoxPropProbe
 					APlayerController* Guest = OtherPlayer(*World);
 					if (bHost && !Guest) { return true; }
 					TActorIterator<AVoxHouse> House(World);
-					if (!House || !House->HasActorBegunPlay() || !House->Item(29)) { return true; }
+					if (!House || !House->HasActorBegunPlay() || !House->Item(ItemCount-1)) { return true; }
 					if (!Inventory(*World)) { return Fail(TEXT("inventario incompleto o simulazione sul PC sbagliato")); }
 					bAll = FParse::Param(FCommandLine::Get(), TEXT("VoxProvaTutti"));
+					bLoungeTour = FParse::Param(FCommandLine::Get(), TEXT("VoxProvaRistoro"));
+					if (bLoungeTour)
+					{
+						if (bAll || bLate) { return Fail(TEXT("modalità di prova incompatibili")); }
+						for (const FLoungeSample& Sample : Samples)
+						{
+							const FName Mesh(Sample.Mesh);
+							int32 Slot = INDEX_NONE;
+							for (int32 I=LoungeFirst; I<LoungeEnd; ++I)
+							{
+								if (InventoryBySlot[I]->Body->GetStaticMesh()->GetFName() == Mesh) { Slot = I; break; }
+							}
+							if (Slot == INDEX_NONE) { return Fail(Sample.Mesh); }
+							SampleSlots.Add(Slot);
+						}
+					}
+					if (bAll)
+					{
+						FParse::Value(FCommandLine::Get(), TEXT("VoxPropFirst="), First);
+						FParse::Value(FCommandLine::Get(), TEXT("VoxPropLast="), Last);
+						if (First < 0 || Last < First || Last >= ItemCount) { return Fail(TEXT("intervallo non valido")); }
+						Current = First;
+						Report(FString::Printf(TEXT("intervallo %d-%d di %d"), First, Last, ItemCount));
+					}
 					if (bHost)
 					{
 						if (FParse::Value(FCommandLine::Get(), TEXT("VoxFotoOggetti="), Folder))
@@ -162,29 +247,21 @@ namespace VoxPropProbe
 								return Fail(TEXT("percorso delle foto non valido"));
 							}
 						}
+						GuestId = Guest->PlayerState->GetPlayerId();
+						if (bLoungeTour) { return Next(30); }
 						if (!Guest->GetPawn()->TeleportTo(GuestSpot, FRotator::ZeroRotator) ||
 							!PC->GetPawn()->TeleportTo(HostSpot, FRotator::ZeroRotator))
 						{
 							return Fail(TEXT("corsia non libera"));
 						}
-						GuestId = Guest->PlayerState->GetPlayerId();
-						if (bAll)
-						{
-							for (const auto& Ref : InventoryBySlot)
-							{
-								if (!Reachable(*Ref.Get()))
-								{
-									Report(FString::Printf(TEXT("non raggiungibile %d %s"), Ref->Slot, *Ref->Label));
-									++Blocked;
-								}
-							}
-							Report(FString::Printf(TEXT("mira in sede %d su %d"), InventoryBySlot.Num()-Blocked, InventoryBySlot.Num()));
-						}
+						if (bAll) { CheckAccess(); }
 						else { Stage(*Book.Get()); }
 					}
 					else { GuestId = PC->PlayerState->GetPlayerId(); }
+					if (bLoungeTour) { return Next(30); }
 					return Next(bAll ? 20 : (bLate ? 12 : 1));
 				}
+				if (bLoungeTour) { return Lounge(*PC, *Grip, Age); }
 				if (bAll) { return Tour(*PC, *Grip, Age); }
 				if (!Book.IsValid() || !Pillow.IsValid()) { return Fail(TEXT("oggetto scomparso")); }
 				return Run(*PC, *Grip, Age);
@@ -195,7 +272,7 @@ namespace VoxPropProbe
 	private:
 		bool Inventory(UWorld& World)
 		{
-			InventoryBySlot.SetNum(30);
+			InventoryBySlot.SetNum(ItemCount);
 			for (TActorIterator<AVoxStudioProp> It(&World); It; ++It)
 			{
 				AVoxStudioProp* Item = *It;
@@ -215,6 +292,47 @@ namespace VoxPropProbe
 			if (!Book.IsValid() || !Pillow.IsValid()) { return false; }
 			Report(FString::Printf(TEXT("inventario di %d oggetti distinti, libro %d e cuscino %d"), InventoryBySlot.Num(), Book->Slot, Pillow->Slot));
 			return true;
+		}
+
+		// In ciascun passaggio la scena rimane intatta. Dal successivo la visuale
+		// ignora soltanto i corpi che un giocatore avrebbe già potuto togliere.
+		void CheckAccess()
+		{
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxProbeReach), false);
+			TArray<AVoxStudioProp*> Pending;
+			for (const auto& Ref : InventoryBySlot) { Pending.Add(Ref.Get()); }
+			int32 Direct = 0;
+			for (int32 Pass=0; !Pending.IsEmpty(); ++Pass)
+			{
+				TArray<AVoxStudioProp*> Clear;
+				for (int32 I=Pending.Num()-1; I>=0; --I)
+				{
+					AVoxStudioProp* Item = Pending[I];
+					FVector Eye;
+					if (!Reachable(*Item, Query, Eye)) { continue; }
+					Pending.RemoveAtSwap(I);
+					Clear.Add(Item);
+					if (Item->Slot < First || Item->Slot > Last) { continue; }
+					if (!Pass) { ++Direct; }
+					else
+					{
+						Report(FString::Printf(TEXT("dietro altri oggetti %d %s %s, passaggio %d, occhio %s"),
+							Item->Slot, *Item->Body->GetStaticMesh()->GetName(), *Item->Label, Pass+1, *Eye.ToString()));
+					}
+				}
+				if (Clear.IsEmpty()) { break; }
+				for (const auto* Item : Clear) { Query.AddIgnoredActor(Item); }
+			}
+			for (const auto* Item : Pending)
+			{
+				if (Item->Slot < First || Item->Slot > Last) { continue; }
+				Report(FString::Printf(TEXT("non raggiungibile %d %s %s, centro %s"), Item->Slot,
+					*Item->Body->GetStaticMesh()->GetName(), *Item->Label, *Item->Body->Bounds.Origin.ToString()));
+				++Blocked;
+			}
+			const int32 Count = Last-First+1;
+			Report(FString::Printf(TEXT("mira in sede %d su %d, %d diretti, %d dopo aver spostato altri oggetti"),
+				Count-Blocked, Count, Direct, Count-Blocked-Direct));
 		}
 
 		static void PlaceOnFloor(AVoxStudioProp& Item, FVector Base)
@@ -250,7 +368,13 @@ namespace VoxPropProbe
 		{
 			if (!InventoryBySlot[Current].IsValid() || !Book.IsValid()) { return Fail(TEXT("oggetto scomparso")); }
 			auto& Item = *InventoryBySlot[Current].Get();
-			if (Age > 10.) { return Fail(TEXT("tempo scaduto sul singolo oggetto")); }
+			if (Age > 10. && !(Step == 20 && Current == First && !bHost))
+			{
+				Report(FString::Printf(TEXT("attesa %s, posizione %s, presa %d, carica %.2f, lanci %d, riposo %d"),
+					*Item.Body->GetStaticMesh()->GetName(), *Item.GetActorLocation().ToString(), Item.HolderId,
+					Item.GripCharge, int32(Item.ThrowSerial), int32(Item.bAtRest)));
+				return Fail(TEXT("tempo scaduto sul singolo oggetto"));
+			}
 			switch (Step)
 			{
 			case 20:
@@ -271,7 +395,7 @@ namespace VoxPropProbe
 					PlaceOnFloor(Item, StartSpot);
 					return Next(22);
 				}
-				if (Current == 1 && (!Settled(*Book.Get()) || !Book->Home.GetLocation().Equals(Book->GetActorLocation(), 1.)))
+				if (First == 0 && Current == 1 && (!Settled(*Book.Get()) || !Book->Home.GetLocation().Equals(Book->GetActorLocation(), 1.)))
 				{
 					return true;
 				}
@@ -289,7 +413,8 @@ namespace VoxPropProbe
 			{
 				const FVector Eye = PC.GetPawn()->GetPawnViewLocation();
 				FRotator View;
-				if (!FindAim(Item, Eye, View, PC.GetPawn()))
+				const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxProbeAim), false, PC.GetPawn());
+				if (!FindAim(Item, Eye, AimPoints(Item), Query, View))
 				{
 					if (Age < 2.) { return true; }
 					const FVector Center = Item.Body->Bounds.Origin;
@@ -302,7 +427,7 @@ namespace VoxPropProbe
 					return Fail(TEXT("mira in corsia"));
 				}
 				PC.SetControlRotation(View);
-				if (Age < .12) { return true; }
+				if (Age < .06) { return true; }
 				PC.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Pressed, 1.f));
 				PC.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Released, 0.f));
 				return Next(22);
@@ -324,7 +449,7 @@ namespace VoxPropProbe
 				if (!bHost) { Grip.BeginCharge(); }
 				return Next(23);
 			case 23:
-				if (Item.GripCharge < (bHost ? .15f : .38f)) { return true; }
+				if (Item.GripCharge < (bHost ? .08f : .23f)) { return true; }
 				if (!bHost) { Grip.Launch(); }
 				return Next(24);
 			case 24:
@@ -350,7 +475,7 @@ namespace VoxPropProbe
 					}
 					Item.PutBack();
 				}
-				if (++Current < InventoryBySlot.Num()) { return Next(20); }
+				if (++Current <= Last) { return Next(20); }
 				if (Blocked > 0) { return Fail(TEXT("controllare i punti di presa in sede")); }
 				Report(TEXT("FATTO"));
 				return false;
@@ -359,17 +484,152 @@ namespace VoxPropProbe
 			}
 		}
 
-		void Photograph(AVoxPlayerController& PC, const TCHAR* Name, bool bReady)
+		// Prova sui mobili. Si posizionano solo i giocatori. La F deve trovare il
+		// corpo ancora nella sistemazione di partenza, con tutti gli altri presenti.
+		bool Lounge(AVoxPlayerController& PC, UVoxGrabComponent& Grip, double Age)
 		{
-			if (Folder.IsEmpty()) { return; }
-			const FVector Target = GuestSpot + FVector(38, 4, 19);
-			PC.SetControlRotation((Target-PC.GetPawn()->GetPawnViewLocation()).Rotation());
-			if (bReady && LastPhoto != Name && !FScreenshotRequest::IsScreenshotRequested())
+			const FLoungeSample& Sample = Samples[Station];
+			const auto& Ref = InventoryBySlot[SampleSlots[Station]];
+			if (!Ref.IsValid()) { return Fail(TEXT("campione scomparso")); }
+			auto& Item = *Ref.Get();
+			const FVector Home = Item.Home.GetLocation();
+			const FVector Stand = FVector(Home.X,Home.Y,0.) + Sample.Stand;
+			const FRotator Facing(0.,Sample.Yaw,0.);
+			auto* Guest = bHost ? OtherPlayer(*PC.GetWorld()) : &PC;
+			if (!Guest || !Guest->GetPawn()) { return true; }
+			APawn* Pawn = Guest->GetPawn();
+			const FVector Eye = Pawn->GetPawnViewLocation();
+			const FVector Pos = Item.GetActorLocation();
+			const FVector Center = Item.Center();
+			const bool bHome = Settled(Item) && Home.Equals(Pos, 1.) &&
+				Item.Home.GetRotation().AngularDistance(Item.GetActorQuat()) < FMath::DegreesToRadians(2.);
+			auto Log = [&](const TCHAR* Phase)
+			{
+				Report(FString::Printf(TEXT("%s %s %d %s"), Phase, Sample.Name, Item.Slot, Sample.Mesh));
+			};
+			if (Age > 12.)
+			{
+				Report(FString::Printf(TEXT("assetto %s %s, riposo %d, quota centro %.2f"), Sample.Name,
+					*Item.GetActorRotation().ToString(), int32(Item.bAtRest), Center.Z));
+				Report(FString::Printf(TEXT("attesa %s, occhio %s, posizione %s, origine %s, presa %d, lanci %d"),
+					Sample.Name, *Eye.ToString(), *Pos.ToString(), *Home.ToString(), Item.HolderId, int32(Item.ThrowSerial)));
+				return Fail(TEXT("tempo scaduto al mobile"));
+			}
+			switch (Step)
+			{
+			case 30:
+				if (!bHome || Item.ThrowSerial != 0) { return true; }
+				if (bHost)
+				{
+					if (!Pawn->TeleportTo(Stand, FRotator(0.,(Home-Stand).Rotation().Yaw,0.)) ||
+						!PC.GetPawn()->TeleportTo(Stand+Sample.Camera, (-Sample.Camera).Rotation()) ||
+						FVector::Dist2D(Pawn->GetActorLocation(),Stand) > 5.)
+					{
+						return Fail(TEXT("postazione nel ristoro occupata"));
+					}
+					PC.SetControlRotation((-Sample.Camera).Rotation());
+					return Next(32);
+				}
+				if (FVector::Dist2D(Pawn->GetActorLocation(),Stand) > 5.) { return true; }
+				return Next(31);
+			case 31:
+			{
+				const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxProbeMobile), false, Pawn);
+				FRotator Target;
+				if (!bHome || !FindAim(Item, Eye, AimPoints(Item), Query, Target))
+				{
+					if (Age < 2.) { return true; }
+					return Fail(TEXT("mira sul ripiano"));
+				}
+				PC.SetControlRotation(Target);
+				if (Age < .35) { return true; }
+				Log(TEXT("mira sul ripiano"));
+				PC.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Pressed, 1.f));
+				PC.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F, IE_Released, 0.f));
+				return Next(32);
+			}
+			case 32:
+			case 33:
+			{
+				if (Item.HolderId != GuestId) { return true; }
+				const auto* Hand = Pawn->FindComponentByClass<UVoxGrabComponent>();
+				if (!Hand || Hand->Held() != &Item) { return Fail(TEXT("presa non risolta sul giocatore ospite")); }
+				if (!bHost) { PC.SetControlRotation(Facing); }
+				else
+				{
+					const FVector Focus = FMath::Lerp(Eye, Item.Body->Bounds.Origin, .52) - FVector(0,0,17);
+					PC.SetControlRotation((Focus-PC.GetPawn()->GetPawnViewLocation()).Rotation());
+				}
+				// Deve avere lasciato il ripiano e raggiunto la mano davanti al viso.
+				const FVector HandPos = Eye + Facing.RotateVector(FVector(64,10.88,-11.71));
+				if (Center.Z < 125. || FVector::Dist(Pos,Home) < 40. || FVector::Dist(Center,HandPos) > 15.)
+				{
+					return Step == 33 ? Next(32) : true;
+				}
+				if (Step == 32) { return Next(33); }
+				if (Age < (bHost ? .75 : 1.45)) { return true; }
+				if (bHost)
+				{
+					Capture(Sample.Name);
+					if (!Folder.IsEmpty() && LastPhoto != Sample.Name) { return true; }
+				}
+				else { Grip.BeginCharge(); }
+				Log(TEXT("presa dal mobile"));
+				return Next(34);
+			}
+			case 34:
+				if (Item.GripCharge < (bHost ? .1f : .36f)) { return true; }
+				if (!bHost) { Grip.Launch(); }
+				return Next(35);
+			case 35:
+				if (Item.ThrowSerial != 1 || Item.HolderId != INDEX_NONE || Item.bAtRest || Center.Z < 80. ||
+					FVector::DotProduct(Center-Eye, Facing.Vector()) < 122.) { return true; }
+				if (bHost && FVector::DotProduct(Item.Body->GetPhysicsLinearVelocity(),Facing.Vector()) < 200.)
+				{
+					return Fail(TEXT("impulso insufficiente nel ristoro"));
+				}
+				Log(TEXT("volo dal mobile"));
+				if (!bHost) { PC.SetControlRotation(FRotator(0.,Sample.Yaw+90.,0.)); }
+				return Next(36);
+			case 36:
+				if (bHost)
+				{
+					const double Signal = FRotator::NormalizeAxis(Guest->GetControlRotation().Yaw-Sample.Yaw-90.);
+					if (FMath::Abs(Signal) > 5.) { return true; }
+					Item.PutBack();
+				}
+				return Next(37);
+			case 37:
+				// Dopo la presa il vassoio si può assestare e cambiare l'inclinazione
+				// del dolce. Confrontiamo la posa a riposo fra le due copie in Compare-VoxPosa.
+				if (!Settled(Item) || FVector::Dist(Pos,Home) > 1. || Item.ThrowSerial != 1 ||
+					(bHost && FScreenshotRequest::IsScreenshotRequested())) { return true; }
+				Log(TEXT("ritorno sul mobile"));
+				Pose(Sample.Name, Item);
+				if (++Station < SampleSlots.Num()) { return Next(30); }
+				Report(TEXT("FATTO"));
+				return false;
+			default:
+				return Fail(TEXT("fase inattesa nel ristoro"));
+			}
+		}
+
+		void Capture(const TCHAR* Name)
+		{
+			if (!Folder.IsEmpty() && LastPhoto != Name && !FScreenshotRequest::IsScreenshotRequested())
 			{
 				LastPhoto = Name;
 				FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, LastPhoto + TEXT(".png")), false, false);
 				Report(FString::Printf(TEXT("foto %s"), Name));
 			}
+		}
+
+		void Photograph(AVoxPlayerController& PC, const TCHAR* Name, bool bReady)
+		{
+			if (Folder.IsEmpty()) { return; }
+			const FVector Target = GuestSpot + FVector(38, 4, 19);
+			PC.SetControlRotation((Target-PC.GetPawn()->GetPawnViewLocation()).Rotation());
+			if (bReady) { Capture(Name); }
 		}
 
 		bool Run(AVoxPlayerController& PC, UVoxGrabComponent& Grip, double Age)
@@ -587,6 +847,10 @@ namespace VoxPropProbe
 
 		bool Fail(const TCHAR* Error)
 		{
+			if (bLoungeTour && SampleSlots.IsValidIndex(Station))
+			{
+				Report(FString::Printf(TEXT("campione %s, indice %d"), Samples[Station].Name, SampleSlots[Station]));
+			}
 			Report(FString::Printf(TEXT("FALLITO al passo %d, %s%s"), Step, Error,
 				bAll ? *FString::Printf(TEXT(" (indice %d)"), Current) : TEXT("")));
 			return false;
@@ -607,6 +871,11 @@ namespace VoxPropProbe
 		bool bRequested = false;
 		FString Folder, LastPhoto;
 		bool bAll = false;
+		bool bLoungeTour = false;
+		TArray<int32> SampleSlots;
+		int32 Station = 0;
+		int32 First = 0;
+		int32 Last = ItemCount-1;
 		int32 Current = 0;
 		int32 Blocked = 0;
 		TArray<TWeakObjectPtr<AVoxStudioProp>> InventoryBySlot;
@@ -625,7 +894,7 @@ namespace VoxPropProbe
 			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Probe](float)
 			{
 				return Probe->Tick();
-			}), .025f);
+			}), FParse::Param(Line, TEXT("VoxProvaTutti")) ? .016f : .025f);
 		}));
 }
 #endif

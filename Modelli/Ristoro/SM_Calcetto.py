@@ -4,8 +4,10 @@ from pathlib import Path
 from math import cos, sin, pi, tau
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Ali"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from banco_ala import Joinery
 from comune import export_static
+from loose import mark
 
 W, O, B, K, S = 'MI_Noce','MI_Legno','MI_Ottone','MI_Metallo','MI_Alluminio'
 T, L, C, R = 'MI_Petrolio','MI_Smalto','MI_Ceramica','MI_Argilla'
@@ -51,12 +53,14 @@ def build(name):
         m.turn(C,s*40,0,[(72.024,.81),(72.12,.81)],12)
     m.slab(C,0,0,72.06,1.02,68,.08)
     m.collar(C,(0,0,72.11),(0,0,1),10.53,9.71,.13,48)
+    ball = len(m.vertices)
     m.turn(C,3,7,[(72,.23),(72.3,1.02),(73.41,1.56),(74.63,1.21),(75,.43)],20)
     m.turn(K,3,7,[(74.91,.58),(75.06,.53)],5)
     for k in range(5):
         a=k*tau/5
         m.rail(K,(3+1.21*cos(a),7+1.21*sin(a),73.91),
                  (3+1.49*cos(a),7+1.49*sin(a),74.01),.44,5)
+    mark(m, ball, 'la pallina', 'Plastic', .021, 'ellipsoid', pull=(0, 0, 27))
     for s in (-1,1):
         m.slab(O,0,36*s,79,146,5,18,2.43,.93,6)
         m.slab(K,0,36*s,88,146,5.12,1.21,2.39,.51,6)

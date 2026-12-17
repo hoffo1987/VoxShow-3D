@@ -8,7 +8,7 @@
 class UPhysicsHandleComponent;
 class UVoxCushionComponent;
 
-enum class EVoxMatter : uint8 { Fabric, Paper, Ceramic, Metal, Plastic, Biscuit };
+enum class EVoxMatter : uint8 { Fabric, Paper, Ceramic, Metal, Plastic, Biscuit, Glass, Food, Wood };
 
 /** Un posto fisso nell'elenco della casa. La replica invia solo i campi cambiati.
  * La posizione è in millimetri, la carica vale zero quando non si prepara un lancio. */
@@ -66,6 +66,8 @@ public:
 	FString Label;
 	EVoxMatter Matter = EVoxMatter::Plastic;
 	FTransform Home;
+	FVector Pull = FVector::ZeroVector;
+	bool bTwoSidedShelf = false;
 	int32 Hits = 0;
 	// Impulso verticale raccolto da Chaos dall'ultimo passo dei due cuscini.
 	FVector2D SeatImpulse = FVector2D::ZeroVector;
@@ -81,6 +83,10 @@ private:
 		FVector Impulse, const FHitResult& Contact);
 
 	double LastHit = -1.;
+	double StableSince = -1.;
+	double NextSleep = 0.;
+	FVector StablePosition = FVector::ZeroVector;
+	FQuat StableRotation = FQuat::Identity;
 	double LastSeatContact = -1.;
 	double LastSpread = 0.;
 	double FlexSpeed = 0.;
@@ -111,4 +117,6 @@ struct FVoxStudioHands
 	float Twist = 0.f;
 	bool bExtracting = false;
 	FVector ShelfTarget = FVector::ZeroVector;
+	FVector ShelfDirection = FVector::ZeroVector;
+	float ExtractionTime = 0.f;
 };

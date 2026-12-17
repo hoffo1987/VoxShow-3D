@@ -1,9 +1,26 @@
 ﻿# Prova di rete del 040. Due istanze alla volta su 127.0.0.1, poi un ospite nuovo a partita avviata.
-# Uso: powershell -ExecutionPolicy Bypass -File Tools\prova_oggetti.ps1 [-SenzaBuild | -Pacchetto] [-Tutti | -ConFoto] [-ConRitardo]
-param([switch]$SenzaBuild, [switch]$Pacchetto, [int]$Attesa = 180, [switch]$Tutti, [switch]$ConFoto, [switch]$ConRitardo)
+# Uso: powershell -ExecutionPolicy Bypass -File Tools\prova_oggetti.ps1 [-SenzaBuild | -Pacchetto] [-Tutti | -Ristoro] [-ConFoto] [-ConRitardo]
+# Per ripetere una parte del giro, ad esempio un solo oggetto, usare -Tutti -Da 37 -A 37.
+param([switch]$SenzaBuild, [switch]$Pacchetto, [int]$Attesa = 180, [switch]$Tutti,
+    [switch]$ConFoto, [switch]$ConRitardo, [int]$Da = 0, [int]$A, [switch]$Ristoro)
 
 . "$PSScriptRoot\comune.ps1"
-if ($ConFoto -and $Tutti) { throw 'Le foto riguardano la prova base, usare -ConFoto senza -Tutti' }
+if ($ConFoto -and $Tutti) { throw 'Le foto riguardano la prova base o -Ristoro, usare -ConFoto senza -Tutti' }
+if ($Ristoro -and $Tutti) { throw 'La prova al mobile (-Ristoro) e il giro in corsia (-Tutti) sono separati' }
+if (!$Tutti -and ($PSBoundParameters.ContainsKey('Da') -or $PSBoundParameters.ContainsKey('A'))) {
+    throw 'Per specificare -Da o -A serve -Tutti'
+}
+$indice = Join-Path $Progetto 'Source\VoxShow\Private\Character\VoxLoungeItems.inl'
+$numeroRistoro = @(Select-String -LiteralPath $indice -Encoding UTF8 -Pattern '^VOX_ITEM\(' -CaseSensitive).Count
+if (!$numeroRistoro) { throw "Inventario della sala ristoro vuoto in $indice" }
+$totale = 30 + $numeroRistoro
+if (!$PSBoundParameters.ContainsKey('A')) { $A = $totale - 1 }
+if ($Da -lt 0 -or $Da -gt $A -or $A -ge $totale) { throw "Intervallo $Da-$A fuori dagli indici 0..$($totale-1)" }
+$quanti = $A - $Da + 1
+if ($Tutti -and !$PSBoundParameters.ContainsKey('Attesa')) {
+    $secondi = if ($ConRitardo) { 3 } else { 2 }
+    $Attesa = [Math]::Max(180, 90 + $quanti * $secondi)
+}
 Stop-VoxSeEditorAperto 'oggetti'
 if ($Pacchetto) {
     $exe = Join-Path $Saved 'Pacchetto\Windows\VoxShow\Binaries\Win64\VoxShow.exe'
@@ -24,7 +41,8 @@ if ((Get-VoxRamLibera) -lt 3) {
     exit 2
 }
 
-$prefisso = if ($Tutti) { 'oggetti-tutti' } else { 'oggetti' }
+$prefisso = if ($Tutti) { 'oggetti-tutti' } elseif ($Ristoro) { 'oggetti-ristoro' } else { 'oggetti' }
+if ($quanti -ne $totale) { $prefisso = "oggetti-da-$Da-a-$A" }
 if ($ConRitardo) { $prefisso += '-ritardo' }
 $rapporto = Join-Path $Saved "$prefisso-report.txt"
 $foto = Join-Path $Saved 'Foto\Oggetti'
@@ -32,6 +50,7 @@ if ($ConFoto) { New-Item -ItemType Directory -Force -Path $foto | Out-Null }
 $istanze = New-Object System.Collections.Generic.List[object]
 $righe = New-Object System.Collections.Generic.List[string]
 $righe.Add("Oggetti in rete, $(Get-Date -Format 'dd/MM/yyyy HH:mm'), $exe")
+if ($Tutti) { $righe.Add("Intervallo $Da-$A, prova di $quanti su $totale oggetti, $numeroRistoro nella sala ristoro") }
 
 function Start-VoxOggetti([string]$Ruolo) {
     $log = Join-Path $Logs "$prefisso-$Ruolo.log"
@@ -40,7 +59,8 @@ function Start-VoxOggetti([string]$Ruolo) {
     $grafica = if ($ConFoto -and $Ruolo -eq 'host') {
         "-windowed -ResX=1280 -ResY=720 -VoxFotoOggetti=`"$foto`""
     } else { '-nullrhi' }
-    if ($Tutti) { $grafica += ' -VoxProvaTutti' }
+    if ($Tutti) { $grafica += " -VoxProvaTutti -VoxPropFirst=$Da -VoxPropLast=$A" }
+    if ($Ristoro) { $grafica += ' -VoxProvaRistoro' }
     if ($ConRitardo) { $grafica += ' -PktLag=50 -PktLoss=2' }
     $riga = $base + "$grafica -nosound -nosplash -unattended -NoP4 -nosteam -VoxLan -VoxMaxGiocatori=2 " +
         "-multihome=127.0.0.1 -VoxProvaOggetti `"-abslog=$log`" `"-ExecCmds=$entra, Vox.ProvaOggetti $Ruolo`""
@@ -87,6 +107,22 @@ function Test-VoxOggetti($Istanza, [string]$Segnale) {
     $righe.Add("OK       $($Istanza.Nome) - $testo")
 }
 
+# Leggiamo ciascun registro una sola volta per tutti i voli. Un indice duplicato
+# o fuori dal giro richiesto denuncia un disallineamento anche con il totale giusto.
+function Read-VoxVoli($Istanza) {
+    $voli = @{}
+    foreach ($riga in (Select-String -LiteralPath $Istanza.Log -Encoding UTF8 -Pattern 'oggetti-prova: (volo (\d+) .+)')) {
+        $gruppi = $riga.Matches[0].Groups
+        $n = [int]$gruppi[2].Value
+        if ($n -lt $Da -or $n -gt $A -or $voli.ContainsKey($n)) { throw "Volo inatteso $n su $($Istanza.Nome)" }
+        $voli[$n] = $gruppi[1].Value.Trim()
+    }
+    foreach ($n in $Da..$A) {
+        if (!$voli.ContainsKey($n)) { throw "Manca il volo $n su $($Istanza.Nome)" }
+    }
+    return $voli
+}
+
 # Confronto indipendente della posa effettiva nelle due copie, non del pacchetto che la trasporta.
 function Compare-VoxPosa($Ospite, [string]$Fase) {
     $a, $b = foreach ($i in @($server, $Ospite)) {
@@ -111,6 +147,12 @@ function Compare-VoxPosa($Ospite, [string]$Fase) {
     $righe.Add("OK       $misure")
 }
 
+function Test-VoxFotoOggetto([string]$Nome) {
+    $f = Get-Item -LiteralPath (Join-Path $foto "$Nome.png") -ErrorAction Stop
+    if ($f.Length -le 0 -or $f.LastWriteTime -lt $inizio) { throw "Foto mancante o precedente alla prova, $Nome" }
+    Test-VoxOggetti $server "foto $Nome"
+}
+
 $esito = 0
 $inizio = Get-Date
 try {
@@ -120,17 +162,42 @@ try {
     if ($Tutti) {
         Wait-VoxOggetti $primo 'oggetti-prova: FATTO'
         Wait-VoxOggetti $server 'oggetti-prova: FATTO'
-        foreach ($i in $istanze) { Test-VoxOggetti $i 'inventario' }
-        Test-VoxOggetti $server 'mira in sede 30 su 30'
-        $preseHost = Read-VoxOggetti $server 'prese simultanee'
-        $preseOspite = Read-VoxOggetti $primo 'prese simultanee'
-        if ($preseHost -ne $preseOspite) { throw 'I giocatori non vedono le stesse prese simultanee' }
-        $righe.Add("OK       $preseHost su entrambe le copie")
-        foreach ($n in 0..29) {
-            $s = Read-VoxOggetti $server "volo $n "
-            $o = Read-VoxOggetti $primo "volo $n "
-            if (($s -split ',')[0] -ne ($o -split ',')[0]) { throw "Oggetto diverso alla posizione $n" }
+        foreach ($i in $istanze) {
+            Test-VoxOggetti $i "inventario di $totale oggetti distinti"
+            Test-VoxOggetti $i "intervallo $Da-$A di $totale\b"
+        }
+        Test-VoxOggetti $server "mira in sede $quanti su $quanti,"
+        if ($Da -eq 0) {
+            $preseHost = Read-VoxOggetti $server 'prese simultanee'
+            $preseOspite = Read-VoxOggetti $primo 'prese simultanee'
+            if ($preseHost -ne $preseOspite) { throw 'I giocatori non vedono le stesse prese simultanee' }
+            $righe.Add("OK       $preseHost su entrambe le copie")
+        }
+        $voliHost = Read-VoxVoli $server
+        $voliOspite = Read-VoxVoli $primo
+        foreach ($n in $Da..$A) {
+            $s = $voliHost[$n]
+            $o = $voliOspite[$n]
+            if (($s -split ',')[0] -cne ($o -split ',')[0]) { throw "Oggetto diverso alla posizione $n" }
             $righe.Add("OK       host - $s / ospite - $o")
+        }
+    } elseif ($Ristoro) {
+        Wait-VoxOggetti $primo 'oggetti-prova: FATTO'
+        Wait-VoxOggetti $server 'oggetti-prova: FATTO'
+        foreach ($i in $istanze) { Test-VoxOggetti $i "inventario di $totale oggetti distinti" }
+        foreach ($nome in 'ristoro-spuma','ristoro-cornetto','ristoro-granatina','ristoro-cappuccino','ristoro-disco') {
+            $mira = Read-VoxOggetti $primo "mira sul ripiano $nome "
+            $pezzo = $mira.Substring('mira sul ripiano '.Length)
+            $righe.Add("OK       ospite - $mira")
+            foreach ($fase in 'presa dal mobile','volo dal mobile','ritorno sul mobile') {
+                foreach ($i in $istanze) {
+                    $messaggio = Read-VoxOggetti $i "$fase $nome "
+                    if ($messaggio -cne "$fase $pezzo") { throw "$($i.Nome) - oggetto diverso in $fase per $nome" }
+                }
+                $righe.Add("OK       $fase $pezzo su entrambe le copie")
+            }
+            Compare-VoxPosa $primo $nome
+            if ($ConFoto) { Test-VoxFotoOggetto $nome }
         }
     } else {
         Wait-VoxOggetti $primo 'oggetti-prova: esco con il cuscino'
@@ -139,7 +206,7 @@ try {
         $secondo = Start-VoxOggetti 'rientro'
         Wait-VoxOggetti $secondo 'oggetti-prova: FATTO'
         Wait-VoxOggetti $server 'oggetti-prova: FATTO'
-        foreach ($i in $istanze) { Test-VoxOggetti $i 'inventario' }
+        foreach ($i in $istanze) { Test-VoxOggetti $i "inventario di $totale oggetti distinti" }
         Test-VoxOggetti $server 'presa contesa'
         foreach ($i in @($server, $primo)) {
             Test-VoxOggetti $i 'rotazione'
@@ -154,11 +221,7 @@ try {
         foreach ($i in @($server, $secondo)) { Test-VoxOggetti $i 'lancio del cuscino' }
         Compare-VoxPosa $secondo 'cuscino'
         if ($ConFoto) {
-            foreach ($nome in 'presa','carica','cuscino') {
-                $f = Get-Item -LiteralPath (Join-Path $foto "$nome.png") -ErrorAction Stop
-                if ($f.Length -le 0 -or $f.LastWriteTime -lt $inizio) { throw "Foto mancante o precedente alla prova, $nome" }
-                Test-VoxOggetti $server "foto $nome"
-            }
+            foreach ($nome in 'presa','carica','cuscino') { Test-VoxFotoOggetto $nome }
         }
     }
     if ($ConRitardo) {

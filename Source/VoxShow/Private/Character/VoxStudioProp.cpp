@@ -24,6 +24,9 @@ namespace
 		case EVoxMatter::Paper:   return {.51f, .09f, .17f, 1.12f};
 		case EVoxMatter::Ceramic: return {.42f, .29f, .07f, .43f};
 		case EVoxMatter::Metal:   return {.31f, .22f, .08f, .53f};
+		case EVoxMatter::Glass:   return {.34f, .21f, .075f, .56f};
+		case EVoxMatter::Food:    return {.68f, .072f, .34f, 1.56f};
+		case EVoxMatter::Wood:    return {.57f, .145f, .19f, .91f};
 		case EVoxMatter::Biscuit: return {.49f, .17f, .29f, 1.2f};
 		default:                  return {.54f, .18f, .12f, .84f};
 		}
@@ -128,6 +131,37 @@ void AVoxStudioProp::Capture(FVoxPropPose& Pose)
 	}
 	const auto Where = GetActorLocation();
 	const auto Facing = GetActorRotation();
+	// Nei piccoli impilamenti (dolce, vassoio, alzata) Chaos può continuare a
+	// risolvere contatti submillimetrici per tutta la partita. Dorme solo un corpo
+	// libero che resta nello stesso intorno per tutto l'intervallo, mai alla presa.
+	if (HolderId != INDEX_NONE)
+	{
+		StableSince = -1.;
+	}
+	else if (!bAtRest)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (StableSince < 0. || FVector::DistSquared(Where,StablePosition) > .06*.06 ||
+			GetActorQuat().AngularDistance(StableRotation) > FMath::DegreesToRadians(.6))
+		{
+			StablePosition = Where;
+			StableRotation = GetActorQuat();
+			StableSince = Now;
+		}
+		else if (Now - StableSince > .65)
+		{
+			// Il contatto del vassoio può risvegliare il dolce già al passo
+			// seguente. La quiete di rete dura fino a un movimento effettivo,
+			// così anche l'ospite riceve l'ultima posa tra due invii.
+			bAtRest = true;
+			if (Now >= NextSleep && Body->GetPhysicsLinearVelocity().SizeSquared() < 4. &&
+				Body->GetPhysicsAngularVelocityInRadians().SizeSquared() < .04)
+			{
+				Body->PutRigidBodyToSleep();
+				NextSleep = Now + .5;
+			}
+		}
+	}
 	Pose.Position = Where.GridSnap(.1);
 	Pose.Pitch = FRotator::CompressAxisToShort(Facing.Pitch);
 	Pose.Yaw = FRotator::CompressAxisToShort(Facing.Yaw);
@@ -251,6 +285,7 @@ void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Chargin
 
 void AVoxStudioProp::PutBack()
 {
+	StableSince = -1.;
 	SetActorTransform(Home, false, nullptr, ETeleportType::ResetPhysics);
 	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
@@ -368,9 +403,21 @@ void FVoxStudioHands::Take(AVoxStudioProp* Item, const FHitResult& Hit)
 	Charge = -1.f;
 	Twist = 0.f;
 	Reach = Item->Matter == EVoxMatter::Fabric ? 82.f : 64.f;
-	// Prima sfila la bobina in piano tra i due ripiani, poi portala davanti agli occhi.
-	bExtracting = Item->Matter == EVoxMatter::Metal && Item->GetActorLocation().Equals(Item->Home.GetLocation(),2.);
-	if (bExtracting) { ShelfTarget = Item->Center() + Item->Home.GetUnitAxis(EAxis::Y)*20.; }
+	// Prima sfila il pezzo nel verso libero del ripiano. Una volta spostato,
+	// la stessa presa è libera anche se lo si raccoglie dal pavimento.
+	FVector Pull = Item->Pull;
+	if (Item->Body->GetStaticMesh()->GetFName() == TEXT("SM_Bobina"))
+	{
+		Pull = Item->Home.GetUnitAxis(EAxis::Y)*20.;
+	}
+	if (Item->bTwoSidedShelf && Hit.TraceStart.Y < Item->Center().Y)
+	{
+		Pull.Y = -FMath::Min(56.,FMath::Max(28.,90.-Pull.Y));
+	}
+	bExtracting = !Pull.IsNearlyZero() && Item->GetActorLocation().Equals(Item->Home.GetLocation(),2.);
+	ExtractionTime = 0.f;
+	ShelfDirection = Pull.GetSafeNormal();
+	ShelfTarget = Item->Center()+Pull;
 }
 
 void FVoxStudioHands::Release()
@@ -406,7 +453,9 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 	const bool bBook = Held->Matter == EVoxMatter::Paper;
 	// Un po' a destra, sotto la mira. La copertina si inclina verso il lettore.
 	const FVector Offset(Reach - FMath::Max(0.f,Charge)*9.f, Reach*.17, -Reach*.183);
-	const double Tilt = Held->Matter == EVoxMatter::Ceramic ? 0. : Look.Pitch + (bBook ? 65. : 0.);
+	const bool bLevel = Held->Matter == EVoxMatter::Ceramic || Held->Matter == EVoxMatter::Glass ||
+		Held->Matter == EVoxMatter::Food || Held->Matter == EVoxMatter::Wood;
+	const double Tilt = bLevel ? 0. : Look.Pitch + (bBook ? 65. : 0.);
 	const double Hang = Held->Cover ? Held->Cover->HangingAngle() : 0.;
 	const FRotator Carry(Hang, Look.Yaw+90.+Twist, Tilt);
 	FVector Target = Eye+View.RotateVector(Offset);
@@ -415,8 +464,11 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 	FHitResult Hit;
 	// Il vincolo segue la mano finché il tragitto è libero. Se si gira oltre uno stipite
 	// l'oggetto rimane dal proprio lato, senza attraversare il muro al seguito della camera.
+	// Sul ripiano si può vedere il collo di una bottiglia e non il baricentro.
+	// Durante la breve estrazione guidata il corpo resta vincolato alla traiettoria
+	// del mobile e alle collisioni fisiche, anche se il bordo ne nasconde il centro.
 	if (FVector::DistSquared(Eye,Held->Center()) > 260.*260. ||
-		(Held->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Held->Center(), ECC_PhysicsBody, Query)
+		(!bExtracting && Held->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Held->Center(), ECC_PhysicsBody, Query)
 		&& Hit.Distance + 12. < FVector::Distance(Eye,Held->Center()) && Hit.GetActor() && !Hit.GetActor()->IsA<AVoxStudioProp>()))
 	{
 		Release();
@@ -424,8 +476,8 @@ void FVoxStudioHands::Update(const FVector& Eye, const FRotator& Look, float Del
 	}
 	if (bExtracting)
 	{
-		const FVector Out = Held->Home.GetUnitAxis(EAxis::Y);
-		bExtracting = FVector::DotProduct(ShelfTarget-Held->Center(), Out) > 4.;
+		ExtractionTime += DeltaTime;
+		bExtracting = ExtractionTime < .7f && FVector::DotProduct(ShelfTarget-Held->Center(), ShelfDirection) > 1.8;
 		if (bExtracting)
 		{
 			Handle->SetTargetLocationAndRotation(ShelfTarget, Held->Home.Rotator());

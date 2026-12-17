@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comune import Model, export_static
+from loose import mark
 import SM_BarDolci as bakery
 from salotto import NUT, WOOD, DARK, BRASS, HONEY, BONE, GLAZE, BLACK
 from salotto import leg, turn, wire, piping, rotate
@@ -38,14 +39,15 @@ def frame(m):
         m.tube(BRASS, [(x*.914, y*.91, 13.11, 3.91), (x*.899, y*.89, 15.71, 4.11)], 20)
         m.tube(NUT, [(x*.8, y*.75, 31.71, 4.31), (x*.78, y*.74, 34, 7.31),
                      (x*.78, y*.74, 35.51, 7.63)], 24)
-    # Raccoglitori sulla mensola.
-    for j, (mat, yaw, x, y) in enumerate(((GLAZE, -7, -13, -2), (RED, 4, -11, 1))):
+    # Affiancati e a filo del ripiano, per poter puntare entrambe le coste.
+    for mat, yaw, x in ((GLAZE, -2, -13), (RED, 2, 13)):
         start = len(m.vertices)
         m.box(BONE, (.61, 0, 1.66), (21.71, 30, 2.98), .32)
         for z in (.12, 3.21):
             m.box(mat, (0, 0, z), (23, 31, .24), .47, .08)
         m.box(mat, (-11.24, 0, 1.65), (.69, 31, 3.31), .32, .21)
-        rotate(m, start, x, y, 15.54+3.33*j, yaw)
+        rotate(m, start, x, 16, 15.54, yaw)
+        mark(m, start, 'il raccoglitore', 'Paper', .65, 'hull', pull=(0, -42, 0))
 
 
 def service(m, x, y, yaw, mat, level):
@@ -54,6 +56,7 @@ def service(m, x, y, yaw, mat, level):
                           (.98, 7.91), (1.24, 8.04), (1.33, 7.84),
                           (.93, 5.71), (.74, 4.68), (.63, 3.31)], 48)
     turn(m, mat, 0, 0, [(1.26, 7.89), (1.34, 7.86), (1.32, 7.61), (1.21, 7.54)], 48, True)
+    cup = len(m.vertices)
     turn(m, mat, 0, 0, [(.63, 2.54), (.87, 2.64), (1.24, 2.49), (1.73, 2.59),
                         (2.36, 3.29), (3.04, 3.66), (5.86, 4.04), (6.3, 4.06),
                         (6.49, 3.93), (6.47, 3.77), (5.94, 3.66), (1.71, 2.11)], 48)
@@ -100,6 +103,7 @@ def service(m, x, y, yaw, mat, level):
                  (5.94, 0, 5.41, .48), (6.14, 0, 4.83, .48), (6, 0, 4.17, .46),
                  (5.64, 0, 3.67, .44), (4.91, 0, 3.31, .49), (3.34, 0, 2.79, .64)], 12)
     # Il cucchiaino si appoggia sul bordo del piattino.
+    spoon = len(m.vertices)
     m.loft(STEEL, [[(-3.11+1.79*f*cos(tau*j/24), -5.33+1.21*f*sin(tau*j/24), z)
                     for j in range(24)]
                    for z, f in ((1.04, .26), (1.19, .67), (1.51, 1), (1.64, .97),
@@ -107,6 +111,7 @@ def service(m, x, y, yaw, mat, level):
     m.tube(STEEL, [(-1.81, -5.33, 1.46, .22), (2.16, -5.33, 1.49, .19),
                    (5.46, -5.33, 1.61, .27), (7.41, -5.33, 1.66, .32),
                    (7.93, -5.33, 1.64, .27)], 10)
+    end = len(m.vertices)
     if mat==GLAZE:
         almond_biscuit(m)
         for p in m.vertices[start:]:
@@ -114,8 +119,13 @@ def service(m, x, y, yaw, mat, level):
             p.y *= 1.31
             p.z *= 1.16
     rotate(m, start, x, y, TOP, yaw)
-
-
+    mark(m, start, 'il piattino', 'Ceramic', .169, 'plate', end=cup,
+         surface=TOP+.63*(1.16 if mat==GLAZE else 1))
+    mark(m, cup, 'il cappuccino' if mat==GLAZE else 'il caffè', 'Ceramic',
+         .348 if mat==GLAZE else .177, 'hull', end=spoon)
+    mark(m, spoon, 'il cucchiaino', 'Metal', .027, 'hull', end=end)
+    if mat==GLAZE:
+        mark(m, end, 'il cantuccio al cioccolato', 'Biscuit', .022, 'hull')
     if mat == RED:
         # Zolletta di canna appoggiata sul lato libero del piattino.
         start = len(m.vertices)
@@ -126,6 +136,7 @@ def service(m, x, y, yaw, mat, level):
                           .114+.068*sin(i), .91*i, .83)
         a = yaw*pi/180
         rotate(m, start, x-5.67*sin(a), y+5.67*cos(a), TOP+1.01, yaw-13)
+        mark(m, start, 'la zolletta', 'Food', .006, 'box')
 
 
 def almond_biscuit(m):
@@ -187,6 +198,8 @@ def split_pastry(m):
 
     for side, breaks in ((-1, (-1, -.901, -.763, -.57, -.31, cut)),
                          (1, (cut, .184, .389, .584, .746, .904, 1))):
+        if side > 0:
+            right = len(m.vertices)
         forms = []
         colors = []
         for k, (p, q) in enumerate(zip(breaks, breaks[1:])):
@@ -232,20 +245,28 @@ def split_pastry(m):
             m.tube(bakery.JAM, [(x+.31, y, z-.51, .41), (x+.27, y+.14, z-1.17, .27),
                                   (x+.19, y+.36, z-2.11, .16), (x+.26, y+.41, z-2.31, .19)], 9)
             turn(m, bakery.JAM, x+.71, y+.48, [(.87, .84), (.97, .81), (1.01, .51)], 14)
+    return right
 
 
 def pastry(m):
+    start = len(m.vertices)
     turn(m, GLAZE, 0, 0, [(0, 6), (.39, 6.24), (1.36, 13.41), (1.71, 13.91),
                            (1.86, 13.77), (1.74, 13.23), (.91, 10.77), (.87, 9.91)], 72)
     turn(m, CREAM, 0, 0, [(1.73, 13.91), (1.88, 13.81), (1.88, 13.49),
                            (1.72, 13.31)], 72, True)
-    split_pastry(m)
+    left = len(m.vertices)
+    right = split_pastry(m)
     # Frutta fresca nella mezzaluna, menta e briciole sulla ceramica.
-    bakery.strawberry(m, -2.94, 5.19, 1.06, 1.39, 2.43, True)
-    bakery.strawberry(m, 1.41, 4.77, .99, 1.26, 2.94)
-    bakery.blueberry(m, -.49, 7.07, .96, 1.11)
-    bakery.blueberry(m, 3.54, 6.11, .97, .97)
-    bakery.blueberry(m, 4.36, 4.03, .97, .93)
+    berries = []
+    for x, y, z, size, phase, sliced in ((-3.11, 5.24, 1.10, 1.39, 2.43, True),
+                                         (1.41, 4.77, 1.08, 1.26, 2.94, False)):
+        berries.append((len(m.vertices), 'la mezza fragola' if sliced else 'la fragola',
+                        .011 if sliced else .021))
+        bakery.strawberry(m, x, y, z, size, phase, sliced)
+    for x, y, size in ((-.78, 7.82, 1.11), (3.99, 7.09, .97), (4.71, 4.03, .93)):
+        berries.append((len(m.vertices), 'il mirtillo', .004))
+        bakery.blueberry(m, x, y, .87+.09*size, size)
+    garnish = len(m.vertices)
     bakery.leaf(m, .31, 4.11, 1, -1.11, 1.34)
     bakery.leaf(m, 2.41, 6.11, 1.03, .94, 1.31)
     for i in range(38):
@@ -253,6 +274,17 @@ def pastry(m):
         h = .87+max(0, sqrt(x*x+y*y)-9.91)*.16
         slot = (bakery.PASTRY, bakery.CRUMB, bakery.ICING)[i%3]
         bakery.morsel(m, slot, x, y, h+.036, .17+.12*cos(i*2.97), .68*i)
+    rotate(m, start, -44, -3.51, TOP, 24)
+    # Le briciole e la menta rimangono nel piatto, la frutta si prende singolarmente.
+    mark(m, start, 'il piatto da dolce', 'Ceramic', .42, 'plate',
+         end=left, group='dolce', surface=TOP+.87)
+    mark(m, garnish, 'il piatto da dolce', 'Ceramic', .42, 'plate',
+         group='dolce', surface=TOP+.87)
+    mark(m, left, 'il mezzo cornetto', 'Food', .042, 'hull', end=right)
+    mark(m, right, 'il mezzo cornetto', 'Food', .039, 'hull', end=berries[0][0])
+    for index, (first, label, mass) in enumerate(berries):
+        end = berries[index+1][0] if index+1<len(berries) else garnish
+        mark(m, first, label, 'Food', mass, 'ellipsoid', end=end)
 
 
 def reading(m):
@@ -281,7 +313,7 @@ def reading(m):
 
     # Il foglio di sala è un quaderno a due colonne. La rigatura segue
     # la piega della carta e le tre bande di colore segnano le entrate.
-    def mark(sign, a, b, y, slot, radius):
+    def rule(sign, a, b, y, slot, radius):
         path = []
         for j in range(13):
             t = a+(b-a)*j/12
@@ -291,12 +323,12 @@ def reading(m):
     for sign in (-1, 1):
         for j in range(9):
             y = -8.61+2.13*j
-            mark(sign, .076, .93, y, WOOD, .031)
+            rule(sign, .076, .93, y, WOOD, .031)
             if (sign, j) in ((-1, 6), (1, 3), (1, 7)):
-                mark(sign, .11, .33+.054*j, y+.7, HONEY, .273)
+                rule(sign, .11, .33+.054*j, y+.7, HONEY, .273)
             elif (j+sign)%3:
-                mark(sign, .12, .23, y+.67, GLAZE, .087)
-        mark(sign, .074, .93, 10.37, GLAZE, .116)
+                rule(sign, .12, .23, y+.67, GLAZE, .087)
+        rule(sign, .074, .93, 10.37, GLAZE, .116)
         m.box(RED, (sign*15.51, 10.94, page(.896, 6.91/7)+.069),
               (1.11, 1.21, .22), .076, rotation=(0, sign*11, 0))
     # Occhiali da lettura piegati, appoggiati entrambi sulle pagine.
@@ -319,6 +351,7 @@ def reading(m):
     wire(m, BRASS, [(-.91, 4, 3.91), (-.46, 3.77, 4.12), (0, 3.71, 4.21),
                     (.46, 3.77, 4.12), (.91, 4, 3.91)], .14)
     # Stilografica con pennino e fermaglio.
+    pen = len(m.vertices)
     x = -8.67
     m.tube(BLACK, [(x, y, 3.94, r) for y, r in ((-8.74, .17), (-8.49, .43),
                                                 (-7.79, .61), (3.71, .61), (4.17, .46),
@@ -331,6 +364,9 @@ def reading(m):
                    (x, 6.94, 3.94, .041)], 6)
     rotate(m, folded, z=-.21)
     rotate(m, start, -4, -11.71, TOP, -11)
+    mark(m, start, 'il quaderno', 'Paper', .36, 'hull', end=folded)
+    mark(m, folded, 'gli occhiali da lettura', 'Plastic', .033, 'hull', end=pen)
+    mark(m, pen, 'la stilografica', 'Metal', .031, 'hull')
 
 
 def sugar(m, x, y):
@@ -347,6 +383,7 @@ def sugar(m, x, y):
                        (7.26*s, 0, 5.71, .46), (6.51*s, 0, 4.46, .44),
                        (5.33*s, 0, 3.77, .67)], 10)
     rotate(m, start, x, y, TOP, -26)
+    mark(m, start, 'la zuccheriera', 'Ceramic', .395, 'hull')
 
 
 def linen(m):
@@ -361,6 +398,7 @@ def linen(m):
         m.box(HONEY, (-.41-9.16*.052*k, k*9.16, .51),
               (11.04, .19, .06), .066, rotation=(0, 0, 3))
     # Collo arcuato e rebbi separati.
+    fork = len(m.vertices)
     m.tube(STEEL, [(0, y, z, r) for y, z, r in (
         (-8.31, .88, .33), (-7.81, .97, .51), (-6.77, .97, .49),
         (-1.71, .91, .34), (2, .79, .29), (3.71, .77, .27), (4.11, .77, .29))], 12)
@@ -369,10 +407,13 @@ def linen(m):
         m.tube(STEEL, [(x, 4.71, .67, .183), (x, 5.91, .73, .17),
                        (x, 6.94, .94, .139), (x, 8.67, 1.41, .052)], 9)
     rotate(m, start, x=-57.5, y=16.5, z=TOP, angle=-40)
+    mark(m, start, 'il tovagliolo', 'Fabric', .046, 'hull', end=fork)
+    mark(m, fork, 'la forchettina', 'Metal', .034, 'hull')
 
 
 def spray(m):
     # Piccolo vaso scanalato sul bordo della composizione.
+    start = len(m.vertices)
     x, y = 52.33, 5
     turn(m, GLAZE, x, y, [(40, 4.31), (40.41, 4.66), (41.81, 5.19),
                           (45.66, 5.31), (48.31, 4.74), (50.61, 3.41),
@@ -406,6 +447,7 @@ def spray(m):
                                            (4.16, -.41, .18))])
         turn(m, POLLEN, x1, y1, [(h-.31, .56), (h+.23, 1.23),
                                 (h+.77, 1.01), (h+1.01, .61)], 18)
+    mark(m, start, 'il vaso di fiori', 'Ceramic', .631, 'hull')
 
 
 def recorder(m):
@@ -467,6 +509,7 @@ def recorder(m):
                      .16+1.24*exp(-((cos(a)-1)*6)**2)))
     wire(m, BLACK, cord, .161)
     rotate(m, start, x=1, y=19.81, z=TOP, angle=-14)
+    mark(m, start, 'il registratore', 'Plastic', .38, 'hull')
 
 
 def build(name):
@@ -475,9 +518,7 @@ def build(name):
     frame(m)
     service(m, 30, -15.21, 14, GLAZE, 6.12)
     service(m, -24, 14.41, 152, RED, 5.16)
-    start = len(m.vertices)
     pastry(m)
-    rotate(m, start, -44, -3.51, TOP, 24)
     reading(m)
     sugar(m, 27, 10.77)
     spray(m)

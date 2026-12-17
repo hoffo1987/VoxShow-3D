@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comune import Model, export_static
+from loose import mark
 from salotto import NUT, WOOD, DARK, BRASS, TEAL, HONEY, BONE
 from salotto import leg, wire, scatter, cushion, rotate, tack, piping
 
@@ -164,6 +165,7 @@ def shell(m):
                    [(x-.14, y, z-1.01, .19), (x-.16, y+d, z-2.46, .17),
                     (x+.19*cos(j), y+d+.15, z-3.54, .18),
                     (x+.33*cos(j+s), y+d-.23*cos(.9*j), end+.23*s, .16)], 6)
+    return start_vertex
 
 
 def satchel(m):
@@ -221,16 +223,22 @@ def satchel(m):
 def build(name):
     m = Model()
     cradle(m)
-    shell(m)
+    plaid = shell(m)
+    end_plaid = len(m.vertices)
     def seat(u, v, h):
         return u*(1.025+.047*v/32), 8.31+v, 37.14+h+.063*v+.0027*u*u
 
     cushion(m, TEAL, seat, 34.21, 33.44, 9.46, n=96, power=2.77,
             buttons=((-14, -4), (14, -4)), pull=2.47, thread=TEAL)
+    pillow = len(m.vertices)
     scatter(m, HONEY, BONE, 3.11, -18.51, 62.24, 45, 37, 8, 6, 2.12,
             buttons=((-9, 0), (9, 0)), tuft=TEAL, pull=3.1, thread=BONE)
+    bag = len(m.vertices)
     satchel(m)
     rotate(m, 0, angle=-107)
+    mark(m, plaid, 'il plaid', 'Fabric', .781, 'hull', end=end_plaid, pull=(0, 0, 47))
+    mark(m, pillow, 'il cuscino giallo', 'Fabric', .525, 'ellipsoid', end=bag)
+    mark(m, bag, 'la borsa dei copioni', 'Fabric', .914, 'hull')
     return m.finish(name, 78000)
 
 

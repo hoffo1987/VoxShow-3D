@@ -29,7 +29,9 @@ Punta un oggetto da vicino. Quando compare il suggerimento, premi F per prenderl
 Usa la rotella per avvicinarlo o allontanarlo e tieni premuto Z o X per ruotarlo.
 Con F o il tasto destro lo lasci cadere. Per lanciarlo tieni premuto il tasto sinistro,
 prendi la mira e rilascialo. Più a lungo carichi, più lontano lo lanci.
-Prova il tavolino dello studio 01, i libri negli altri studi e i popcorn in platea.
+  In sala ristoro prova a sfilare una bibita dal distributore, prendere un cornetto
+  dal vassoio o passare la pallina del calcetto a un amico. Ci sono 275 pezzi mobili
+  in questa sala e altri 30 tra gli studi e la platea.
 Chiunque può raccogliere un oggetto appena lasciato da un altro giocatore.
 
 Se qualcosa non va

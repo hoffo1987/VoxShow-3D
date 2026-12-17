@@ -45,6 +45,7 @@ la serata su invito è stata provata con un amico su due PC.
 | [039 Integrazione degli ambienti](compiti/039-integrazione-ambienti.md) | Astra | In `main` con la [#38](https://github.com/hoffo1987/VoxShow-3D/pull/38). Dal foyer alle due ali, al ristoro, alla cinepresa, alla cabina e alla platea del 035. Verificati entrambi i profili, cinema, cabina e 51 test. Avvio da `Prova-Corridoi.cmd`. |
 | [040 Oggetti in rete](compiti/040-oggetti-in-rete.md) | Astra | [#40](https://github.com/hoffo1987/VoxShow-3D/pull/40). Windows 0.0.4. Presa, rotazione, rilascio, lancio e posa del braccio per host e ospiti. 30 oggetti negli otto studi e in platea. Verificati prese simultanee, contesa, rientro, ritardo simulato e 90 controlli di rete con video. |
 | [042 Strelitzia dello studio](compiti/042-strelitzia.md) | Astra | Ramo `astra/042-strelitzia`. Chioma, fioriture, vaso e terriccio. [Riferimenti e criteri per i modelli](docs/arte/strelitzia.md). Verificata nella sala nei profili High e leggero. |
+| [043 Piantana dello studio](compiti/043-piantana.md) | Astra | Ramo `astra/043-piantana`. Seta plissettata, noce, ottone e cordone con presa. [Riferimenti e criteri](docs/arte/piantana.md). Immagini solo in Blender su richiesta dell’utente. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.

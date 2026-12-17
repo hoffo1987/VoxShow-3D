@@ -63,7 +63,7 @@ def use_explicit_tangents(name, fraction):
     # In UE 5.9 NaniteBuilder azzera X e Y nella riserva ridotta. Solo
     # con tangenti implicite chiama CalcTangents (MikkTSpace) dopo il taglio.
     # La riserva integrale conserva invece i vettori della mesh originale.
-    return fraction >= 1. or (name not in CINEMA_MODELS and name != "SM_Pianta")
+    return fraction >= 1. or (name not in CINEMA_MODELS and name not in {"SM_Pianta", "SM_Lettura"})
 
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
@@ -86,6 +86,7 @@ STUDIO_UCX = {
     "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
     "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
     "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1, "SM_Pianta": 1,
+    "SM_Lettura": 2,
 }
 
 
@@ -102,7 +103,7 @@ FALLBACK_BUDGET = {
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,
     # Arredi che si ripetono anche nel foyer e al ristoro.
     "SM_Scrivania": 9000, "SM_Sedia": 9000, "SM_Archivio": 12000, "SM_Tavolino": 5000,
-    "SM_Tappeto": 8000, "SM_Lettura": 12000, "SM_Divano": 16000, "SM_Tazza": 4500,
+    "SM_Tappeto": 8000, "SM_Lettura": 44000, "SM_Divano": 16000, "SM_Tazza": 4500,
     "SM_Banco": 24000, "SM_Rack": 24000,
     # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
     "SM_Leggio": 5000, "SM_BaseLeggio": 3500, "SM_SteloLeggio": 3500, "SM_Fogli": 5000,
@@ -162,8 +163,8 @@ def _options(skeletal, name=None):
         data.set_editor_property("auto_generate_collision", True)
         # Illuminazione dinamica. Conservare anche UV1 e UV2 delle foglie.
         data.set_editor_property("generate_lightmap_u_vs", False)
-        if name == "SM_Pianta":
-            # Sulle chiusure sottili di guaine e fiori il ricalcolo per
+        if name in {"SM_Pianta", "SM_Lettura"}:
+            # Sulle chiusure sottili di guaine, fiori e orli il ricalcolo per
             # triangolo può annullare la normale continua prodotta da Blender.
             data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
@@ -271,7 +272,7 @@ def import_one(item):
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         build = editor.get_lod_build_settings(mesh, 0)
         flag = "generate_lightmap_u_vs" if hasattr(build, "generate_lightmap_u_vs") else "generate_lightmap_uvs"
-        keep_normals = name == "SM_Pianta" and build.get_editor_property("recompute_normals")
+        keep_normals = name in {"SM_Pianta", "SM_Lettura"} and build.get_editor_property("recompute_normals")
         if build.get_editor_property(flag) or keep_normals:
             build.set_editor_property(flag, False)
             if keep_normals:
@@ -501,6 +502,8 @@ def main(argv):
                     materiali.headphones()
                 elif item["nome"] == "SM_Pianta":
                     materiali.strelitzia(Path(item["fbx"]).parent)
+                elif item["nome"] == "SM_Lettura":
+                    materiali.piantana(Path(item["fbx"]).parent)
                 result = import_one(item)
                 if result["ok"] and result["nome"].startswith("SK_"):
                     anims, skeleton, warnings = prepare_character(result["nome"], result["asset"], folder_out)

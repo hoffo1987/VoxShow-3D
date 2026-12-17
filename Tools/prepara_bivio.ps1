@@ -24,7 +24,7 @@ foreach ($surface in 'Radica','Brunito','Opalina','Saia','Verde','Rosso','Onice'
     }
 }
 if ($SoloFinitureAli) { $assets = @() }
-foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Stampe','Frassino','Maglia','Anodizzato','Lino','Lacca') {
+foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Frassino','Maglia','Anodizzato','Lino','Lacca') {
     $assets += "Content/VoxShow/Materiali/M_VoxAli$surface.uasset"
     foreach ($map in 'Tinta','Rilievo','Ruvido') {
         $assets += "Content/VoxShow/Materiali/T_Ali${surface}_$map.uasset"

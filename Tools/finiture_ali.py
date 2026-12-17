@@ -1,4 +1,4 @@
-"""Tessuti, tavole e stampe in scala per i corridoi degli studi."""
+"""Tessuti, tavole e finiture in scala per i corridoi degli studi."""
 from pathlib import Path
 import math
 import struct
@@ -127,157 +127,6 @@ def oak(size=2048):
     return tint,.07*thin+.053*pores-.152*specks-.126*dark-.35*curl,119+6*grain+9*thin+18*specks+9*dark
 
 
-def prints(unit=1024):
-    """Quattro fondali originali di produzione. Atlante 2 x 2 con bordi al vivo."""
-    from PIL import Image, ImageDraw
-    w,h = unit*3//2,unit
-    atlas = np.zeros((2*h,2*w,3),np.float32)
-    for k in range(4):
-        rng = np.random.default_rng(922+k)
-        top,bottom,moon,far,mid,near,accent = [
-            ("12263e","ec9160","fff0c1","91778c","415272","132c42","ff7043"),
-            ("14334e","70c7c3","ffe5a7","418995","21566d","102e49","faab64"),
-            ("181936","f58966","ffdb97","855974","513655","212139","f44d46"),
-            ("12243e","7399bd","f0c992","405675","233d65","101932","d55439")][k]
-        def rgb(code):
-            return np.array(tuple(bytes.fromhex(code)),np.float32)
-        t = np.linspace(0,1,h)[:,None]**.88
-        sky = (rgb(top)*(1-t)+rgb(bottom)*t).astype(np.uint8)
-        im = Image.fromarray(np.repeat(sky[:,None,:],w,axis=1))
-        d = ImageDraw.Draw(im)
-        def xy(p):
-            return tuple(round(v*h/1000) for v in p)
-        def poly(mat,*pts):
-            d.polygon([xy(p) for p in pts],fill="#"+mat)
-        def line(mat,a,b,n=2):
-            d.line([xy(a),xy(b)],fill="#"+mat,width=max(1,round(n*h/1000)))
-        def dot(mat,x,y,r):
-            d.ellipse((xy((x-r,y-r)),xy((x+r,y+r))),fill="#"+mat)
-        for i in range(112):
-            x,y=rng.uniform(0,1500),rng.uniform(0,430)
-            dot("faebdb",x,y,rng.uniform(.5,2.1))
-        sx,sy,sz=[(1010,466,189),(345,320,141),(905,456,238),(705,372,222)][k]
-        dot(moon,sx,sy,sz)
-        for i in range(16):
-            u,v = rng.uniform(0,1500),rng.uniform(260,538)
-            line("ffd6ae",(u,v),(u+rng.uniform(25,126),v),rng.uniform(.8,2.7))
-        for j,c in enumerate((far,mid,near)):
-            y = 606+83*j
-            if k in (0,1):
-                pts=[(x,y-float(rng.uniform(42,196))-.00023*(x-740)**2) for x in range(-60,1600,80+j*64)]
-                if j==2:
-                    pts=[(-20,659),(0,577),(244,601),(409,740),(630,794),
-                         (1100,729),(1333,557),(1550,469)]
-                poly(c,*pts,(1600,1000),(-60,1000))
-                for (a,b),(e,f) in zip(pts,pts[1:]):
-                    if b<f and j<2:
-                        poly((mid,near)[j],(a,b),(e,f),(e-48,f+65))
-            else:
-                for x in range(-90,1550,73+j*25):
-                    top_y = y-float(rng.uniform(72,282))
-                    if (k==3 and 444<x<949) or (k==2 and 660<x<1100):
-                        top_y+=127
-                    poly(c,(x,top_y),(x+84+j*29,top_y),(x+84+j*29,920),(x,920))
-                    if x%4:
-                        line(c,(x+32,top_y+1),(x+32,top_y-55),6)
-                    for a in range(3):
-                        for b in range(7):
-                            if rng.random()<.54:
-                                py=top_y+25+24*b
-                                line(moon,(x+10+a*22,py),(x+19+a*22,py),6)
-        poly(mid,(0,735),(1500,735),(1500,1000),(0,1000))
-        for i in range(260):
-            y=rng.uniform(741,1000)
-            x=rng.uniform(-70,1500)
-            ink=moon if abs(x-sx)<(y-662)*.39 else (far,near)[i%2]
-            line(ink,(x,y),(x+rng.uniform(13,93),y),rng.uniform(1,5))
-        if k==0:
-            poly(near,(0,723),(230,680),(614,852),(823,1040),(0,1040))
-            poly(moon,(189,720),(234,409),(286,409),(335,722))
-            for y in (456,555):
-                poly(accent,(222-(y-456)*.15,y),(295+(y-456)*.15,y),
-                     (302+(y-456)*.15,y+50),(215-(y-456)*.15,y+50))
-            poly(near,(207,341),(258,298),(319,341),(319,411),(207,411))
-            dot(moon,262,377,24)
-            for x in (216,308):
-                line(near,(x,338),(x,425),8)
-            poly(near,(623,325),(843,298),(860,330),(754,356),(664,352),(621,340),(573,339),(554,294),(577,293))
-            poly(accent,(581,333),(845,305),(857,325),(769,343),(699,345))
-            line(near,(663,285),(813,267),13)
-            for x in (709,789):
-                line(near,(x,279),(x+9,325),6)
-            line(near,(867,268),(876,365),7)
-        if k==1:
-            for a,b,r in ((920,734,283),(1194,808,163),(539,847,104)):
-                poly(moon,(a,b-r),(a,b-27),(a-r*.57,b-27))
-                poly(accent,(a+11,b-r*.78),(a+11,b-27),(a+r*.41,b-27))
-                poly(near,(a-r*.54,b-16),(a+r*.47,b-16),(a+r*.32,b+12),(a-r*.45,b+12))
-        if k==2:
-            for i in range(3):
-                x,y=384+i*322,637-45*i
-                line(near,(x,y),(x,802),14)
-                dot(moon,x,y,13)
-            poly(near,(0,811),(1500,620),(1500,670),(0,893))
-            line(accent,(0,804),(1500,613),8)
-            line(moon,(0,815),(1500,624),4)
-        if k==3:
-            for x in (247,1244):
-                line(near,(x,207),(x,782),20)
-                line(near,(x-55,241),(x+55,241),12)
-            line(near,(251,223),(761,402),5)
-            line(near,(761,402),(1244,223),5)
-            for i in range(6):
-                x=154+i*135
-                poly(accent,(x,978),(x+193,837),(x+214,843),(x+48,990))
-        # Ultimo piano di stampa, dettagli a china sui quattro bozzetti.
-        if k==0:
-            for z in (354,395,406):
-                line(accent,(190,z),(335,z),5)
-            for x in range(193,338,16):
-                line(near,(x,396),(x,421),4)
-            for x in range(649,823,22):
-                dot(moon,x,323-(x-649)*.11,4)
-            for i in range(46):
-                x=rng.uniform(0,464)
-                y=rng.uniform(784,980)
-                poly(mid,(x,y),(x+31,y-32),(x+54,y-33),(x+77,y))
-        if k==1:
-            for i in range(37):
-                x,y=rng.uniform(860,1420),rng.uniform(140,365)
-                line(moon,(x-8,y-7),(x,y),3)
-                line(moon,(x,y),(x+13,y-4),3)
-            for j in range(2):
-                for i in range(26):
-                    y=703+77*j+4*i
-                    x=268+16*i+231*j
-                    line(moon,(x,y),(x+64,y),3)
-        if k==2:
-            for i in range(23):
-                x=72*i
-                y=879-0.144*x
-                line(near,(x,y-8),(x+7,y+117),11)
-                line(accent,(x,y+26),(x+71,y+11),3)
-            for x in (322,917,1099):
-                y=781-.13*x
-                poly(near,(x,y),(x+25,y-31),(x+94,y-31),(x+136,y))
-                poly(accent,(x+29,y-4),(x+38,y-24),(x+83,y-24),(x+104,y-4))
-                dot(moon,x+127,y,7)
-        if k==3:
-            for i in range(11):
-                x=330+i*88
-                y=222+.342*(504-abs(761-x))
-                line(near,(x,y),(x,y+18),3)
-                dot(moon,x,y+21,7)
-            for x in (364,1204):
-                line(near,(x,766),(x,432),13)
-                line(near,(x,432),(x+65,432),10)
-                dot(moon,x+69,433,16)
-        a,b = (k%2)*w,(k//2)*h
-        atlas[b:b+h,a:a+w] = np.asarray(im)
-    speck = np.random.default_rng(857).standard_normal((2*h,2*w),dtype=np.float32)
-    return atlas+speck[...,None]*2.2,speck*.019,128+speck*3
-
-
 def acoustic(size=1024):
     # Fibra pressata con microfori sfalsati e bordo compresso.
     rng=np.random.default_rng(36347)
@@ -363,7 +212,7 @@ def maps(surface):
 def generate(path):
     path.mkdir(exist_ok=True,parents=True)
     for name,builder in (("Ristoro",lambda: tapestries(False)),("Cabina",lambda: tapestries(True)),
-                         ("Feltro",acoustic),("Rovere",oak),("Stampe",prints),
+                         ("Feltro",acoustic),("Rovere",oak),
                          *((key,lambda k=key:surface(k)) for key in ("Maglia","Frassino","Anodizzato","Lacca","Lino"))):
         layers = maps(builder())
         for suffix,pixels in zip(("Tinta","Rilievo","Ruvido"),layers):

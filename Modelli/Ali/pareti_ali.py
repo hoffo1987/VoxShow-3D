@@ -49,47 +49,132 @@ def relief(m,x,s,w,bottom,top,n,k,style):
         rib(m,a,s,low,high,dx*(.82 if style!=1 else .955),13,mat,depth)
 
 
+def inlay(m,slot,x,back,front,profile,bevel=.18):
+    """Sezioni del tassello dal fianco sinistro al destro in coordinate X,Z."""
+    sections=[]
+    for u,low,high in profile:
+        if high<=low:
+            raise ValueError(f"Tassello senza spessore a {u}")
+        r=min(bevel,(high-low)*.38,(front-back)*.42)
+        sections.append([(x+u,180-d,z) for d,z in (
+            (back,low),(back,high),(front-r,high),(front,high-r),
+            (front,low+r),(front-r,low))])
+    # La fibra delle doghe corre dal basso all'alto anche sui due biselli.
+    if slot in (OAK,WOOD,AMBER) and max(b-a for _,a,b in profile)>2*(profile[-1][0]-profile[0][0]):
+        m.veneers.append((len(m.faces),len(sections)-1))
+    m.loft(slot,sections,False)
+
+
+def ripples(m,x):
+    # Trentacinque lame di spessore variabile. Lo scarto fra i due fronti
+    # produce una torsione leggibile anche di taglio, camminando.
+    for i in range(-17,18):
+        t=i/17
+        u=i*8
+        phase=3.1*t
+        z=151+28*math.sin(phase)
+        radius=48+51*math.cos(3.43*t+.41)**2+15*math.cos(5.4*t)
+        bottom=z-radius
+        top=z+radius
+        def shape(v):
+            return 5.76+10.2*math.sin(v*math.pi)**.72*math.cos(phase-4.9*v)**2
+        mat=(OAK,WOOD,AMBER,WOOD,OAK)[(i+17)%5]
+        for j in range(3):
+            start,end=((0,.34),(.34,.66),(.66,1))[j]
+            a,b=bottom+2*radius*start,bottom+2*radius*end
+            slot=mat if j!=1 else (TEAL if i%3 else BLUE)
+            rib(m,x+u,1,a+.12,b-.12,6.51,14,slot,
+                lambda q:shape(start+q*(end-start)))
+            if j<2:
+                d=shape(end)
+                pad(m,GOLD,x+u,1,b,6.72,1.53,d-1.6,d+.82,.52)
+        # I due perni fissano entrambe le estremità delle lame al fondale.
+        for h in (bottom+5.4,top-5.4):
+            m.rod(BRONZE,(x+u,178.1,h),(x+u,174.74,h),1.26,12)
+            m.rod(GOLD,(x+u,175.23,h),(x+u,180-shape((h-bottom)/(top-bottom))-.32,h),.77,12)
+
+
+def score(m,x):
+    ceramic="MI_Ceramica"
+
+    def melody(u):
+        t=(u+142)/284
+        return 157+31*math.cos(math.tau*(t-.27))+13*math.sin(math.pi*t)
+
+    # La partitura occupa il vuoto fra due ventagli, uno grave e uno acuto.
+    # Anche i bordi trasversali delle lame seguono l'andamento della frase.
+    for sign,n in ((-1,19),(1,16)):
+        for k in range(n):
+            t=(k+.5)/n
+            u=sign*(13+t*130)
+            height=(22+47*math.sin(t*math.pi)**.72)*(1+.094*math.cos(k*1.72))
+            base=melody(u)+sign*(56+7*math.sin(4*t))
+            end=base+sign*height
+            slot=(WOOD,OAK,AMBER,OAK,WOOD)[k%5] if sign<0 else (FELT,TEAL,FELT,WOOD)[k%4]
+            half=130/n*.384
+            depth=6.9+1.92*math.cos(3.21*t+.43*k)**2
+            def bevel(v):
+                edge=melody(v)+sign*(56+7*math.sin(4*t))
+                return v,min(edge,end),max(edge,end)
+            inlay(m,slot,x,2.1,depth,[bevel(v) for v in (u-half,u,u+half)],.57)
+            if k%4==2:
+                pad(m,GOLD,x+u,1,base+sign*5.61,half*.74,5.67,1.08,depth+.46,.67)
+
+    # I cinque fili del pentagramma. Solo quello centrale è luminoso.
+    for k in range(-2,3):
+        path=[]
+        for i in range(93):
+            u=-142+i*284/92
+            z=melody(u)+k*9.3
+            width=.71 if k else 1.21
+            path.append((u,z-width,z+width))
+        inlay(m,GOLD if k else GLOW,x,2.08,4.36 if k else 4.74,path,.26)
+
+    def note(u,pitch,mat,open_head=False):
+        z=melody(u)+pitch*9.3
+        def rim(scale,d):
+            points=[]
+            for k in range(28):
+                t=k*math.tau/28
+                a,b=10.14*scale*math.cos(t),6.32*scale*math.sin(t)
+                points.append((x+u+.94*a-.341*b,180-d,z+.341*a+.94*b))
+            return points
+        # Il bordo è un anello completo anche sulle note a testa vuota.
+        m.loft(GOLD,[rim(r,d) for r,d in ((1,2.13),(1,8.35),(.957,8.76),
+                     (.754,8.76),(.713,8.32),(.713,2.13))],closed=True)
+        if not open_head:
+            m.loft(mat,[rim(r,d) for r,d in ((.76,3.8),(.76,8.52),(.68,9.12),(.42,9.43))])
+        return z
+
+    def pair(a,p,b,q,sign,mat):
+        za=note(a,p,mat)
+        zb=note(b,q,mat)
+        u,v=a+sign*8.21,b+sign*8.21
+        # Le travature hanno meno pendenza delle due teste.
+        left=za+sign*38+(zb-za)*.28
+        right=zb+sign*38+(za-zb)*.28
+        for start,z,end in ((u,za,left),(v,zb,right)):
+            pad(m,GOLD,x+start,1,(z+end)*.5,2.34,abs(z-end)+1,
+                5.34,7.37,.91)
+        h=6.31
+        inlay(m,mat,x,2.17,8.03,[(u-1.11,left-h/2,left+h/2),
+                                  (v+1.11,right-h/2,right+h/2)],.58)
+
+    pair(-120,-1,-91,.5,1,ceramic)
+    note(-56,1,TEAL,True)
+    pair(-22,1,12,-.5,-1,RED)
+    pair(48,-1.5,79,.5,1,ceramic)
+    note(119,-.5,TEAL,True)
+
+
 def quiet_wall(m,k):
-    # Il tratto davanti a 06 e 07 rimane libero.
-    # Le lamelle sono sostenute dagli assorbitori sul fondo.
+    # Le due opere sono applicate alla parete, senza mobili in corsia.
     x=-185
+    m.veneers=[]
     if k==6:
-        # Sole in ceramica, orizzonte di frassino a più profondità.
-        for mat,y,r,h in ((BLACK,177,73,4),(WOOD,173.1,71.8,1.52),(RED,171.7,69,2.7)):
-            m.rod(mat,(x+43,y,180),(x+43,y-h,180),r,84)
-        m.collar(GLOW,(x+43,171.33,180),(0,1,0),71.4,70.22,.71,96)
-        for i in range(42):
-            u=(i+.5)/42
-            a=x-143+286*u
-            z=157+34*math.cos(4.86*u+.8)+24*math.sin(6.7*u-.48)
-            # Pannello di base e profilo anteriore a incastro.
-            pad(m,(FABRIC,TEAL,TEAL)[i%3],a,1,(z+27)*.5,6.37,z-27,9.23,13.1,.89)
-            z2=90+26*math.sin(u*5.7)+17*math.sin(u*9.1)
-            pad(m,(OAK,WOOD,AMBER,WOOD)[i%4],a,1,(z2+26)*.5,6.43,z2-26,3.54,16.47,.85)
-        for p in (0,1,2):
-            pad(m,(WOOD,AMBER,WOOD)[p],x-82+7*p,1,224-9*p,82-17*p,3.4,4.7,6.91,1.55)
+        ripples(m,x)
     else:
-        # Falde di feltro modellate su due ventagli, con costole in frassino e tagli di luce.
-        def crease(u):
-            return 158+63*math.cos(4.88*u-.4)
-        for j in range(34):
-            u=(j+.5)/34
-            a=x-142+284*u
-            lo=47+47*math.sin(u*math.pi)**2
-            hi=268-38*math.sin((u-.17)*math.pi)**2
-            # Le coste terminano sullo stesso tracciato della luce, con due fughe
-            # da 32 mm. Il punto di appoggio del bordo esterno resta fisso.
-            for s,limit,slot,d in ((-1,lo,WOOD if j%5==1 else FELT,9.43),
-                                   (1,hi,OAK if j%3 else AMBER,7.13)):
-                z=crease(u)+s*3.2
-                first=len(m.vertices)
-                pad(m,slot,a,1,(limit+z)*.5,7.77,abs(limit-z),d-2.13,d,1.08)
-                for p in m.vertices[first:]:
-                    t=(p.x-x+142)/284
-                    p.z+=(crease(t)-crease(u))*(p.z-limit)/(z-limit)
-        # Profilo interamente portato dal feltro e guaina opalina più avanzata.
-        for d,r,mat in ((4.35,2.28,BRONZE),(6.67,1.38,GLOW)):
-            m.tube(mat,[(x-142+j*284/128,180-d,crease(j/128),r) for j in range(129)],12)
+        score(m,x)
     pad(m,OAK,x,1,6.2,297,9,6.3,6.3,.52)
 
 
@@ -245,7 +330,10 @@ def planter(m,k):
                 span*=1-.15*math.sin(21*f)**8
             p=joint+forward*(reach*f)+side*(math.sin(f*3.1)*width*.36)+up*(rise*f-17*f*f+11*math.sin(math.pi*f))
             across=side*math.cos(f*.37)+forward*math.sin(f*.37)
-            tilt=(forward*(rise-34*f+math.pi*11*math.cos(math.pi*f))-up*reach).normalized()
+            # Lo spessore segue la normale della lamina, anche dove la nervatura si incurva.
+            tangent=(forward*reach+side*(3.1*.36*width*math.cos(f*3.1))
+                     +up*(rise-34*f+11*math.pi*math.cos(math.pi*f)))
+            tilt=tangent.cross(across).normalized()
             fold=.21+.13*math.cos(15*f+i)
             rings.append([p+across*(u*span)+tilt*(abs(u)*span*fold+d)
                           for u,d in ((-1,-.105),(-.32,-.105),(0,-.105),(.32,-.105),(1,-.105),
@@ -254,7 +342,7 @@ def planter(m,k):
                 m.rod("MI_Costa",last,p,.153,6)
             last=p
         leaf=("MI_Lamina","MI_Foglia","MI_Germoglio","MI_Foglia")[(i+k)%4]
-        m.loft(leaf,[ring[::-1] for ring in rings])
+        m.loft(leaf,rings)
         # Divisione per fasce delle estremità ripiegate della lamina.
         caps=m.faces[-2:]
         del m.faces[-2:],m.surface[-2:]
@@ -274,4 +362,13 @@ def build(name):
     gallery(m,k)
     if k not in (3,6):
         planter(m,k)
-    return m.finish(name,68000)
+    obj=m.finish(name,68000)
+    if k==7:
+        uv=obj.data.uv_layers.active
+        for start,count in m.veneers:
+            for j in range(count):
+                for face in obj.data.polygons[start+6*j+2:start+6*j+5]:
+                    for loop,index in zip(face.loop_indices,face.vertices):
+                        x,y,z=m.vertices[index]
+                        uv.data[loop].uv=(z/100,(x+.51*y)/100)
+    return obj

@@ -67,8 +67,9 @@ funzioni della serata restano fuori dalla prova locale.
 Le ali sono lunghe 37 metri. Le porte e i vetri conservano i punti di attacco del prototipo.
 Le due destinazioni sono indicate sulla parete di fondo. Davanti agli studi 06 e 07 ho tolto
 il banco dei rumoristi e la moviola, comprese le relative scritte e collisioni.
-Davanti alla 06 il profilo dei listelli disegna l'orizzonte sotto un sole in ceramica.
-Alla 07 una curva di luce segue il taglio di due ventagli in feltro e frassino.
+Davanti alla 06 ci sono 35 lamelle di profondità variabile, con due giunti in ottone
+per ciascuna. Alla 07 i fili di un pentagramma si incurvano fra due ventagli in feltro
+e frassino. Le teste delle note sono incastonate negli anelli di ottone.
 Le due pareti sono libere da attrezzature. Rimangono i due impianti audio fuori da quei tratti.
 
 Nel 036 ciascuno dei 28 modelli di `Modelli/Ali` ha una posa sola. Ci sono otto controsoffitti,
@@ -84,9 +85,27 @@ rimane a riposo nella prova locale. Numeri e scritte sono gestiti dalla scena in
 | 03 | Pieghe sartoriali con nervature curve | Guardaroba con abiti di scena, valigia e stivaletti |
 | 04 | Gole a spirale | Macchina espresso a due manometri, macinino, moka e servizio |
 | 05 | Ventagli acustici convergenti | Interfono con cornetta e cuffie, prese, cavi e fogli di produzione |
-| 06 | Tavola armonica | Rilievo in legno e ceramica |
-| 07 | Nastri che si intrecciano | Pannelli con profilo luminoso |
+| 06 | Tavola armonica | Rilievo in legno, ottone e smalto |
+| 07 | Nastri che si intrecciano | Pentagramma tra due ventagli acustici |
 | 08 | Apertura a iride | Locandina di *Controluce*, quadro orari meccanico e biglietti |
+
+Le quattro stampe sono state rimosse insieme al generatore e al materiale.
+Le nicchie delle due gallerie ospitano oggetti a tutto tondo. Dal lato del ristoro
+si incontrano il microfono a nastro su otto molle e il sassofono con campana cava,
+piattelli e chiavi. Verso la cabina ci sono la cinepresa a due bobine e il faro
+di scena con lente di Fresnel, forcella e quattro bandiere incernierate.
+Ogni oggetto ha un piede sulla mensola, un fondale scanalato e un'illuminazione
+schermata. Il preparatore verifica le dimensioni della nicchia in fase di costruzione.
+
+L'interfono ha una cassa in noce, una plancia smaltata e una cornetta di bachelite
+con il cavo a spirale. Le 32 alette del diffusore ruotano intorno allo stemma
+della capsula. L'indice dello strumento è fermo all'estremità sinistra della scala.
+Ai lati si trovano le cuffie con archetto, cuscinetti e forcelle e le quattro linee
+con prese cablate e manopole. La targhetta di manutenzione segnala che l'interfono
+è fuori servizio. Il modello include 109.270 triangoli e conserva la sporgenza
+di 35,25 cm. Le scritte e i valori del quadrante vengono applicati in Unreal.
+Nel primo filmato il retro scuro affiorava sul fondo avorio. Dopo la correzione
+il generatore controlla che le due superfici distino almeno 4 mm.
 
 Nell'ala del ristoro il giradischi è accompagnato da un amplificatore a lancette e
 scomparti per i dischi. Verso la cabina la tastiera ha quattro ottave e un do acuto.
@@ -98,31 +117,32 @@ Il parquet ha 552 tavole a spina ungherese verso il ristoro e 583 a corsi obliqu
 irregolari verso la cabina. Il generatore ritaglia ogni tavola sul perimetro e calcola i biselli
 e le coordinate delle venature nel verso della fibra. Per i tappeti sono state
 disegnate quattro sagome con bordatura in rilievo e quattro trame con campi a pelo
-incrociato. I disegni sono raggruppati in due atlanti, uno per ala. Le altre otto
-finiture sono rovere, frassino, feltro, maglia, lino, alluminio anodizzato, lacca e
-stampe. Per ciascuna ci sono colore, normale tangente e rugosità.
+incrociato. I disegni sono raggruppati in due atlanti, uno per ala. Le altre sette
+finiture sono rovere, frassino, feltro, maglia, lino, alluminio anodizzato e lacca. Per ciascuna ci sono colore, normale tangente e rugosità.
 
 ### Prova dei corridoi rinnovati
 
-Ho rigenerato in Blender e importato in Unreal tutti i 28 modelli, per 1.396.500 triangoli
-complessivi, e generato i dieci materiali delle ali e le 30 texture. Il preparatore ha
+Le due ali contano 28 modelli con 1.649.666 triangoli alla fonte,
+nove materiali e 27 texture. Nell'ultima iterazione ho ricostruito la raccolta
+in Blender e importato in Unreal i dieci modelli aggiornati. Il preparatore ha
 gestito i blocchi LFS senza riscrivere il livello. Il controllo in Blender MCP ha
 verificato la chiusura e l'orientamento degli spigoli prima della triangolazione.
 La quota minima sotto le otto composizioni è 283,02 cm. Superati i controlli Python
-sulla pianta (64), sui modelli (3) e sul Bivio (18), inclusi i controlli sugli
+sulla pianta (64), sui modelli (3) e sul Bivio (19), inclusi i controlli sugli
 atlanti, le mappe di rilievo e la copertura degli asset da parte del preparatore.
 
 Compilati VoxShowEditor e VoxShow Development. Unreal ha superato i 51 test
-in 33 secondi. I due avvisi riguardano la conversione video interrotta alla chiusura
+in 43 secondi. I due avvisi riguardano la conversione video interrotta alla chiusura
 e la riapertura di un filmato mancante. Restano i 14 «Condition failed» della base
 034 all'avvio, prima dell'esecuzione delle prove.
 
 Nei due profili sono passate le verifiche di transito nei due sensi, funzionamento
 dei vetri e delle ante, due capsule affiancate e percorsi della voce fra le ali.
 Il personaggio ha raggiunto tutti gli studi, il ristoro, la cabina e la platea e
-ha fatto ritorno al foyer. Le 85 viste per profilo comprendono una fotografia di
+ha fatto ritorno al foyer. Le 98 viste per profilo comprendono una fotografia di
 ciascun soffitto, gli otto tratti di parete, le sei postazioni, gli spazi liberi di
-06 e 07 e i dettagli delle apparecchiature. Senza Lumen e Nanite
+06 e 07 e i dettagli delle apparecchiature. Tredici inquadrature sono dedicate
+all'interfono, alle sculture sulle pareti e alle nicchie di esposizione. Senza Lumen e Nanite
 le ombre dietro i listelli e sotto gli arredi sono più scure. I numeri degli studi,
 le pieghe dei soffitti e i due rilievi restano distinguibili.
 
@@ -132,17 +152,16 @@ in millisecondi su 180 campioni validi per vista, prima di acquisire le immagini
 
 | Profilo | Direzione | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Ristoro | 1,71 / 1,95 | 6,37 / 7,90 | 12,64 / 12,87 | 16,67 / 16,68 |
-| Alto | Cabina | 1,87 / 2,14 | 6,95 / 8,45 | 11,90 / 12,09 | 16,67 / 16,68 |
-| Leggero | Ristoro | 1,83 / 2,23 | 3,60 / 5,00 | 6,54 / 8,98 | 16,67 / 16,68 |
-| Leggero | Cabina | 1,92 / 2,32 | 3,75 / 5,15 | 5,95 / 7,15 | 16,67 / 16,68 |
+| Alto | Ristoro | 1,70 / 2,01 | 6,63 / 8,86 | 12,65 / 12,93 | 16,67 / 16,68 |
+| Alto | Cabina | 1,75 / 2,12 | 6,70 / 8,55 | 12,48 / 13,17 | 16,67 / 16,69 |
+| Leggero | Ristoro | 1,68 / 2,03 | 3,18 / 4,29 | 7,59 / 9,40 | 16,67 / 16,68 |
+| Leggero | Cabina | 1,64 / 1,95 | 3,30 / 4,07 | 7,01 / 8,10 | 16,67 / 16,68 |
 
-Due camminate registrate in gioco a 1920 × 1080 e 24 fotogrammi al secondo,
-senza audio. Verso il ristoro sono 583 fotogrammi (24,29 s), verso la cabina
-623 (25,96 s). Le copie H.264 da 960 × 540 per il telefono si trovano in
-`Saved/Foto/Telefono/Cieli-sx.mp4` e `Saved/Foto/Telefono/Cieli-dx.mp4`.
-Il file locale `Saved/Corridoi-VoxShow-05.blend` raggruppa le due ali in
-due collezioni, con le 30 immagini incorporate e una camera per ala.
+Il filmato dei dettagli riunisce tredici movimenti di camera in gioco da
+60 fotogrammi ciascuno, 780 fotogrammi a 24 fps (32,5 s), senza audio.
+La versione locale `Saved/Dettagli-Ali-036.mp4` è a 1920 × 1080 e la copia
+`Saved/Foto/Telefono/Nicchie-036.mp4` a 1024 × 576. Il file Blender contiene
+due camere di insieme e cinque per l'interfono e gli oggetti esposti.
 
 ### Ingresso rinnovato
 
@@ -394,7 +413,7 @@ gli altri sette giocatori, la rete e la proiezione sincronizzata.
 ### Avvio
 
 Su una copia con i contenuti della casa già generati come nel 034, a Unreal chiuso, da PowerShell.
-Per le finiture occorrono NumPy e Pillow nel Python di sistema. Verificato con Python 3.12, NumPy 2.5.3 e Pillow 12.3.0.
+Per le finiture occorre NumPy nel Python di sistema. Verificato con Python 3.12 e NumPy 2.5.3.
 
 ```powershell
 python -B Tools/prova_pianta.py
@@ -405,9 +424,9 @@ python -B Tools/prova_bivio.py
 .\Prova-Corridoi.cmd
 ```
 
-Il preparatore acquisisce e rilascia 122 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
-28 di `Modelli/Ali`, 18 materiali, 54 texture e la mappa. Con `-SoloMappa` ricrea gli ultimi
-73 file. Con `-SoloFinitureAli` ricrea soltanto i 10 materiali e le 30 texture delle due ali.
+Il preparatore acquisisce e rilascia 118 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
+28 di `Modelli/Ali`, 17 materiali, 51 texture e la mappa. Con `-SoloMappa` ricrea gli ultimi
+69 file. Con `-SoloFinitureAli` ricrea soltanto i 9 materiali e le 27 texture delle due ali.
 Con `-SoloArredi` e `-Modello` si possono rigenerare singoli pezzi.
 Il generatore combina due moduli del 031, legge le misure da `Data/pianta.json`
 e tiene `L_Casa` e la partita in rete separate. `Prova-Sala.cmd` mantiene l'avvio del 031.
@@ -422,7 +441,7 @@ sono applicati in Unreal.
 Per i corridoi, dopo la generazione delle trame, il comando
 `blender -b --factory-startup --python-exit-code 1 --python Modelli/Ali/raccolta.py`
 controlla la chiusura dei volumi, le coordinate delle venature del rovere e gli ingombri dei tappeti. Salva in
-`Saved/Corridoi-VoxShow-05.blend` le due collezioni in scala, con due camere e le 30 mappe PBR
+`Saved/Corridoi-VoxShow-08.blend` le due collezioni in scala, con sette camere e le 27 mappe PBR
 incorporate. Anche qui i componenti funzionali della casa e le scritte
 si vedono nella prova Unreal.
 
@@ -462,6 +481,8 @@ usano il 031, con platea a −3,60 m. La prova non avvia la sessione Steam o la 
 .\Tools\demo.ps1 -Bivio -Verifica -Leggera
 .\Tools\demo.ps1 -Bivio -Verifica -SoloMicrofono
 .\Tools\demo.ps1 -Bivio -Verifica -SoloMicrofono -Leggera
+.\Tools\demo.ps1 -Verifica -FilmDettagliAli
+.\Tools\film_ali.ps1 -Dettagli
 .\Tools\demo.ps1 -Verifica -FilmAli
 .\Tools\film_ali.ps1
 ```

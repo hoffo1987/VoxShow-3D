@@ -75,11 +75,23 @@ void DressStand(FVoxRoomDresser& Set, FVector Wall, int32 Number, UMaterialInter
 		break;
 	case 5:
 		Body(258,35.25,61.66,206.5);
-		Caption(TEXT("INTERFONO"),15,11.63,192,11,81,Cream);
+		Caption(TEXT("INTERFONO"),15,13.42,192,9.1,57,Cream);
 		Caption(TEXT("Studi"),32,13.07,169,7.3,25,Ink);
 		Caption(TEXT("Regia"),32,13.07,151,7.3,25,Ink);
 		Caption(TEXT("Cabina"),32,13.07,133,7.3,25,Ink);
-		Caption(TEXT("FUORI SERVIZIO"),18,12.96,111,6.45,56,Gold);
+		Caption(TEXT("FUORI SERVIZIO"),21.5,14.39,111,5.3,44,Ink);
+		Caption(TEXT("VU"),-8,13.19,161.8,3.8,7.7,Ink);
+		Caption(TEXT("-20"),-19.15,13.19,165.1,2.13,3.85,Ink);
+		Caption(TEXT("-10"),-14.9,13.19,168.12,2.13,3.8,Ink);
+		Caption(TEXT("-5"),-9.78,13.19,169.6,2.13,3.1,Ink);
+		Caption(TEXT("0"),-3.98,13.19,169.2,2.18,2,Ink);
+		Caption(TEXT("+3"),2.8,13.19,165.53,2.3,3.6,FColor(170,32,14));
+		Caption(TEXT("A"),87,10.94,182.73,3.15,5,Ink);
+		Caption(TEXT("B"),97,10.94,182.73,3.15,5,Ink);
+		Caption(TEXT("C"),107,10.94,182.73,3.15,5,Ink);
+		Caption(TEXT("D"),117,10.94,182.73,3.15,5,Ink);
+		Caption(TEXT("LINEE"),102,11.09,154.6,3.25,15,Cream);
+		Caption(TEXT("05"),102,19.14,93,4.2,11,Cream);
 		break;
 	case 8:
 		Body(256,28.05,62.5,237.57);
@@ -100,8 +112,8 @@ void DressStand(FVoxRoomDresser& Set, FVector Wall, int32 Number, UMaterialInter
 	default: checkNoEntry(); break;
 	}
 	auto* Fill = Set.Softbox(At(0,82,254),At(0,19,115),Side<0 ? FLinearColor(1.f,.856f,.684f) :
-		FLinearColor(.909f,.962f,1.f),Number==5 ? 125 : 224,322,148,42,true);
-	Fill->SetSpecularScale(.19f);
+		FLinearColor(.909f,.962f,1.f),Number==5 ? 144 : 224,322,148,42,true);
+	Fill->SetSpecularScale(Number==5 ? .34f : .19f);
 	Fill->SetMaxDrawDistance(1480.f);
 	Fill->SetMaxDistanceFadeRange(420.f);
 }
@@ -134,8 +146,7 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 	auto* Green = Master(TEXT("AliRistoro"));
 	auto* Red = Master(TEXT("AliCabina"));
 	auto* Planks = Master(TEXT("AliRovere"));
-	auto* Atlas = Master(TEXT("AliStampe"));
-	if (!Perforated || !Enamel || !Wood || !Alloy || !Cloth || !Felt || !Green || !Red || !Planks || !Atlas) { return false; }
+	if (!Perforated || !Enamel || !Wood || !Alloy || !Cloth || !Felt || !Green || !Red || !Planks) { return false; }
 	auto Grain = [&](UMaterialInterface* Material, FLinearColor Color, float U, float V, float Rough, float Metal=0.f)
 	{
 		auto* Finish = Set.Grain(Material,Color,U,V);
@@ -165,7 +176,6 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 	auto* Fabric = Grain(Cloth,{.031f,.113f,.13f},6.25f,6.25f,.86f);
 	auto* Acoustic = Grain(Perforated,{.044f,.058f,.069f},1.6f,1.6f,.87f);
 	auto* Timber = Grain(Planks,{.755f,.72f,.684f},1,1,.435f);
-	auto* Prints = Grain(Atlas,{.99f,.98f,.97f},1,1,.78f);
 	auto* Leaves = Set.Finish({.038f,.185f,.095f},0,.53f);
 	auto* Blade = Set.Finish({.024f,.119f,.079f},0,.43f);
 	auto* Shoot = Set.Finish({.095f,.267f,.119f},0,.57f);
@@ -195,7 +205,7 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 			{TEXT("MI_Petrolio"),Bottle},{TEXT("MI_Smalto"),Blue},{TEXT("MI_Argilla"),Terra},
 			{TEXT("MI_Miele"),Orange},{TEXT("MI_Ocra"),Ochre},{TEXT("MI_InOnda"),Lacquer},
 			{TEXT("MI_Ceramica"),Porcelain},{TEXT("MI_Avorio"),Card},{TEXT("MI_Opale"),Glow},
-			{TEXT("MI_Indaco"),Prints},{TEXT("MI_Risvolto"),Acoustic},{TEXT("MI_Foglia"),Leaves},
+			{TEXT("MI_Risvolto"),Acoustic},{TEXT("MI_Foglia"),Leaves},
 			{TEXT("MI_Lamina"),Blade},{TEXT("MI_Germoglio"),Shoot},{TEXT("MI_Costa"),Midrib},
 			{TEXT("MI_Stelo"),Blade},{TEXT("MI_Torba"),Compost},{TEXT("MI_LED"),Line},{TEXT("MI_Tela"),Fabric},{TEXT("MI_Parete"),Rust}
 		};
@@ -219,6 +229,21 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 		Slot(Floor,TEXT("MI_Tela"),Rug);
 		auto* Gallery = Piece(WingModels[24+I],Lane+FVector(500,0,0),Mirror);
 		Slot(Gallery,TEXT("MI_Miele"),LightOak);
+		// Due teche per ala. Il piano aggettante e la pensilina rientrano nello stesso volume.
+		for (int32 J : {0,2})
+		{
+			const int32 Type = J+(bCafe ? 1 : 0);
+			const double Widths[] = {215.,162.,187.,170.};
+			const double CenterX = 688.+900.*J+14.*S;
+			auto* CaseBody = Set.Block(Lane+FVector(CenterX,-S*157.5,160.),{Widths[Type],45.,185.},Black,true);
+			CaseBody->SetVisibility(false);
+			CaseBody->SetCastShadow(false);
+			auto* Key = Set.Softbox(Lane+FVector(CenterX+S*31.,-S*103.,227.),
+				Lane+FVector(CenterX,-S*155.,142.),FLinearColor(1.f,.796f,.566f),104,175,71,22,true);
+			Key->SetMaxDrawDistance(1740.f);
+			Key->SetMaxDistanceFadeRange(395.f);
+			Key->SetSpecularScale(.45f);
+		}
 		// Ingombro dei ripiani, del piano di ascolto e dei diffusori.
 		for (int32 J : {1,3})
 		{
@@ -257,7 +282,14 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 			{
 				const FVector Stand = Axis+FVector(-185,-S*177.63,.51);
 				auto* Furniture = Piece(WingModels[Number==8 ? 5 : Number-1],Stand,FVector::OneVector,bCafe ? 180 : 0);
-				if (Number==8)
+				if (Number==5)
+				{
+					// Bachelite lucida, ottone satinato e smalto vetrificato dell'interfono.
+					Slot(Furniture,TEXT("MI_Schermo"),Grain(Enamel,{.008f,.013f,.017f},1.6f,1.6f,.29f,.08f));
+					Slot(Furniture,TEXT("MI_Ottone"),Grain(Alloy,{.68f,.396f,.159f},3,4,.28f,.8f));
+					Slot(Furniture,TEXT("MI_Petrolio"),Grain(Enamel,{.014f,.099f,.102f},2,2,.28f,.21f));
+				}
+				else if (Number==8)
 				{
 					Slot(Furniture,TEXT("MI_Schermo"),Set.Finish({.003f,.005f,.018f}));
 					Slot(Furniture,TEXT("MI_Tela"),Set.Finish({.018f,.031f,.144f}));

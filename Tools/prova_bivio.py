@@ -215,7 +215,7 @@ class TestStone(unittest.TestCase):
             for a,b in zip((tint,normal,rough),again):
                 np.testing.assert_array_equal(a,b)
 
-    def test_oak_and_prints(self):
+    def test_oak(self):
         import numpy as np
         import finiture_ali as finish
         oak,normal,rough = finish.maps(finish.oak(512))
@@ -224,11 +224,22 @@ class TestStone(unittest.TestCase):
         self.assertLess(float(np.corrcoef(boards)[0,1]),.6)
         self.assertGreater(float(normal[:,:,0].std()),1)
         self.assertGreater(float(rough.std()),3)
-        prints = finish.maps(finish.prints(192))[0]
-        self.assertEqual(prints.shape,(384,576,3))
-        frames = prints.reshape(2,192,2,288,3).transpose(0,2,1,3,4).reshape(4,-1)
-        for a,b in combinations(frames,2):
-            self.assertGreater(float(np.abs(a.astype(float)-b).mean()),15)
+
+    def test_display_cases(self):
+        import re
+        root=Path(__file__).resolve().parents[1]
+        wing=root/"Source/VoxShow/Private/Character"
+        props=(root/"Modelli/Ali/galleria.py").read_text(encoding="utf-8")
+        exhibit_names=re.findall(r"from (\w+) import exhibit as",props)
+        self.assertEqual(len(set(exhibit_names)),4)
+        for label in exhibit_names:
+            self.assertTrue((root/f"Modelli/Ali/{label}.py").is_file())
+        demo=(root/"Tools/demo.ps1").read_text(encoding="utf-8-sig")
+        check=(wing/"VoxWingCheck.cpp").read_text(encoding="utf-8")
+        names=re.findall(r'\{TEXT\("([a-z0-9-]+)"\),\d,\{',check)
+        self.assertEqual(len(set(names)),13)
+        for key in names:
+            self.assertIn('"'+key+'"',demo)
 
     def test_wall_felt(self):
         import numpy as np
@@ -244,7 +255,7 @@ class TestStone(unittest.TestCase):
         import finiture_ali as finish
         import re
         folder=Path(__file__).parent
-        names={"Ristoro","Cabina","Feltro","Rovere","Stampe","Frassino","Lacca","Anodizzato","Maglia","Lino"}
+        names={"Ristoro","Cabina","Feltro","Rovere","Frassino","Lacca","Anodizzato","Maglia","Lino"}
         for path in ("demo.ps1","prepara_bivio.ps1","genera_bivio.py"):
             script=(folder/path).read_text(encoding="utf-8-sig")
             self.assertTrue(names <= set(re.findall(r"""['"](\w+)['"]""",script)),path)

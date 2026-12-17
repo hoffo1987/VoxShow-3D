@@ -1,6 +1,6 @@
 """Modello di lavoro delle due ali. Avviare in Blender con -b --factory-startup.
 
-Le due collezioni in scala includono le dieci famiglie di finiture del 036 con le trame
+Le due collezioni in scala includono le nove famiglie di finiture del 036 con le trame
 incorporate e i colori di lavoro. Serramenti mobili, testi, luci e spie sono gestiti dalla prova Unreal.
 """
 import math
@@ -49,7 +49,7 @@ def assemble():
     if not bpy.app.background or bpy.data.filepath or bpy.data.is_dirty:
         raise RuntimeError("Usare un processo separato con -b --factory-startup")
     here = Path(__file__).resolve().parent
-    target = here.parents[1] / "Saved" / "Corridoi-VoxShow-05.blend"
+    target = here.parents[1] / "Saved" / "Corridoi-VoxShow-08.blend"
     if target.exists():
         raise FileExistsError(target)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -138,7 +138,7 @@ def assemble():
         group=bpy.data.collections.new(wing)
         scene.collection.children.link(group)
         cycle="Notte" if i else "Giorno"
-        gallery=place("Fregio"+cycle,500,y,0,sign)
+        place("Fregio"+cycle,500,y,0,sign)
         place("Soglia"+wing,0,y,0,sign)
         floor=place("Parquet"+cycle,0,y,0,sign)
         for j in range(4):
@@ -152,7 +152,8 @@ def assemble():
             surface(obj,"Noce","Frassino",(.244,.116,.059),1.4)
             surface(obj,"Metallo","Anodizzato",(.061,.073,.081),2.3)
             surface(obj,"Alluminio","Anodizzato",(.59,.61,.59),3.)
-            surface(obj,"Ottone","Anodizzato",(.52,.38,.21),3.)
+            central=obj.name=="SM_Interfono"
+            surface(obj,"Ottone","Anodizzato",(.68,.396,.159) if central else (.52,.38,.21),3.)
             surface(obj,"Risvolto","Maglia",(.044,.058,.069),1.6)
             if obj==floor:
                 surface(obj,"Legno","Rovere",(.755,.72,.68))
@@ -162,11 +163,15 @@ def assemble():
                 if obj.name!="SM_Programma":
                     wall=obj.name.startswith(("SM_StudioAla","SM_Soglia"))
                     surface(obj,"Parete","Feltro" if wall else "Lino",(.082,.184,.18) if wall else (.357,.088,.061),.31 if wall else 1.7)
-                    surface(obj,"Petrolio","Lacca",(.021,.112,.106),2)
+                    surface(obj,"Petrolio","Lacca",(.014,.099,.102) if central else (.021,.112,.106),2)
                     surface(obj,"Smalto","Lacca",(.052,.229,.237),2)
                     surface(obj,"Argilla","Lacca",(.535,.14,.069),2)
                     surface(obj,"Tela","Lino",(.039,.091,.111),2)
-        surface(gallery,"Indaco","Stampe",(.99,.98,.97))
+            if central or obj.name.startswith('SM_Fregio'):
+                surface(obj,"Schermo","Lacca",(.008,.013,.017),1.6)
+                surface(obj,"Ceramica","Lacca",(.89,.706,.479))
+                surface(obj,"Avorio","Lino",(.9,.781,.556),2)
+                surface(obj,"InOnda","Lacca",(.64,.026,.014),2)
         data = bpy.data.cameras.new(wing)
         camera = bpy.data.objects.new(wing,data)
         group.objects.link(camera)
@@ -175,9 +180,27 @@ def assemble():
         data.lens = 21
         if not i:
             scene.camera = camera
+        else:
+            data = bpy.data.cameras.new("Interfono")
+            detail = bpy.data.objects.new("Interfono",data)
+            group.objects.link(detail)
+            anchor = sources["SM_Interfono"].location
+            detail.location = anchor+Vector((-.38,-2.39,1.66))
+            detail.rotation_euler = (anchor+Vector((0,-.17,1.39))-detail.location).to_track_quat("-Z","Y").to_euler()
+            data.lens = 26
+        for j,label in enumerate(("Cinepresa","Faro di scena") if i else ("Microfono a nastro","Sassofono")):
+            data=bpy.data.cameras.new(label)
+            detail=bpy.data.objects.new(label,data)
+            group.objects.link(detail)
+            target_point=Vector(((688+1800*j+14*sign)/100,-3.04*sign,1.51))
+            detail.location=target_point+Vector((-.38,-2.16*sign,.14))
+            detail.rotation_euler=(target_point-detail.location).to_track_quat("-Z","Y").to_euler()
+            data.lens=25
 
-    if len(sources)!=28 or len(maps)!=30 or len({o.data for o in sources.values()})!=28:
+    if len(sources)!=28 or len(maps)!=27 or len({o.data for o in sources.values()})!=28:
         raise ValueError("Mancano dei modelli")
+    if len([obj for obj in scene.objects if obj.type=="CAMERA"])!=7:
+        raise ValueError("Manca una delle sette inquadrature dei corridoi")
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type=="VIEW_3D":

@@ -4,19 +4,20 @@ param([switch]$Verifica, [switch]$Leggera, [switch]$SenzaLumen, [switch]$SenzaNa
       [switch]$FilmTenda, [switch]$FilmOggetti, [switch]$SoloOggetti, [switch]$FilmFoglie,
       [switch]$SoloMicrofono, [switch]$FilmMicrofono, [switch]$FilmBraccio, [switch]$FilmLeggio, [switch]$FilmCuffie,
       [switch]$ControllaLuci, [switch]$ControllaArredi, [switch]$FilmSeduta,
-      [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Bivio, [switch]$FilmAli,
+      [switch]$ControllaCasa, [switch]$CasaPrima, [switch]$Bivio, [switch]$FilmAli, [switch]$FilmDettagliAli,
       [switch]$Ingresso, [switch]$FilmIngresso)
 
 $ErrorActionPreference = 'Stop'
 try {
     . "$PSScriptRoot\comune.ps1"
     if ($FilmIngresso) { $Ingresso = $true }
+    if ($FilmDettagliAli -and ($FilmAli -or $Ingresso)) { throw "Scegli una sola ripresa delle ali o dell'ingresso." }
     if ($Ingresso) {
         if ($FilmAli) { throw 'Usa una sola ripresa alla volta.' }
         $Bivio = $true
         $ControllaCasa = $true
     }
-    if ($FilmAli) { $Bivio = $true; $ControllaCasa = $true }
+    if ($FilmAli -or $FilmDettagliAli) { $Bivio = $true; $ControllaCasa = $true }
     if ($Bivio -and $CasaPrima) { throw 'Il confronto prima degli arredi si usa nella mappa 031.' }
     $livello = if ($Bivio) { 'L_Bivio' } else { 'L_Casa' }
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
@@ -76,7 +77,7 @@ try {
         foreach ($model in 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Programma','SM_VoltaRistoro','SM_Cielo02','SM_Cielo03','SM_Cielo04','SM_VoltaCabina','SM_Cielo06','SM_Cielo07','SM_Cielo08','SM_StudioAla01','SM_StudioAla02','SM_StudioAla03','SM_StudioAla04','SM_StudioAla05','SM_StudioAla06','SM_StudioAla07','SM_StudioAla08','SM_ParquetGiorno','SM_ParquetNotte','SM_FregioGiorno','SM_FregioNotte','SM_SogliaRistoro','SM_SogliaCabina') {
             $necessari += "Content\VoxShow\Modelli\Ali\$model.uasset"
         }
-        foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Stampe','Frassino','Maglia','Anodizzato','Lino','Lacca') {
+        foreach ($surface in 'Ristoro','Cabina','Feltro','Rovere','Frassino','Maglia','Anodizzato','Lino','Lacca') {
             $necessari += "Content\VoxShow\Materiali\M_VoxAli$surface.uasset"
             foreach ($map in 'Tinta','Rilievo','Ruvido') {
                 $necessari += "Content\VoxShow\Materiali\T_Ali${surface}_$map.uasset"
@@ -108,7 +109,7 @@ try {
     if ($FilmSeduta) { $prova = 'seduta' }
     if ($ControllaCasa) { $prova = if ($CasaPrima) { 'casa-prima' } else { 'casa' } }
     if ($FilmCuffie) { $prova = 'cuffie' }
-    if ($Bivio) { $prova = if ($FilmAli) { 'ali' } else { "bivio-$prova" } }
+    if ($Bivio) { $prova = if ($FilmAli) { 'ali' } elseif ($FilmDettagliAli) { 'dettagli-ali' } else { "bivio-$prova" } }
     if ($Ingresso) { $prova = if ($FilmIngresso) { 'portone' } else { 'ingresso' } }
     $log = Join-Path $Logs $(if ($Leggera) { "$prova-leggera.log" } else { "$prova.log" })
     # Parametri della singola sessione. Non cambiano le preferenze delle altre partite.
@@ -132,6 +133,7 @@ try {
     if ($Bivio) { $riga += ' -VoxBivio' }
     if ($Ingresso) { $riga += ' -VoxIngresso' }
     if ($FilmIngresso) { $riga += ' -VoxFilmIngresso -UseFixedTimeStep -FPS=24' }
+    if ($FilmDettagliAli) { $riga += ' -VoxDettagliAli -UseFixedTimeStep -FPS=24' }
     if ($FilmAli) { $riga += ' -VoxFilmAli -UseFixedTimeStep -FPS=24' }
     if ($Verifica) {
         $riga += ' -VoxDemoVerifica -nosound -unattended'
@@ -240,6 +242,11 @@ try {
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }
                 Write-Output ($misura.Line -replace '^.*Display: ', '')
             }
+        } elseif ($FilmDettagliAli) {
+            $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\DettagliAliLeggera' } else { 'Foto\DettagliAli' })
+            $fine = Select-String -Path $log -Pattern 'dettagli: (\d+) fotogrammi' | Select-Object -Last 1
+            if (!$fine -or [int]$fine.Matches[0].Groups[1].Value -ne 780) { throw 'Ripresa incompleta dei dettagli delle ali' }
+            $viste = 0..779 | ForEach-Object { 'ali-{0:D4}' -f $_ }
         } elseif ($FilmAli) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\AliLeggera' } else { 'Foto\Ali' })
             $viste = foreach ($lato in 'sx','dx') {
@@ -253,11 +260,12 @@ try {
             $viste = 'partenza','bivio','tazza','bobina','panca','ritorno','terza-persona','ristoro','cabina','cinema','platea','stanza-1'
             foreach ($lato in 'sx','dx') {
                 $viste += "imbocco-$lato","fondo-$lato","ala-$lato","porta-$lato"
-                $viste += "isola-$lato","ascolto-$lato","stampa-$lato","arco-$lato","volta-$lato","lampada-$lato","fregio-$lato","pavimento-$lato","arrivo-$lato"
+                $viste += "isola-$lato","ascolto-$lato","teca-$lato","arco-$lato","volta-$lato","lampada-$lato","fregio-$lato","pavimento-$lato","arrivo-$lato"
             }
             $viste += "giradischi","mixer","tastiera","piatto","leggio","costumi","orario","jack","chiamata","macina"
             $viste += 1,2,3,4,5,8 | ForEach-Object { 'sosta-{0:D2}' -f $_ }
             $viste += "spazio-06","spazio-07"
+            $viste += "centralino","cuffia","ricevitore","strumento","griglia","linee","tasti","doghe","melodia","microfono-storico","cinepresa","sassofono","faro-set"
             $viste += 1..8 | ForEach-Object { 'cielo-{0:D2}' -f $_ }
             $viste += 1..8 | ForEach-Object { 'parete-{0:D2}' -f $_ }
             foreach ($vista in 'bivio','ala-sx','ala-dx','cinema','stanza-1') {

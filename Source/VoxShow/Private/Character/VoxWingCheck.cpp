@@ -41,6 +41,7 @@ struct FVoxWingCheck
 	int32 Frame = 0;
 	int32 Side = 0;
 	int32 ReturnIndex = INDEX_NONE;
+	bool bDetails = FParse::Param(FCommandLine::Get(),TEXT("VoxDettagliAli"));
 	bool bFilm = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmAli"));
 	bool bEntry = FParse::Param(FCommandLine::Get(),TEXT("VoxIngresso"));
 	bool bReel = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmIngresso"));
@@ -196,9 +197,56 @@ struct FVoxWingCheck
 		UE_LOG(LogVoxShow,Display,TEXT("ali: %d varchi nei due sensi, 8 vetri, 8 tiranti interni, due capsule in foyer, ali e ingresso ristoro"),Count);
 		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
-			FString::Printf(TEXT("Foto/%s%s"),bFilm ? TEXT("Ali") : bReel ? TEXT("Portone") : bEntry ? TEXT("Ingresso") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
+			FString::Printf(TEXT("Foto/%s%s"),bDetails ? TEXT("DettagliAli") : bFilm ? TEXT("Ali") : bReel ? TEXT("Portone") : bEntry ? TEXT("Ingresso") : TEXT("Bivio"),bLight ? TEXT("Leggera") : TEXT("")));
 		return IFileManager::Get().DirectoryExists(*Folder) || IFileManager::Get().MakeDirectory(*Folder,true);
 	}
+
+	// Le riprese di dettaglio usano gli stessi punti di mira delle fotografie.
+	// Posizioni e mire sono locali alla parete interna, con Y verso il giocatore.
+	struct FTake
+	{
+		const TCHAR* Name;
+		int32 DoorIndex;
+		FVector From, To, Aim;
+	};
+
+	void ComposeDetails()
+	{
+		const FTake Takes[] = {
+			{TEXT("centralino"),4,{-96,210,155},{31,186,148},{0,16,140}},
+			{TEXT("cuffia"),4,{-127,86,168},{-86,83,151},{-101,22,157}},
+			{TEXT("ricevitore"),4,{-69,79,148},{-34,89,181},{-46,23,156}},
+			{TEXT("strumento"),4,{-22,58,162},{2,49,172},{-8,13,165}},
+			{TEXT("griglia"),4,{9,57,131},{-17,55,147},{-8,15,137}},
+			{TEXT("linee"),4,{72,84,163},{126,68,181},{102,15,165}},
+			{TEXT("tasti"),4,{82,103,156},{35,98,137},{28,13,145}},
+			{TEXT("doghe"),5,{-78,219,159},{58,207,146},{0,8,157}},
+			{TEXT("melodia"),6,{-68,209,127},{75,214,177},{0,8,156}},
+			{TEXT("microfono-storico"),0,{-425,158,174},{-299,152,134},{-359,22,150}},
+			{TEXT("cinepresa"),4,{285,169,141},{452,170,165},{387,22,150}},
+			{TEXT("sassofono"),2,{-439,153,167},{-291,163,138},{-359,21,149}},
+			{TEXT("faro-set"),6,{303,170,172},{475,167,140},{387,23,148}}
+		};
+		for (const auto& Take : Takes)
+		{
+			const int32 I = Take.DoorIndex/4;
+			const double S = I ? 1. : -1.;
+			const FVector Base(Doors[Take.DoorIndex].X-185.,Lanes[I].GetCenter().Y-177.63*S,.51);
+			auto At = [&](FVector P) { return Base+P*FVector(S,S,1); };
+			const FVector Aim = At(Take.Aim);
+			if (bDetails)
+			{
+				Tracks.Add(FTake{Take.Name,Take.DoorIndex,At(Take.From),At(Take.To),Aim});
+			}
+			else
+			{
+				const FVector Eye = At((Take.From+Take.To)*.5);
+				Views.Add(FView{Take.Name,Eye,(Aim-Eye).Rotation(),false});
+			}
+		}
+	}
+
+	TArray<FTake> Tracks;
 
 	void Compose(const FVector& Origin)
 	{
@@ -303,11 +351,12 @@ struct FVoxWingCheck
 			Shot(I ? TEXT("mixer") : TEXT("giradischi"),{Sound-Sign*41,Y-Sign*48,157},{Sound,Y-Sign*152,98});
 			const double FocusX = Sound+(I ? -24. : -55.);
 			Shot(I ? TEXT("tastiera") : TEXT("piatto"),{FocusX-Sign*32,Y-Sign*77,149},{FocusX,Y-Sign*156,97});
-			Shot(I ? TEXT("stampa-dx") : TEXT("stampa-sx"),{Doors[I*4].X+145,Y+Sign*36,166},
+			Shot(I ? TEXT("teca-dx") : TEXT("teca-sx"),{Doors[I*4].X+145,Y+Sign*36,166},
 				{Doors[I*4].X+191,Y-Sign*178,166});
 			Shot(I ? TEXT("pavimento-dx") : TEXT("pavimento-sx"),{Last-172,Y-Sign*34,134},{Last,Y,0});
 			Shot(I ? TEXT("arrivo-dx") : TEXT("arrivo-sx"),{Last+27,Y+Sign*28,157},{End-126,Y,163});
 		}
+		ComposeDetails();
 		Shot(TEXT("ristoro"),Rest+FVector(-350,0,162),Rest+FVector(38,147,114));
 		Shot(TEXT("cabina"),Booth+FVector(-226,130,162),Booth+FVector(83,-60,127));
 		Shot(TEXT("cinema"),Booth+FVector(221,295,159),Booth+FVector(224,-89,-117),true);
@@ -476,6 +525,29 @@ void UVoxStudioPreview::CheckWings()
 		PendingPhoto = Run.Folder / (File + TEXT(".png"));
 		FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
 	};
+	if (Phase == 148 && Run.bDetails)
+	{
+		constexpr int32 Frames = 60, Warmup = 24;
+		if (!Run.Tracks.IsValidIndex(Run.Index))
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("dettagli: %d fotogrammi"),Run.Index*Frames);
+			FinishCheck(Run.Index>0,TEXT("interfono e decorazioni delle ali"));
+			return;
+		}
+		if (Run.Frame==0 && Run.Index==0)
+		{
+			Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+			Lens->bUsePawnControlRotation=false;
+			Lens->SetFieldOfView(85.f);
+		}
+		const auto& Track = Run.Tracks[Run.Index];
+		const double T = FMath::Max(0.,double(Run.Frame-Warmup)/(Frames-1));
+		const FVector CameraAt = FMath::Lerp(Track.From,Track.To,T*T*(3.-2.*T));
+		Lens->SetWorldLocationAndRotation(CameraAt,(Track.Aim-CameraAt).Rotation());
+		if (Run.Frame>=Warmup) { Save(FString::Printf(TEXT("ali-%04d"),Run.Index*Frames+Run.Frame-Warmup)); }
+		if (++Run.Frame==Warmup+Frames) { Run.Frame=0; ++Run.Index; }
+		return;
+	}
 	if (Phase == 148)
 	{
 		// La partenza usa la camera reale. Le sole foto di dettaglio

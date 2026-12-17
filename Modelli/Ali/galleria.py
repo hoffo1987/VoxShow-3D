@@ -12,7 +12,7 @@ OAK, WOOD, GOLD, BRONZE = "MI_Noce", "MI_Legno", "MI_Ottone", "MI_Metallo"
 BLACK, TEAL, PAPER, GLOW = "MI_Schermo", "MI_Petrolio", "MI_Avorio", "MI_Opale"
 LIGHT, RED, BLUE, YELLOW = "MI_LED", "MI_Argilla", "MI_Smalto", "MI_Ocra"
 FELT, FABRIC = "MI_Parete", "MI_Tela"
-METAL, BLUEPRINT, LINEN = "MI_Alluminio", "MI_Indaco", "MI_Ceramica"
+METAL, LINEN = "MI_Alluminio", "MI_Ceramica"
 
 
 def panel(m, mat, x, y, z, width, height, depth, radius=0, roll=0, steps=3):
@@ -356,35 +356,76 @@ def listening_desk(m,x,blue):
             m.box(mat,(x-4,155,89.97+j*.94),(31,31,.94),.25,rotation=(0,0,3-j*2))
 
 
-def pictures(m,blue):
-    # Ogni fregio occupa una sola parete. I tagli verticali condividono la proiezione.
-    shots=[]
+def showcase(m,x,k):
+    """Nicchia di noce con fondale scanalato, mensola a sbalzo e luce schermata."""
+    from cinepresa_storica import exhibit as camera
+    from microfono_storico import exhibit as microphone
+    from faro_scena import exhibit as spotlight
+    from sassofono import exhibit as sax
+    w=(202,148,174,157)[k]
+    z=(88,90,90,92)[k]
+    height=154
+    edge=(BRONZE,OAK,BLACK,TEAL)[k]
+    back=(TEAL,FELT,RED,FABRIC)[k]
+    trim=(GOLD,METAL,METAL,GOLD)[k]
+    # La veletta è solidale alle due spalle. Ogni retro ha un passo diverso.
+    pad(m,OAK,x,1,z+71,w+7,height+12,6.1,7.44,6.15)
+    pad(m,BLACK,x,1,z+72,w+3,height+7,2.4,8.19,5.17)
+    pad(m,back,x,1,z+72,w,height,1.94,8.55,4)
+    count=(23,19,17,21)[k]
+    for j in range(count):
+        u=(j+.5)/count-.5
+        a=x+u*(w-9)
+        width=(w-9)/count-.43
+        # Le coste bombate sotto la luce radente si diradano al centro.
+        depth=1.36+.44*math.cos(7.5*u+k)
+        pad(m,back,a,1,z+72,width,145,depth+.34,8.55+depth,min(2.81,width*.46))
+    for side in (-1,1):
+        a=x+side*(w*.5-.07)
+        m.box(edge,(a,165,z+72),(6.13,23.61,150.5),2.42,.83,4)
+        m.box(trim,(a,153.22,z+72),(1.32,1.16,149.17),.52,.23)
+        for t in (2,137):
+            m.box(trim,(a,165,z+t),(6.4,24,2.18),1.92,.47)
+        # Staffa e viti sul risvolto del ripiano.
+        b=x+side*(w*.5-16)
+        m.rod(BRONZE,(b,175,z-17),(b,143,z-4.8),2.74,16)
+        m.rod(trim,(b,175,z-17),(b,168,z-14.33),3.2,16)
+        pad(m,edge,b,1,z-14,11,11,4.14,9.13,3.8)
+        m.rod(trim,(b,172,z-16),(b,169.89,z-16),1.57,16)
+    m.box(OAK,(x,156.54,z-4.42),(w+10,42.84,8.24),3.84,1.24,5)
+    m.box(BLACK,(x,155.7,z-.68),(w+6,40.5,1.36),3.24,.5,5)
+    pad(m,trim,x,1,z-3.04,w+1,1.14,1.09,45,.51)
+    pad(m,edge,x,1,z-5.67,w-8,3.61,.91,44.88,1.63)
+    # Tre sezioni per la visiera con diffusore incassato.
+    m.box(OAK,(x,159.4,z+148.41),(w+9.4,38.52,6.6),4.13,1.7,4)
+    m.box(trim,(x,158.72,z+145.51),(w+8,37.88,2.26),3.87,.63,4)
+    m.box(edge,(x,143.8,z+143.54),(w+5.88,6.85,8.32),2.71,1.03)
+    span=w-19
+    m.box(BRONZE,(x,154.84,z+143),(w-4,17.21,4.61),1.61,.69)
+    m.box(GLOW,(x,154.84,z+140.81),(span,11.27,2.09),1.56,.84)
+    for i in range(-9,10):
+        m.box(edge,(x+i*span/19,154.84,z+140.44),(.82,14.23,2.73),.32,.19)
+    start=len(m.vertices)
+    (camera,microphone,spotlight,sax)[k](m)
+    # Lo stesso riferimento serve per i piedini, il fondo e il ripiano.
+    for p in m.vertices[start:]:
+        if not (-w/2+3.1 < p.x < w/2-3.1 and -32.1<=p.y<=.1 and -.1<=p.z<=124.1):
+            raise ValueError(f"Vetrina {k}, oggetto oltre il vano in {p}")
+        p.x+=x
+        p.y+=169.8
+        p.z+=z
+
+
+def furnishings(m,blue):
     for i in range(4):
         x=188+900*i
         reverse = bool(blue) != bool(i%2)
         s=1 if reverse else -1
         if i in (0,2):
             k = (0 if blue else 1)+(2 if i==2 else 0)
-            n = (1,3,2,4)[k]
-            w = (206,222,238,229)[k]
-            h = w*2/3
             x+=s*14
-            z=(161,171,157,166)[k]
-            pad(m,SCREEN,x,1,z,w+15,h+17,1.61,4.98,6.4)
-            for j in range(n):
-                u=x+(j-(n-1)/2)*w/n
-                pad(m,BLACK,u,1,z,w/n-1.48,h+1.16,4.72,7.99,.66)
-                pad(m,OAK,u,1,z,w/n-1.89,h+.3,3.8,10.12,.51)
-                pad(m,BLUEPRINT,u,1,z,w/n-3.63,h-1,1.1,10.94,.37)
-            shots.append((x,z,w,h,k,blue))
-            louvres(m,x-s*(w*.5+36),1,46,163,221,6,blue)
-            # Lampada da quadro con aletta antiabbagliamento.
-            for edge in (-1,1):
-                m.rod(BRONZE,(x+edge*62,176,253),(x+edge*62,152,253),1.34)
-            pad(m,BRONZE,x,1,253,172,4.5,8,32,1.1)
-            m.box(GLOW,(x,151.8,250.64),(163,4.46,1.3),.52)
-            for t in (-1,1):
-                m.rod(METAL,(x+62*t,153,253),(x+62*t,145,253),1.96,16)
+            showcase(m,x,k)
+            louvres(m,x-s*141,1,39,163,216,6,blue)
         elif (i==1)==blue:
             library(m,x,blue)
         else:
@@ -408,26 +449,9 @@ def pictures(m,blue):
             listening_desk(m,x,blue)
         if i!=0 or blue:
             batten(m,x+s*175,1,173,104,.14*s)
-    return shots
-
-
-def image_uv(obj,shots):
-    uv = obj.data.uv_layers.active
-    for p in obj.data.polygons:
-        if obj.data.materials[p.material_index].name!=BLUEPRINT:
-            continue
-        x,z,w,h,k,blue = min(shots,key=lambda e:abs(e[0]-p.center.x*100))
-        for i in p.loop_indices:
-            co=obj.data.vertices[obj.data.loops[i].vertex_index].co
-            u = .5+(co.x*100-x)/w*(1 if blue else -1)
-            v = .5+(co.z*100-z)/h
-            uv.data[i].uv = ((u+k%2)*.5,(v+1-k//2)*.5)
 
 
 def build(name):
     m=Model()
-    shots=pictures(m,name.endswith("Notte"))
-    obj=m.finish(name,112000)
-    if hasattr(obj,"data"):
-        image_uv(obj,shots)
-    return obj
+    furnishings(m,name.endswith("Notte"))
+    return m.finish(name,215000)

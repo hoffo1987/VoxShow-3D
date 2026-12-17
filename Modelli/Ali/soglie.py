@@ -1,5 +1,6 @@
 """Due raccordi di 50 cm per ala, con serramenti di diversa luce netta."""
-from galleria import Model, export_static, BLACK, OAK, WOOD, TEAL, BRONZE, LIGHT, FABRIC, FELT, METAL
+from galleria import Model, export_static, BLACK, OAK, WOOD, TEAL, BRONZE, LIGHT, FABRIC, FELT, GLOW, GOLD
+import math
 
 
 def build(name):
@@ -7,12 +8,7 @@ def build(name):
     cabin = name.endswith("Cabina")
     clear, high = (55,220) if cabin else (140,260)
     for x in (25,3675):
-        # Pozzetto tecnico opaco e due corsi di testa della pavimentazione.
-        m.box(BLACK,(x,0,.108),(49.99,359.97,.214))
-        for i in (-1,1):
-            m.box(WOOD if i==1 else OAK,(x+i*12.98,0,.318),(23.83,359.97,.385),.17,.096)
-        m.box(BRONZE,(x,0,.38),(2,359.9,.55))
-        m.box(METAL,(x,0,.663),(.45,359.9,.033))
+        # La fascia di testa rimane sopra il coronamento del parquet.
         m.box(BLACK,(x,0,318.8),(49.93,359.91,2.4))
         for s in (-1,1):
             m.box(FELT,(x,178.32*s,160),(49.58,3.55,296.5),1.01,.35)
@@ -29,13 +25,33 @@ def build(name):
         face(OAK,s*(a+9),high/2,5.69,high,7.2,.73)
         face(OAK,s*(a+(b-a+12)/2),6,b-a-12,10.7,5.2,.59)
         if cabin:
-            for i in range(-4,5):
-                face(FELT,s*(124+10.14*i),160,9.83,248,6.4+1.6*(i%3),2.71)
-            face(BRONZE,s*110,174,4.8,142,11,1.56)
-            face(LIGHT,s*110,174,2.3,136,11.66,.92)
+            for i in range(-5,6):
+                a=121+8.84*i
+                step=math.sin(.79*i+s*.32)
+                face((FELT,OAK,WOOD,FABRIC)[i%4],s*a,156+15*step,8.35,230+25*step,7.8+1.6*step,2.1)
+            face(BRONZE,s*80,168,4.7,155,11,1.56)
+            face(GLOW,s*80,168,2.2,144,11.66,.92)
         else:
-            face(BRONZE,s*164,154,5.9,204,6.1,1.21)
-            face(LIGHT,s*164,154,2.7,201,7.1,1.14)
+            for j in range(4):
+                face((WOOD,OAK)[j%2],s*(154+6*j),154,5.51,275-14*j,6.43+.4*j,1.47)
+            face(BRONZE,s*156,154,5.9,204,8.1,1.21)
+            face(GLOW,s*156,154,2.7,201,9.1,1.14)
+    # Targa a filo nella fascia dell'imbotte, diversa per taglio e per finitura.
+    z=259 if cabin else 292
+    span=170 if cabin else 212
+    face(BRONZE,0,z,span+4,35,7,10)
+    face(WOOD,0,z,span+2,33,8,9)
+    face(TEAL if cabin else FABRIC,0,z,span,31,9.33,8)
+    for j in (-1,1):
+        for r,d,slot in ((2.34,9.76,GOLD),(1.72,10.05,LIGHT)):
+            y=j*(span*.5-10)
+            m.rod(slot,(3691,y,z),(3700-d,y,z),r,16)
+    if cabin:
+        for i in range(21):
+            y=(i-10)*8
+            face(WOOD if i%3 else OAK,y,295,5.76,26+7*math.sin(i*.6),6.86,1.36)
+    else:
+        face(GLOW,0,310,172,1.19,7.42,.51)
     face(BRONZE,0,high+5.8,2*clear+24,10.6,6.68)
     face(OAK,0,high+10,2*clear+24.5,4.38,7.17,.88)
     return m.finish(name,18000)

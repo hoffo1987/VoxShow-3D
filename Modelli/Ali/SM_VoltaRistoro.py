@@ -1,62 +1,63 @@
-"""Ala ristoro. Sospensioni ad anello della sala, in scala per il passaggio."""
+"""01 · Convocazioni. Un'ansa di noce si apre in due rive, come il lago del film."""
 
 import sys
-from math import cos, sin, tau
+from math import pi, tau, sin, cos
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from volta import (BLACK, CLAY, DARK, FELT, GOLD, INK, NUT, OPAL, SEAT,
-                   ceiling, cloud, diffuser, export_static, finish, lead,
-                   position, register, suspension)
-
-
-def pendant(m, x, y, radius, drop, edge, phase):
-    # Paraluce esterno ripiegato sui due bordi dell'opalina. Le distanze
-    # sono riferite alla linea media della sospensione.
-    def band(slot, section):
-        n = 80 if radius>40 else 64
-        start = len(m.faces)
-        rings = [[(x+(radius+w)*cos(i*tau/n),y+(radius+w)*sin(i*tau/n),-drop-z)
-                  for i in range(n)] for w,z in section]
-        m.loft(slot,rings,closed=True)
-        for k,(_,z) in enumerate(section):
-            if z == section[(k+1)%len(section)][1]:
-                j = start+n*k
-                m.surface[j:j+n] = [(slot,False)]*n
-
-    band(DARK,[(3.26,.45),(2.81,0),(-2.81,0),(-3.26,.45),(-3.26,4.27),
-               (-2.96,4.61),(-2.33,4.61),(-2.33,3.8),(2.33,3.8),(2.33,4.61),
-               (2.96,4.61),(3.26,4.27)])
-    band(OPAL,[(2.34,3.66),(-2.34,3.66),(-2.34,4.79),(-2.09,5.1),
-               (2.09,5.1),(2.34,4.79)])
-    band(edge,[(3.43,.91),(3.18,.91),(3.18,3.47),(3.43,3.47)])
-    band(GOLD,[(3.54,3.42),(3.2,3.42),(3.2,3.81),(3.54,3.81)])
-    for k in range(3):
-        t = phase+k*tau/3
-        u,v = x+radius*cos(t), y+radius*sin(t)
-        suspension(m,u,v,SEAT,drop)
-    # Il pressacavo resta separato dalle tre funi portanti.
-    t = phase+.21
-    lead(m,x+radius*cos(t),y+radius*sin(t),-5.8*cos(t),-5.8*sin(t),drop)
+from volta import (NUT, OAK, GOLD, DARK, OPAL, LIGHT, FELT, CLAY, across,
+                   span, sweep, contour, shell, ceiling, export_static, finish)
 
 
 def build(name):
     m = ceiling()
-    # Dischi sfalsati nel piano e in altezza. L'anello più piccolo
-    # è eccentrico e ha il proprio cavo di alimentazione.
-    for x,y,a,b,d,mat in ((-122,3,84,76,SEAT,FELT),(295,-3,66,69,SEAT,INK),
-                          (-226,96,44,47,10.5,CLAY),(-5,-73,42,61,13.8,INK),
-                          (310,116,48,31,11.8,FELT),(236,-114,53,32,12.41,CLAY)):
-        first = len(m.vertices)
-        cloud(m,mat,a,b,d)
-        if x == -5:
-            register(m,d,True)
-        position(m,first,x,y,0)
-    diffuser(m,-330,-41,79,69,-12,True)
-    diffuser(m,43,59,73,65,21,True)
-    pendant(m,-126,0,50.7,30.36,NUT,.82)
-    pendant(m,-130,4,30.5,36.69,BLACK,-.17)
-    pendant(m,291,0,43.2,33.15,NUT,1.67)
+
+    def river(t):
+        x = -446+892*t
+        center = 55*sin(t*tau*1.35-1.11)
+        width = 8+74*sin(pi*t)**.65+14*sin(3*pi*t)**2
+        return across(x,center-width,center+width,9+8*sin(pi*t),8+4*sin(t*tau*1.4)**2)
+
+    sweep(m,FELT,river,175,2.1,3)
+    sweep(m,NUT,lambda t: span(river(t),.012,.27,20.1,13.2),131,1.3,1.41)
+    sweep(m,LIGHT,lambda t: span(river(t),.017,.041,20.67),135,.59)
+    for k in range(8):
+        def lath(t):
+            u = .09+.79*t+.007*k
+            v = .054+k*.026
+            return span(river(u),v,v+.016,21.3-k*.32+2.7*sin(t*pi))
+        sweep(m,OAK if k in (1,5,6) else NUT,lath,110,.55,back=11.4)
+
+    # La sponda sul muro delle porte si alza verso la mezzeria.
+    def bank(t):
+        return across(-440+593*t,-163+36*t,-154+34*t+113*sin(t*pi)**1.4,10,16)
+    sweep(m,CLAY,bank,96,2,2.8)
+    for k in range(7):
+        def veneer(t):
+            u = .19+t*.44+.024*k
+            return span(bank(u),.12+.099*k,.187+.099*k,16+1.12*k)
+        sweep(m,NUT if k%3 else OAK,veneer,67,1.06,back=9.6)
+
+    # Ovale lenticolare decentrato con una gola sotto il labbro di legno.
+    lens = contour(-151,-4,102,61,-9,lambda t:1+.105*cos(3*t-.6))
+    shell(m,NUT,lens,[(.76,27),(.95,26.8),(1,23.2),(1,15),(.92,2.8)])
+    shell(m,LIGHT,lens,[(.73,28.7),(.94,28.27),(.94,26.18),(.71,26.18)],hole=True)
+    shell(m,DARK,lens,[(.58,31),(.84,31),(.872,29.61),(.872,27.17),(.58,26)],hole=True)
+    shell(m,OPAL,lens,[(.18,36.4),(.42,35.6),(.55,34.4),(.63,32.56),(.65,29.4),(.61,26.24)])
+    shell(m,GOLD,lens,[(.634,32.15),(.656,32.15),(.664,31.72),(.664,30.85),(.631,30.85)],hole=True)
+
+    # La seconda luce emerge dal lato opposto e si assottiglia sul fondo.
+    def stream(t):
+        h = 2+23*sin(pi*t)**.86
+        return across(67+315*t,69-100*t-h+22*sin(t*tau),69-100*t+h+22*sin(t*tau),26,28)
+    sweep(m,DARK,stream,87,1.1,2.17)
+    sweep(m,OPAL,lambda t:span(stream(.022+.956*t),.11,.86,29.4,30.2),80,1.64,3.54)
+
+    def sill(t):
+        y = 116-13*sin(t*pi)
+        return across(-322+274*t,y-13,y+20,29,18)
+    sweep(m,NUT,sill,49,1.4)
+    sweep(m,OPAL,lambda t:span(sill(.04+.92*t),.24,.61,28,24),47,.87,.74,back=16)
     return finish(m,name)
 
 

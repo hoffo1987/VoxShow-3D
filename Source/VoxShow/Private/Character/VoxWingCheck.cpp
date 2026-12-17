@@ -265,9 +265,23 @@ struct FVoxWingCheck
 			for (int32 N=I*4; N<I*4+4; ++N)
 			{
 				const double X = Doors[N].X-185.;
-				const bool bFullHeight = N==1 || N==2 || N==3 || N==5 || N==6;
+				const bool bFullHeight = N==1 || N==2 || N==3;
 				const FVector Target(X,Y-Sign*156.,bFullHeight ? 115. : 147.);
-				Shot(*FString::Printf(TEXT("sosta-%02d"),N+1),{X-26,Y+Sign*(bFullHeight ? 109. : 52.),162},Target);
+				const double Center = Doors[N].X;
+				const bool bOpen = N==5 || N==6;
+				const FString Name = bOpen ? FString::Printf(TEXT("spazio-%02d"),N+1) : FString::Printf(TEXT("sosta-%02d"),N+1);
+				Shot(*Name,{X-26,Y+Sign*((bFullHeight || bOpen) ? 109. : 52.),162},bOpen ? FVector(X,Y-Sign*173.,156.) : Target);
+				Shot(*FString::Printf(TEXT("cielo-%02d"),N+1),{Center-337,Y+Sign*46,134},{Center-62,Y-Sign*16,312});
+				Shot(*FString::Printf(TEXT("parete-%02d"),N+1),{Center-229,Y-Sign*88,157},{Center-103,Y+Sign*175,162});
+				if (!bOpen)
+				{
+					const TCHAR* Details[] = { TEXT("chiamata"),TEXT("leggio"),TEXT("costumi"),TEXT("macina"),
+						TEXT("jack"),nullptr,nullptr,TEXT("orario") };
+					const FVector Focus[] = { {0,29,79},{91,44,82},{57,34,136},{-51,42,128},
+						{-47,18,144},{},{},{62,15,149} };
+					const FVector Aim(X+Sign*Focus[N].X,Y-Sign*(178.-Focus[N].Y),Focus[N].Z);
+					Shot(Details[N],Aim+FVector(-Sign*39,Sign*(N==2 ? 133. : 83.),N==7 ? 14. : 33.),Aim);
+				}
 			}
 
 			// Stessi punti di osservazione usati prima del rinnovo delle ali.
@@ -275,8 +289,8 @@ struct FVoxWingCheck
 			Shot(I ? TEXT("arco-dx") : TEXT("arco-sx"),{Crossing-322,Y-Sign*19,154},{Crossing,Y,160});
 			const double Bay = Doors[I*4+1].X;
 			Shot(I ? TEXT("volta-dx") : TEXT("volta-sx"),{Bay-379,Y+Sign*14,147},{Bay-54,Y,304});
-			// Di traverso il lato lungo della plafoniera rimane orizzontale.
-			const double Lamp = Bay+291.;
+			// Sezione trasversale sul secondo corpo illuminante.
+			const double Lamp = Bay+(I ? 271. : 284.);
 			Shot(I ? TEXT("lampada-dx") : TEXT("lampada-sx"),{Lamp,Y-Sign*86,151},{Lamp,Y,302});
 			const double Relief = Doors[I*4+2].X+185.;
 			Shot(I ? TEXT("fregio-dx") : TEXT("fregio-sx"),{Relief-Sign*36,Y+Sign*29,159},
@@ -287,6 +301,8 @@ struct FVoxWingCheck
 			const double Sound = Doors[I*4+(I ? 3 : 1)].X+188.;
 			Shot(I ? TEXT("ascolto-dx") : TEXT("ascolto-sx"),{Sound-Sign*25,Y+Sign*41,168},{Sound,Y-Sign*158,144});
 			Shot(I ? TEXT("mixer") : TEXT("giradischi"),{Sound-Sign*41,Y-Sign*48,157},{Sound,Y-Sign*152,98});
+			const double FocusX = Sound+(I ? -24. : -55.);
+			Shot(I ? TEXT("tastiera") : TEXT("piatto"),{FocusX-Sign*32,Y-Sign*77,149},{FocusX,Y-Sign*156,97});
 			Shot(I ? TEXT("stampa-dx") : TEXT("stampa-sx"),{Doors[I*4].X+145,Y+Sign*36,166},
 				{Doors[I*4].X+191,Y-Sign*178,166});
 			Shot(I ? TEXT("pavimento-dx") : TEXT("pavimento-sx"),{Last-172,Y-Sign*34,134},{Last,Y,0});

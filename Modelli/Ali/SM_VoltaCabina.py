@@ -1,61 +1,80 @@
-"""Ala cabina. Lampade lineari su due isole fonoassorbenti inclinate."""
+"""05 · Interfono. Due ventagli acustici convergono fra la postazione e la porta."""
 
 import sys
+from math import pi, sin, cos
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from volta import (BLACK, CLAY, DARK, FELT, GOLD, GREEN, INK, OPAL, SEAT,
-                   SILVER, ceiling, cloud, diffuser, export_static, finish,
-                   lead, pad, position, register, suspension)
-
-
-def pendant(m, x, angle, length, drop, casing, cells):
-    first = len(m.vertices)
-    cloud(m, INK if casing==GREEN else FELT, length/2+22,50,SEAT,18)
-    # Il cavo di alimentazione entra nell'estruso attraverso un pressacavo.
-    half = length/2
-    for s in (-1,1):
-        suspension(m,s*(half-12),0,SEAT,drop)
-    lead(m,-half+19,0,1.2,-8.6,drop)
-    pad(m,BLACK,0,0,drop+.69,length-1.6,11.8,1.38,1.2,.34,4)
-    pad(m,casing,0,0,drop+4.5,length,14.4,7.23,1.78,.74,5)
-    pad(m,DARK,0,0,drop+8.08,length-.81,13.51,1.22,1.8,.39,4)
-    pad(m,OPAL,0,0,drop+8.93,length-3.52,11.31,2.38,3.47,.84,5)
-    # Diaframmi antiabbagliamento ricurvi: sul bordo della lente rientrano
-    # nella sede metallica. Rimane il bianco continuo visto di sbieco.
-    for k in range(1,cells):
-        u = -(half-2.65)+(length-5.3)*k/cells
-        m.tube(DARK,[(u,v,-drop-z,.224) for v,z in
-                     ((-5.85,8.48),(-5.84,9.42),(-5.6,9.96),(-5.06,10.24),
-                      (5.06,10.24),(5.6,9.96),(5.84,9.42),(5.85,8.48))],8)
-    for s in (-1,1):
-        # Sportello di ispezione, viti a filo e feritoie di raffreddamento.
-        u = s*half
-        pad(m,BLACK,u,0,drop+4.39,.68,11.46,5.79,.32,.13,2)
-        for k in range(-2,3):
-            pad(m,DARK,u+s*.36,1.14*k,drop+4.39,.28,.46,3.51,.124,.08,2)
-        for j in (-1,1):
-            m.rod(SILVER,(u,j*4.38,-drop-4.39),(u+.54*s,j*4.38,-drop-4.39),.52,12)
-            pad(m,BLACK,u+.56*s,j*4.38,drop+4.39,.13,.61,.09)
-            pad(m,GOLD,s*(half-2.3),j*7.21,drop+4.47,.56,.14,5.42)
-    position(m,first,x,0,angle)
+from volta import (NUT, OAK, DARK, OPAL, LIGHT, FELT, CLAY, INK, GREEN,
+                   along, span, sweep, ceiling, export_static, finish)
 
 
 def build(name):
     m = ceiling()
-    diffuser(m,-328,-45,79,67,13,False)
-    diffuser(m,53,55,64,76,-14,False)
-    for x,y,a,b,d,angle,mat in ((-245,96,33,49,12,17,CLAY),
-                                (-34,-85,32,52,10.2,-8,INK),
-                                (246,-126,60,21,13,-4,CLAY),
-                                (338,127,61,21.5,9.9,2,INK)):
-        first = len(m.vertices)
-        cloud(m,mat,a,b,d,11)
-        if x == -34:
-            register(m,d,False)
-        position(m,first,x,y,angle)
-    pendant(m,-126,74,164,29.3,GREEN,25)
-    pendant(m,291,-68,122,26.24,DARK,17)
+    # I fuochi sono oltre le pareti. Si accende il bordo dei settori di
+    # raggio intermedio, all'altezza del passaggio, sempre dentro la sagoma.
+    def front(angle, lo, hi, depth, rise):
+        a,b = sin(angle),cos(angle)
+        return (-144+lo*a,-223+lo*b,-144+hi*a,-223+hi*b,depth,depth+rise)
+
+    # La svasatura dell'ingresso raccoglie i primi raggi in una conchiglia.
+    def flare(t):
+        edge = -415+128*t-28*sin(2*pi*t)
+        return along(-161+314*t,edge,edge+97+96*sin(pi*t),6.2,9.12)
+    sweep(m,FELT,flare,84,1.66,1.37)
+    for k in range(4):
+        def rail(t):
+            u = .025+.94*t
+            return span(flare(u),.068*k+.017,.068*k+.057,10.1+1.24*k)
+        sweep(m,LIGHT if k==1 else NUT,rail,72,.72,back=4.2)
+
+    sweep(m,FELT,lambda t:front((t-.5)*1.48,92,335,9,12.42),114,2.1,2.37)
+    for k in range(13):
+        def stave(t):
+            r = 104+k*7.65
+            phase = (t-.45)*(.98+.039*k)
+            return front(phase,r,r+5.7,12.2+5.5*t+1.23*(k%4),.84)
+        sweep(m,OAK if k in (3,5,11) else NUT,stave,61,1.48,back=7.8)
+    for i in range(3):
+        spread = (1.29,.89,.54)[i]
+        r = 208+18*i
+        def arc(t):
+            a = (t-.5)*spread+.044*i
+            h = 2.5+5.4*sin(t*pi)
+            return front(a,r-h,r+h,28.6+1.15*i,1.3)
+        sweep(m,DARK,arc,65,.93)
+        def lamp(t):
+            return span(arc(.018+t*.964),.16,.85,30.34+1.15*i,31.54+1.15*i)
+        sweep(m,OPAL,lamp,66,1.21,1.31,back=26.49)
+    for i in range(6):
+        def outer(t):
+            r = 266+10.1*i
+            return front(.74-1.42*t+.021*i,r,r+7.82,24.4+.42*i,-.78)
+        sweep(m,GREEN if i%2 else NUT,outer,75,1.2,back=11.4)
+
+    # La seconda conca è piegata nel senso contrario. Il naso luminoso si
+    # restringe in una fessura sul fianco della galleria.
+    def rear(t, v, w, d):
+        a = (t-.51)*1.31
+        return (235+v*sin(a),219-v*cos(a),235+w*sin(a),219-w*cos(a),d,d-3.42)
+    sweep(m,INK,lambda t:rear(t,84,334,14.4),86,2.16,4.27)
+    sweep(m,CLAY,lambda t:rear(t,92,169,18.3),83,1.62,3.8)
+    for k in range(8):
+        def finger(t):
+            r = 251+10.16*k
+            return rear(.074+(.84-.034*k)*t,r,r+7.12,24-k*.53)
+        sweep(m,NUT if k%3 else OAK,finger,58,1.43,back=9.8)
+    def reed(t):
+        h = 5+22*sin(t*pi)**1.35
+        return rear(.11+.83*t,210-h,210+h,30.88)
+    sweep(m,DARK,reed,78,2.13)
+    sweep(m,OPAL,lambda t:span(reed(.026+.948*t),.12,.93,32,28.87),74,1.66,4.8,back=24)
+
+    def sill(t):
+        a = -.455+.682*t
+        return front(a,324,352,32,-11)
+    sweep(m,NUT,sill,54,1.89)
+    sweep(m,LIGHT,lambda t:span(sill(.04+.92*t),.22,.81,32,25),54,.96,1.1,back=20)
     return finish(m,name)
 
 

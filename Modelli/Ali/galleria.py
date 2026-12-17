@@ -37,15 +37,6 @@ def louvres(m, x, s, w, z, h, count, reverse=False):
         m.box(mat,(u,s*(176.5-d/2),z),(step-1.42,d,h-.91),.53,.22,2)
 
 
-def flutes(m,x,s,z,w,h,n,mat):
-    # Pannello di lana pressata, piegato secondo un'onda a passo variabile.
-    step=w/n
-    for i in range(n):
-        u=x-w/2+step*(i+.5)
-        d=4+3.1*math.sin(math.pi*i/(n-1))**2
-        pad(m,mat,u,s,z,step-.23,h,d,d+2,3.82 if step>9 else 2.6)
-
-
 def batten(m,x,s,z,h,tilt):
     # Applique a lama inclinata come i bagliori nelle nicchie della platea.
     def p(level,d):
@@ -58,166 +49,143 @@ def batten(m,x,s,z,h,tilt):
         m.rod(METAL,p(t*h/2,12),p(t*(h/2+2.4),12),2.61,24)
 
 
-def wall(m, blue):
-    # Sagoma del serramento originale 110 x 220 e vetro 262 x 122.
-    s=-1
-    for a,b in ((-450,-55.72),(55.72,450)):
-        for mat,z,h,d in ((BLACK,5.95,11,5.55),(OAK,6.83,8.48,6.15)):
-            m.box(mat,((a+b)*.5,-180+d/2,z),(b-a-.1,d,h))
-    def field(a,b,low,top,n,mat=FELT):
-        dx=(b-a)/n
-        for i in range(n):
-            pad(m,mat,a+(i+.5)*dx,s,(low+top)*.5,dx-.68,top-low,2.7,2.96,1.42)
-    field(-450,-188,11,313,4)
-    field(-188,-65,11,313,1,FABRIC)
-    field(-64,71,233,313,2)
-    field(71,355,11,109,4)
-    field(71,355,247,313,4)
-    field(355,450,11,313,1)
-    # Ombra di giunzione verso il controsoffitto.
-    m.box(BLACK,(0,-177.86,316.37),(899.9,4.6,7.15))
-    # Imbotte a tutta altezza sfalsata rispetto alla luce netta.
-    for sign in (-1,1):
-        for slot,dx,w,d in ((BRONZE,60.9,9.79,4.3),(OAK,63.8,4.6,6.2),(WOOD,62.2,1.8,6.56)):
-            m.box(slot,(sign*dx,-180+d/2,112.3),(w,d,224.5),.44)
-        pad(m,BLACK,sign*60.96,s,12.6,10.12,24.26,2.72,6.93,.74)
-    for slot,z,w,h,d in ((BRONZE,225.4,132.5,7.8,4.7),(OAK,230,132.8,4.4,6.1)):
-        pad(m,slot,0,s,z,w,h,d,d,.63)
-    for sign in (-1,1):
-        pad(m,BRONZE,213+138.64*sign,s,178,6.3,136,4.9,4.9,.95)
-        pad(m,BRONZE,213,s,178+65.5*sign,274,6.3,4.9,4.9,.84)
-    m.box(WOOD,(213,-173.7,108.28),(289,12.8,3.72),1.4,.7)
-    # Cassa assorbente sotto la finestra, distinta dalla tenda interna.
+SCREEN="MI_Risvolto"
+
+
+def lead(m,mat,r,*points):
+    """Guaina senza spigoli. Le due estremità rientrano nei connettori."""
+    from mathutils import Vector
+    a,b,c,d=map(Vector,points)
+    path=[]
+    for j in range(25):
+        t=j/24
+        v=1.-t
+        p=v**3*a+3*v*v*t*b+3*v*t*t*c+t**3*d
+        path.append((*p,r))
+    m.tube(mat,path,9)
+
+
+def monitor(m,x,z,right,blue):
+    # La coppia per il vinile è in impiallacciato curvo. Quella di regia è coassiale.
+    def lathe(mat,h,profile,n=40,closed=False):
+        m.loft(mat,[[(x+math.cos(math.tau*j/n)*r,y,h+math.sin(math.tau*j/n)*r)
+                    for j in range(n)] for r,y in profile],closed=closed)
+    pad(m,BRONZE,x,1,z,24,44,9,12.41,1.81)
+    w,h=(44,59) if blue else (46,72)
+    pad(m,BRONZE if blue else OAK,x,1,z,w,h,26,37,8.74 if blue else 3.42)
+    pad(m,BLACK,x,1,z,w-1.6,h-1.51,2,38.32,7.85 if blue else 2.46)
+    pad(m,TEAL if blue else SCREEN,x,1,z,w-3,h-3,1.28,39.36,7.27 if blue else 2.07)
+    for di in (-1,1):
+        for dj in (-1,1):
+            a=x+di*(w/2-5.31)
+            b=z+dj*(h/2-6.1)
+            m.rod(METAL,(a,140.75,b),(a,140.19,b),.76,10)
+            m.rod(BLACK,(a-.33,140.14,b),(a+.33,140.14,b),.16,6)
+    for level,radius in ([(z+3,18.3)] if blue else [(z+18,10.17),(z-9.17,18.25)]):
+        r=radius
+        lathe(BRONZE,level,[(r,140.89),(r,139.26),(.97*r,138.9),(.7*r,138.9)],48)
+        lathe(METAL if blue else GOLD,level,[(r*.88,139),(.878*r,138.33),(.845*r,138.33),(.838*r,139.1)],48,True)
+        lathe(BLACK,level,[(.85*r,138.85),(.83*r,137.4),(.77*r,136.72),(.72*r,136.71),
+                          (.66*r,137.22),(.64*r,138.81),(.62*r,138.94)],56,True)
+        lathe(SCREEN if not blue else LINEN,level,[(.64*r,138.91),(.61*r,138.26),(.5*r,138.35),(.21*r,138.8)],48)
+        if blue:
+            lathe(BLACK,level,[(7,138.34),(6.1,137.36),(4.5,137.62),(2.8,138.3)],40)
+            lathe(GOLD,level,[(3,138.3),(2.67,137),(2,136.1),(.48,135.36)],36)
+        else:
+            lathe(TEAL if r>15 else METAL,level,[(.29*r,138.72),(.25*r,137.5),(.17*r,136.91),(.06*r,136.74)],36)
+        for i in range(6):
+            a=math.tau*i/6
+            b,c=x+math.cos(a)*r*.94,level+math.sin(a)*r*.94
+            m.rod(BLACK,(b,139.34,c),(b,138.46,c),.61,8)
+    pad(m,BLACK,x,1,z-h*.5+7,24 if blue else 29,3.8,1.47,40.46,1.81)
+    pad(m,SCREEN,x,1,z-h*.5+7,21 if blue else 27,2.1,1.33,40.76,.94)
+    pad(m,LIGHT,x+right*12.7,1,z-h*.5+3,3.67,.67,.71,39.82,.31)
+    # Cavo di segnale schermato, morsetti e scatola di uscita.
+    pad(m,BRONZE,x+right*9,1,107,9,11,2.82,6.12,1.12)
+    lead(m,BLACK,.74,(x,157,z-h*.5+1),(x,157,118),(x+right*28,152,91),(x+right*9,174.59,107))
+    m.rod(METAL,(x+right*9,175,107),(x+right*9,171,107),1.81,12)
+
+
+def rack(m,x,blue):
+    """Materie e organi di regolazione leggibili avvicinandosi al ripiano."""
+    pad(m,BLACK,x,1,86,212,7,43,46,.86)
+    pad(m,WOOD if blue else OAK,x,1,86.5,214,5.81,43.32,46.6,1.29)
+    pad(m,BRONZE,x,1,83.17,208,1.06,38,44,.44)
+    pad(m,GLOW,x,1,82.51,186,1.06,1.91,42,.49)
+    for s in (-1,1):
+        u=x+s*(79 if blue else 82)
+        pad(m,BRONZE,u,1,51,5,63,38,42,.88)
+        pad(m,OAK if blue else WOOD,u,1,51,4,62.66,35,43,.81)
+        pad(m,BLACK,u,1,19.5,8,2.63,33,39,.63)
+        for y in (144,168):
+            m.rod(BRONZE,(u,y,2.4),(u,y,18.43),2.01,16)
+            m.rod(BLACK,(u,y,.51),(u,y,2.94),3.12,16)
+        for h in (24,78):
+            m.rod(METAL,(u,137.12,h),(u,136.55,h),.75,10)
     if blue:
-        flutes(m,213,s,58,224,79,16,FABRIC)
-        louvres(m,-321,s,117,166,246,15,True)
-        batten(m,-209,s,165,148,-.094)
+        # Processori di segnale con strumenti di livello e pannelli di connessione.
+        for j in range(2):
+            u=x+(-47 if j==0 else 21)
+            pad(m,BLACK,u,1,64.7,60,32,34,41,1.56)
+            for i in range(3):
+                z=55.2+9.62*i
+                pad(m,(TEAL,BRONZE,METAL)[(i+j)%3],u,1,z,56.26,9.21,2.01,42.4,.42)
+                for q in range(8):
+                    a=u-22.43+q*4.11
+                    if i==2:
+                        for level in (-1,1):
+                            m.rod(BLACK,(a,137.85,z+level*1.77),(a,136.5,z+level*1.77),1.47,12)
+                            m.collar(METAL,(a,136.21,z+level*1.77),(0,1,0),1.21,.82,.6,12)
+                    else:
+                        m.rod(BLACK,(a,138.1,z),(a,135.8,z),1.54)
+                        m.rod(PAPER,(a,136.,z),(a,135.54,z),1.27)
+                        pad(m,BLACK,a+.41,1,z+.71,.33,1.1,.19,44.59,.13)
+                pad(m,BLACK,u+16.71,1,z,15.2,6.24,.62,42.86,.51)
+                for t in range(7):
+                    level=1+3.46*abs(math.cos(i*.94+t*.62+j))
+                    pad(m,LIGHT if t<5 else RED,u+11.2+t*1.82,1,z-2.37+.5*level,1.02,level,.31,43.1,.24)
+            for q in range(2):
+                start=u-22.43+4.11*q
+                end=u-22.43+4.11*(q+4+j)
+                lead(m,(RED,TEAL)[q],.54,(start,136,72.67),(start-3,118,49-q*9),
+                     (end+5,118,52-q*9),(end,136,76.21))
     else:
-        louvres(m,201,s,226,60,74,32,True)
-        flutes(m,-286,s,159,156,246,10,FABRIC)
-        batten(m,-390,s,183,131,.11)
-    # Banco di ventilazione opaco con canaline svasate.
-    pad(m,BRONZE,213,s,263,211,16,2.3,5.3,.96)
-    for i in range(5):
-        pad(m,BLACK,213,s,257.6+i*2.7,204,1.36,.42,5.6,.38)
-    for i in range(6):
-        pad(m,BRONZE,115+39.2*i,s,263,.96,14,.62,5.88,.21)
-    # Pulsantiera, spia e interruttore sono leggibili dal lato del maniglione.
-    pad(m,METAL,-84,s,104,10,16,2.2,5.8,1.01)
-    pad(m,BLACK,-84,s,104,8.45,14.4,1.22,6.6,.65)
-    for z in (101.6,107.8):
-        pad(m,BRONZE,-84,s,z,7.2,5.6,.9,7.22,.55)
-    pad(m,LIGHT,-84,s,108.2,3,.6,.35,7.4,.17)
-    # Fascia laterale a tutta altezza, mai trasversale al passaggio.
-    if not blue:
-        louvres(m,402,s,69,161,296,8)
-    else:
-        flutes(m,406,s,161,68,295,5,FABRIC)
-
-
-def studio_id(m):
-    # Tutto sul piano della parete. Riferimento nell'asse della porta.
-    pad(m,BLACK,-115,-1,159,82.6,94,1.7,4.26,2.36)
-    pad(m,TEAL,-115,-1,159,81.7,93,1.4,5.39,2.2)
-    pad(m,BRONZE,-115,-1,121.5,81,17.4,.87,5.82,.8)
-    for i in range(9):
-        h=(2,4,8,11,5,7,10,6,3)[i]
-        pad(m,BLUE,-145+i*1.94,-1,121,1.1,h,.5,6.28,.33)
-    pad(m,LIGHT,-115,-1,204.1,70,1.22,.57,5.94,.37)
-    for x in (-151.5,-78.5):
-        for z in (117,200):
-            m.rod(METAL,(x,-174.36,z),(x,-173.78,z),.75,12)
-
-
-def gallery(m):
-    # Le quinte arretrate di 2 cm consentono la posa a filo dei mobili.
-    s=1
-    pad(m,BLACK,0,s,316.5,899.94,6.96,4.42,4.5,.56)
-    pad(m,FABRIC,-185,s,156.61,297,312,2.29,2.31,.91)
-    for a,b,n in ((-450,-334,2),(-36,450,6)):
-        dx=(b-a)/n
-        for i in range(n):
-            pad(m,FELT,a+dx*(i+.5),s,161.88,dx-.58,301.7,3.22,3.51,1.4)
-        pad(m,BLACK,(a+b)*.5,s,5.88,b-a-.2,10.9,5,5,.36)
-        pad(m,OAK,(a+b)*.5,s,6.62,b-a-.25,8.3,6.2,6.2,.53)
-    # Binario con due faretti orientati verso il piano di lavoro.
-    m.box(BRONZE,(-185,151,284),(228,6.5,4.75),1.06,.42)
-    for x in (-275,-95):
-        m.rod(BLACK,(x,151,285),(x,151,319),1.13)
-    for x in (-251,-119):
-        m.rod(METAL,(x,151,284),(x,151,276),2.7)
-        m.rod(BLACK,(x,150,277),(x,156,265),6.73,24)
-        m.rod(GLOW,(x,155.8,265.4),(x,156.2,264.6),5.41,24)
-    # Piano di ribattuta fra un campo tessile e il successivo.
-    flutes(m,-388,s,167,84,252,6,FABRIC)
-
-
-def parquet(m):
-    # Ogni coppia di file ha giunti sfalsati. Il bisello è geometrico.
-    m.box(BLACK,(0,0,.115),(899.98,359.98,.22))
-    for i in range(48):
-        start=-180
-        while start<180:
-            end=min(180,start+(64,132,88,157,116)[i%5] if start==-180 else start+180)
-            cx=-450+(i+.5)*18.75
-            a,b=cx-9.339,cx+9.339
-            m.loft(WOOD,[[(a+t,start+t+.034,z),(b-t,start+t+.034,z),
-                          (b-t,end-t-.034,z),(a+t,end-t-.034,z)]
-                         for z,t in ((.215,0),(.408,0),(.51,.109))],False)
-            start=end
-
-
-def parquet_uv(obj):
-    uv = obj.data.uv_layers.active
-    for p in obj.data.polygons:
-        if p.material_index!=1:
-            continue
-        i = (p.index-6)//10
-        plank = (i*7+(i//7)*3)%16
-        cx = -4.5+((i//3)+.5)*.1875
-        for j in p.loop_indices:
-            x,y,_ = obj.data.vertices[obj.data.loops[j].vertex_index].co
-            cut = (.64,1.32,.88,1.57,1.16)[(i//3)%5]
-            begin = (-1.8,cut-1.8,cut)[i%3]
-            u = .019+(y-begin)/1.875
-            uv.data[j].uv = (1-u if i%2 else u,(plank+.5+(x-cx)*4.84)/16)
-
-
-def rug(m):
-    m.box(FABRIC,(0,0,.366),(302,157,.71),27.98,.32,14)
-    m.box(BRONZE,(0,0,.069),(301.5,156.5,.13),27.72,.05,12)
-
-
-def rug_uv(obj):
-    uv = obj.data.uv_layers.active
-    for i,loop in enumerate(obj.data.loops):
-        co=obj.data.vertices[loop.vertex_index].co
-        uv.data[i].uv = (co.x/3.02+.5,co.y/1.57+.5)
-
-
-def monitor(m,x,z):
-    # Monitor a due vie su supporto orientabile.
-    pad(m,BRONZE,x,1,z,21,35,12,15,2)
-    pad(m,OAK,x,1,z,42,69,21,34,4.2)
-    pad(m,BLACK,x,1,z,39.6,66,2.1,35.9,3.8)
-    for h,r in ((z+17.6,8.5),(z-11.2,15.9)):
-        m.rod(BRONZE,(x,144.5,h),(x,143.5,h),r,36)
-        m.collar(METAL,(x,143.39,h),(0,1,0),r*.92,r*.883,.46,36)
-        m.collar(BLACK,(x,142.81,h),(0,1,0),r*.86,r*.68,1.67,36)
-        m.rod(TEAL,(x,143.7,h),(x,143.2,h),r*.68,36)
-        m.rod(BLACK,(x,143.3,h),(x,142.45,h),r*.29,24)
-        for k in range(6):
-            a=math.tau*k/6
-            px,pz=x+math.cos(a)*r*.96,h+math.sin(a)*r*.96
-            m.rod(METAL,(px,143.7,pz),(px,143.1,pz),.45,8)
-    pad(m,LIGHT,x,1,z-29.51,4,.9,.61,36.41,.2)
+        # Scomparti verticali per le buste dei dischi con bordi in carta.
+        pad(m,WOOD,x,1,23,163,3.57,39,43,.7)
+        for i in (-1,0,1):
+            pad(m,WOOD,x+40*i,1,53.42,3.3,57.33,39,43,.76)
+        for i in range(4):
+            u=x-60.22+40*i
+            for j in range((9,7,6,9)[i]):
+                a=u-15.56+3.71*j
+                h=35.2+math.cos(3.64*i+j)
+                d=38.33+2.42*math.sin(1.71*j+i)
+                pad(m,(RED,BLACK,PAPER,TEAL,BLUE,OAK,BRONZE,TEAL)[(3*i+j)%8],a,1,24.87+h*.5,3.49,h,33,d,.48)
+                pad(m,BLACK if (3*i+j)%8==2 else PAPER,a,1,h+19,1.86,5,.3,d+.21,.16)
+            pad(m,BRONZE,u,1,71,35,14.4,34,42,.58)
+            pad(m,OAK,u,1,71,33.65,13.07,1.93,43.37,.67)
+            pad(m,METAL,u,1,71,12.33,2.16,2.76,45.42,.87)
 
 
 def library(m,x,blue):
     # Le scatole e i nastri hanno dimensioni e collocazioni proprie su ogni ripiano.
     import random
-    rng=random.Random(44+int(blue))
-    pad(m,FABRIC,x,1,161,263,151,3,7,1.5)
+    rng=random.Random(703+int(blue))
+    pad(m,SCREEN,x,1,161,263,151,3,7,1.5)
+    for s in (-1,1):
+        a=x+132*s
+        pad(m,TEAL if blue else OAK,a,1,153,5,183,37,41,1.8)
+        m.rod(BRONZE,(a,147,61.51),(a,147,241.71),1.31)
+    for j in range(4 if blue else 3):
+        a=x+(j-(1.5 if blue else 1))*252/(4 if blue else 3)
+        w=252/(4 if blue else 3)
+        pad(m,BLACK,a,1,74,w-.2,24,33,38,.68)
+        pad(m,WOOD if blue else BRONZE,a,1,74,w-1.42,22,3.31,41.01,.47)
+        pad(m,PAPER,a,1,75,15,7,1.1,42,.49)
+        pad(m,BRONZE,a,1,75,10,1.38,.49,42.34,.45)
+        for t in (-12,12):
+            m.rod(BRONZE,(a+t,140,68),(a+t,136,68),1.22)
+        m.rod(METAL,(a-12,136,68),(a+12,136,68),.94)
     for i in range(-1,2):
         pad(m,BRONZE,x+i*126,1,161,3.8,155,25.9,30.2,.82)
     for i in range(4):
@@ -252,17 +220,14 @@ def library(m,x,blue):
                     pad(m,BRONZE,a,1,z+h-5-1.3*k,w*(.48-.08*k),.56,.21,d+.57,.16)
                 m.rod(BLACK,(a,180-d,z+7),(a,179.6-d,z+7),1.53,12)
                 start+=w+.47
-    pad(m,GLOW,x,1,241.7,235,1.45,1.5,38,.48)
+    pad(m,BLACK,x,1,240,265,6.69,38,41,1.67)
+    pad(m,OAK,x,1,240,264,4.71,2.1,42.94,.39)
+    pad(m,GLOW,x,1,237,239,.91,2.24,41.76,.43)
 
 
 def listening_desk(m,x,blue):
     """Il piano è a 89,5 cm. La parte centrale libera l'onda in rilievo."""
-    pad(m,OAK,x,1,87,206,5,39.7,43,.86)
-    pad(m,BRONZE,x,1,83.8,197,1.52,36.64,40,.44)
-    for side in (-1,1):
-        a=x+side*83
-        pad(m,BRONZE,a,1,72.8,5,21,3.8,7.17,.69)
-        m.rod(BRONZE,(a,174,64),(a,145,83.8),1.43)
+    rack(m,x,blue)
     # La zona anteriore e i fianchi si raccordano ai piedini in gomma.
     def chassis(a,w,top,face):
         for s in (-1,1):
@@ -270,6 +235,18 @@ def listening_desk(m,x,blue):
                 m.rod(BLACK,(a+s*(w/2-4),y,89.5),(a+s*(w/2-4),y,91.1),2.3)
             m.box(WOOD,(a+s*(w/2-.87),156,(91+top)/2),(1.74,33,top-90.6),.61,.24)
         m.box(face,(a,156,(91+top)/2),(w-3,32,top-91),.81,.22)
+        m.box(BLACK,(a,156,91.16),(w-3.1,32.28,.45),.21)
+        for t in (-1,1):
+            m.rod(METAL,(a+t*(w*.5-3),140.4,92.17),(a+t*(w*.5-3),139.52,92.17),.54,10)
+            m.box(RED if t==1 else BRONZE,(a+t*(w*.5-5),143,top+.035),(2.21,1.05,.17),.31)
+        for t in (-1,1):
+            b=a+t*7
+            m.rod(BRONZE,(b,171.9,93),(b,174.59,93),.94,12)
+            jack=b+t*6
+            pad(m,BRONZE,jack,1,106,5.84,6.43,2.1,5.44,.78)
+            m.rod(METAL,(jack,174.67,106),(jack,171.85,106),1.22,16)
+            m.rod(BLACK,(jack,172.01,106),(jack,169.69,106),.97,16)
+            lead(m,BLACK,.44,(b,174.5,93),(b,179,102),(jack,163,105),(jack,169.95,106))
     if blue:
         # Quattro ottave e il do acuto, con i gruppi di due e tre tasti neri.
         u=x-28
@@ -291,6 +268,10 @@ def listening_desk(m,x,blue):
             a=u-44+i*4.86
             m.rod(METAL,(a,166,97.5),(a,166,99.9),1.5,16)
             m.box(BLACK,(a,165.2,99.97),(.34,1.19,.18))
+            for q in range(7):
+                angle=math.radians(30*q)
+                m.box(LIGHT if q==3 else PAPER,(a+1.94*math.cos(angle),166+1.94*math.sin(angle),97.61),(.27,.56,.14),.12)
+            m.rod(BLACK,(a,166,97.49),(a,166,98),1.69,16)
             m.box((BLACK,PAPER,RED)[i%3],(a,160.4,97.82),(3.44,2.61,.85),.31)
         m.box(BLACK,(u+30,164.5,97.92),(29,10.4,.87),.59)
         for j in range(9):
@@ -303,6 +284,9 @@ def listening_desk(m,x,blue):
             b=a-20+5.73*i
             m.rod((TEAL,RED,PAPER)[i%3],(b,162,95.54),(b,162,98),1.52)
             m.box(BLACK,(b,150.5,95.68),(.84,14,.32))
+            m.box(TEAL,(b,141.62,95.69),(4.18,1.37,.32),.34)
+            for q in range(8):
+                m.box(PAPER,(b+1.68,144.1+1.82*q,95.66),(1.83 if q==4 else 1.04,.24,.14))
             y=150.5+4*math.cos(i*1.72)
             m.box(PAPER,(b,y,96.38),(3.29,1.95,1.45),.35)
             m.box(BLACK,(b,y,97.13),(3.25,.25,.12))
@@ -318,9 +302,26 @@ def listening_desk(m,x,blue):
             m.rod(mat,(p,156,z),(p,156,z+h),r,48)
         for r in (6.6,9.54,12,14.4):
             m.collar(BRONZE,(p,156,98.445),(0,0,1),r,r-.12,.084,48)
+        for i in range(72):
+            t=math.tau*i/72
+            m.rod(METAL,(p+15.48*math.cos(t),156+15.48*math.sin(t),96.61),
+                  (p+15.82*math.cos(t),156+15.82*math.sin(t),96.61),.22,7)
+        for i in range(3):
+            m.collar(METAL,(a+17,166,96.71+i*1.1),(0,0,1),3.64,3.18,.44,28)
         m.rod(BRONZE,(a+17,166,95.7),(a+17,166,100.8),3.29,24)
+        m.rod(BLACK,(a+17,166,100.79),(a+17,166,101.7),2.52,28)
+        m.rod(GOLD,(a+17,166,101.65),(a+17,166,101.99),1.39,22)
+        m.rod(BRONZE,(a+17,154,95.51),(a+17,154,98.64),1.28,24)
+        m.rod(METAL,(a+17,154,98.64),(a+13.17,154,98.64),.44,12)
+        m.rod(METAL,(a+13.17,154,98.64),(a+13.17,154,100.51),.44,12)
         m.rod(METAL,(a+19,170,100.65),(a+11.5,151,100.65),.56)
-        m.rod(METAL,(a+11.5,151,100.65),(a+4,147,100.65),.56)
+        lead(m,METAL,.56,(a+11.59,151.05,100.65),(a+10,147,100.65),
+             (a+7,148.2,100.65),(a+4,147,100.65))
+        m.box(BLACK,(a+22.23,156,95.89),(1.08,14,.29),.39)
+        for j in range(9):
+            m.box(PAPER,(a+23.5,150+j*1.5,95.89),(.96,.27,.25))
+        m.box(BRONZE,(a+22.21,154.21,96.52),(3.38,1.69,1.34),.28)
+        m.box(LIGHT,(a+22.21,154.21,97.23),(2.76,.29,.12))
         m.rod(BLACK,(a+18,168.23,100.65),(a+19.2,171.61,100.65),1.95,20)
         m.box(PAPER,(a+4,147,99.81),(3.2,2.29,1.83),.35,rotation=(0,0,26))
         m.box(RED,(a+3.1,146.47,98.7),(1.54,1.41,.5),.19)
@@ -342,6 +343,10 @@ def listening_desk(m,x,blue):
             m.rod(BLACK,(b,140.2,99.42),(b,139.45,99.42),4.37,24)
             m.rod(BRONZE,(b,139.66,99.42),(b,137.46,99.42),3.86,24)
             m.rod(METAL,(b,137.56,99.42),(b,137.21,99.42),3.41,24)
+            for k in range(28):
+                t=math.tau*k/28
+                dx,dz=math.cos(t),math.sin(t)
+                m.rod(BLACK,(b+3.89*dx,139.43,99.42+3.89*dz),(b+3.89*dx,137.51,99.42+3.89*dz),.12,6)
             m.rod(BLACK,(b,137.12,100.95),(b+j*1.01,137.12,102.31),.21,8)
         for i in range(12):
             m.box(BLACK,(a-16.5+3*i,157,106.06),(.94,21,.24))
@@ -360,11 +365,12 @@ def pictures(m,blue):
         s=1 if reverse else -1
         if i in (0,2):
             k = (0 if blue else 1)+(2 if i==2 else 0)
-            n = 3 if (blue and i==2 or not blue and i==0) else 1
-            w = 219 if n==3 else 199
+            n = (1,3,2,4)[k]
+            w = (206,222,238,229)[k]
             h = w*2/3
             x+=s*14
-            z=161 if n==3 else 167
+            z=(161,171,157,166)[k]
+            pad(m,SCREEN,x,1,z,w+15,h+17,1.61,4.98,6.4)
             for j in range(n):
                 u=x+(j-(n-1)/2)*w/n
                 pad(m,BLACK,u,1,z,w/n-1.48,h+1.16,4.72,7.99,.66)
@@ -377,17 +383,28 @@ def pictures(m,blue):
                 m.rod(BRONZE,(x+edge*62,176,253),(x+edge*62,152,253),1.34)
             pad(m,BRONZE,x,1,253,172,4.5,8,32,1.1)
             m.box(GLOW,(x,151.8,250.64),(163,4.46,1.3),.52)
+            for t in (-1,1):
+                m.rod(METAL,(x+62*t,153,253),(x+62*t,145,253),1.96,16)
         elif (i==1)==blue:
             library(m,x,blue)
         else:
             # La forma d'onda nasce da lamelle di feltro e inserti di legno.
             for j in range(-16,17):
                 xx = x+6*j
-                h = 11+98*math.cos(j*.46)**2*(1-abs(j)*.047)
+                h = 12+(89 if blue else 78)*math.cos(j*(.57 if blue else .34)+.5)**2*(1-abs(j)*.043)
                 h += 21*math.cos(1.7*j+blue)**2
-                pad(m,(WOOD if j%5==1 else (RED if blue else BLUE)),xx,1,162,4.28,h,5.1,8.52,2.08)
+                color=WOOD if j%5==1 else (RED if blue else BLUE)
+                if blue:
+                    pad(m,color,xx,1,169,4.28,h,5.1,8.52,2.08)
+                    pad(m,GLOW if j%3==0 else TEAL,xx,1,177+h*.5,4.28,4.28,4.84,8.32,2.09)
+                else:
+                    for side in (-1,1):
+                        z=166+side*(4+h*.25)+21*math.cos(.23*j)
+                        pad(m,color if side==1 else OAK,xx,1,z,4.28,h*.5,5.1,8.52,2.08)
+            if not blue:
+                m.tube(GLOW,[(x+t*2,171.42,166+21*math.cos(.23*t/3),.77) for t in range(-49,50)],10)
             for a in (-1,1):
-                monitor(m,x+a*134,169)
+                monitor(m,x+a*134,169,a,blue)
             listening_desk(m,x,blue)
         if i!=0 or blue:
             batten(m,x+s*175,1,173,104,.14*s)
@@ -407,92 +424,10 @@ def image_uv(obj,shots):
             uv.data[i].uv = ((u+k%2)*.5,(v+1-k//2)*.5)
 
 
-def plant(m, fan):
-    # Foglie con nervature, bordo ondulato e piega longitudinale.
-    import random
-    from mathutils import Vector
-    rng=random.Random(622+int(fan))
-    pot = TEAL if fan else RED
-    for mat,r1,r2,z0,z1 in ((BLACK,18,18,0,2),(pot,18,23,2,37),(pot,23,23,37,42),
-                           (BRONZE,23.2,23.2,37.4,38.2),("MI_Torba",21.2,21.2,41,42.6)):
-        m.loft(mat,[[(r*math.cos(i*math.tau/48),r*math.sin(i*math.tau/48),z)
-                     for i in range(48)] for z,r in ((z0,r1),(z1,r2))])
-    m.collar(pot,(0,0,42),(0,0,1),23.48,21,4,48)
-    count=30 if fan else 22
-    for i in range(count):
-        a=i*math.pi*(3-math.sqrt(5))
-        front=Vector((math.cos(a),math.sin(a),0))
-        side=Vector((-math.sin(a),math.cos(a),0))
-        up=Vector((0,0,1))
-        t=i/count
-        base=front*rng.uniform(2,15)+up*42
-        joint=front*(15-11*t)+up*(57+(80 if fan else 51)*t+rng.uniform(-5,5))
-        mid=base.lerp(joint,.56)-front*3
-        m.tube("MI_Stelo",[(*base,.73),(*mid,.56),(*joint,.41)],9)
-        span=rng.uniform(5.3,8.7) if fan else rng.uniform(8.7,13.4)
-        reach=rng.uniform(23,29)*(1-.5*t)
-        rise=(21 if fan else 9)+t*(46 if fan else 32)
-        rings=[]
-        last=joint
-        for q in range(13):
-            f=q/12
-            breadth = (.09+.91*math.sin(f*math.pi)**(.79 if fan else .5))*span
-            p=joint+front*(reach*f)+side*(math.sin(f*3.1)*span*.27)+up*(rise*f-24*f*f+12*math.sin(math.pi*f))
-            lateral=side*math.cos(f*.55)+front*math.sin(f*.55)
-            tilt=(front*(rise-48*f+math.pi*12*math.cos(f*math.pi))-up*reach).normalized()
-            fold=.20+.072*math.cos(18*f+i)
-            rings.append([p+lateral*(u*breadth)+tilt*(abs(u)*breadth*fold+d)
-                          for u,d in ((-1,-.12),(-.32,-.12),(0,-.12),(.32,-.12),(1,-.12),
-                                      (1,.12),(.32,.12),(0,.12),(-.32,.12),(-1,.12))])
-            if q>0:
-                m.rod("MI_Costa",last,p,.18,6)
-            last=p
-        leaf=("MI_Lamina","MI_Foglia","MI_Germoglio")[i%3]
-        m.loft(leaf,[ring[::-1] for ring in rings])
-        # Le estremità della lamina piegata hanno lati allineati.
-        # Chiuderle per fasce evita diagonali di area nulla durante l'esportazione.
-        caps=m.faces[-2:]
-        del m.faces[-2:],m.surface[-2:]
-        for cap in caps:
-            for j in range(4):
-                m.face((cap[j],cap[j+1],cap[8-j],cap[9-j]),leaf)
-    # La pianta resta entro 62 cm di profondità anche sotto una finestra.
-    for p in m.vertices:
-        p.y*=.74
-
-
 def build(name):
-    m = Model()
-    part = name.removeprefix("SM_")
-    blue = part.endswith("Cabina")
-    if part.startswith("Parete"):
-        wall(m,blue)
-    elif part.startswith("Verde"):
-        plant(m,blue)
-    elif part=="QuintaMostre":
-        gallery(m)
-    elif part=="DogaCorsia":
-        parquet(m)
-    elif part=="IsolaLana":
-        rug(m)
-    elif part.startswith("Fregio"):
-        shots=pictures(m,part.endswith("Notte"))
-    elif part=="Segnastudio":
-        studio_id(m)
-    elif part=="TestataAli":
-        m.box(BRONZE,(0,0,0),(6,185,32),1.34,.4)
-        m.box(TEAL,(-3,0,0),(177,28,1),1.9,.27,4,(90,0,90))
-        m.box(GLOW,(-3.55,0,12.41),(.42,156,.7))
-        for s in (-1,1):
-            m.rod(METAL,(-3.64,s*85,0),(-3.77,s*85,0),.78,12)
-    else:
-        raise ValueError(name)
-    obj = m.finish(name, 67000)
+    m=Model()
+    shots=pictures(m,name.endswith("Notte"))
+    obj=m.finish(name,112000)
     if hasattr(obj,"data"):
-        if part=="DogaCorsia":
-            parquet_uv(obj)
-        elif part=="IsolaLana":
-            rug_uv(obj)
-        elif part.startswith("Fregio"):
-            image_uv(obj,shots)
+        image_uv(obj,shots)
     return obj

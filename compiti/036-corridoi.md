@@ -31,7 +31,7 @@ Modelli del 007. Ambienti e scala del 031. Prova separata in L_Bivio.
 Il foyer ha due passaggi aperti con SpaceA foyer e SpaceB corridoio_sx e corridoio_dx
 a X 0 e Y ±460, 360 × 320 cm. I dieci varchi restanti partono dalla rispettiva ala.
 Ristoro aperto su 280 cm. In cabina si conserva l'anta. Il salotto è a sinistra
-del portale. Le otto soste sono centrate 185 cm prima della porta sulla parete interna.
+del portale. Le sei soste sono centrate 185 cm prima delle porte 01–05 e 08 sulla parete interna.
 Partenza in prima persona con il campo visivo di gioco e la mira orizzontale.
 
 ## Consegna
@@ -64,79 +64,85 @@ funzioni della serata restano fuori dalla prova locale.
 
 ### Corridoi degli studi
 
-Le due ali restano lunghe 37 metri. Le porte e i vetri conservano i rispettivi
-punti di attacco. La fascia centrale resta libera in tutta la sua lunghezza.
-La struttura a campate di 9 metri è solo una misura per il montaggio. Numeri e
-spie trovano posto sul muro, accanto a ogni studio. Le insegne delle destinazioni
-sono applicate sulle pareti di fondo. Gli arredi restano a monte delle soglie
-del ristoro e della cabina.
+Le ali sono lunghe 37 metri. Le porte e i vetri conservano i punti di attacco del prototipo.
+Le due destinazioni sono indicate sulla parete di fondo. Davanti agli studi 06 e 07 ho tolto
+il banco dei rumoristi e la moviola, comprese le relative scritte e collisioni.
+Davanti alla 06 il profilo dei listelli disegna l'orizzonte sotto un sole in ceramica.
+Alla 07 una curva di luce segue il taglio di due ventagli in feltro e frassino.
+Le due pareti sono libere da attrezzature. Rimangono i due impianti audio fuori da quei tratti.
 
-Nella prima versione archi, tappeto centrale e numeri a bandiera ricordavano
-una carrozza ferroviaria. Il nuovo soffitto alterna isole di feltro, diffusori,
-faretti e sospensioni. Gli anelli del ristoro richiamano la sala, mentre le
-lampade lineari della cabina riprendono il banco di montaggio. I pannelli
-in lana si alternano a diffusori in rovere e ad applique sottili. La parete
-interna ospita quattro fondali, due coppie di monitor per l'ascolto e
-ripiani di custodie e nastri. Verso il ristoro c'è un giradischi con amplificatore
-a lancette. Verso la cabina ci sono una tastiera a quattro ottave e un mixer
-a otto canali. I due ripiani e le casse hanno un volume di collisione. Le piante
-hanno due portamenti diversi, con foglie piegate lungo la nervatura centrale.
+Nel 036 ciascuno dei 28 modelli di `Modelli/Ali` ha una posa sola. Ci sono otto controsoffitti,
+otto coppie di pareti, due pavimenti, due gallerie, due raccordi e sei arredi. I serramenti
+mobili restano quelli degli studi. Le spie di registrazione sono integrate nelle targhe dei
+nuovi rivestimenti. Su 01 la spia prende il materiale dinamico dello studio, sulle altre
+rimane a riposo nella prova locale. Numeri e scritte sono gestiti dalla scena in Unreal.
 
-| Studi | Arredi e oggetti di scena |
-|---|---|
-| 01–02 | Convocazioni e ciak, seduta con libri, copione aperto e lampada a pantografo |
-| 03–04 | Guardaroba su ruote e custodie tecniche, banco caffè con erogatori e macinacaffè |
-| 05–06 | Interfono e piano di lavoro dei rumoristi con stivali, ghiaia e serratura |
-| 07–08 | Moviola con rulli e giuntatrice, locandina di *Controluce* con orari a palette |
+| Studio | Soffitto | Allestimento |
+|---|---|---|
+| 01 | Ansa di noce con due sponde in luce | Bacheca dei turni, radio e console per le chiamate |
+| 02 | Pagine incurvate con due fenditure opaline | Poltroncine sagomate, copione e leggio inclinato |
+| 03 | Pieghe sartoriali con nervature curve | Guardaroba con abiti di scena, valigia e stivaletti |
+| 04 | Gole a spirale | Macchina espresso a due manometri, macinino, moka e servizio |
+| 05 | Ventagli acustici convergenti | Interfono con cornetta e cuffie, prese, cavi e fogli di produzione |
+| 06 | Tavola armonica | Rilievo in legno e ceramica |
+| 07 | Nastri che si intrecciano | Pannelli con profilo luminoso |
+| 08 | Apertura a iride | Locandina di *Controluce*, quadro orari meccanico e biglietti |
 
-I 23 modelli di `Modelli/Ali` conservano tutta la geometria anche nel profilo leggero.
-`VoxWingDisplays.cpp` assegna tinte, finiture, collisioni e testi. Il pavimento è
-composto da file trasversali di tre tavole con giunti sfalsati e biselli geometrici.
-Ogni tavola ha la propria porzione di una delle 16 venature di rovere. I quattro
-tappeti da 302 × 157 cm seguono la posizione dei mobili. `Tools/finiture_ali.py`
-genera le due trame in lana, il feltro, le tavole e l'atlante di stampe, ciascuno
-con colore, normali e rugosità. Anche nei trittici la proiezione è continua
-fra i tre pannelli.
+Nell'ala del ristoro il giradischi è accompagnato da un amplificatore a lancette e
+scomparti per i dischi. Verso la cabina la tastiera ha quattro ottave e un do acuto.
+Il mixer ha otto canali. Sotto il piano ci sono i processori di segnale con pannelli
+di connessione. I monitor coassiali di quest'ala hanno una cassa e un cono diversi
+da quelli a due vie dell'altra. Come le sei soste, sono elementi scenografici.
+
+Il parquet ha 552 tavole a spina ungherese verso il ristoro e 583 a corsi obliqui
+irregolari verso la cabina. Il generatore ritaglia ogni tavola sul perimetro e calcola i biselli
+e le coordinate delle venature nel verso della fibra. Per i tappeti sono state
+disegnate quattro sagome con bordatura in rilievo e quattro trame con campi a pelo
+incrociato. I disegni sono raggruppati in due atlanti, uno per ala. Le altre otto
+finiture sono rovere, frassino, feltro, maglia, lino, alluminio anodizzato, lacca e
+stampe. Per ciascuna ci sono colore, normale tangente e rugosità.
 
 ### Prova dei corridoi rinnovati
 
-I 23 modelli contano 618.686 triangoli prima delle istanze. Per questa iterazione
-ho ricostruito i modelli delle due ali, i cinque materiali e le quindici texture
-senza riscrivere la mappa. Il preparatore acquisisce e rilascia i blocchi LFS sulle
-risorse da generare. I controlli Python coprono la pianta (64), l'importatore (3)
-e le finiture e geometrie del Bivio (16).
+Ho rigenerato in Blender e importato in Unreal tutti i 28 modelli, per 1.396.500 triangoli
+complessivi, e generato i dieci materiali delle ali e le 30 texture. Il preparatore ha
+gestito i blocchi LFS senza riscrivere il livello. Il controllo in Blender MCP ha
+verificato la chiusura e l'orientamento degli spigoli prima della triangolazione.
+La quota minima sotto le otto composizioni è 283,02 cm. Superati i controlli Python
+sulla pianta (64), sui modelli (3) e sul Bivio (18), inclusi i controlli sugli
+atlanti, le mappe di rilievo e la copertura degli asset da parte del preparatore.
 
-In Blender la raccolta in scala verifica la topologia, le 144 tavole per modulo
-e gli ingombri delle isole di lana. Il file di lavoro è `Saved/Corridoi-VoxShow-04.blend`.
-Compilati editor e gioco Development per Windows. In Unreal sono passati
-tutti i 51 test in 36 s, due con gli avvisi già presenti per la conversione video
-interrotta e la riapertura di un video mancante. Il registro conserva le 14 voci
-«Condition failed» della base 034 in fase di avvio, prima dei test.
+Compilati VoxShowEditor e VoxShow Development. Unreal ha superato i 51 test
+in 33 secondi. I due avvisi riguardano la conversione video interrotta alla chiusura
+e la riapertura di un filmato mancante. Restano i 14 «Condition failed» della base
+034 all'avvio, prima dell'esecuzione delle prove.
 
-Nei due profili sono passate le prove dei varchi, degli otto vetri, delle ante e
-del passaggio di due capsule affiancate nei corridoi. Il personaggio ha raggiunto
-gli otto studi, il ristoro, la cabina e la platea ed è rientrato al foyer.
-Per ogni profilo ho acquisito 61 viste a 1920 × 1080. Fra le nuove inquadrature
-ci sono i due piani di ascolto, il giradischi, la tastiera, le stampe e i tappeti.
-Nel profilo leggero le ombre sotto gli arredi sono più scure e più nette,
-soprattutto sul guardaroba. La geometria è la stessa.
+Nei due profili sono passate le verifiche di transito nei due sensi, funzionamento
+dei vetri e delle ante, due capsule affiancate e percorsi della voce fra le ali.
+Il personaggio ha raggiunto tutti gli studi, il ristoro, la cabina e la platea e
+ha fatto ritorno al foyer. Le 85 viste per profilo comprendono una fotografia di
+ciascun soffitto, gli otto tratti di parete, le sei postazioni, gli spazi liberi di
+06 e 07 e i dettagli delle apparecchiature. Senza Lumen e Nanite
+le ombre dietro i listelli e sotto gli arredi sono più scure. I numeri degli studi,
+le pieghe dei soffitti e i due rilievi restano distinguibili.
 
-Tempi sul percorso a 1920 × 1080, in millisecondi, con un giocatore. Ogni misura riporta
-mediana e 95° percentile di 180 campioni validi, prima della cattura delle immagini.
+Prova a 1920 × 1080 con un giocatore e un limite di 60 fps. La risoluzione interna
+è al 100% nel profilo alto e all'80% in quello leggero. Mediana e 95° percentile
+in millisecondi su 180 campioni validi per vista, prima di acquisire le immagini.
 
 | Profilo | Direzione | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Ristoro | 1,60 / 1,79 | 6,09 / 7,03 | 12,33 / 12,57 | 16,67 / 16,68 |
-| Alto | Cabina | 1,62 / 1,79 | 6,06 / 7,09 | 12,63 / 12,84 | 16,67 / 16,68 |
-| Leggero | Ristoro | 1,73 / 2,27 | 3,30 / 5,28 | 5,93 / 8,05 | 16,67 / 16,68 |
-| Leggero | Cabina | 1,66 / 2,17 | 3,16 / 4,47 | 5,79 / 6,61 | 16,67 / 16,68 |
+| Alto | Ristoro | 1,71 / 1,95 | 6,37 / 7,90 | 12,64 / 12,87 | 16,67 / 16,68 |
+| Alto | Cabina | 1,87 / 2,14 | 6,95 / 8,45 | 11,90 / 12,09 | 16,67 / 16,68 |
+| Leggero | Ristoro | 1,83 / 2,23 | 3,60 / 5,00 | 6,54 / 8,98 | 16,67 / 16,68 |
+| Leggero | Cabina | 1,92 / 2,32 | 3,75 / 5,15 | 5,95 / 7,15 | 16,67 / 16,68 |
 
-Le camminate registrate dopo il rinnovo sono in `Saved/Camminata-sx.mp4`
-e `Saved/Camminata-dx.mp4`, in profilo alto, senza audio, a 24 fotogrammi/s.
-I 583 fotogrammi verso il ristoro coprono 24,29 s e i 623 verso la cabina
-25,96 s. Oltre agli originali a 1920 × 1080 ci sono due copie a 960 × 540
-in `Saved/Foto/Telefono/Studio-sx.mp4` e `Saved/Foto/Telefono/Studio-dx.mp4`.
-Le riprese si concludono negli ambienti del 031, senza importare il lavoro del 035.
+Due camminate registrate in gioco a 1920 × 1080 e 24 fotogrammi al secondo,
+senza audio. Verso il ristoro sono 583 fotogrammi (24,29 s), verso la cabina
+623 (25,96 s). Le copie H.264 da 960 × 540 per il telefono si trovano in
+`Saved/Foto/Telefono/Cieli-sx.mp4` e `Saved/Foto/Telefono/Cieli-dx.mp4`.
+Il file locale `Saved/Corridoi-VoxShow-05.blend` raggruppa le due ali in
+due collezioni, con le 30 immagini incorporate e una camera per ala.
 
 ### Ingresso rinnovato
 
@@ -399,9 +405,9 @@ python -B Tools/prova_bivio.py
 .\Prova-Corridoi.cmd
 ```
 
-Il preparatore acquisisce e rilascia 97 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
-23 di `Modelli/Ali`, 13 materiali, 39 texture e la mappa. Con `-SoloMappa` ricrea gli ultimi
-53 file. Con `-SoloFinitureAli` ricrea soltanto i 5 materiali e le 15 texture delle due ali.
+Il preparatore acquisisce e rilascia 122 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
+28 di `Modelli/Ali`, 18 materiali, 54 texture e la mappa. Con `-SoloMappa` ricrea gli ultimi
+73 file. Con `-SoloFinitureAli` ricrea soltanto i 10 materiali e le 30 texture delle due ali.
 Con `-SoloArredi` e `-Modello` si possono rigenerare singoli pezzi.
 Il generatore combina due moduli del 031, legge le misure da `Data/pianta.json`
 e tiene `L_Casa` e la partita in rete separate. `Prova-Sala.cmd` mantiene l'avvio del 031.
@@ -416,15 +422,15 @@ sono applicati in Unreal.
 Per i corridoi, dopo la generazione delle trame, il comando
 `blender -b --factory-startup --python-exit-code 1 --python Modelli/Ali/raccolta.py`
 controlla la chiusura dei volumi, le coordinate delle venature del rovere e gli ingombri dei tappeti. Salva in
-`Saved/Corridoi-VoxShow-04.blend` le due collezioni in scala, con due camere e le trame
-dei tappeti, delle stampe e del rovere incorporate. Anche qui i componenti funzionali della casa e le scritte
+`Saved/Corridoi-VoxShow-05.blend` le due collezioni in scala, con due camere e le 30 mappe PBR
+incorporate. Anche qui i componenti funzionali della casa e le scritte
 si vedono nella prova Unreal.
 
 `Prova-Corridoi.cmd -Leggera` disattiva Lumen e Nanite. Si cammina con WASD, si guarda
 con il mouse e si corre con Maiusc. V cambia la vista, R riporta all'ingresso, H nasconde
 i suggerimenti. E agisce sulla porta, L gira la chiave dall'interno. In prima persona F
 muove il telo dall'interno. La voce simulata e la spia di registrazione si provano nello
-studio 01. Le otto soste e i banchi di ascolto sono scenografia. La scala e lo schermo
+studio 01. Le sei soste e i banchi di ascolto sono scenografia. La scala e lo schermo
 usano il 031, con platea a −3,60 m. La prova non avvia la sessione Steam o la registrazione.
 
 ### Riferimenti di allestimento
@@ -437,9 +443,6 @@ usano il 031, con platea a −3,60 m. La prova non avvia la sessione Steam o la 
 - [WBUR di Boston](https://schooldesigns.com/Projects/boston-university-wbur-radio-station/)
   e [ERF Media House](https://www.concept-a.net/en/projects/erf-media-house) per i vetri
   sul lavoro in studio. Nel gioco le finestre misurano 262 × 122 cm e partono a 117 cm da terra.
-- [Sala dei rumoristi di Smart Post Sound](https://www.smartpostsound.com/stages/foley)
-  per la varietà degli oggetti da scena. Nella vetrina 06 le basi portano scarpe, sassi e
-  maniglia su tre supporti alla stessa quota, con i nomi degli effetti sul bordo.
 - [Gallerie degli studi radio a Los Angeles](https://www.wallpaper.com/tech/inside-apple-music-studio-culver-city-los-angeles)
   e [Kino International](https://www.wallpaper.com/architecture/public-buildings/kino-international-modernist-berlin-reopens-germany)
   per il ritmo delle esposizioni e il passaggio dalla luce del foyer alla sala.

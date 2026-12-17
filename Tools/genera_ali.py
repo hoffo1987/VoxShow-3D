@@ -1,4 +1,4 @@
-"""Ricostruisce solo i cinque materiali delle ali, lasciando intatta la mappa."""
+"""Ricostruisce solo i dieci materiali delle ali, lasciando intatta la mappa."""
 import os
 import sys
 

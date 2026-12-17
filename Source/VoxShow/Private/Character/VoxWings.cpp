@@ -2,7 +2,7 @@
 
 // Il piano di riferimento è il piede del setto. Il modello si monta solo
 // nella visita locale del 036. Il livello contiene già tutti i muri solidi.
-bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places)
+bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places, UMaterialInterface* Tally)
 {
 	const FBox* Left = Places.Find(TEXT("corridoio_sx"));
 	const FBox* Right = Places.Find(TEXT("corridoio_dx"));
@@ -89,5 +89,5 @@ bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& 
 		Square(O+FVector(-120,S*460,H));
 		Set.Light(O+FVector(-113,S*460,244),Day,570,464);
 	}
-	return DressVoxGalleries(Set,O,Places);
+	return DressVoxGalleries(Set,O,Places,Tally);
 }

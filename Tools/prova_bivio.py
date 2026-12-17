@@ -90,13 +90,19 @@ class TestFork(unittest.TestCase):
         import re
         root = Path(__file__).resolve().parents[1]
         models = {p.stem for p in (root/"Modelli/Ali").glob("SM_*.py")}
-        self.assertEqual(len(models),23)
+        self.assertEqual(len(models),28)
+        self.assertTrue({"SM_Convocazioni","SM_AngoloLettura","SM_Guardaroba","SM_Caffetteria",
+                         "SM_Interfono","SM_Programma"} <= models)
+        self.assertTrue({f"SM_StudioAla{j:02}" for j in range(1,9)} <= models)
+        self.assertEqual(len({n for n in models if n.startswith(("SM_Cielo","SM_Volta"))}),8)
         for script in ("prepara_bivio.ps1","demo.ps1"):
             source = (root/"Tools"/script).read_text(encoding="utf-8-sig")
             named = set(re.findall(r"'(SM_\w+)'",source))
             self.assertFalse(models-named,script)
         dressing = (root/"Source/VoxShow/Private/Character/VoxWingDisplays.cpp").read_text(encoding="utf-8-sig")
-        self.assertEqual(set(re.findall(r'"(SM_\w+)"',dressing.split("};",1)[0])),models)
+        table=re.findall(r'"(SM_\w+)"',dressing.split("};",1)[0])
+        self.assertEqual(set(table),models)
+        self.assertEqual(len(table),len(models))
 
     def test_entry(self):
         self.assertEqual(bounds(self.rooms["foyer"])[0][0], fork.ENTRY)
@@ -232,6 +238,29 @@ class TestStone(unittest.TestCase):
         self.assertTrue(.05<holes.mean()<.22)
         self.assertGreater(rough[holes].mean(),rough[~holes].mean()+22)
         np.testing.assert_allclose(np.linalg.norm(normal.astype(float)-128,axis=2),127,atol=1)
+
+    def test_wing_materials(self):
+        import numpy as np
+        import finiture_ali as finish
+        import re
+        folder=Path(__file__).parent
+        names={"Ristoro","Cabina","Feltro","Rovere","Stampe","Frassino","Lacca","Anodizzato","Maglia","Lino"}
+        for path in ("demo.ps1","prepara_bivio.ps1","genera_bivio.py"):
+            script=(folder/path).read_text(encoding="utf-8-sig")
+            self.assertTrue(names <= set(re.findall(r"""['"](\w+)['"]""",script)),path)
+        for key in ("Frassino","Maglia","Lino","Anodizzato","Lacca"):
+            tint,normal,rough=finish.maps(finish.surface(key,512))
+            self.assertGreater(float(normal[:,:,:2].std()),1,key)
+            self.assertGreater(float(tint.std()),3,key)
+            self.assertGreater(float(rough.std()),4,key)
+            self.assertTrue(np.all(rough[:,:,1]==rough[:,:,0]))
+
+    def test_carpet_designs(self):
+        import numpy as np
+        import finiture_ali as finish
+        carpets=[finish.island(i,368,192,j)[0] for i in (0,1) for j in (0,1)]
+        for a,b in combinations(carpets,2):
+            self.assertGreater(np.abs(a-b).mean(),25)
 
     def test_texture_set(self):
         size = 96

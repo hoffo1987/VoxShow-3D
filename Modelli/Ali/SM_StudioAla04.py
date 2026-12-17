@@ -1,10 +1,10 @@
-"""Tappeto per la sosta."""
+"""StudioAla04. Costruzione su misura per il corridoio."""
 
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from galleria import build, export_static
+from pareti_ali import build, export_static
 
 
 if __name__ == "__main__":

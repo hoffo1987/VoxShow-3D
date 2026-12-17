@@ -18,7 +18,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	{
 		if (!Places.Contains(Name)) { return false; }
 	}
-	if (bWings ? !DressVoxWings(Set,World,Places) : !Places.Contains(TEXT("corridoio"))) { return false; }
+	if (bWings ? !DressVoxWings(Set,World,Places,Tally) : !Places.Contains(TEXT("corridoio"))) { return false; }
 	auto Floor = [&](FName Id)
 	{
 		const auto& Space = Places.FindChecked(Id);
@@ -114,11 +114,11 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 			Set.Block(Door+FVector(-115,-Sign*2.35,159),{59,1.25,83},Dark);
 			Set.Block(Door+FVector(-115,-Sign*3.1,198),{58,1,1.9},Mark);
 		}
-		const double PlaqueDepth = bWings ? 4.12 : 3.7;
+		const double PlaqueDepth = bWings ? 6.46 : 3.7;
 		Text(*FString::Printf(TEXT("%02d"),N),Door+FVector(-115,-Sign*PlaqueDepth,167),-90*Sign,bWings ? 54 : 45,49);
 		Text(TEXT("STUDIO"),Door+FVector(bWings ? -109 : -115,-Sign*PlaqueDepth,bWings ? 121 : 132),-90*Sign,9,47);
 		Set.Light(Door+FVector(-115,-Sign*65,191),bWings ? Amber : Tone,47,172);
-		Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby);
+		if (!bWings) { Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby); }
 		if (N==1) { continue; }
 		Set.StudioBounds = Places.FindChecked(Id);
 		const bool bEven = N%2==0;

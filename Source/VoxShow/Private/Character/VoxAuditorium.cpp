@@ -1,5 +1,6 @@
 #include "VoxAuditorium.h"
 #include "VoxRoomDresser.h"
+#include "VoxStudioProp.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Math/RotationMatrix.h"
@@ -223,7 +224,10 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			Number->SetRelativeRotation(FRotator(-10,0,0));
 			if (HasSnack(Row,N))
 			{
-				Detail(TEXT("SM_Popcorn"),At+FVector(-8,0,49.68),N%2 ? 72 : 98,CartonPrint)->SetRelativeRotation(FRotator(2.4,N%2 ? 72 : 98,-3.6));
+				auto* Snack = Detail(TEXT("SM_Popcorn"),At+FVector(-8,0,49.68),N%2 ? 72 : 98,CartonPrint);
+				Snack->SetRelativeRotation(FRotator(2.4,N%2 ? 72 : 98,-3.6));
+				// Il secchiello pieno si prende diritto, senza l'inclinazione di lettura dei fogli.
+				if (!Set.MakeLoose(Snack,TEXT("i popcorn"),EVoxMatter::Plastic,.175f)) { return false; }
 			}
 		}
 	}
@@ -257,6 +261,22 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	Portal->SetMaterialByName(TEXT("MI_Opale"),Indirect);
 	Detail(TEXT("SM_MascheraSala"),Screen,-90,Drape);
 	Box(Screen-FVector(2,0,0),{1,Width,ScreenHeight},Ink);
+	if (!Set.bPreview)
+	{
+		// Fra la parete del palco e il telo restano 42,5 cm. Chiudiamo il vano
+		// fino alle quinte, perché un oggetto lanciato non finisca dietro la tela.
+		const FBox Backing(FVector(2290,-915,-836),FVector(Screen.X,915,-17));
+		auto* Stop = NewObject<UBoxComponent>(Set.Stage,NAME_None,RF_Transient);
+		Stop->SetupAttachment(Set.Stage->GetRootComponent());
+		Stop->SetCanEverAffectNavigation(false);
+		Stop->SetGenerateOverlapEvents(false);
+		Stop->InitBoxExtent(Backing.GetExtent());
+		Stop->SetRelativeLocation(Delta+Backing.GetCenter());
+		Stop->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Stop->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Stop->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
+		Stop->RegisterComponent();
+	}
 	for (double S : {-1.,1.})
 	{
 		// Luce radente dal binario, con una seconda sorgente alla base del sipario.

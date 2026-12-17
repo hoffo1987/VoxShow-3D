@@ -1,6 +1,6 @@
 # 039 Integrazione degli ambienti
 
-Astra · 17 dicembre 2026 · Ramo `astra/039-integrazione-ambienti`
+Astra · 17 dicembre 2026 · Ramo `astra/039-integrazione-ambienti` · [Integrazione #38](https://github.com/hoffo1987/VoxShow-3D/pull/38)
 
 ## Obiettivo
 
@@ -57,3 +57,16 @@ del 035, 036 e 037, basta ricompilare e aggiornare la sola mappa locale con
 - Editor e gioco Development compilati con `Tools\build.ps1 -Gioco -AzioniParallele 3 -SenzaMappa -SenzaModelli`.
 - Superati 64 controlli della pianta, 21 del bivio e 5 dell'importatore. Il controllo
   del livello in Unreal ha riportato zero errori e zero avvisi.
+- `Tools\demo.ps1 -Verifica -Bivio -ControllaCasa` e la variante `-Leggera`
+  hanno completato entrambe la visita. Per ciascuna resa sono state controllate
+  102 immagini a 1920 × 1080. I registri riportano dodici varchi nei due sensi,
+  otto ingressi con prova di chiave e riapertura, seduta laterale, film a schermo
+  intero e ritorno alla stessa inquadratura, ribalta e risalita al foyer.
+- `Tools\demo.ps1 -Verifica -Bivio -Cinema` ha verificato seduta, attraversamento
+  della platea, luci, passaggio al film, pausa, ripresa e guida.
+- `Tools\demo.ps1 -Verifica -Bivio -Cabina` ha verificato strumenti, ritorno video,
+  allineamento delle bobine, avvio e arresto del proiettore. I controlli dedicati di cinema
+  e cabina hanno prodotto 48 immagini ciascuno.
+- `Tools\test.ps1 -SenzaBuild` ha superato 51 test su 51. I due avvisi delle prove
+  video e i 14 «Condition failed» durante l'avvio dell'editor sono già descritti nel 034.
+- Le visite sono locali, senza audio e senza Steam. La prova in rete su due PC resta separata.

@@ -9,9 +9,10 @@ try:
     here = Path(__file__).resolve().parent
     sys.path.insert(0,str(here))
     from materiali import cinema_finishes
-    cinema_finishes(here.parent / "Saved" / "Modelli" / "fbx")
-    ue.log("cinema: velluto, damasco e telo pronti")
-    for name in ("M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno"):
+    surfaces_only = "--rivestimenti" in sys.argv
+    cinema_finishes(here.parent / "Saved" / "Modelli" / "fbx", surfaces_only)
+    shared = () if surfaces_only else ("M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno")
+    for name in shared:
         material = ue.load_asset("/Game/VoxShow/Materiali/" + name)
         if not isinstance(material, ue.Material):
             raise RuntimeError(f"Manca il materiale {name}")
@@ -21,5 +22,6 @@ try:
             if not ue.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False):
                 raise RuntimeError(f"Impossibile salvare {name}")
         ue.log(f"cinema: istanze pronte per {name}")
+    ue.log("cinema: rivestimenti pronti")
 finally:
     ue.SystemLibrary.quit_editor()

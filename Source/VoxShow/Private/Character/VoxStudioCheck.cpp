@@ -371,6 +371,11 @@ void UVoxStudioPreview::CheckCinema()
 			{TEXT("cassa"),{3194,733,-610},{3004,976,-647},47},
 			{TEXT("ribalta"),{2864,-292,-685},{2504,-588,-765},68},
 			{TEXT("palcoscenico"),{3193,0,-593},{2400,0,-502},97},
+			{TEXT("intradosso"),{3170,-581,-373},{3550,-107,-63},92},
+			{TEXT("traversa"),{2700,-732,-695},{2770,-341,-815},87},
+			{TEXT("ripresa-aria"),{2747,-343,-743},{2860,-232,-834},64},
+			{TEXT("quinta"),{3680,-668,-451},{3320,-998,-424},81},
+			{TEXT("gradinata"),{3122,-922,-583},{3943,-916,-507},76},
 			{TEXT("laterale"),{4968,795,-236},{2400,0,-448},75}
 		};
 		const int32 N = CinemaFrame/44;
@@ -603,8 +608,23 @@ void UVoxStudioPreview::CheckProps()
 	switch (Phase)
 	{
 	case 154:
+	{
 		if (!BoothReturn.IsValid() || !Reels[0].IsValid() || !Reels[1].IsValid() || !BoothLens)
 		{ Fail(TEXT("gruppi del proiettore")); return; }
+		bool bAttached=false;
+		for (TActorIterator<AVoxDoor> It(GetWorld()); It; ++It)
+		{
+			if (It->DoorId!=TEXT("proiettore") || !It->GetLeaf()) { continue; }
+			for (const USceneComponent* Part : It->GetLeaf()->GetAttachChildren())
+			{
+				if (Part && Part->ComponentHasTag(TEXT("BoothDoorFacing")) &&
+					Part->GetRelativeTransform().Equals(FTransform::Identity,.001))
+				{
+					bAttached=true;
+				}
+			}
+		}
+		if (!bAttached) { Fail(TEXT("rivestimento dell'anta della cabina")); return; }
 		SetFirstPerson(true);
 		Player->GetCharacterMovement()->StopMovementImmediately();
 		Player->SetActorLocation(CinemaOrigin+VoxAuditorium::PlanBooth+FVector(-164,-126,90),false,nullptr,ETeleportType::TeleportPhysics);
@@ -613,6 +633,7 @@ void UVoxStudioPreview::CheckProps()
 		PropFrame=0;
 		Next();
 		break;
+	}
 	case 155:
 		if (!InBooth()) { Fail(TEXT("arrivo in cabina")); return; }
 		if (CheckSeconds>.3f) { Tap(EKeys::P); Next(); }
@@ -664,6 +685,13 @@ void UVoxStudioPreview::CheckProps()
 			{TEXT("ritorno"),{-84,142,151},{-274,174,144},74},
 			{TEXT("insieme"),{101,-229,171},{-102,117,112},93},
 			{TEXT("macchina"),{-183,-202,146},{13,5,106},81},
+			{TEXT("pavimento"),{-192,93,144},{-55,-81,7},85},
+			{TEXT("orologio"),{-103,-129,157},{-295,-99,166},83},
+			{TEXT("binari"),{-178,-194,178},{-22,53,298},92},
+			{TEXT("parete-scala"),{207,-159,-136},{222,91,5},91},
+			{TEXT("alzata"),{223,-171,-201},{208,-86,-234},72},
+			{TEXT("ingranaggi"),{21,-97,143},{-12,-28,148},49},
+			{TEXT("plancia"),{-158,128,134},{-239,172,102},61},
 		};
 		const FIntPoint Size=FilmPlayer->GetVideoTrackDimensions(INDEX_NONE,INDEX_NONE);
 		const FVector Display=BoothReturn->GetRelativeScale3D();

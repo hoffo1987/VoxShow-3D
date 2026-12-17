@@ -45,6 +45,14 @@ def build(name):
             panel(paper,x,-27.5,z+3.1,23,4.54,.4,.27,.1)
             for s in (-1,1):
                 knob(silver,x+9*s,-26,z-5,1.18,4.8)
+                knob(iron,x+9*s,-26.44,z-5,2.1,.42,12)
+                knob(brass,x+9*s,-26.77,z-5,1.68,.54,12)
+                # Clip di ritegno laterale per la scheda estraibile.
+                panel(brass,x+11.5*s,-27.72,z+3.1,.54,4.83,.24)
+            u=x+27.1
+            knob(iron,u,-26.42,z+5.23,1.84,.36)
+            knob(silver,u,-26.71,z+5.23,1.46,.48)
+            panel(black,u,-27.23,z+5.23,.42,1.76,.11)
             m.rod(brass,(x-10,-30.45,z-5),(x+10,-30.45,z-5),.88,16)
     # Lamiera stampata, coperchio ribattuto, fascia e portacartellino.
     for i,number in enumerate((5,3,6,4,0,5,4,3,4,6,0,5)):
@@ -58,6 +66,12 @@ def build(name):
                 mat=(iron,grey,walnut,teal)[(j+i)%4]
                 panel(mat,xx,yy+18,z+h/2,7.96,h,36,.87,.34)
                 panel(paper,xx,yy-.2,z+h-9,6.18,11,.5,.38,.16)
+                # Rinforzo in tela sul dorso e scheda con codice di sezione.
+                panel(iron,xx,yy-.13,z+2.36,7.14,2.46,.35)
+                panel((teal,iron,red)[(j+i)%3],xx,yy-.49,z+h-5.06,5.7,1.44,.16)
+                for b in range(3):
+                    w=4.83-1.08*((b+j)%3)
+                    panel(iron,xx-2.42+w/2,yy-.49,z+h-8.32-1.57*b,w,.39,.14)
                 knob(brass,xx,yy,z+7,1.44,.68)
                 knob(black,xx,yy-.65,z+7,1.06,.21)
             continue
@@ -66,15 +80,34 @@ def build(name):
             cy=-.9+.5*cos(i*4+k)
             h=z+7.82*k
             mat=(grey,silver,teal,iron)[(i+k//3)%4]
-            for mat2,lo,hi,r in ((mat,0,6.07,24.26),(iron,6.04,6.48,24.42),
-                                 (mat,6.47,7.82,24.64),(brass if k==1 else silver,.34,.92,24.4)):
-                m.rod(mat2,(cx,cy,h+lo),(cx,cy,h+hi),r,36)
-            panel(paper,cx,cy-24.17,h+3.45,12.85,4.33,.57,.45,.18)
-            panel((red,teal,iron)[(k+i)%3],cx-4.9,cy-24.5,h+3.45,2.77,3.65,.24)
+            # Un solo profilo tornito. Il piede dell'una si appoggia all'anello
+            # superiore della successiva. Sul coperchio libero si vede il risvolto.
+            band=brass if k==1 else silver
+            section=[(23.62,0,mat),(24.13,.18,band),(24.39,.51,band),(24.39,.91,mat),
+                     (24.19,1.13,mat),(24.19,5.86,iron),(23.98,6.09,iron),
+                     (24.52,6.38,mat),(24.66,6.62,mat),(24.66,7.39,mat),
+                     (24.39,7.73,mat),(23.81,7.82,mat)]
+            if k==number-1:
+                section.extend([(22.38,7.82,mat),(21.93,7.48,mat),(20.28,7.48,mat),
+                                (19.9,7.72,mat),(19.36,7.72,mat),(18.94,7.51,mat)])
+            base=len(m.faces)
+            m.loft(mat,[[(cx+r*cos(tau*j/36),cy+r*sin(tau*j/36),h+d)
+                         for j in range(36)] for r,d,_ in section])
+            for row,(_,_,metal) in enumerate(section[:-1]):
+                for j in range(36):
+                    m.surface[base+36*row+j]=metal,True
+
+            # Etichetta e segni tipografici con la stessa curvatura della latta.
+            def label(slot,offset,dz,w,height,depth,n=5):
+                m.loft(slot,[[(cx+r*sin(a),cy-r*cos(a),h+dz+v*height/2)
+                              for r,v in ((depth-.22,1),(depth,1),(depth,-1),(depth-.22,-1))]
+                             for j in range(n+1) for a in [(offset+w*(j/n-.5))/24.25]])
+            label(paper,0,3.54,12.85,4.31,24.27,7)
+            label((red,teal,iron)[(k+i)%3],-4.9,3.54,2.47,3.65,24.39,2)
             for b in range(2):
-                panel(iron,cx+1,cy-24.48,h+4.29-b*1.4,7-b*2,.45,.17)
+                label(iron,.9-b,4.36-b*1.35,7.72-b*2,.41,24.39,3)
     m.collision((0,-1,121),(291,55,242))
-    return m.finish(name, 63700)
+    return m.finish(name, 72700)
 
 if __name__ == "__main__":
     export_static(__file__,build)

@@ -242,6 +242,7 @@ try {
             else {
                 $viste = 'platea','ingresso','schermo','palco','balconata','poltrone','popcorn','applique','volta','passatoia','retro','sipario','fila','diffusione','sospensione','uscita','uscita-frontale','uscita-palco','uscita-opposta','maniglione','cerniera','cuscini','scocca','bracciolo','poggiatesta','numero','rivestimento','targa','gradino','scala-laterale','cassa','passi-buio','accesa','transizione','buio','pausa','laterale','seduto','sfocatura','film','ritorno'
                 $viste += 'ribalta','palcoscenico'
+                $viste += 'intradosso','traversa','ripresa-aria','quinta','gradinata'
                 $misure = Select-String -Path $log -Pattern '(platea|palco): 180 campioni,'
                 if ($misure.Count -ne 2) { throw "Misure della platea incomplete. Vedi $log" }
                 $misure | ForEach-Object { Write-Output ($_.Line -replace '^.*Display: ', '') }
@@ -250,6 +251,7 @@ try {
         if ($Cabina) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CabinaLeggera' } else { 'Foto\Cabina' })
             $viste = 'salita','passaggio','discesa','corrimano','sbarco','cabina','proiettore','trasporto','ottica','bobina','pannello','banco','giuntatrice','riavvolgitore','archivio','ritorno','insieme','macchina'
+            $viste += 'pavimento','orologio','binari','parete-scala','alzata','ingranaggi','plancia'
             if ($FilmCabina) { $viste = @(0..374 | ForEach-Object { 'visita-{0:D3}' -f $_ }) }
         }
         foreach ($vista in $viste) {

@@ -194,10 +194,6 @@ def rewinder(m):
     c = (1-slope*slope)**.5
     def line(x):
         return z+(slope*(x+130)-17.48)/c
-    lo, hi = -130+slope*17.48, -64+slope*8.48
-    m.loft(black, [[(x, y, line(x)+h) for y, h in
-                    [(3.6, -.11), (7.1, -.11), (7.1, .045), (3.6, .045)]]
-                   for x in (lo, hi)], False)
     for x in (-102, -90):
         h = line(x)-1.81
         m.box(iron, (x, 10.84, (93.67+h)/2), (3.85, 3.35, h-90), .71, .35)
@@ -242,7 +238,9 @@ def film(m, point, frames):
             for k, (dx, dy) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
                 if not solid(i+dx, j+dy):
                     p = (k+1) % 4
-                    m.face((base[k], base[p], top[p], top[k]), black, True)
+                    # Taglio netto della perforazione. L'emulsione e il bordo
+                    # alto mezzo millimetro hanno normali distinte.
+                    m.face((base[k], base[p], top[p], top[k]), black, False)
 
 
 def inspector(m):
@@ -257,7 +255,7 @@ def inspector(m):
     for j in range(101):
         h = 1.45 if j % 10 == 0 else .92 if j % 2 == 0 else .53
         m.box(iron, (-23+j*.5, -21.8+h*.5, 92.1), (.085, h, .09))
-    film(m, lambda u, v, d: (u-24.6, -7+v+.31*sin(u*.125), 92.43+d+.36*exp(-((u-48)/3)**2)), 28)
+    film(m, lambda u, v, d: (u-24.6, -7+v+.31*sin(u*.125), 92.399+d+.36*exp(-((u-48)/3)**2)), 28)
     m.collision((2, -7, 91.21), (61, 31, 2.42))
 
     # Contametri a quattro cifre e due manopole zigrinate.
@@ -498,6 +496,112 @@ def stool(m):
     m.collision((0,y,60),(39,39,12))
 
 
+def finishing(m):
+    # Lo stesso passo della striscia sotto il visore. La tangente fra le due
+    # spire misura poco più di 34 fotogrammi. La piccola differenza rientra
+    # nel primo e nell'ultimo tratto, nascosti dalle flange delle bobine.
+    slope=9/66
+    c=(1-slope*slope)**.5
+    start=-130+slope*17.48
+    end=-64+slope*8.48
+    def track(u,v,d):
+        x=start+(end-start)*u/(34*1.9)
+        return x,5.35+v,118.64+(slope*(x+130)-17.48)/c-.064+d
+    film(m,track,34)
+    # Linguette elastiche del visore. La punta si appoggia sull'orlo
+    # esterno dell'acetato, senza entrare nel fotogramma.
+    for u in (2.31,38.44):
+        x=u-24.6
+        mid=-7+.31*sin(u*.125)
+        for s in (-1,1):
+            y=mid+s*4.12
+            m.rod(iron,(x,y,92.35),(x,y,92.73),1.02,16)
+            profile=[(1.59,92.45),(1.59,92.68),(2.24,93.03),(4.91,93.03),
+                     (4.91,92.69),(2.39,92.69),(1.85,92.45)]
+            m.loft(alloy,[[(x+dx,mid+s*dy,z) for dy,z in
+                           (reversed(profile) if s>0 else profile)] for dx in (-.64,.64)],False)
+            bolt(m,(x,y,93),up,.56)
+    # Battuta del rocchetto e dadi del freno, con collari separati per la
+    # manovella destra. Nei supporti centrali si vedono le guide laterali.
+    for x in (-130,-64):
+        m.collar(alloy,(x,2.38,118.64),out,20.86,20.57,.47,64)
+        for j in range(6):
+            a=(.24 if x>-100 else -.24)+tau*(j+.5)/6
+            u,v=cos(a),sin(a)
+            m.rod(iron,(x+7.61*u,2.49,118.64+7.61*v),
+                  (x+18.76*u,2.49,118.64+18.76*v),.159,7)
+            bolt(m,(x+19.36*u,2.53,118.64+19.36*v),out,.53)
+        m.collar(brass,(x,21.21,118.64),out,4.92,2.81,.92,24)
+        m.rod(iron,(x,20.63,118.64),(x,23.13,118.64),2.95,8)
+        bolt(m,(x,23.08,118.64),(0,1,0),1.2)
+    for x in (-102,-90):
+        h=track((x-start)*64.6/(end-start),0,0)[2]-1.746
+        m.rod(brass,(x,7.23,h),(x,7.77,h),2.14,18)
+        m.rod(iron,(x,7.64,h),(x,9.45,h),1.21,16)
+        m.rod(iron,(x,3.54,h),(x,3.18,h),2.13,16)
+    # Manicotto di taratura del freno, con scatto e marcatura radiale.
+    x,y=-97,-1.02
+    m.box(iron,(x,y,94.08),(11.8,9.13,.77),2.3,.28)
+    m.rod(alloy,(x,y,94.39),(x,y,94.93),3.88,28)
+    m.rod(enamel,(x,y,94.89),(x,y,97.82),2.76,28)
+    m.rod(black,(x,y,97.65),(x,y,97.89),2.16,24)
+    m.rod(paper,(x-.51,y+.83,97.89),(x-.97,y+1.76,97.89),.16,7)
+    for j in range(16):
+        a=tau*j/16
+        m.rod(iron,(x+3.06*cos(a),y+3.06*sin(a),94.94),
+              (x+3.65*cos(a),y+3.65*sin(a),94.94),.077,6)
+
+    # La banda adesiva esce dal rotolo, gira sul rullino e scompare nella
+    # fessura della piastra. I due fianchi non toccano la superficie adesiva.
+    for s in (-1,1):
+        m.collar(alloy,(82+2.35*s,4.4,104.46),right,5.24,4.87,.29,32)
+        m.rod(brass,(82+3.84*s,4.4,104.46),(82+4.92*s,4.4,104.46),1.92,20)
+        m.box(iron,(82+s*4.44,-7.67,102.66),(1.2,3.61,4.82),.54,.28,3,(-24.5,0,0))
+        bolt(m,(82+s*5.02,-8.07,104.21),(s,0,0),.73)
+        bolt(m,(82+s*8.61,-18.3,105.28),(s,0,0),.89)
+    m.rod(alloy,(76.94,-8.07,104.21),(87.06,-8.07,104.21),1.12,24)
+    m.box(black,(82,-9.22,102.14),(5.5,.57,.53),.23,.12,2,(-24.5,0,0))
+    path=[]
+    for y,z,r,angles in ((4.4,104.46,7.125,(1.93,2.013,2.095)),
+                         (-8.07,104.21,1.12,(2.095,2.325,2.56,2.86,pi)),
+                         (-8.07,102.19,1.12,(pi,))):
+        for a in angles:
+            path.append([(82+2.21*dx,y+(r+v)*cos(a),z+(r+v)*sin(a))
+                         for dx,v in ((-1,-.027),(1,-.027),(1,.027),(-1,.027))])
+    m.loft(paper,path)
+    # Leva di taglio con fulcro, rotella di contrasto e presa antiscivolo.
+    m.rod(iron,(96.49,.42,95.84),(99.51,.42,95.84),1.22,20)
+    for side in (-1,1):
+        bolt(m,(98+1.45*side,.42,95.84),(side,0,0),.71)
+    for i in range(5):
+        h=i*.174+.087
+        m.rod(iron,(98,-13.1-6.11*h,101.8+2.65*h),
+              (98,-13.1-6.11*(h+.046),101.8+2.65*(h+.046)),1.18,14)
+    for j in range(12):
+        a=j*tau/12
+        y,z=-18.3+1.78*cos(a),105.28+1.78*sin(a)
+        m.rod(iron,(75.36,y,z),(88.64,y,z),.106,7)
+    for j in range(33):
+        width=1.58 if j%8==0 else .92 if j%4==0 else .56
+        m.box(black,(66+j*.95,-14+width*.5,95.09),(.084,width,.087))
+    # Cavo di alimentazione con ricchezza ai due snodi. Le clip seguono
+    # il lato posteriore del parallelogramma, sopra le boccole del perno.
+    for x,y,z in ((34,15,101),(50,15,140),(8,-5,151)):
+        m.rod(brass,(x,y+3.11,z),(x,y+4.06,z),1.18,16)
+    m.tube(black,[(x,y,z,.35) for x,y,z in
+                  [(34,20,91.37),(34,21,92.56),(34,20.8,96.3),(34,18.86,101),
+                   (36,18.51,107),(46.1,18.51,132),(48.9,19.1,137),(50.5,19,139.26),
+                   (50.63,18.77,141.41),(49.74,18.21,142.54),(48.4,17.41,142.69),
+                   (44,15.77,142.11),(18,3.2,148.72),(12,.69,150.88),
+                   (9.13,-.09,151.32),(8,-1.03,151)]],10)
+    m.rod(iron,(34,20,90.88),(34,20,92.18),.91,16)
+    # Comando dell'alzata sotto lo sgabello.
+    m.rod(iron,(0,-42,52.61),(0,-42,54.64),5.24,24)
+    m.rod(alloy,(2,-42,53),(17,-47,49.12),.76,14)
+    m.tube(iron,[(15,-46.36,49.57,1.24),(16,-46.7,49.39,1.54),
+                  (21,-48.42,48.08,1.75),(21.72,-48.66,47.91,1.37)],18)
+
+
 def build(name):
     m = Model()
     stool(m)
@@ -508,7 +612,8 @@ def build(name):
     splicer(m)
     tools(m)
     records(m)
-    return m.finish(name, 110000)
+    finishing(m)
+    return m.finish(name, 119000)
 
 
 if __name__ == "__main__":

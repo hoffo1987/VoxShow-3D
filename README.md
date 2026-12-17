@@ -291,11 +291,11 @@ carico dalla parte del tavolino, poi lascia cadere il libro.
 Avvia `Prova-Sala.cmd` o `Prova-Sala-Leggera.cmd`. Esci dalla Stanza 1 con
 **WASD** e usa **E** vicino alle porte. Guardando verso il foyer dal corridoio,
 il ristoro è a destra e la cabina del proiettore a sinistra. Nella cabina vai
-oltre il proiettore, aggira il parapetto dal lato della scritta **CINEMA** e
-scendi fino al varco della platea. **R** ti riporta allo studio.
+oltre il proiettore e aggira il parapetto dal lato dell'archivio. Scendi
+i venti gradini e segui la freccia **PLATEA**. **R** ti riporta allo studio.
 
-Il 031 è una visita in `-VoxDemo`. Le altre sette postazioni e il proiettore
-sono allestimenti statici. La prova della voce sintetica, le regolazioni e i
+Il 031 è una visita in `-VoxDemo`. Le altre sette postazioni sono statiche.
+Con il 035 puoi avviare le bobine e il monitor in cabina. La prova della voce sintetica, le regolazioni e i
 19 oggetti mobili restano nella Stanza 1. Il cinema del 035 si raggiunge dalla
 stessa scala dopo aver aggiornato modelli e codice.
 
@@ -336,7 +336,7 @@ Se il file manca resta visibile il telo a riposo e la sala rimane illuminata.
 - **F** per sederti o alzarti. Da seduto puoi anche alzarti con **Spazio** o muovendoti.
 - **G** per passare al film a tutto schermo e tornare alla stessa visuale. Funziona anche in piedi.
 - **P** dalla platea mette in pausa e rialza le luci. Premi di nuovo per riprendere la proiezione.
-- **I** alza o abbassa le luci senza interrompere il film. Quando la proiezione sta per iniziare, il lampadario si spegne per primo. Le luci laterali calano per ultime. Il colore del riflesso sulla platea segue quello dello schermo.
+- **I** alza o abbassa le luci senza interrompere il film. Prima della proiezione si spengono in sequenza la ribalta, il lampadario e le gole del soffitto. Le luci laterali si attenuano per ultime. Il colore del riflesso sulla platea segue quello dello schermo.
 - La guida scompare durante la proiezione. **H** la richiama o la nasconde. **R** fuori dalla visione a tutto schermo riporta allo studio.
 
 La prima apertura diretta senza MP4 genera un corto locale di venti secondi
@@ -347,11 +347,13 @@ La demo usa soltanto l'audio già presente nel file. Microfono, invio di dati,
 sincronizzazione fra giocatori e salvataggio delle take restano fuori dalla prova.
 
 Per aggiornare una copia del 031 con i materiali già pronti, blocca con Git LFS
-ciascuno dei 24 file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
+ciascuno dei 28 file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
 con estensione `.uasset`. Blocca anche gli asset in `Content/VoxShow/Materiali/`
 per `M_VoxSuperficie`, `M_VoxSatinato`, `M_VoxLegno`, `M_VoxPanno`, `M_VoxTelaCinema`,
-`M_VoxVelluto`, `M_VoxDamasco` e le sei texture `T_Velluto_*` e `T_Damasco_*`
-con suffissi `Tinta`, `Rilievo` e `Ruvido`. Il comando Python richiede NumPy.
+`M_VoxVelluto`, `M_VoxDamasco`, `M_VoxMoquetteCinema`, `M_VoxFonoCinema`,
+`M_VoxNoceCinema`, `M_VoxSmaltoCinema` e le 18 texture dei sei rivestimenti.
+Per ogni materiale dei rivestimenti sostituisci il prefisso `M_Vox` con `T_`
+e aggiungi i suffissi `_Tinta`, `_Rilievo` e `_Ruvido`. Il comando Python richiede NumPy.
 Su una copia nuova la generazione completa include già queste finiture.
 Rilascia i tuoi blocchi dopo l'importazione anche in caso di errore.
 
@@ -362,7 +364,10 @@ $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 & (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$script" -unattended -nullrhi -nosplash -nosound -NoP4
 .\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_FilaSala,SM_FronteFila,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala,SM_Ribalta -RiusaMateriali
 .\Tools\modelli.ps1 -Modello SM_ScalaCabina,SM_VanoScala,SM_Proiettore,SM_Rullo,SM_BancoCabina,SM_ArchivioCabina,SM_SoffittoCabina,SM_ConsolleCabina -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_ParquetCabina,SM_BoiserieCabina,SM_FoderaCabina,SM_PassatoiaSala -RiusaMateriali
 .\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
+$check = (Resolve-Path .\Tools\prova_superfici_cinema.py).Path
+& (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$check" -unattended -nullrhi -nosplash -nosound -NoP4
 .\Tools\demo.ps1 -Verifica -Cinema
 .\Tools\demo.ps1 -Verifica -Cinema -Leggera
 .\Tools\demo.ps1 -Verifica -FilmCinema
@@ -374,7 +379,11 @@ $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 .\Tools\demo.ps1 -Verifica -ControllaCasa -Leggera
 ```
 
-Le prove salvano in `Saved/Foto/Cinema` o `CinemaLeggera` e usano il video
+Il controllo delle superfici verifica le impostazioni dei sei materiali e delle
+18 texture importate. Ricarica i 28 modelli in sola lettura e salva in
+`Saved/superfici-cinema.json` il conteggio delle normali del sorgente e delle
+normali, tangenti e binormali della geometria di riserva.
+Le prove salvano in `Saved/Foto/Cinema`, `CinemaLeggera`, `Cabina` o `CabinaLeggera` e usano il video
 senza uscita audio. Le riprese delle luci e del focus usano il passo fisso per la camera.
 Le misure della platea e della vista dal palco usano 180 fotogrammi in tempo reale.
 Per controllare il montaggio delle porte, confronta `uscita-frontale.png`,
@@ -382,10 +391,15 @@ Per controllare il montaggio delle porte, confronta `uscita-frontale.png`,
 registro indicano le distanze fra i bordi dei modelli importati. Guarda anche
 `bracciolo.png`, `poggiatesta.png`, `scocca.png` e `numero.png` per i dettagli
 delle poltrone, `rivestimento.png`, `targa.png`, `gradino.png` e `passi-buio.png`
-per i frontali delle file e le scale.
+per i frontali delle file e le scale. Fra le 48 viste per profilo ci sono anche
+`intradosso.png`, `quinta.png`, `gradinata.png`, `traversa.png` e
+`ripresa-aria.png` per volta, pannelli fonoassorbenti e pavimentazione.
 
-La verifica della cabina salva 18 viste in `Saved/Foto/Cabina` o
-`CabinaLeggera`. La ripresa `-FilmCabina` genera 375 fotogrammi a 30 fps.
+La verifica della cabina salva 25 viste in `Saved/Foto/Cabina` o
+`CabinaLeggera`. Per il parquet e la salita guarda `pavimento.png`,
+`parete-scala.png` e `alzata.png`. Per la cabina guarda anche `binari.png`,
+`orologio.png`, `ingranaggi.png` e `plancia.png`.
+La ripresa `-FilmCabina` genera 375 fotogrammi a 30 fps.
 Per vedere il movimento continuo salendo e le bobine in funzione puoi
 codificarlo con `ffmpeg -framerate 30 -i Saved/Foto/Cabina/visita-%03d.png -frames:v 375 -c:v libx264 -pix_fmt yuv420p -movflags +faststart Saved/Foto/VisitaCabina.mp4`.
 Il controllo del movimento del personaggio sulla stessa scala si esegue con

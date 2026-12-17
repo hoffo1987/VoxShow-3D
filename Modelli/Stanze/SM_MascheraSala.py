@@ -69,6 +69,42 @@ def socket(m, x, z):
     m.rod(black, (x, -9.44, z), (x, -9.57, z), .256, 6)
 
 
+def trap(m,x,z,s,half,vertical=False):
+    """Pacco di lamelle nere davanti al feltro. L'inclinazione rimanda
+    il riflesso radente del video verso la gola sul fondo del profilo."""
+    for offset in (-1.9,0,1.9):
+        section = [(-.82,-7.07),(.19,-7.07),(.84,-8.51),(.88,-8.96),
+                   (.71,-9.17),(.52,-9.19),(.33,-9.05)]
+        if (s>0)==vertical:
+            section.reverse()
+        def place(t,d,y):
+            return (x+s*(offset+d),y,z+t) if vertical else (x+t,y,z+s*(offset+d))
+        m.loft(black,[[place(t,d,y) for d,y in section] for t in (-half,half)])
+    for u in (-half+.95,half-.95):
+        center = (x,-8.26,z+u) if vertical else (x+u,-8.26,z)
+        m.box(rubber,center,(5.71,1.19,2.38) if vertical else (1.19,5.71,2.38),
+              .38,.26,1,front)
+
+
+def elbow(m,s,t):
+    # Coprigiunto dei montanti. I due bracci si raccordano a quarto di
+    # cerchio sopra lo spigolo a mitra, con una vite a ciascuna estremità.
+    rings = []
+    section = [(-2.66,-7.1),(2.66,-7.1),(2.66,-8.36),(2.39,-8.81),
+               (1.99,-8.95),(-1.99,-8.95),(-2.39,-8.81),(-2.66,-8.36)]
+    if s*t<0:
+        section.reverse()
+    rings.append([(s*558.52,y,t*(333.26+r)) for r,y in section])
+    for j in range(13):
+        a = j*tau/48
+        rings.append([(s*(573+(5.26+r)*sin(a)),y,t*(328+(5.26+r)*cos(a)))
+                      for r,y in section])
+    rings.append([(s*(578.26+r),y,t*313.52) for r,y in section])
+    m.loft(rubber,rings)
+    socket(m,s*564,t*333.26)
+    socket(m,s*578.26,t*318)
+
+
 def build(name):
     m = Model()
     # Telaio portante arretrato, bordo assorbente inclinato e guarnizione.
@@ -84,8 +120,11 @@ def build(name):
                              (offset+1.34, -9.48), (offset+.34, -9.48), (offset, -9.14)])
     moulding(m, steel, [(21.42, -9.18), (21.92, -9.18), (21.92, -9.59), (21.42, -9.59)])
     for side in (-1, 1):
+        for t in (-1,1):
+            elbow(m,side,t)
         for i in range(-4, 5):
             x, z = 124*i, side*333.26
+            trap(m,x,side*325.4,side,61.76)
             m.box(rubber, (x, -7.95, z), (123.64, 5.52, 1.81), .84, .32, 3, front)
             for u in (-56.7, 56.7):
                 socket(m, x+u, z)
@@ -95,6 +134,7 @@ def build(name):
                 grille(m, x, z)
         for i in range(-2, 3):
             x, z = side*578.26, 125*i
+            trap(m,side*570.4,z,side,62.24,True)
             m.box(rubber, (x, -7.95, z), (5.52, 124.62, 1.81), .84, .32, 3, front)
             for v in (-57.2, 57.2):
                 socket(m, x, z+v)

@@ -32,6 +32,10 @@ struct FVoxRoomDresser
 	UMaterialInterface* ScreenUI = nullptr;
 	UMaterialInterface* Print = nullptr;
 	UMaterialInterface* Satin = nullptr;
+	UMaterialInterface* CinemaCarpet = nullptr;
+	UMaterialInterface* CinemaFibre = nullptr;
+	UMaterialInterface* CinemaWood = nullptr;
+	UMaterialInterface* CinemaPaint = nullptr;
 
 	bool Prepare(UWorld* World, const FVector& Origin)
 	{
@@ -50,6 +54,7 @@ struct FVoxRoomDresser
 			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
 			TEXT("SM_ScalaCabina"), TEXT("SM_VanoScala"), TEXT("SM_BancoCabina"),
 			TEXT("SM_SoffittoCabina"), TEXT("SM_ArchivioCabina"), TEXT("SM_ConsolleCabina"),
+			TEXT("SM_ParquetCabina"), TEXT("SM_BoiserieCabina"), TEXT("SM_FoderaCabina"), TEXT("SM_PassatoiaSala"),
 			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube"), TEXT("Plane") })
 		{
 			const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
@@ -86,6 +91,15 @@ struct FVoxRoomDresser
 		Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
 		PanelFabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFono.M_VoxFono"));
 		Ceiling = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Cielo.MI_Cielo"));
+		CinemaCarpet = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxMoquetteCinema.M_VoxMoquetteCinema"));
+		CinemaFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFonoCinema.M_VoxFonoCinema"));
+		CinemaWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxNoceCinema.M_VoxNoceCinema"));
+		CinemaPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSmaltoCinema.M_VoxSmaltoCinema"));
+		if (!CinemaCarpet || !CinemaFibre || !CinemaWood || !CinemaPaint)
+		{
+			UE_LOG(LogVoxShow, Error, TEXT("demo: mancano i rivestimenti del cinema, rigenerare le finiture"));
+			return false;
+		}
 		if (!PanelFabric || !Ceiling || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 		{
 			return false;

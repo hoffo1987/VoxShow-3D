@@ -386,33 +386,44 @@ def film(m):
         for j in range(count+1 if sweep else 1):
             t = a+sweep*j/count
             path.append((y+r*cos(t),z+r*sin(t)))
-    # Tre nastri continui intervallati da due file di perforazioni passanti.
-    # Il passo resta 4,75 mm anche sulle curve. La giunzione parte fra i dischi.
-    def strip(x1,x2,points):
-        sections = []
-        for j,(y,z) in enumerate(points):
-            y1,z1 = points[max(0,j-1)]
-            y2,z2 = points[min(len(points)-1,j+1)]
-            d = hypot(y2-y1,z2-z1)
-            dy,dz = (z2-z1)*.027/d,(y1-y2)*.027/d
-            sections.append([(x,y+dy*s,z+dz*s) for x,s in
-                             ((x1,-1),(x2,-1),(x2,1),(x1,1))])
-        m.loft(black,sections,False)
-    strip(41.64,44.36,path)
-    strip(41.25,41.36,path)
-    strip(44.64,44.75,path)
-    offset = 0
+    # Un'unica superficie nastriforme chiusa, con perforazioni passanti.
+    # Si campiona lo sviluppo lungo la tangente: 4,75 mm tra due denti.
+    from mathutils import Vector
+    lengths=[0]
     for (y,z),(u,v) in zip(path,path[1:]):
-        length = hypot(u-y,v-z)
-        def point(d):
-            return y+(u-y)*d/length,z+(v-z)*d/length
-        while offset < length:
-            if offset>=0:
-                segment = [point(offset),point(offset+.287)]
-                strip(41.35,41.65,segment)
-                strip(44.35,44.65,segment)
-            offset += .475
-        offset -= length
+        lengths.append(lengths[-1]+hypot(u-y,v-z))
+    count=round(lengths[-1]/.475)
+    centers=[]
+    k=0
+    for i in range(2*count+1):
+        d=(i//2+(.604 if i%2 else 0))*lengths[-1]/count
+        while k+2<len(path) and lengths[k+1]<d:
+            k+=1
+        t=(d-lengths[k])/(lengths[k+1]-lengths[k])
+        centers.append(tuple(a+(b-a)*t for a,b in zip(path[k],path[k+1])))
+    base=len(m.vertices)
+    for i,(y,z) in enumerate(centers):
+        a,b=centers[max(0,i-1)]
+        u,v=centers[min(i+1,2*count)]
+        w=.027/hypot(u-a,v-b)
+        for x in (41.25,41.36,41.64,44.36,44.64,44.75):
+            for s in (-1,1):
+                m.vertices.append(Vector((x,y+s*w*(v-b),z-s*w*(u-a))))
+
+    def solid(i,j):
+        return 0<=i<2*count and 0<=j<5 and (j%2==0 or i%2==0)
+    for i in range(2*count):
+        for j in range(5):
+            if not solid(i,j):
+                continue
+            p=base+12*i+2*j
+            lower=(p,p+12,p+14,p+2)
+            m.face(lower[::-1],black,True)
+            m.face(tuple(v+1 for v in lower),black,True)
+            for k,(di,dj) in enumerate(((0,-1),(1,0),(0,1),(-1,0))):
+                if not solid(i+di,j+dj):
+                    a,b=lower[k],lower[(k+1)%4]
+                    m.face((a,b,b+1,a+1),black,False)
 
 
 def console(m):
@@ -548,6 +559,150 @@ def service(m):
         m.box(brass,(36.16,51.25+(j-3)*1.11,144.1),(.62,height,.31),.29,.12,3,side)
 
 
+def intermittent(m):
+    # Movimento intermittente a quattro cave. L'eccentrico è arretrato
+    # rispetto alla ruota e il suo piolo entra nella cava inferiore.
+    y,z = -15.48,138.16
+    axis=(1,0,0)
+    m.box(black,(36.73,y,z-1.6),(15.8,24.38,1.56),5.58,.71,5,side)
+    m.box(iron,(37.51,y,z-1.6),(14.86,23.77,1.14),5.29,.47,5,side)
+    for dx in (-5.58,5.58):
+        for dz in (-8.06,5.21):
+            screw(m,(38.04,y+dx,z+dz),axis,.63)
+    m.rod(enamel,(37.99,y,z),(39.49,y,z),6.93,40)
+    m.collar(black,(39.39,y,z),axis,6.54,5.8,.78,40)
+    m.rod(iron,(39.34,y,z),(41.97,y,z),2.65,28)
+    # La battuta curva di ciascun quadrante riceve il disco di arresto.
+    # Il raccordo al fondo della cava ha il raggio del piolo più il gioco.
+    def star(x,dr):
+        points=[]
+        for j in range(4):
+            a=tau*j/4
+            quadrant=[(2.94+dr,0),(3.02+dr,.36),(3.25+dr,.67),
+                      (3.67,.81+dr),(6.13-dr,.81+dr),(6.41-dr,1.02+dr),
+                      (6.4-dr,1.43-dr),(6.12-dr,1.71-dr),
+                      (5.43-dr,1.91-dr),(4.74-dr,2.18-dr),
+                      (4.11-dr,2.56-dr),(3.61-dr,3.04-dr),(3.29-dr,3.29-dr)]
+            for u,v in quadrant+[(v,u) for u,v in quadrant[-2:0:-1]]:
+                points.append((x,y+u*cos(a)-v*sin(a),z+u*sin(a)+v*cos(a)))
+        return points
+    base=len(m.vertices)
+    sections=[star(x,d) for x,d in ((41.87,.14),(42.06,0),(43.32,0),(43.51,.14))]
+    m.loft(satin,sections)
+    # Ogni quadrante ha un punto interno che vede sia le due pareti
+    # della cava sia il raccordo. Chiusura esplicita delle facce concave.
+    from mathutils import Vector
+    del m.faces[-2:],m.surface[-2:]
+    n=len(sections[0])//4
+    for end,ring in enumerate((sections[0],sections[-1])):
+        x=ring[0][0]
+        hub=len(m.vertices)
+        m.vertices.append(Vector((x,y,z)))
+        for j in range(4):
+            a=(j+.5)*tau/4
+            center=len(m.vertices)
+            m.vertices.append(Vector((x,y+1.6*cos(a),z+1.6*sin(a))))
+            chain=[hub]+[base+end*12*n+i%(4*n) for i in range(j*n,(j+1)*n+1)]
+            for p,q in zip(chain,chain[1:]+chain[:1]):
+                m.face((center,p,q) if end else (center,q,p),satin)
+    m.rod(black,(43.48,y,z),(43.89,y,z),2.51,24)
+    m.rod(brass,(43.85,y,z),(44.41,y,z),1.91,24)
+    screw(m,(44.37,y,z),axis,1.08,iron)
+    for j in range(4):
+        a=(j+.5)*tau/4
+        m.rod(iron,(43.44,y+3.45*cos(a),z+3.45*sin(a)),
+              (43.62,y+3.45*cos(a),z+3.45*sin(a)),.52,12)
+    z-=8.8
+    m.tube(iron,[(x,y,z,r) for x,r in ((37.82,4.76),(41.28,4.76),(41.57,4.49))],36)
+    m.collar(brass,(41.56,y,z),axis,4.48,3.95,.36,36)
+    m.rod(satin,(41.42,y,z),(42.14,y,z),1.85,22)
+    screw(m,(42.12,y,z),axis,1.21,iron)
+    m.rod(brass,(41.51,y,z+4.31),(43.81,y,z+4.31),.713,20)
+    m.rod(black,(43.77,y,z+4.31),(43.91,y,z+4.31),.37,10)
+    # Indicatore del senso di avanzamento ricavato sulla forcella di servizio.
+    for sign in (-1,1):
+        m.rod(satin,(38.28,.68+1.1*sign,126.19),(38.28,.68,125.26),.146,8)
+
+
+def detailing(m):
+    # Arresti della slitta, ghiere di serraggio e scala del tiraggio.
+    for x in (4.52,15.48):
+        for d in (53.5,78.14):
+            m.tube(iron,[(x,-d+v,116.8,r) for v,r in
+                         ((1.85,2.31),(1.6,2.54),(-1.07,2.54),(-1.42,2.21))],22)
+            m.collar(brass,(x,-d-.93,116.8),(0,1,0),2.63,2.49,.47,22)
+    m.box(iron,(10,-56.59,116.82),(13.85,4.6,3.1),1.86,.79,4,front)
+    m.rod(satin,(10,-56.96,116.8),(10,-80.41,116.8),1.01,18)
+    # Filetto continuo sulla vite di avanzamento della slitta.
+    m.tube(iron,[(10+1.016*cos(a),-58.07-.091*a,116.8+1.016*sin(a),.145)
+                 for j in range(361) for a in (j*tau/10,)],6)
+    m.rod(satin,(10,-83.9,119),(10,-86.91,119),2.19,24)
+    m.tube(iron,[(10,-d,119,r) for d,r in
+                 ((86.49,2.13),(86.91,3.41),(88.97,3.41),(89.43,2.87))],32)
+    for j in range(21):
+        a=j*tau/21
+        x,z=10+3.41*cos(a),119+3.41*sin(a)
+        m.rod(satin,(x,-87.01,z),(x,-88.96,z),.14,6)
+    m.collar(brass,(10,-89.4,119),(0,1,0),2.71,2.29,.29,28)
+    screw(m,(10,-89.4,119),(0,-1,0),1.18)
+    # Risalto del paraluce e due riscontri incisi sul lato opposto al fuoco.
+    for d,r in ((85.1,14.95),(88.46,15.21)):
+        m.collar(black,(10,-d,139),(0,1,0),r+.098,r-.14,.39,64)
+    for a in (0,tau/2):
+        x,z=10+14.69*cos(a),139+14.69*sin(a)
+        m.rod(red,(x,-65.53,z),(x,-66.83,z),.21,8)
+    # Raccordi del lettore, cerniera del pressore e molla di precarico.
+    m.rod(satin,(37,-23.19,134.26),(37,-23.19,143.74),1.07,18)
+    for z in (134.41,142.72):
+        m.rod(brass,(37,-23.19,z),(37,-23.19,z+.87),1.43,18)
+        m.box(iron,(37.81,-25.1,z+.47),(5.16,1.41,2.12),.59,.41,3,side)
+    m.tube(satin,[(37+1.36*cos(a),-23.19+1.36*sin(a),135.46+.63*i/10,.173)
+                  for i in range(111) for a in (tau*i/10,)],7)
+    for dz in (-3.35,3.35):
+        m.box(iron,(48.48,-29.97,139+dz),(5.65,.53,.27),.22,.11,2,side)
+    # Appoggi dei conduttori. Le fascette abbracciano entrambe le linee
+    # e si avvitano sul medesimo pannello smontabile del riduttore.
+    for y in (16,27.41):
+        m.box(iron,(36.64,y,150.84),(2.44,7.85,1.52),.87,.42,3,side)
+        screw(m,(37.37,y,148.12),(1,0,0),.57)
+        screw(m,(37.37,y,153.56),(1,0,0),.57)
+    for z in (123,129,135,141):
+        m.rod(iron,(35.01,60,z),(35.64,60,z),1.88,6)
+        m.rod(black,(37.14,60,z),(38.28,60,z),1.02,16)
+    # Deflettori inclinati sul motore, dietro le razze della protezione.
+    for j in range(16):
+        a=tau*(j+.5)/16
+        rings=[]
+        for k in range(4):
+            r=5.71+1.74*k
+            b=a+.028*(k-1.5)
+            rings.append([(x,31+r*cos(b+db),130+r*sin(b+db)) for x,db in
+                          ((40.5,-.116),(40.83,-.074),(40.88,.124),(40.49,.129))])
+        m.loft(black,[list(reversed(row)) for row in rings])
+    for i in range(4):
+        a=(i+.5)*tau/4
+        screw(m,(40.93,31+11.31*cos(a),130+11.31*sin(a)),(1,0,0),.42,iron)
+    # Innesti XLR con chiave di polarità e clip di rilascio. La cuffia
+    # in gomma dei due cavi adiacenti è serrata da una corona esagonale.
+    for x in (-16.66,-8.97):
+        m.collar(satin,(x,77.69,118.88),(0,1,0),2.11,1.84,.49,24)
+        m.box(iron,(x,77.83,121.06),(1.49,.93,1.26),.4,.23,3,front)
+        m.box(satin,(x,78.36,121.18),(1.18,.62,.34),.26,.14,3,front)
+    for x in (.39,11.94):
+        m.collar(black,(x,77.44,118.88),(0,1,0),2.89,2.53,.61,20)
+        m.rod(brass,(x,79.8,118.88),(x,80.26,118.88),2.46,6)
+    for x in (-21.74,9.74):
+        for z in (137.76,150.81):
+            screw(m,(x,77.59,z),(0,1,0),.39)
+    m.collar(satin,(17.12,76.21,152.3),(0,1,0),1.77,1.38,.29,26)
+    # Spie a bordo del display. La zona centrale rimane libera per i dati UE.
+    for j in range(18):
+        x=4.88-1.27*j
+        m.box(iron,(x,76.818,139.76),(1.02,.08,.54))
+        if j<12:
+            m.box(white,(x,76.859,139.76),(.74,.04,.32))
+
+
 def build(name):
     m = Model()
     plinth(m)
@@ -558,6 +713,8 @@ def build(name):
     film(m)
     console(m)
     service(m)
+    intermittent(m)
+    detailing(m)
     # Ingombri solidi distinti. I dischi delle bobine restano ai rispettivi asset.
     for center, size in [
         ((0,7,6),(78,100,12)), ((0,8,48),(54,74,73)),
@@ -567,7 +724,7 @@ def build(name):
         ((10,-67.4,119),(17,34,9)), ((40,-19,131),(17,48,68)),
         ((31.64,2,176),(10.1,21,41)), ((31.64,-4,76),(10.1,21,41))]:
         m.collision(center,size)
-    return m.finish(name,120000)
+    return m.finish(name,145000)
 
 
 if __name__ == "__main__":

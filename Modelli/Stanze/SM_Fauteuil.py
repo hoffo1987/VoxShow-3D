@@ -129,6 +129,10 @@ def casing(m):
     m.loft(fabric, [lip(d, h) for d, h in
                     [(5.66, 3.92), (5.71, 4.12), (5.88, 4.21),
                      (6.14, 4.17), (6.27, 4.01), (6.27, 3.81)]], closed=True)
+    # Profilo di arresto della griglia, tra la svasatura e il corpo delle alette.
+    m.loft(trim, [port(d, h) for d, h in
+                  [(.586, 2.64), (.64, 2.815), (.746, 2.926),
+                   (.928, 2.893), (1.01, 2.782), (.99, 2.59)]], closed=True)
     number_plate(m)
 
 
@@ -330,15 +334,16 @@ def cushion(m):
     # Guardolo a sezione chiusa nella gola e impuntura sul risvolto inferiore.
     m.loft(piping, [perimeter(.063-.175*cos(i*pi/3), 42.95+.175*sin(i*pi/3))
                     for i in range(6)], closed=True)
-    row = sections[6]
-    for a, b in zip(row, row[1:]+row[:1]):
-        if min(a[1], b[1]) > -13:
-            continue
-        count = max(1, round(dist(a, b)/1.07))
-        for j in range(count):
-            def stitch(t):
-                return tuple(p+(q-p)*(j+t)/count for p, q in zip(a, b))
-            m.rod(piping, stitch(.18), stitch(.78), .074, 4)
+    # Doppia ribattitura da sella sui due lembi, senza proiettare il filo sulle curve.
+    for row in (sections[6], sections[8]):
+        for a, b in zip(row, row[1:]+row[:1]):
+            if min(a[1], b[1]) > -13:
+                continue
+            count = max(1, round(dist(a, b)/1.07))
+            for j in range(count):
+                def stitch(t):
+                    return tuple(p+(q-p)*(j+t)/count for p, q in zip(a, b))
+                m.rod(piping, stitch(.18), stitch(.78), .074, 4)
 
 
 def armrest(m, side):
@@ -362,7 +367,12 @@ def armrest(m, side):
     # Perni coassiali con anello di ritegno e coprimozzo avvitato.
     m.tube(rubber, [(side*d, 3, 38, r) for d, r in
                     [(23, 8.29), (35.2, 8.29), (35.62, 8.1), (35.91, 7.72)]], 24)
-    m.collar(nickel, (side*35.89, 3, 38), (1, 0, 0), 7.33, 6.72, .29, 24)
+    # Ghiera tornita con invito attorno al coperchio della cerniera.
+    m.loft(nickel, [[(side*d, 3+r*cos(a), 38+side*r*sin(a))
+                     for a in (j*pi/16 for j in range(32))]
+                    for d, r in [(35.79, 7.41), (35.97, 7.41), (36.14, 7.29),
+                                 (36.2, 7.12), (36.2, 6.87), (36.11, 6.62),
+                                 (35.94, 6.53), (35.79, 6.53)]], closed=True)
     m.rod(black, (side*35.72, 3, 38), (side*36, 3, 38), 6.47, 24)
     screw(m, (side*36, 3, 38), (side, 0, 0), 1.52)
     for dy in (-4.65, 4.65):
@@ -400,18 +410,42 @@ def armrest(m, side):
             m.surface[first+i*n+j] = mat, i != 15
     m.surface[-1] = black, False
 
+    # Il nastro che gira intorno al poggiagomito mantiene un'unica direzione
+    # della trama anche dove la normale del guscio cambia asse dominante.
+    lengths = [0.]
+    row = sections[11]
+    for a, b in zip(row, row[1:]+row[:1]):
+        lengths.append(lengths[-1]+dist(a, b)/24)
+    seam = 0.
+    for i in range(9, 13):
+        next_seam = seam+dist(sections[i][0], sections[i+1][0])/24
+        for j in range(n):
+            u, v = lengths[j:j+2]
+            m.wrap_uv[first+i*n+j] = ((u, seam), (v, seam), (v, next_seam), (u, next_seam))
+        seam = next_seam
+
     # Labbro satinato largo 4 mm che sporge meno di due millimetri dal piano.
     m.loft(nickel, [circle(r, h) for r, h in [
         (4.46, 62.52), (4.46, 62.75), (4.39, 62.84), (4.28, 62.87),
         (4.13, 62.84), (4.04, 62.76), (4.01, 62.58), (4.06, 62.37)]], closed=True)
     m.rod(fabric, (x, center, 57.64), (x, center, 57.82), 3.32, 24)
     m.collar(rubber, (x, center, 57.84), (0, 0, 1), 2.67, 2.43, .14, 24)
-    # Tre labbri elastici che rientrano nella parete a entrambe le estremità.
+    # Tre linguette elastiche arcuate, ancorate su entrambe le estremità.
     for j in range(3):
         a = 2*pi*j/3
-        m.tube(rubber, [(x+r*cos(a), center+r*sin(a), z, w) for r, z, w in
-                        [(3.94, 58.69, .18), (3.83, 59.19, .32), (3.73, 60.23, .42),
-                         (3.8, 61.07, .36), (4.02, 61.94, .19)]], 9)
+        m.loft(rubber, [[(x+(r+d)*cos(a+w*t), center+(r+d)*sin(a+w*t), z)
+                         for d, t in [(-.08, -1), (.12, -1), (.19, -.79), (.19, .79),
+                                      (.12, 1), (-.08, 1), (-.21, .86), (-.26, .48),
+                                      (-.27, 0), (-.26, -.48), (-.21, -.86)]]
+                        for r, z, w in [(4.07, 58.69, .129), (3.88, 59.09, .168),
+                                        (3.64, 59.7, .191), (3.56, 60.25, .199),
+                                        (3.65, 60.84, .191), (3.92, 61.63, .168),
+                                        (4.14, 61.94, .129)]])
+    # Costole radiali della guarnizione di fondo, visibili anche a bicchiere assente.
+    for j in range(12):
+        a = j*pi/6
+        m.rod(rubber, (x+.86*cos(a), center+.86*sin(a), 57.816),
+              (x+2.35*cos(a), center+2.35*sin(a), 57.816), .085, 5)
 
     # Campionare separatamente i due archi e le generatrici fra loro.
     # la zona centrale cede sotto il gomito, l'orlo rimane aderente al guscio.
@@ -502,7 +536,7 @@ def armrest(m, side):
 
 def build(name):
     m = Model()
-    m.custom_uv = {}
+    m.custom_uv, m.wrap_uv = {}, {}
     m.box(rubber, (0, 3, .61), (52, 48, 1.22), 6, .48, 3)
     m.box(black, (0, 3, 2.26), (51.8, 47.8, 2.88), 6, 1.18, 4)
     # Traversa di rinforzo e piedi svasati, con fissaggi incassati nella piastra.
@@ -526,7 +560,7 @@ def build(name):
         armrest(m, side)
     m.collision((0, -6, 24), (69, 59, 48))
     m.collision((0, 20, 78), (55, 25, 61))
-    obj = m.finish(name, 51000)
+    obj = m.finish(name, 54200)
     if obj:
         uv = obj.data.uv_layers.active.data
         for face in obj.data.polygons:
@@ -535,6 +569,9 @@ def build(name):
                     index = obj.data.loops[i].vertex_index
                     if index in m.custom_uv:
                         uv[i].uv = m.custom_uv[index]
+        for index, coords in m.wrap_uv.items():
+            for i, point in zip(obj.data.polygons[index].loop_indices, coords):
+                uv[i].uv = point
     return obj
 
 

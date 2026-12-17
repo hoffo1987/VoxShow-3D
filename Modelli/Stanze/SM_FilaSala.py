@@ -80,6 +80,19 @@ def support(m):
     m.rod(rubber, (0, .99, 38), (0, 1.35, 38), 3.08, 24)
     m.collar(alloy, (0, 1.41, 38), (0, 1, 0), 2.97, 2.26, .43, 24)
     m.rod(black, (0, 1.32, 38), (0, 1.468, 38), 2.05, 20)
+    # Collare del piede con due battute e giunto elastico nella gola inferiore.
+    profile = [(2.93, 26.77, -2.63, 3.92), (3.15, 27.01, -2.81, 3.98),
+               (3.77, 26.94, -2.84, 3.86), (4.11, 26.65, -2.62, 3.73)]
+    m.loft(rubber, [[(x, y+(a+b)*.5, z) for x, y in rounded(w, b-a, 1.88, 5)]
+                    for z, w, a, b in profile])
+    m.loft(alloy, [[(x, y+.55, z) for x, y in rounded(w, h, 1.87, 5)]
+                   for z, w, h in [(3.38, 27.04, 6.96), (3.5, 27.13, 7.09),
+                                    (3.62, 27.04, 6.96)]])
+    for dx in (-6.95, 6.95):
+        for h in (18.12, 29.48):
+            m.collar(rubber, (dx, 1.438, h), (0, 1, 0), .76, .488, .13, 14)
+            m.tube(alloy, [(dx, 1.36, h, .472), (dx, 1.51, h, .52), (dx, 1.58, h, .411)], 12)
+            m.rod(black, (dx, 1.56, h), (dx, 1.608, h), .213, 6)
     return start, [z/100 for z, *_ in levels], grain
 
 
@@ -94,6 +107,11 @@ def plate(m):
                          (-3.89, 26.55, 20.78, 3.5), (-3.98, 26.14, 20.37, 3.3),
                          (-3.98, 23.6, 18.78, 2.96), (-3.89, 23.14, 18.32, 2.73),
                          (-3.48, 22.68, 17.86, 2.5), (-3.12, 22.68, 17.86, 2.5)], 7)
+    # Profilo nero di ritenuta all'interno del bordo satinato. Il rettangolo
+    # utile della lettera rimane a quota 28 e largo più di venti centimetri.
+    frame(m, rubber, 28, [(-3.39, 23.12, 18.12, 2.64), (-3.61, 22.88, 17.98, 2.57),
+                          (-3.69, 22.51, 17.61, 2.39), (-3.63, 22.12, 17.27, 2.21),
+                          (-3.4, 21.93, 17.06, 2.12)], 7)
     for s in (-1, 1):
         for h in (-5.85, 5.85):
             screw(m, s*12.36, -3.98, 28+h, .86)
@@ -105,7 +123,24 @@ def courtesy(m):
     frame(m, rubber, 10.25, [(-2.76, 22.91, 6.25, 1.56), (-3.47, 22.91, 6.25, 1.56),
                              (-3.86, 22.49, 5.86, 1.41), (-3.91, 20.14, 3.65, .86),
                              (-3.37, 19.88, 3.47, .77), (-2.76, 19.88, 3.47, .77)])
-    m.box(lens, (0, -3.28, 10.24), (20.01, 3.42, .97), .68, .28, 6, (110, 0, 0))
+    # La lente prismatica è inclinata di venti gradi verso la pedata.
+    # Nervature verticali stampate e piattine di protezione esterne.
+    def optical(x, h, d):
+        return x, -3.28-.34202*h-.93969*d, 10.24+.93969*h-.34202*d
+
+    spans = [(-10., .54, .31), (-9.87, .77, .39), (-9.53, .97, .44)]
+    spans.extend(((j-22)*.414, 1., .49 if j % 2 else .375) for j in range(45))
+    spans += [(9.53, .97, .44), (9.87, .77, .39), (10., .54, .31)]
+    m.loft(lens, [[optical(x, h*w, d) for h, d in reversed(
+                   [(-1.59, -.48), (-1.71, -.28), (-1.71, depth-.25),
+                    (-1.55, depth-.076), (-1.36, depth), (1.36, depth),
+                    (1.55, depth-.076), (1.71, depth-.25), (1.71, -.48)])]
+                  for x, w, depth in spans])
+    for dx in (-6.24, -2.08, 2.08, 6.24):
+        levels = [(-1.83, .235), (-1.51, .171), (1.41, .124), (1.87, .245)]
+        m.loft(rubber, [[optical(dx+u*w, h, d) for u, d in reversed(
+                        [(-1, .34), (1, .34), (1, .51), (.71, .58), (-.71, .58), (-1, .51)])]
+                        for h, w in levels])
     m.box(alloy, (0, -3.75, 12.69), (22.81, 2.39, .95), .82, .26, 5)
     m.box(black, (0, -4.31, 12.13), (20.7, 1.16, .38), .41, .14, 4)
     # Feritoia inferiore, risvolto in lamiera e viti laterali.
@@ -126,7 +161,7 @@ def build(name):
     plate(m)
     courtesy(m)
     m.collision((0, -.38, 21), (29.5, 5.7, 41.8))
-    model = m.finish(name, 16000)
+    model = m.finish(name, 10600)
     # L'impiallacciatura gira sui due fianchi senza stacchi nella vena del noce.
     uv = model.data.uv_layers[0].data
     for lo, hi in zip(heights, heights[1:]):

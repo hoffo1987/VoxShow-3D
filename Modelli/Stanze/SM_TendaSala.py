@@ -1,7 +1,7 @@
 """Tende fonoassorbenti della sala. Velluto pesante su binario, orli piombati."""
 
 import sys
-from math import cos, sin, tau, dist, exp
+from math import cos, sin, tau, dist, exp, pi, tanh
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -18,6 +18,10 @@ def panels(m, uv_map, face, width, length, across, down, leading=0):
     us += [i*width/across for i in range(1, across) if 5 < i*width/across < width-5]
     us += [width-4.1, width-3.32, width-2.88, width-2.43, width-1.22, width-.38, width]
     vs = [0, .65, 1.55, 4.35, 8.19, 8.7, 9.31, 10.1]
+    if leading:
+        # La caduta sopra il piombo deve poter cambiare pendenza a pochi
+        # centimetri dalla tasca anche sul bordo alto quasi otto metri.
+        vs += [14.2,19.5]
     vs += [i*length/down for i in range(1, down) if 11 < i*length/down < length-10]
     vs += [length-8.15, length-7.45, length-6.82, length-1, length]
 
@@ -102,24 +106,34 @@ def drop(m, uv_map, side):
         toe = exp(-t*18)
         crown = exp(-loose*8.6)
         phase = 8.46*k+.117*sin(16*k+side*.64)+.056*sin(37*k+side*.37)
-        phase += loose*(.185*sin(9*k+2.7*t)+.079*cos(22*k+4*t+side))
-        phase += .037*sin(21*k+9*t+side)*sin(t*tau*.5)
+        phase += loose*(.207*sin(9*k+2.7*t)+.067*cos(22*k+4*t+side))
+        phase += .06*sin(21*k+9*t+side)*sin(t*tau*.5)
         a = tau*phase
         fullness = 1+.106*cos(15*k+2*t)+.083*sin(8*t+23*k+side)
         x = 592+width*k+loose*(3.25*sin(8*k+1.6*t+side)+2.4*cos(2*t+side))
-        x += (.79+.24*crown)*sin(2*a+.25)+.49*sin(a)
+        # Il peso distribuito sull'orlo tende il centro. Sul lato libero
+        # le pieghe si raccorciano in diagonale e si riaprono verso terra.
+        gathered = sin(pi*t)**2*exp(-((t-.24-.25*k)/.32)**2)
+        x += (34*gathered+4*sin(6.7*t+side)*sin(pi*t))*(1-k)**1.8
+        x += (.64+.24*crown)*sin(2*a+.25)+.41*sin(a)
         # Dorso ampio, ritorno più chiuso. L'orlo anteriore è girato sul rovescio.
-        angle = a+.21*sin(a+.45)+.11*sin(12*k+3*t+side)
-        y = -42+fullness*((15.72-1.5*crown)*cos(angle)-1.9*cos(2*angle+.24))
+        angle = a+.31*sin(a+.45)+.11*sin(12*k+3*t+side)
+        y = -42+fullness*((18.82-3.8*crown)*cos(angle)-2.89*cos(2*angle+.24))
         y += (1.35+1.96*crown)*sin(3*a+.37)+.79*sin(11*k+4*t)*cos(2*a)
-        y += loose*(3.3*sin(10*k+6*t+side)+1.4*cos(18*k-11*t))
+        y += loose*(4.4*sin(10*k+6*t+side)+1.9*cos(18*k-11*t))
+        y += gathered*(5.6*sin(14*k-5*t)+2.4*cos(16*k-11*t+side))
         y += 3.24*toe*sin(21*k+side+14*t)-4.5*lead
         y += 1.62*toe*sin(2*a-35*t+.47)+1.28*crown*sin(3*a+17*t)
+        # Raccordo morbido prima del binario della mantovana e della pedana.
+        if y > -25:
+            y = -25+8*tanh((y+25)/8)
+        elif y < -64:
+            y = -64+7*tanh((y+64)/7)
         z = 1.19+length*t+(.54*sin(a+.35)+.28*sin(27*k+side)+.18*cos(2*a))*loose**8
         z -= 1.4*sin(a)**2*t**5
         return side*x, y, z
 
-    panels(m, uv_map, fold, width, length, 165, 21, side)
+    panels(m, uv_map, fold, width, length, 196, 34, side)
     rail(m, side*706.5, -42, 238, 761.12, [fold(i/17, 1) for i in range(18)])
 
 
@@ -132,12 +146,16 @@ def header(m, uv_map):
         wave = 41*u+.14*sin(16*u)+.094*sin(62*u)+.058*(1-t)*cos(u*77+t*4)
         a = tau*wave
         x = width*(u-.5)+.92*sin(2*a)
-        y = -85+(6.94*cos(a)-1.16*cos(2*a+.28))*(1+.14*sin(55*u+2*t))
+        y = -85+(7.41*cos(a)-1.16*cos(2*a+.28))*(1+.14*sin(55*u+2*t))
         y += .72*sin(3*a+1.7*t)+.6*sin(8*t+61*u)*(1-t)
-        sag = .92*sin(31*u)+.36*cos(57*u)+.57*cos(a)
+        # La testa resta diritta sul binario. Il bordo basso è ripreso
+        # ogni quattro pieghe senza scendere sopra la maschera dello schermo.
+        gather = .5+.5*cos(tau*10*u)
+        sag = 7.7*gather+.77*sin(31*u)+.36*cos(57*u)+.47*cos(a)
+        y += 3.12*gather*(1-t)**2
         return x, y, 686+length*t+sag*(1-t)**2
 
-    panels(m, uv_map, fold, width, length, 533, 4)
+    panels(m, uv_map, fold, width, length, 599, 7)
     rail(m, 0, -85, width+7, 766, [fold(i/41, 1) for i in range(42)])
 
 
@@ -152,7 +170,7 @@ def build(name):
         m.box("MI_Tela", (side*749, -47, -height/2), (157, 67, height), 2.4, .58, 4)
     header(m, uv_map)
     m.collision((0, -85, 728), (1620, 21, 78))
-    model = m.finish(name, 104000)
+    model = m.finish(name, 158000)
     coords = model.data.uv_layers[0].data
     for start, warp, weft in uv_map:
         for j, (bottom, top) in enumerate(zip(weft, weft[1:])):

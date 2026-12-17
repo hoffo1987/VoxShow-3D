@@ -52,6 +52,33 @@ def cove(wall):
     sweep(shadow,[(3.17,21.95),(3.21,22.14),(3.42,22.19),
                   (3.51,22.03),(3.45,21.82)],136.6,349.4,32)
 
+    # Una seconda battuta sulla visiera mantiene il bordo chiaro in controluce.
+    # Dietro al labbro un isolante nero separa il diffusore dal riflettore.
+    sweep(shadow,[(.75,22.31),(.94,22.62),(1.83,22.77),(2.93,22.71),
+                  (3.14,22.43),(2.91,22.25)],137.12,348.88,32,.37)
+    sweep(steel,[(1.11,22.63),(1.31,22.97),(1.81,23.18),(2.29,23.21),
+                 (2.68,22.94),(2.73,22.58)],137.34,348.66,32,.44)
+    sweep(steel,[(-5.65,17.04),(-5.56,18.79),(-5.16,19.36),(-4.77,19.55),
+                 (-4.47,19.32),(-4.43,18.91),(-4.81,17.14)],137.4,348.6,32,.51)
+    # Paraluce di testa a gradini. Le alette a ponte lasciano visibile il
+    # vetro a tutta altezza. Battuta a sinistra e innesto sotto la visiera.
+    blade = [(-5.12,19.05),(-5.12,20.44),(-4.21,21.39),(-2.87,22.02),
+             (-1.63,22.33),(.62,22.21),(.64,21.62),(-1.61,21.59),
+             (-2.72,21.32),(-3.85,20.87),(-4.59,19.13)]
+    for sign in (-1,1):
+        for i in range(7):
+            h = 243+sign*(103.18-i*3.48)
+            sweep(steel,blade,h-.41,h+.41,1,.18)
+        # Linguetta di ritegno del cavo sotto il coprifilo.
+        for i in range(2):
+            h = 243+sign*(119+9*i)
+            sweep(shadow,[(-3.72,8.94),(-3.69,10.31),(-2.91,11.38),
+                          (2.91,11.38),(3.69,10.31),(3.72,8.94)],h-2,h+2,3,.43)
+            for dx in (-2.09,2.09):
+                x = joint(2,h)+dx
+                wall.rod(steel,point(x,11.28,h),point(x,11.73,h),.81,12)
+                wall.rod(shadow,point(x,11.58,h),point(x,11.81,h),.38,6)
+
     # Cappellotti smontabili con bordo arrotondato, giunto elastico e vite a brugola.
     cap = [(-5.78,12.46),(-5.87,17.12),(-5.67,18.92),(-5.21,20.19),
            (-4.41,21.32),(-3.21,22.09),(-1.67,22.39),(2.73,22.61),
@@ -73,7 +100,7 @@ def build(name):
     wall = Bay()
     wall.upholstery()
     cove(wall)
-    return wall.finish(name, 34000)
+    return wall.finish(name, 48000)
 
 
 if __name__ == "__main__":

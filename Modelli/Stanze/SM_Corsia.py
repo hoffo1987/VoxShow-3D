@@ -91,6 +91,22 @@ class Face:
                        [(-.46,.48),(-.049,.51),(-.023,.419)]],12)
         m.rod(shade,self.point(x,u,-.15),self.point(x,u,-.009),.218,6)
 
+    def diffuser(self, x, u, glass):
+        # Profilo del vetro pressato. La faccia superiore ha nervature lenticolari
+        # sotto la griglia. La superficie di passaggio resta sempre sopra la lente.
+        path = [(-9.825, .38, 0), (-9.69, .66, .32), (-9.37, .88, .61), (-8.91, .978, .86)]
+        for j in range(53):
+            path.append(((j-26)*.332, 1, .41 if not j % 2 else 1))
+        path.extend([(8.91, .978, .86), (9.37, .88, .61), (9.69, .66, .32), (9.825, .38, 0)])
+        sections = []
+        for dx, width, rise in path:
+            surface = glass+.084*(rise-1)
+            sections.append([self.point(x+dx, u+v*width, d) for v, d in
+                             [(-1.28, -.88), (1.28, -.88), (1.475, surface-.162),
+                              (1.37, surface-.051), (1.14, surface),
+                              (-1.14, surface), (-1.37, surface-.051), (-1.475, surface-.162)]])
+        self.mesh.loft(lens, sections)
+
     def marker(self, side):
         x,u = side*63,self.light
         m = self.mesh
@@ -110,10 +126,16 @@ class Face:
         # il peso sul telaio nella pedata e schermano la luce sull'alzata.
         self.slab(shade,x,u,21.12,4.09,-1.76,-.77,1.26)
         glass = -.43 if self.front else -.244
-        self.slab(lens,x,u-.13,19.65,2.95,-.88,glass,1.25,.182,4)
+        self.diffuser(x, u-.13, glass)
         for i in (-2,-1,1,2):
             dx = x+(i-.5*(1 if i>0 else -1))*4.84
-            self.slab(rubber,dx,u,.536,4.32,-.88,-.126,.21,.091,1)
+            # Tampone svasato, corto sul lato del vetro e più ampio in corrispondenza del telaio.
+            levels = [(-2.16, .37, -.26), (-1.91, .326, -.152),
+                      (-1.44, .237, -.118), (1.44, .237, -.118),
+                      (1.91, .326, -.152), (2.16, .37, -.26)]
+            m.loft(rubber, [[self.point(dx+w*radius, u+v, d) for w, d in
+                             [(-1, -.82), (-1, h-.11), (-.68, h), (.68, h),
+                              (1, h-.11), (1, -.82)]] for v, radius, h in levels])
         if self.front:
             # Visiera inclinata, ricavata nella costa alta della bocca.
             hood = [(.95,-1.04),(2.12,-.79),(2.04,-.126),
@@ -151,8 +173,14 @@ def nosing(m):
             y = -35.69+1.15*j
             profile = [(-.45,-.04),(.45,-.04),(.41,.084),(.27,.191),
                        (.12,.23),(-.12,.23),(-.27,.191),(-.41,.084)]
-            m.loft(rubber,[[(x+dx,y+v*s,-.23+h*s) for v,h in profile]
-                           for dx,s in [(-13.57,.58),(-13.27,1),(13.27,1),(13.57,.58)]])
+            # Intagli sfalsati nel battistrada. Il fondo continuo resta nella sede.
+            shift = .84*(j % 2)-.42
+            contour = [(-13.57, .58), (-13.27, 1)]
+            for center in (-4.65+shift, 4.65+shift):
+                contour += [(center-.32, 1), (center, .39), (center+.32, 1)]
+            contour += [(13.27, 1), (13.57, .58)]
+            m.loft(rubber, [[(x+dx, y+v*s, -.23+h*s) for v,h in profile]
+                            for dx, s in contour])
     # Due terminali smontabili trattengono gli inserti nella gola.
     for s in (-1,1):
         m.box(steel,(s*85.65,-33.37,-.379),(3.23,6.47,.62),.56,.18)
@@ -177,7 +205,7 @@ def build(name):
             face.marker(side)
     nosing(step)
     step.collision((0,0,-8.5),(176,77,17))
-    return step.finish(name,19000)
+    return step.finish(name,24900)
 
 
 if __name__ == "__main__":

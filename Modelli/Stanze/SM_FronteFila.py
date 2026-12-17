@@ -80,7 +80,21 @@ def end_panel(m,x):
 
 def inset(m,x):
     # Feltro compatto inserito nella battuta e trattenuto dal labbro metallico.
-    m.box(cloth,(x,-1.01,-16.76),(49.3,12.56,1.22),2.22,.42,5,front)
+    # Il pannello assorbente ha una finestra reale con fondale arretrato.
+    # Fra le cinque stecche imbottite rimane la luce del canale di sfogo.
+    z = -16.76
+    rim = [(49.3, 12.56, 2.22, .72), (49.3, 12.56, 2.22, 1.26),
+           (48.72, 12.03, 2, 1.62), (42.54, 7.64, 1.66, 1.62),
+           (42.09, 7.19, 1.41, 1.53), (41.81, 6.91, 1.26, 1.29),
+           (41.81, 6.91, 1.26, .72)]
+    m.loft(cloth, [rounded(x, z, *p) for p in rim], closed=True)
+    m.box(lining, (x, -.913, z), (44.2, 8.53, .59), 1.91, steps=4, rotation=front)
+    for i in range(-2, 3):
+        h = z+i*1.35
+        section = [(1.135, h-.24), (1.135, h+.41), (1.33, h+.47),
+                   (1.56, h+.46), (1.71, h+.31), (1.745, h+.08),
+                   (1.65, h-.11), (1.37, h-.24)]
+        rail(m, cloth, x-20.98, x+20.98, section)
     profile = [(48.96,12.29,2.03,1.15),(48.83,12.13,2.01,1.62),
                (48.52,11.91,1.94,1.785),(48.16,11.53,1.86,1.84),
                (47.63,10.98,1.68,1.836),(47.42,10.74,1.58,1.76),
@@ -106,6 +120,16 @@ def carcass():
         x = .5*(left+right)
         boards.append((len(m.vertices),x,(right-left-.32)*.005,False))
         m.box(walnut,(x,-1.25,-16.76),(right-left-.32,26.71,1.53),1.01,.44,5,front)
+        # Giunti coperti da sottili piastre di ritegno nelle battute. Il
+        # labbro d'acciaio termina prima del bordo smussato delle tavole.
+        for edge in (left+3.45, right-3.45):
+            screw(m, edge, -16.76, 2.006, .56)
+        rail(m, steel, left+1.01, right-1.01,
+             [(1.947,-6.02), (1.947,-5.36), (2.12,-5.36),
+              (2.235,-5.49), (2.235,-5.86), (2.14,-6.02)])
+        rail(m, rubber, left+1.01, right-1.01,
+             [(1.942,-28.19), (1.942,-27.57), (2.13,-27.62),
+              (2.201,-27.76), (2.201,-28.06), (2.122,-28.19)])
     for x in (-352.37,352.37):
         boards.append((len(m.vertices),x,.31165,True))
         end_panel(m,x)
@@ -116,7 +140,7 @@ def carcass():
 
 def build(name):
     m,boards = carcass()
-    obj = m.finish(name,11000)
+    obj = m.finish(name,12400)
     # Un foglio di impiallacciatura per pannello. La fibra rimane orizzontale,
     # le tavole dello stesso tronco iniziano a quote diverse.
     data = obj.data

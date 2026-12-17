@@ -148,8 +148,72 @@ def _satin(folder):
     _save_finish(folder, "T_Studio_Satinato", colour, relief, .025, rough)
 
 
+def cinema_surfaces(folder):
+    """Campioni continui, separati dalle finiture di casa. Luce e scala in centimetri in scena."""
+    n = 2048
+    rng = np.random.default_rng(353507)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+    tau = 2*np.pi
+
+    def field(rows, columns, flow=None):
+        return _noise(rng, n, rows, columns, flow)
+
+    # Moquette a bouclé. Le asole serrate catturano la luce sulle sommità,
+    # interrotte da piccole zone di pelo tagliato più chiaro. Campione da 72 cm.
+    strand = field(931, 680)
+    line = field(84, 232)
+    wool = rng.standard_normal((n,n), dtype="f")
+    lay = np.tanh(.94*field(12, 21)+.36*field(64, 46))
+    a = 198*x+.066*line+.018*strand
+    b = 223*y+.23*np.cos(a*np.pi)+.093*field(201, 88)
+    loop = (.5+.5*np.cos(tau*a))**.62*(.66+.34*np.cos(tau*b))
+    knot = np.clip(field(301, 233)-1.12, 0, 1)
+    nap = .035*lay+.05*line+.08*strand+.064*wool
+    _save_finish(folder, "T_MoquetteCinema", np.clip(.57+.23*loop+nap+.138*knot,.17,1),
+                 .75*loop+.29*strand+.17*wool+.19*knot, .063,
+                 15*strand-46*loop-23*lay+11*wool)
+    del strand, line, lay, a, b, loop, knot, nap
+
+    # Pannello in fibra pressata con fori sfalsati. Il bordo compresso
+    # è più liscio e più chiaro, nel fondo scuro resta il velo fonoassorbente.
+    q = 48*y
+    du = (42*x+.5*(np.floor(q) % 2)) % 1-.5
+    dv = q % 1-.5
+    distance = np.sqrt((du*1.14)**2+dv**2)
+    core = np.clip((.184-distance)*20, 0, 1)
+    lip = np.exp(-((distance-.195)*30)**2)
+    fibre = .54*field(1093, 384)+.36*field(551, 1370)+.46*wool
+    dye = .029*field(15, 42)+.026*field(151, 53)
+    _save_finish(folder, "T_FonoCinema", np.clip((.739+dye+.066*fibre)*(1-.9*core)+.085*lip,.027,1),
+                 -2.52*core+.226*lip+.117*fibre+.053*wool,.026,40*core+18*fibre-49*lip)
+    del du, dv, core, lip, fibre, dye, distance
+
+    # Noce segato in quarti. I pori seguono la curvatura della vena anziché
+    # attraversarla. Il taglio delle singole doghe è deciso nelle UV del parquet.
+    flow = y+.011*field(6,3)+.002*field(17,7)+.00074*field(77,19)
+    ring = tau*(68*flow+.39*field(51,4,flow)+.067*field(176,21,flow))
+    early = (.5+.5*np.cos(ring))**6
+    band = field(102,5,flow)
+    filament = field(901,69,flow)
+    pores = np.clip(field(1228,235,flow)+.4*filament-.81,0,1)*(.51+.49*early)
+    ray = np.clip(field(413,46,flow)-1.57,0,1)
+    value = .723+.074*band+.045*filament+.067*field(13,3,flow)-.141*early-.25*pores+.13*ray
+    _save_finish(folder,"T_NoceCinema",np.clip(value,.24,1.),
+                 .05*filament-.14*early-.37*pores+.065*ray+.015*wool,.165,
+                 17*early-16*band+92*pores-29*ray+6*wool)
+    del flow, ring, early, band, filament, pores, ray, value
+
+    # Vernice a polvere, con buccia d'arancia e minime variazioni di gloss.
+    paint = field(377,403)+.49*field(875,811)
+    coat = field(28,19)+.38*field(117,94)
+    _save_finish(folder,"T_SmaltoCinema",np.clip(.862+.019*coat+.035*paint+.011*wool,.65,1),
+                 .142*paint+.032*wool,.021,13*coat+17*paint+4*wool)
+
+
 def cinema(folder):
     """Velluto spazzolato e tessuto a spina di pesce. Ogni mappa si richiude sui quattro bordi."""
+    cinema_surfaces(folder)
     n = 2048
     rng = np.random.default_rng(4708)
     x = np.arange(n, dtype="f")[None, :] / n

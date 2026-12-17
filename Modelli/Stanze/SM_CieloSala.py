@@ -56,28 +56,34 @@ def build(name):
             k = (y/852)**2
             return bay + u - 53 + 120*k, y, -19 - 38*k - 32*(u/420+.5)**2
 
-        def span(profile, stations, end_lift=None):
+        def span(profile, stations, wrap=None):
             # Lo spessore è campionato allo stesso passo sui due lati.
             # Le testate sono chiuse a strisce per seguire anche la concavità
             # di una centina senza diagonali lunghe e triangoli sovrapposti.
             rings = []
             for j,y in enumerate(stations):
                 section = []
-                for u,v,_ in profile:
+                # L'onda si smorza verso le bocchette e la cimosa viene
+                # schiacciata contro le molle nascoste sotto la fuga.
+                fade = min(1.,max(0.,(837-abs(y))/350))
+                for k,(u,v,_) in enumerate(profile):
                     x,_,h = surface(u,y)
-                    dz = end_lift[j] if end_lift else 0
-                    section.append((x,y,h+v+dz))
+                    if wrap and k>=len(profile)//2:
+                        depth = (.23+.77*fade*fade*(3-2*fade))*(1-.073*wrap[j])
+                        v = -7.2 + min(0,v+7.2)*depth + max(0,v+7.2) + wrap[j]
+                    section.append((x,y,h+v))
                 rings.append(section)
             base = len(m.faces)
             m.loft(trim, rings)
             n = len(profile)
             for i in range(base, len(m.faces)-2):
-                m.surface[i] = profile[(i-base)%n][2], True
+                slot = profile[(i-base)%n][2]
+                m.surface[i] = slot, not (wrap and slot==shadow)
             caps = m.faces[-2:]
             del m.faces[-2:], m.surface[-2:]
             for cap in caps:
                 for j in range(n//2-1):
-                    m.face((cap[j],cap[j+1],cap[-2-j],cap[-1-j]),profile[0][2])
+                    m.face((cap[j],cap[j+1],cap[-2-j],cap[-1-j]),trim)
 
         rails = [-846+1692*i/48 for i in range(49)]
         # Anima della conchiglia e scuretto fra i pannelli.
@@ -100,17 +106,39 @@ def build(name):
         rail([(-199,-3.56,trim),(-198.5,-4.87,alloy),(-195.66,-5.7,alloy),
               (-194.26,-6.84,trim),(-193.17,-7.08,alloy),(-192.18,-6.61,alloy),
               (-191.97,-4.29,shadow)])
-        # Panno teso sui pannelli. Risvolto morbido sui quattro lati
-        # e piccolo schiacciamento sui bordi in corrispondenza delle molle.
-        widths = [-191,-190.68,-189.82,-188.51,-177,-140,-98,-56,-14.5,
-                  27,69,111,148,159.51,160.82,161.68,162]
-        backing = [(u,-2.31,cloth) for u in widths]
-        wrap = [2.41,1.26,.39,.07]+[0]*9+[.07,.39,1.26,2.41]
-        face = [(u,-7.2+dh,cloth) for u,dh in reversed(list(zip(widths,wrap)))]
+        # Tre costole asimmetriche per ogni conchiglia. I risvolti rientrano
+        # in una gola nera. Il fianco inclinato intercetta il taglio di luce
+        # della centina successiva. Le zone piane a -181, -116, -105, -81,
+        # -9, 20, 32 e 97 cm ricevono le piastre della sospensione.
+        relief = [(-191,-2.41),(-190.59,-1.16),(-189.57,-.22),(-187,0),
+                  (-171,0),(-166,1.6),(-158,9.3),(-150,16.9),(-145,19.5),
+                  (-141,19.75),(-137,17.92),(-133.9,13.3),(-132,3.8),
+                  (-130.8,-1.2),(-126.6,-1.2),(-125,0),(-73,0),
+                  (-67,1.8),(-56,12.6),(-48,18.3),(-43,19.68),(-39,19.31),
+                  (-35,16.3),(-32,10.5),(-29,1.25),(-27,-1.44),(-22,-1.44),
+                  (-19.83,0),(-13,0),(26,0),(62,0),(103,0),
+                  (109,1.1),(119,8.7),(128,13.35),(133,13.57),(138,11.66),
+                  (142,6.83),(144,1.12),(146,-1.13),(150,-1.13),(152,0),
+                  (157.71,0),(160.41,-.22),(161.61,-1.16),(162,-2.41)]
+        recess = {-130.8,-126.6,-27,-22,146,150}
+        backing = [(u,-2.31,cloth) for u,_ in relief]
+        face = [(u,-7.2-d,shadow if u in recess else cloth) for u,d in reversed(relief)]
         for i in range(-5,5):
-            lengths = [.48,.91,1.83,3.55,28,56,84.5,113,141,165.45,167.17,168.09,168.52]
-            span(backing+face,[169*i+v for v in lengths],
-                 [2.02,.92,.19,.04,0,0,0,0,0,.04,.19,.92,2.02])
+            # La profondità diminuisce verso le griglie laterali. Il listello
+            # avvolto si comprime nelle fughe, lasciando a vista il sottostrato.
+            rows = [(1.31,2.06),(1.83,.92),(3.1,.19),(6,.02),(42,0),(84.5,0),
+                    (127,0),(163,.02),(165.9,.19),(167.17,.92),(167.69,2.06)]
+            span(backing+face,[169*i+v for v,_ in rows],[r for _,r in rows])
+            # Giunto longitudinale tra due moduli. Pinza metallica a doppia
+            # battuta. Il profilo resta arretrato rispetto al piano del panno.
+            if i:
+                path = [(-1.04,-3.36),(-1.04,-4.75),(-.78,-5.61),
+                        (.78,-5.61),(1.04,-4.75),(1.04,-3.36)]
+                rings = []
+                for u in (-190,-145,-95,-45,5,55,105,159):
+                    rings.append([(x,y,h+d) for dy,d in path
+                                  for x,y,h in [surface(u,169*i+dy)]])
+                m.loft(trim,rings)
 
         rail([(163,-4.5,shadow),(163.85,-7.7,trim),(164.8,-8.29,alloy),
               (166.2,-8.29,alloy),(166.95,-7.68,alloy),(167.16,-5.43,shadow),
@@ -152,7 +180,7 @@ def build(name):
             for y in (850.2,906.7):
                 m.box(trim,(bay,y*side,-77),(414,2.87,6.64),1.2,.43)
     m.collision((0,0,-38),(827,1640,22))
-    return m.finish(name,63000)
+    return m.finish(name,92000)
 
 
 if __name__ == "__main__":

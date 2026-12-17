@@ -34,9 +34,9 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	auto* Glass = UMaterialInstanceDynamic::Create(Set.Glass,Set.Stage);
 	Glass->SetVectorParameterValue(TEXT("Tint"),FLinearColor(.059f,.089f,.108f));
 	Glass->SetScalarParameterValue(TEXT("Roughness"),.088f);
-	auto* Veneer = Set.Grain(Set.Timber,{.135f,.069f,.041f},.84f,1.58f);
-	auto* Walnut = Set.Grain(Set.Timber,{.085f,.039f,.0215f},1,1);
-	auto* Oak = Set.Grain(Set.Timber,{.182f,.087f,.046f},1,1);
+	auto* Veneer = Set.Grain(Set.CinemaWood,{.141f,.077f,.044f},.8f,1.23f);
+	auto* Walnut = Set.Grain(Set.CinemaWood,{.094f,.046f,.024f},.94f,1.1f);
+	auto* Oak = Set.Grain(Set.CinemaWood,{.189f,.094f,.05f},1,1);
 	auto* Drape = Set.Grain(Velour,{.033f,.042f,.048f},.61f,.61f);
 	// Il petrolio compare nel risvolto della fodera e sul bordo della corsia.
 	auto* CartonPrint = Set.Finish({.178f,.0345f,.014f},0,.71f);
@@ -44,14 +44,24 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	auto* FacingCloth = Set.Grain(Set.Wool,{.025f,.047f,.055f},1.16f,1.16f);
 	auto* Felt = Set.Grain(Set.Wool,{.029f,.045f,.050f},1,1);
 	auto* Inset = Set.Grain(Weave,{.081f,.106f,.112f},.21f,.21f);
-	auto* Graphite = Set.Grain(Set.Wool,{.047f,.070f,.076f},1,1);
-	auto* Carpet = Set.Grain(Weave,{.028f,.037f,.041f},1.6f,8.1f);
-	auto* Runner = Set.Grain(Weave,{.021f,.043f,.058f},.16f,.16f);
-	for (auto* Cloth : {Drape,Inset,Carpet,Runner}) { Cloth->SetScalarParameterValue(TEXT("Roughness"),.92f); }
+	auto* Graphite = Set.Grain(Set.CinemaFibre,{.054f,.075f,.081f},.37f,.37f);
+	// Il cubo del pavimento ha una UV intera per faccia. Su forme e
+	// dimensioni diverse manteniamo sempre 72 cm per campione di bouclé.
+	auto Carpet = [&](float Length,float Depth)
+	{
+		auto* Mat=Set.Grain(Set.CinemaCarpet,{.031f,.039f,.046f},Length/72.f,Depth/72.f);
+		Mat->SetScalarParameterValue(TEXT("Roughness"),.92f);
+		return Mat;
+	};
+	auto* RowCarpet=Carpet(Pitch,774.f);
+	auto* Runner = Set.Grain(Set.CinemaCarpet,{.026f,.047f,.058f},.334f,.334f);
+	for (auto* Cloth : {Drape,Inset,Runner}) { Cloth->SetScalarParameterValue(TEXT("Roughness"),.92f); }
 	auto* Binding = Set.Grain(Set.Wool,{.058f,.088f,.112f},.72f,.72f);
-	auto* Canopy = Set.Grain(Set.Wool,{.066f,.084f,.091f},.56f,.56f);
+	auto* Canopy = Set.Grain(Set.CinemaFibre,{.074f,.09f,.099f},.29f,.29f);
+	for (auto* Panel : {Graphite,Canopy}) { Panel->SetScalarParameterValue(TEXT("Roughness"),.837f); }
 	auto* Seam = Set.Grain(Set.Wool,{.265f,.078f,.037f},1,1);
-	auto* Rubber = Set.Finish({.015f,.019f,.021f},0,.53f);
+	auto* Rubber = Set.Grain(Set.CinemaPaint,{.019f,.023f,.026f},1.88f,1.88f);
+	Rubber->SetScalarParameterValue(TEXT("Roughness"),.62f);
 	auto* Night = Set.Finish({.024f,.03f,.043f});
 	auto* Ink = Set.Finish({.005f,.006f,.009f});
 	auto* Milk = Set.Finish({1.f,.80f,.58f},2.1f,.55f,TEXT("HouseDiffuser"));
@@ -123,8 +133,8 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	{
 		auto* Velvet=Set.Grain(Velour,SeatColor,.59f+.029f*I,.635f-.013f*I);
 		Velvet->SetScalarParameterValue(TEXT("Roughness"),.92f);
-		auto* ChairBack=Set.Grain(Set.Timber,{.181f,.083f,.046f},.94f,1.14f);
-		auto* Ply=Set.Grain(Set.Timber,{.084f,.039f,.021f},1.14f,.95f);
+		auto* ChairBack=Set.Grain(Set.CinemaWood,{.187f,.094f,.054f},.94f,1.14f);
+		auto* Ply=Set.Grain(Set.CinemaWood,{.083f,.043f,.025f},1.14f,.95f);
 		ChairBack->SetVectorParameterValue(TEXT("OffsetUV"),FLinearColor(.29f*I,.417f*I,0));
 		Ply->SetVectorParameterValue(TEXT("OffsetUV"),FLinearColor(.15f*I,.321f*I,0));
 		auto* Batch=Group(TEXT("SM_Fauteuil"),true,Velvet);
@@ -146,8 +156,12 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	// Involucro sotto la casa e raccordo alla scala del proiettore.
 	Box({2270,0,-434},{40,2120,850},Ink,true);
 	Box({3775,0,-12},{2970,2080,10},Night,true);
-	Floor(2596.5,0,-836,613,2080,Carpet);
-	Floor(5167.5,0,-360,217,2080,Carpet);
+	Floor(2596.5,0,-836,613,2080,Carpet(613,2080));
+	Floor(5167.5,0,-360,217,2080,Carpet(217,2080));
+	auto* Crossing=Detail(TEXT("SM_PassatoiaSala"),{2352,0,-836},0,Runner);
+	Crossing->SetMaterialByName(TEXT("MI_Ocra"),Binding);
+	Crossing->SetMaterialByName(TEXT("MI_Metallo"),Steel);
+	Crossing->SetMaterialByName(TEXT("MI_Alluminio"),SatinTrim);
 	Box({5266,-696,-186},{20,688,348},Felt,true);
 	Box({5266,402,-186},{20,1284,348},Felt,true);
 	Box({5266,-296,-55},{20,112,92},Walnut,true);
@@ -185,7 +199,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 		const double Z = Chair(Row,0).Z;
 		for (double S : {-1.,1.})
 		{
-			Floor(X,475*S,Z,Pitch,774,Carpet);
+			Floor(X,475*S,Z,Pitch,774,RowCarpet);
 			Aprons->AddInstance(FTransform(FRotator(0,90,0),FVector(X-77.,475*S,Z)));
 			for (int32 Step=0;Step<2;++Step)
 			{
@@ -229,7 +243,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			FVector(5.3-Band*.58,18.3-Band*.6,.16),Walnut);
 		Edge->CanCharacterStepUpOn=ECB_Yes;
 		Set.Prop(TEXT("Cylinder"),Delta+FVector(2352,0,H+7),0,false,
-			FVector(5.309-Band*.58,18.309-Band*.6,.021),Band==2 ? Carpet : Rubber);
+			FVector(5.309-Band*.58,18.309-Band*.6,.021),Band==2 ? Carpet(415,1710) : Rubber);
 	}
 	auto* Apron=Detail(TEXT("SM_Ribalta"),{2352,0,-836},-90,Felt);
 	Apron->SetMaterialByName(TEXT("MI_Opale"),Guide);
@@ -376,8 +390,8 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			Pendant->SetMaterialByName(TEXT("MI_Ottone"),SatinTrim);
 		}
 		// Luce indiretta sull'intradosso, spenta durante la proiezione.
-		auto* Vault=Set.Softbox(Delta+FVector(X,0,-205),Delta+FVector(X,0,-24),{.94f,.875f,.799f},
-			K==1?752:533,872,652,579);
+		auto* Vault=Set.Softbox(Delta+FVector(X-113,0,-202),Delta+FVector(X+92,0,-24),{.94f,.875f,.799f},
+			K==1?793:582,914,608,521);
 		Vault->ComponentTags.Add(TEXT("CinemaVault"));
 		auto* Downlight=Set.Softbox(Delta+FVector(X,0,-193),Delta+FVector(X,0,-730),{1.f,.799f,.622f},
 			K==2?861:1615,1050,457,236,!bLight || K==1);

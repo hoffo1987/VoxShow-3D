@@ -31,7 +31,7 @@ def build(name):
     for z in (-128.4,114.6,293):
         wall(iron,296.95,0,z,698,2.4,1.12)
         wall(brass,296.29,0,z,697,.39,.39)
-    # Listelli dietro le tre lame di luce. Il paralume lascia liberi
+    # Listelli dietro le quattro lame di luce. Il paralume lascia liberi
     # la presa sul corrimano e gli imbocchi ai due pianerottoli.
     for i,y in enumerate((-209.4,-69.8,69.8,209.4)):
         z=.75*y+25
@@ -42,6 +42,14 @@ def build(name):
         wall(black,291.5,y,z,6.53,185,1.2,2.1,.38)
         wall(light,290.81,y,z,3.24,173,1.23,1.5,.57)
         for s in (-1,1):
+            wall(brass,290.91,y+s*2.74,z,.45,173,.61,.17,.08)
+            for h in range(-3,4):
+                wall(iron,290.06,y+s*2.01,z+h*23.58,2.14,.54,.73,.23)
+        # Due alette piegate ai lati della lama restringono il ventaglio.
+        for s in (-1,1):
+            part(walnut,294.33,y+s*14.15,z,4.76,1.79,188,.67,.23,(0,0,s*21))
+            wall(silver,292.11,y+s*15.05,z,.46,181,.52,.2,.08)
+        for s in (-1,1):
             wall(brass,290.73,y,z+s*89.2,6.63,4.52,1.51,.94,.37)
             m.rod(iron,(289.96,-y,z+s*89.2),(289.7,-y,z+s*89.2),.62,10)
     # Parete bassa estesa in parapetto. La faccia superiore corre a 104 cm.
@@ -51,6 +59,27 @@ def build(name):
         wall(walnut,140.42,y,51,55.65,97.3,1.69,.75,.32)
         for s in range(-2,3):
             wall(oak,139.14,y+10.2*s,50,8.4,93,1.5,.66,.29)
+    # Fianchi rastremati che si esauriscono nel parapetto, con scuretto
+    # dietro ai listelli. La fascia libera segue la linea delle mani.
+    for i in range(65):
+        y = -223+6.85*i
+        z = .75*y-180
+        low,high = z+112.6,min(90,z+227+12*math.cos(i*math.pi/8))
+        if high-low > 7:
+            depth = 1.65+.74*(1+math.cos(i*math.pi/4))
+            wall(walnut if i%4==0 else oak,156.24+depth*.5,y,(low+high)*.5,
+                 4.12,high-low,depth,.73,.22)
+            wall(iron,157.35,y,low-1.42,4.16,2.21,2.08,.46)
+    for h,mat,r in ((104.3,iron,1.36),(106.45,brass,.55),(39,iron,.89)):
+        m.rod(mat,(156.97,229,-351.75+h),(156.97,-217,-17.25+h),r,12)
+    # Lance di feltro fra corrimano e battiscopa sul lato alto.
+    for j in range(6):
+        y = -174.5+69.8*j
+        z = .75*y-180
+        for k in (-1,0,1):
+            pos = y+k*8.46
+            wall(black,296.5,pos,z+151+k*6.345,7.58,95,2,.81,.19)
+            wall(oak if k==0 else felt,295.29,pos,z+151+k*6.345,6.51,93,1.41,.63,.24)
     for x in (138.43,156.85):
         wall(iron,x,0,95,479,7,1.18,.54,.23)
         wall(light,x+(-.65 if x<140 else .65),0,94.3,475,.94,.56)
@@ -77,6 +106,13 @@ def build(name):
     # Cartelli sui due sbarchi, con fregio asimmetrico e freccia in ottone.
     for end,z in ((-1,-204),(1,159)):
         y=345*end
+        for k in range(-9,10):
+            # Doghe verticali dietro le indicazioni sui due pianerottoli.
+            part(walnut if k%4 else oak,226+7.13*k,348.55*end,z-2,
+                 5.19,2.44,201.5,.86,.27)
+        for h in (-102,99):
+            part(iron,226,347.53*end,z+h,137.46,4.14,3.1,.71,.24)
+            part(brass,226,345.12*end,z+h,134,.86,.73,.32,.11)
         part(iron,226,y,z,124,59,5.4,5,1.05,front)
         part(brass,226,y-2.65*end,z,121,56,1.84,4.36,.74,front)
         part(cloth,226,y-3.52*end,z,119,54,1.53,4,.63,front)
@@ -115,7 +151,7 @@ def build(name):
         for j in range(-3,4):
             part(black,119,28.6*s,139+3*j,18,1.57,.82,.6,.23,front)
     m.collision((298,0,-12),(3,695,601))
-    return m.finish(name, 57500)
+    return m.finish(name, 89000)
 
 
 if __name__ == "__main__":

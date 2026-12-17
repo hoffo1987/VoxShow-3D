@@ -50,9 +50,25 @@ TEST_FOLDER = f"{ROOT}/Prova"
 TEST_LEVEL = f"{TEST_FOLDER}/L_ProvaPersonaggio"
 TEST_SOUND = "S_ProvaVoce"
 
+CINEMA_MODELS = (
+    "SM_CieloSala", "SM_Rosone", "SM_DiffusoreSala", "SM_PannelloSala", "SM_AppliqueSala", "SM_PortaleSala",
+    "SM_TendaSala", "SM_Ribalta", "SM_Fauteuil", "SM_Popcorn", "SM_Corsia", "SM_FilaSala", "SM_FronteFila",
+    "SM_PortaSala", "SM_LanternaSala", "SM_MascheraSala", "SM_PassatoiaSala", "SM_ScalaCabina", "SM_VanoScala",
+    "SM_Proiettore", "SM_Rullo", "SM_BancoCabina", "SM_ArchivioCabina", "SM_SoffittoCabina", "SM_ConsolleCabina",
+    "SM_ParquetCabina", "SM_BoiserieCabina", "SM_FoderaCabina",
+)
+
+
+def use_explicit_tangents(name, fraction):
+    # In UE 5.9 NaniteBuilder azzera X e Y nella riserva ridotta. Solo
+    # con tangenti implicite chiama CalcTangents (MikkTSpace) dopo il taglio.
+    # La riserva integrale conserva invece i vettori della mesh originale.
+    return name not in CINEMA_MODELS or fraction >= 1.
+
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    "SM_ParquetCabina": 1, "SM_BoiserieCabina": 1, "SM_PassatoiaSala": 1, "SM_FoderaCabina": 1,
     "SM_Ribalta": 1,
     "SM_ScalaCabina": 1, "SM_VanoScala": 1, "SM_ConsolleCabina": 2, "SM_BancoCabina": 51,
     "SM_ArchivioCabina": 1, "SM_SoffittoCabina": 1, "SM_Rullo": 1, "SM_Proiettore": 12,
@@ -72,9 +88,10 @@ STUDIO_UCX = {
 # Obiettivi per istanza nel percorso senza Nanite. Sono triangoli della riserva,
 # calcolati sulla sorgente Blender senza le collisioni UCX, mai sul LOD già ridotto.
 FALLBACK_BUDGET = {
-    "SM_Ribalta": 22600, "SM_DiffusoreSala": 24400,
-    "SM_ScalaCabina": 51000, "SM_VanoScala": 25500, "SM_ConsolleCabina": 38000,
-    "SM_BancoCabina": 65500, "SM_ArchivioCabina": 34500, "SM_SoffittoCabina": 25500,
+    "SM_ParquetCabina": 16000, "SM_BoiserieCabina": 28000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 16500,
+    "SM_Ribalta": 24000, "SM_DiffusoreSala": 24400,
+    "SM_ScalaCabina": 92000, "SM_VanoScala": 39600, "SM_ConsolleCabina": 38000,
+    "SM_BancoCabina": 105500, "SM_ArchivioCabina": 45600, "SM_SoffittoCabina": 25500,
     "SM_Rullo": 13500, "SM_Proiettore": 82500,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
     "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
@@ -85,8 +102,8 @@ FALLBACK_BUDGET = {
     "SM_Banco": 24000, "SM_Rack": 24000,
     # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
     "SM_Leggio": 5000, "SM_BaseLeggio": 3500, "SM_SteloLeggio": 3500, "SM_Fogli": 5000,
-    "SM_Fauteuil": 28800, "SM_FronteFila": 11000, "SM_Corsia": 14800, "SM_FilaSala": 8500, "SM_PortaSala": 48000,
-    "SM_CieloSala": 25500, "SM_AppliqueSala": 16700,
+    "SM_Fauteuil": 35600, "SM_FronteFila": 11000, "SM_Corsia": 14800, "SM_FilaSala": 8500, "SM_PortaSala": 48000,
+    "SM_CieloSala": 25500, "SM_AppliqueSala": 23200,
     "SM_Telaio": 5000, "SM_Cuffie": 32000, "SM_Asta": 5000,
     "SM_Avambraccio": 5000, "SM_Bilanciere": 5000, "SM_Morsetto": 4000,
     "SM_Computer": 9000, "SM_Schermo": 5000,
@@ -245,7 +262,7 @@ def import_one(item):
         result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled", True)
-        settings.set_editor_property("explicit_tangents", True)
+        settings.set_editor_property("explicit_tangents", use_explicit_tangents(name, fraction))
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         if name in {"SM_Pianta", "SM_Cuscino", "SM_Guanciale"}:
             mesh.set_editor_property("allow_cpu_access", True)

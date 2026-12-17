@@ -45,17 +45,26 @@ class ModelImportTests(unittest.TestCase):
         self.assertEqual(materials.prepare.call_args.args[1].name, "fbx")
         importer.assert_not_called()
 
+    def test_cinema_tangents(self):
+        self.assertEqual(len(set(modelli.CINEMA_MODELS)), 28)
+        self.assertFalse(modelli.use_explicit_tangents("SM_Fauteuil", .55))
+        self.assertTrue(modelli.use_explicit_tangents("SM_FoderaCabina", 1.))
+        self.assertTrue(modelli.use_explicit_tangents("SM_Microfono", .75))
+
     def test_repeated_meshes(self):
         for name, source, target in (("SM_Piega", 13028, 3500), ("SM_Finestra", 9168, 5000),
                                      ("SM_Leggio", 19736, 5000), ("SM_Porta", 3500, 3500),
-                                     ("SM_Fauteuil", 49392, 28800), ("SM_FronteFila", 8952, 8952),
-                                     ("SM_Corsia", 18104, 14800),
-                                     ("SM_Ribalta", 35244, 22600), ("SM_DiffusoreSala", 24456, 24400),
-                                     ("SM_ScalaCabina", 82456, 51000), ("SM_VanoScala", 43316, 25500),
-                                     ("SM_Proiettore", 108540, 82500), ("SM_Rullo", 13080, 13080),
-                                     ("SM_ArchivioCabina", 53912, 34500), ("SM_BancoCabina", 88452, 65500),
-                                     ("SM_ConsolleCabina", 36108, 36108), ("SM_SoffittoCabina", 39320, 25500),
-                                     ("SM_FilaSala", 7684, 7684), ("SM_PortaSala", 41152, 41152),
+                                     ("SM_Fauteuil", 52864, 35600), ("SM_FronteFila", 12288, 11000),
+                                     ("SM_Corsia", 23544, 14800), ("SM_PassatoiaSala", 50624, 47600),
+                                     ("SM_Ribalta", 43698, 24000), ("SM_DiffusoreSala", 30912, 24400),
+                                     ("SM_ScalaCabina", 113264, 92000), ("SM_VanoScala", 82112, 39600),
+                                     ("SM_Proiettore", 137774, 82500), ("SM_Rullo", 17208, 13500),
+                                     ("SM_ArchivioCabina", 71268, 45600), ("SM_BancoCabina", 109808, 105500),
+                                     ("SM_ConsolleCabina", 48532, 38000), ("SM_SoffittoCabina", 61336, 25500),
+                                     ("SM_FilaSala", 9890, 8500), ("SM_PortaSala", 55864, 48000),
+                                     ("SM_ParquetCabina", 16680, 16000), ("SM_BoiserieCabina", 32352, 28000),
+                                     ("SM_FoderaCabina", 11816, 11816),
+                                     ("SM_CieloSala", 84464, 25500), ("SM_AppliqueSala", 43106, 23200),
                                      ("SM_Pianta", 291350, 43702.5)):
             self.assertAlmostEqual(source * modelli.fallback_fraction(name, source), target)
         with self.assertRaises(ValueError):

@@ -20,12 +20,19 @@ def build(name):
             (12.1,14.4,graphite), (13.55,13.7,graphite), (14,12.7,graphite),
             (14,11.9,nickel), (14.63,11.65,nickel), (14.72,10.64,nickel),
             (14.22,10.37,graphite), (14.22,9.78,walnut), (14.68,9.41,walnut),
+            (14.68,8.24,walnut), (14.48,7.77,black), (14.36,7.09,black),
+            (14.51,6.53,walnut), (14.68,6.34,walnut),
             (14.68,4.7,walnut), (14.23,4.26,black), (13.89,4.1,black),
             (13.89,3.55,graphite), (14.5,3.32,graphite), (14.7,2.7,graphite),
             (14.38,-2.14,nickel), (14,-2.85,nickel), (13.57,-3.02,nickel),
             (11.32,-3.02,black), (10.91,-2.63,black), (10.91,-1.62,black),
             (10.21,-1.62,opal), (10.01,-2.63,opal), (9.28,-3.39,opal),
-            (7.4,-3.92,opal), (0,-4.6,opal)]
+            # Due lenti anulari satinate su un singolo telaio. Nel canale
+            # mediano il profilo metallico arretrato resta in ombra.
+            (7.4,-4.36,opal), (5.45,-4.6,opal), (3.29,-4.32,opal),
+            (1.84,-3.72,opal), (1.36,-2.91,opal), (1.19,-1.34,black),
+            (.85,-1.34,graphite), (.85,-2.7,nickel), (.59,-3.03,nickel),
+            (0,-3.12,nickel)]
         # Invertendo la sezione interna, anche il materiale scala di un tratto.
         path = outer + [(-d, h, outer[i-1][2] if i else graphite)
                         for i, (d,h,_) in reversed(list(enumerate(outer[:-1])))]
@@ -96,19 +103,33 @@ def build(name):
             a = tau*(j+(.32 if not ri else .89))/8
             u, v = cos(a), sin(a)
             x, y = radius*u, radius*v
-            # Coprifuga sul legno e impronta esagonale sui fermi d'ispezione.
+            # Coprifuga sul legno in corrispondenza dei fermi d'ispezione.
             for s in (-1,1):
                 q = radius + s*14.63
                 m.box(graphite,(q*u,q*v,z+6.84),(1.24,1.74,9.3),.4,.21,1,
                       (0,0,a*360/tau))
-                bx, by = (radius+s*12.67)*u, (radius+s*12.67)*v
-                turned_path = [(bx,by,z-3.51,.76),(bx,by,z-3.32,1.03),(bx,by,z-2.9,1.03)]
-                m.tube(nickel, turned_path, 10)
-                m.rod(black,(bx,by,z-3.58),(bx,by,z-3.45),.45,6)
             if j%2 == 0:
                 suspension(x, y, z, j==0)
+            # I settori curvi sono sostituibili dal basso. Una coppia di
+            # staffette trattiene i fermavetri interni al fianco in noce.
+            # Il piccolo distacco fra vetro e lamina evita riflessi sovrapposti.
+            for s in (-1,1):
+                rim = [(11.24,-3.06),(11.46,-3.64),(12.31,-3.97),
+                       (13.71,-3.97),(14.51,-3.55),(15.11,-2.76),
+                       (15.22,1.35),(14.46,1.35),(14.24,-1.78),
+                       (13.42,-2.77),(11.36,-2.77)]
+                rings = []
+                for off in (-2.62,-2.19,2.19,2.62):
+                    lift = .28 if abs(off)>2.5 else 0
+                    # Il raccordo ai bordi lascia spazio alla testa della vite.
+                    rings.append([((radius+s*d)*u-v*off,(radius+s*d)*v+u*off,z+h+lift)
+                                  for d,h in (rim[::-1] if s>0 else rim)])
+                m.loft(graphite,rings)
+                q = radius+s*12.67
+                m.rod(nickel,(q*u,q*v,z-3.82),(q*u,q*v,z-4.19),.95,12)
+                m.rod(black,(q*u,q*v,z-4.11),(q*u,q*v,z-4.28),.48,6)
     m.collision((0,0,-122),(434,434,34))
-    obj = m.finish(name,53000)
+    obj = m.finish(name,72000)
     # Sviluppo cilindrico dell'impiallacciatura. La vena segue l'anello
     # senza cambiare direzione sul passaggio fra assi della proiezione piana.
     data = obj.data

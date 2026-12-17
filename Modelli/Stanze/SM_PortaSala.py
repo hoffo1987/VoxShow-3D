@@ -16,9 +16,27 @@ def panel(m, mat, x, y, z, w, h, d, r, steps=4):
 
 
 def screw(m, x, y, z, r=.37):
-    # Testa svasata con sede esagonale.
-    m.tube(alloy, [(x, y+.10, z, r), (x, y-.024, z, r), (x, y-.063, z, .79*r)], 10)
-    m.rod(black, (x, y-.048, z), (x, y-.075, z), r*.44, 6)
+    # Recesso esagonale con fondo annerito. La testa è bombata e non lascia
+    # sporgenze sul piano della guarnizione quando è affogata nella lamiera.
+    head = []
+    for h, radius in [(.069, 1), (-.043, .931), (-.075, .738),
+                      (-.075, .439), (-.042, .371), (.019, .371)]:
+        row = []
+        for j in range(12):
+            a = j*pi/6
+            w = r*radius*(cos(pi/6) if j % 2 and radius < .5 else 1)
+            row.append((x+w*cos(a), y+h, z+w*sin(a)))
+        head.append(row)
+    start = len(m.faces)
+    m.loft(alloy, head)
+    for i in range(2*12, 5*12):
+        m.surface[start+i] = (black if i >= 48 else alloy, False)
+    cap = m.faces.pop()
+    m.surface.pop()
+    p = len(m.vertices)
+    m.vertices.append((m.vertices[cap[0]]+m.vertices[cap[6]])*.5)
+    for i, index in enumerate(cap):
+        m.face((index, cap[(i+1) % 12], p), black)
 
 
 def ring(x, y, z, w, h, r):
@@ -71,6 +89,14 @@ def leaf(m, s):
     for dx in (-46.6, 0, 46.6):
         for z in (3.97, 24.7):
             screw(m, x+dx, .67, z, .34)
+    # Due pieghe irrigidiscono il paracolpi, con una battuta addolcita sul lato
+    # esposto. La nervatura sfuma gradualmente prima delle teste di fissaggio.
+    for h in (6.88, 21.84):
+        bead = [(.74, -.47), (.56, -.38), (.452, -.24), (.423, 0),
+                (.452, .24), (.56, .38), (.74, .47)]
+        m.loft(steel, [[(x+u, y, h+s*v) for y, v in reversed(bead)]
+                       for u, s in [(-45.87, .21), (-45.52, .78), (-45, 1),
+                                    (45, 1), (45.52, .78), (45.87, .21)]])
     # Lama parafreddo a filo della soglia.
     panel(m, black, x, 4.2, 1.04, 98.7, .76, 4.5, .15)
 
@@ -115,6 +141,8 @@ def hinge(m, s, z):
             screw(m, x+side*.37, y-.43, z+h)
     # Tre nodi con rondelle scure fra i manicotti.
     m.rod(black, (p, -1.52, z-7.94), (p, -1.52, z+7.94), 1.1, 16)
+    for dz in (-3.63, 3.63):
+        m.collar(steel, (p, -1.52, z+dz), (0, 0, 1), 1.214, 1.08, .235, 16)
     for a, b in ((-8.2, -3.76), (-3.5, 3.5), (3.76, 8.2)):
         m.tube(alloy, [(p, -1.52, z+a, 1.04), (p, -1.52, z+a+.21, 1.23),
                        (p, -1.52, z+b-.21, 1.23), (p, -1.52, z+b, 1.04)], 16)
@@ -143,8 +171,15 @@ def crossbar(m, s):
     m.box(black, (x, -8.97, 104), (6.54, 4.67, 74), 1.68, .47, 5, (0, 90, 0))
     m.box(alloy, (x, -10.58, 104), (7.42, 4.36, 71.8), 1.61, .65, 6, (0, 90, 0))
     panel(m, seal, x, -12.68, 104.16, 68.17, 4.53, .81, 1.39, 6)
-    for dz in (-.96, 0, .96):
-        panel(m, black, x, -13.063, 104.16+dz, 64.32, .21, .16, .085, 2)
+    # Rivestimento antiscivolo a nervature oblique stampate, entro la sporgenza
+    # del maniglione. Un profilo sottile raccoglie il bordo superiore e inferiore.
+    for dz in (-1.71, 1.71):
+        panel(m, black, x, -13.057, 104.16+dz, 64.32, .187, .13, .085, 2)
+    for i in range(-18, 19):
+        grip = [(-.177, -13.041), (.177, -13.041), (.157, -13.111),
+                (.093, -13.143), (-.093, -13.143), (-.157, -13.111)]
+        m.loft(black, [[(x+i*1.72+u*w+v*.32, y, 104.16+v) for u, y in reversed(grip)]
+                       for v, w in [(-1.32, .45), (-1.19, 1), (1.19, 1), (1.32, .45)]])
 
 
 def closer(m, s):
@@ -162,6 +197,15 @@ def closer(m, s):
         m.rod(seal, (px, y, a), (px, y, b), 1.59, 16)
         m.collar(alloy, (px, y, 237.8), (0, 0, 1), 2.06, 1.51, 1.47, 18)
     m.box(steel, (x-8.5*s, -3.2, 237.8), (38.66, 2.83, 1.03), .92, .33, 4)
+    # Perno di regolazione e pattino solidale con la slitta superiore.
+    panel(m, steel, x-28*s, -4.92, 243.89, 6.84, 1.42, .65, .53, 3)
+    panel(m, seal, x-9*s, -4.59, 237.8, 8.18, 1.19, .43, .32, 3)
+    for end in (-1, 1):
+        cx = x+end*13.9
+        m.collar(steel, (cx, -6.204, 229.75), (0, -1, 0), 1.28, .873, .216, 18)
+        screw(m, cx, -6.22, 229.75, .779)
+    for j in range(5):
+        panel(m, steel, x-4.1+j*2.05, -6.199, 229.75, .32, 3.11, .13, .144, 2)
 
 
 def exit_sign(m):
@@ -186,7 +230,7 @@ def build(name):
         crossbar(m, side)
         closer(m, side)
     m.collision((0, 5, 120), (200, 15, 240))
-    return m.finish(name, 49000)
+    return m.finish(name, 57400)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 #include "VoxRoomDresser.h"
 #include "Components/BoxComponent.h"
 #include "Math/RotationMatrix.h"
+#include "World/VoxDoor.h"
 
 // La cabina e il pianerottolo sono riferiti allo stesso vano del 031.
 // Il punto zero della macchina è il centro del suo basamento.
@@ -15,7 +16,9 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 		Mat->SetScalarParameterValue(TEXT("Roughness"),Rough);
 		return Mat;
 	};
-	auto* Enamel=Metal({.031f,.077f,.087f},.365f,.28f);
+	auto* Enamel=Set.Grain(Set.CinemaPaint,{.032f,.079f,.088f},.72f,.72f);
+	Enamel->SetScalarParameterValue(TEXT("Roughness"),.357f);
+	Enamel->SetScalarParameterValue(TEXT("Metallic"),.29f);
 	auto* Silver=Metal({.41f,.452f,.468f},.346f,.742f);
 	auto* Brass=Metal({.437f,.318f,.196f},.367f,.71f);
 	auto* Shell=Metal({.222f,.249f,.248f},.426f,.29f);
@@ -26,12 +29,14 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	auto* Cue=Set.Finish({.771f,.093f,.031f},1.09f,.48f);
 	auto* Milk=Set.Finish({1.f,.806f,.567f},1.48f,.63f);
 	auto* Pilot=Set.Finish({1.f,.596f,.302f},.82f,.7f);
-	auto* Walnut=Set.Grain(Set.Timber,{.107f,.049f,.026f},1,1);
-	auto* Oak=Set.Grain(Set.Timber,{.231f,.122f,.064f},1.1f,1.12f);
+	auto* Walnut=Set.Grain(Set.CinemaWood,{.123f,.062f,.034f},.81f,1.06f);
+	auto* Oak=Set.Grain(Set.CinemaWood,{.229f,.128f,.071f},.89f,.94f);
+	Oak->SetVectorParameterValue(TEXT("OffsetUV"),FLinearColor(.318f,.063f,0));
 	auto* Fabric=Set.Grain(Set.Wool,{.037f,.068f,.077f},.98f,.97f);
 	auto* Liner=Set.Grain(Set.Wool,{.079f,.105f,.11f},.85f,.85f);
-	auto* Woven=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/VoxShow/Materiali/M_VoxDamasco.M_VoxDamasco"));
-	auto* Wool=Set.Grain(Woven ? Woven : Set.Wool,{.047f,.077f,.084f},.25f,.25f);
+	auto* Baffle=Set.Grain(Set.CinemaFibre,{.082f,.112f,.118f},.38f,.38f);
+	Baffle->SetScalarParameterValue(TEXT("Roughness"),.84f);
+	auto* Wool=Set.Grain(Set.CinemaCarpet,{.039f,.066f,.077f},.334f,.334f);
 	Wool->SetScalarParameterValue(TEXT("Roughness"),.92f);
 
 	auto Part=[&](FName Name,FVector Pos,float Yaw,bool Solid=false)
@@ -78,13 +83,14 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	Block({148,0,49},{16,480,98},Iron,true);
 	Block({223,-245,50},{149,10,100},Iron,true)->SetVisibility(false);
 	Block({118,0,83},{38,55,166},Iron,true)->SetVisibility(false);
-	for (const auto* Name : {TEXT("SM_ScalaCabina"),TEXT("SM_VanoScala")})
-	{
-		auto* Step=Part(Name,FVector::ZeroVector,0);
-		Step->SetMaterialByName(TEXT("MI_Petrolio"),Wool);
-		Step->SetMaterialByName(TEXT("MI_Parete"),Liner);
-		Step->SetMaterialByName(TEXT("MI_Opale"),Pilot);
-	}
+	auto* Flight=Part(TEXT("SM_ScalaCabina"),FVector::ZeroVector,0);
+	Flight->SetMaterialByName(TEXT("MI_Petrolio"),Wool);
+	Flight->SetMaterialByName(TEXT("MI_Parete"),Liner);
+	Flight->SetMaterialByName(TEXT("MI_Opale"),Pilot);
+	auto* Stairwell=Part(TEXT("SM_VanoScala"),FVector::ZeroVector,0);
+	Stairwell->SetMaterialByName(TEXT("MI_Petrolio"),Fabric);
+	Stairwell->SetMaterialByName(TEXT("MI_Parete"),Baffle);
+	Stairwell->SetMaterialByName(TEXT("MI_Opale"),Pilot);
 	Sign(TEXT("PLATEA"),{238,-340.09,-204},90,15,79);
 	Sign(TEXT("CABINA"),{238,340.09,159},-90,15,79);
 	// Il passo della capsula ha una sola pendenza. L'altezza di appoggio
@@ -124,8 +130,38 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	// Pannelli in panno, basamenti e piano di servizio. Dietro al banco
 	// rimane lo spazio per la lampada, le bobine e il carter del riavvolgitore.
 	auto* Ceiling=Part(TEXT("SM_SoffittoCabina"),FVector::ZeroVector,0);
-	Ceiling->SetMaterialByName(TEXT("MI_Parete"),Liner);
+	Ceiling->SetMaterialByName(TEXT("MI_Parete"),Baffle);
 	Ceiling->SetMaterialByName(TEXT("MI_Petrolio"),Fabric);
+	auto* Joinery=Part(TEXT("SM_BoiserieCabina"),FVector::ZeroVector,0);
+	Joinery->SetMaterialByName(TEXT("MI_Petrolio"),Fabric);
+	Joinery->SetMaterialByName(TEXT("MI_Parete"),Baffle);
+	Joinery->SetMaterialByName(TEXT("MI_Avorio"),Set.Finish({.689f,.579f,.418f},0,.53f));
+	auto* Floor=Part(TEXT("SM_ParquetCabina"),FVector::ZeroVector,0);
+	// Lo stesso noce con due diversi tagli del durame, a scala metrica.
+	auto* Board=Set.Grain(Set.CinemaWood,{.221f,.12f,.067f},1,1);
+	Board->SetScalarParameterValue(TEXT("Roughness"),.436f);
+	auto* Heartwood=Set.Grain(Set.CinemaWood,{.174f,.088f,.046f},1,1);
+	Heartwood->SetScalarParameterValue(TEXT("Roughness"),.461f);
+	Floor->SetMaterialByName(TEXT("MI_Legno"),Board);
+	Floor->SetMaterialByName(TEXT("MI_Noce"),Heartwood);
+	// Il telaio e la serratura della porta 012 conservano le proprie
+	// collisioni. I due pannelli seguono rigidamente la sola anta della cabina.
+	for (TActorIterator<AVoxDoor> It(Set.Stage->GetWorld()); It; ++It)
+	{
+		if (It->DoorId!=TEXT("proiettore") || !It->HasLeaf()) { continue; }
+		auto* Leaf=It->GetLeaf();
+		if (!Leaf || !Leaf->GetStaticMesh() || Leaf->GetStaticMesh()->GetFName()!=TEXT("SM_Porta")) { continue; }
+		auto* Facing=Part(TEXT("SM_FoderaCabina"),FVector::ZeroVector,0);
+		if (Facing->AttachToComponent(Leaf,FAttachmentTransformRules::SnapToTargetIncludingScale))
+		{
+			Leaf->SetMaterialByName(TEXT("MI_Legno"),Walnut);
+			Leaf->SetMaterialByName(TEXT("MI_Metallo"),Iron);
+			Facing->SetMaterialByName(TEXT("MI_Parete"),Baffle);
+			Facing->ComponentTags.Add(TEXT("BoothDoorFacing"));
+		}
+		else { Facing->DestroyComponent(); }
+		break;
+	}
 	for (double S : {-1.,1.})
 	{
 		Block({-80,S*348,154},{438,3,308},Iron);
@@ -216,6 +252,10 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	Set.Softbox(Booth+FVector(-61,-297,133),Booth+FVector(-61,-293,92),{1.f,.857f,.71f},17,89,21,21,true);
 	Set.Softbox(Booth+FVector(-119,211,182),Booth+FVector(-126,325,107),Warm,141,259,235,142);
 	Set.Softbox(Booth+FVector(-167,94,207),Booth+FVector(-258,174,115),Neutral,131,238,93,67);
+	// Luce radente sulla parete dell'orologio. Taglio freddo sulla cornice
+	// della presa d'aria, un riflesso morbido nel corridoio di servizio.
+	Set.Softbox(Booth+FVector(-188,-152,256),Booth+FVector(-295,-154,164),Warm,152,318,108,58);
+	Set.Softbox(Booth+FVector(37,194,228),Booth+FVector(96,337,120),Neutral,69,247,55,119);
 	Set.Softbox(Booth+FVector(83,-95,209),Booth+FVector(-15,-35,129),Neutral,125,267,59,103,!bLight);
 	Set.Softbox(Booth+FVector(-153,-127,157),Booth+FVector(-51,-7,127),Warm,125,269,87,111);
 	Set.Light(Booth+FVector(-85,8,236),Neutral,162,352);

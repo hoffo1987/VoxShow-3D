@@ -59,10 +59,10 @@ class Bay(Model):
         # La linea di colmo cambia inclinazione tra pavimento e soffitto.
         left = joint(k,h)+(6.38 if k == 2 else 1.24)+tuck
         right = joint(k+1,h)-(6.38 if k == 1 else 1.24)-tuck
-        peak = .306+.094*sin(.0128*h+k*.55)
+        peak = .309+.106*sin(.0137*h+k*.91)
         crest = (19.8+3.45*cos(.0139*h+k*1.38))*compression
         width = right-left
-        tension = .87+.13*cos(.024*h+.9*k)
+        tension = .81+.19*cos(.022*h+.95*k)
         def at(t, depth):
             return point(left+t*width,depth,h)
         def rise(t, f):
@@ -70,18 +70,25 @@ class Bay(Model):
         def fall(t, f):
             return at(peak+(1-peak)*t,11.44+crest*f)
 
-        # Dalla cimosa al colmo, poi lungo il fianco ampio. La cucitura è
-        # nel fondo della seconda gola, tra le due labbra del risvolto.
+        # Doppia vela. Al centro della campata la contropiega si allarga
+        # mentre il colmo vicino si chiude. Una nervatura sul fianco
+        # dell'onda arresta la luce prima del risvolto nel canale scuro.
+        fullness = .77+.23*sin(.021*h+.72*k)
+        def shoulder(t,f):
+            return fall(t,.08+fullness*f)
         return [at(.019,3.54),at(.003,5.6),at(0,8.52),at(.004,10.38),
-                rise(.087,.027),rise(.222,.076),rise(.41,.208),rise(.547,.414),
-                rise(.643,.641),rise(.731,.826),rise(.814,.932),
-                rise(.903,.986),rise(1,1),fall(.048,.986),fall(.106,.926),
-                fall(.19,.769),fall(.29,.508),fall(.372,.317),fall(.439,.212),
-                fall(.49,.177),fall(.537,.171),fall(.576,.195*tension),
-                fall(.63,.292*tension),fall(.673,.334*tension),fall(.708,.341*tension),
-                fall(.744,.319*tension),fall(.782,.249*tension),fall(.825,.117),
-                fall(.85,.067),fall(.867,.055),fall(.88,.026),fall(.892,.021),
-                fall(.904,.054),fall(.927,.066),fall(.963,.046),at(.993,10.89),
+                rise(.112,.032),rise(.232,.058),rise(.409,.128),rise(.544,.287),
+                rise(.651,.63),rise(.716,.798),rise(.803,.922),
+                rise(.904,.988),rise(1,1),fall(.04,.987),fall(.105,.907),
+                fall(.193,.747),fall(.262,.582),fall(.274,.539),fall(.287,.531),
+                fall(.298,.554),fall(.316,.516),fall(.349,.402),fall(.399,.177),
+                fall(.432,.079),fall(.453,.048),fall(.472,.034),fall(.496,.062),
+                shoulder(.527,.097),shoulder(.563,.281),shoulder(.596,.489),
+                shoulder(.628,.59),shoulder(.667,.629),shoulder(.698,.619),
+                shoulder(.735,.565),shoulder(.774,.436),shoulder(.804,.249),
+                fall(.832,.157*tension),fall(.854,.098*tension),fall(.87,.076),
+                fall(.88,.039),fall(.891,.013),fall(.905,.039),fall(.917,.069),
+                fall(.943,.078),fall(.972,.034),at(.993,10.89),
                 at(.999,9.79),at(1,7.63),at(.995,5.08),at(.978,3.48)]
 
     def drape(self,rings,k):
@@ -136,13 +143,15 @@ class Bay(Model):
         self.loft(fabric,rings)
         for i in range(len(rings)-1):
             j = start+i*len(rings[0])
-            self.surface[j+30] = (shadow,True)
-            self.surface[j+38] = (shadow,True)
-            # La contropiega è in lana rasata, il davanti in saia.
-            if fabric == twill:
-                for p in range(20,30):
-                    self.surface[j+p] = (felt,True)
-        self.tube(fabric,[(*ring[32],.262) for ring in rings],6)
+            # Il cambio di tessuto avviene nel fondo dei due canali.
+            reverse = felt if fabric==twill else twill
+            for p in range(25,40):
+                self.surface[j+p] = (reverse,True)
+            for p in (24,25,39,48):
+                self.surface[j+p] = (shadow,True)
+        self.tube(fabric,[(*ring[42],.262) for ring in rings],6)
+        # Cordoncino in tinta sotto la nervatura sulla faccia del cuscino.
+        self.tube(fabric,[(*ring[19],.223) for ring in rings],6)
         edge = rings[4 if lower>95 else -5]
         for a,b in zip(edge[10:20:2],edge[11:21:2]):
             if dist(a,b) > 1.05:
@@ -207,6 +216,24 @@ class Bay(Model):
                 rings.append([point(joint(2,h)+x,d,h) for x,d in profile])
             self.loft(steel,rings)
 
+    def spine(self):
+        # Il coperchio della guida a secco è in tre pezzi, con fondo in
+        # gomma e costola in noce fresato fissata nelle due battute laterali.
+        outline = [(-3.8,8.88),(-3.77,10.08),(-3.32,10.57),(-2.87,10.39),
+                   (-2.32,10.21),(-1.85,10.81),(-1.41,12.86),(-.98,13.61),
+                   (0,13.92),(.98,13.61),(1.41,12.86),(1.85,10.81),
+                   (2.32,10.21),(2.87,10.39),(3.32,10.57),(3.77,10.08),(3.8,8.88)]
+        for a,b,n in ((8.1,86.72,8),(103.62,248.11,14),(248.83,397.2,14)):
+            rings = []
+            for i in range(n+1):
+                h = a+(b-a)*i/n
+                rings.append([point(joint(2,h)+x,d,h) for x,d in outline])
+            base = len(self.surface)
+            self.loft(shadow,rings)
+            for j in range(n):
+                for p in range(5,11):
+                    self.surface[base+j*len(outline)+p] = ("MI_Noce",True)
+
     def reveal(self,k):
         # Due nervature del telaio affiorano sul fondo delle pieghe.
         for s in (-1,1):
@@ -235,7 +262,8 @@ class Bay(Model):
 def build(name):
     wall = Bay()
     wall.upholstery()
-    return wall.finish(name, 34000)
+    wall.spine()
+    return wall.finish(name, 41000)
 
 
 if __name__ == "__main__":

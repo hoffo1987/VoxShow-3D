@@ -58,6 +58,13 @@ def reveal(m, uv_map):
                  (20.57, -48.21), (19.9, -48.51), (17.18, -48.51)])
     sweep(felt, [(17.04, -47.9), (19.66, -47.9), (19.66, -49.38),
                  (19.38, -49.82), (18.9, -49.98), (17.04, -49.98)])
+    # La costa esterna raccoglie il riflesso radente del sipario. Fra i
+    # due risalti rimane un canale profondo in feltro color grafite.
+    sweep(felt, [(21.42,-45.67),(25.91,-45.67),(25.91,-47.6),(25.37,-49.37),
+                 (24.74,-50.21),(24.12,-50.32),(23.43,-50.08),(22.91,-49.39),
+                 (22.52,-47.92),(21.42,-47.34)])
+    sweep(wood, [(23.22,-49.41),(25.32,-49.41),(25.12,-50.34),(24.74,-50.91),
+                 (24.27,-51.03),(23.83,-50.87),(23.46,-50.39)])
 
 
 def vent(m, x, z):
@@ -97,13 +104,26 @@ def absorber(m, x, z, width, height, face, inset):
                 path.append((x, y-.21, z+sz*(height/2-d)))
         return path
 
-    m.loft(fabric, [ring(d, y) for d, y in
-                    [(1.4, -38.5), (0, -40.71), (0, face+3.12),
-                     (.49, face+1.57), (1.5, face+.63), (2.97, face+.18), (5.45, face)]])
+    borders = [ring(d, y) for d, y in
+               [(1.4, -38.5), (0, -40.71), (0, face+3.12),
+                (.49, face+1.57), (1.5, face+.63), (2.97, face+.18), (5.45, face)]]
+    # Schiena curva con un ripiego di stoffa lungo il perimetro. Il bordo
+    # interno si solleva inclinandosi verso il centro della sala. La seconda
+    # colonna rimanda la luce nell'altro verso, anche sulla presa divisa.
+    skew = (1 if x>0 else -1)*(1 if inset else -1)
+    for scale,depth,tilt in [(.94,1.31,.53),(.87,2.1,1.17),(.81,2.37,1.26),
+                             (.77,1.84,.93),(.721,2.48,1.21),(.52,3.21,.86),
+                             (.27,3.79,.42)]:
+        borders.append([(x+scale*(u-x),face-depth+skew*tilt*(u-x)*2/width,
+                         z+scale*(v-z)) for u,_,v in borders[6]])
+    first = len(m.faces)
+    m.loft(fabric,borders)
+    for i in range(len(borders[0])):
+        m.surface[first+9*len(borders[0])+i] = felt,True
     # La bombatura è continua al centro e raccordata sui quattro angoli.
     caps = m.faces[-2:]
     del m.faces[-2:], m.surface[-2:]
-    for y, rim in zip((-38.5, face-1.42), caps):
+    for y, rim in zip((-38.5, face-4.01), caps):
         center = len(m.vertices)
         m.vertices.append(Vector((x, y, z)))
         for i, v in enumerate(rim):
@@ -161,7 +181,7 @@ def build(name):
             border.reverse()
         m.loft(fabric, [[(x, y, z) for x, z in border] for y in (-24, -45.4)], False)
     m.collision((0, -26, 703), (1740, 39, 49))
-    model = m.finish(name, 29000)
+    model = m.finish(name, 38000)
     coords = model.data.uv_layers[0].data
     for start, u, v in uv_map:
         index = start

@@ -112,6 +112,26 @@ def step(m,index):
         m.box(iron,(axis+s*59.56,center,z-.28),(1.17,length-.13,.5),.24)
         m.box(brass,(axis+s*59.56,center,z-.16),(.38,length-.15,.283),.14)
         m.rod(satin,(axis+s*59.22,y+1,z+1.04),(axis+s*59.22,y+1,z+14.02),.23,7)
+        # La cimosa risale sul fronte. Un doppio filetto e il risvolto
+        # più scuro del tappeto accompagnano la salita nei due sensi.
+        for mat,dx,w,top in ((felt,53,6.91,.083),(rubber,48.48,1.18,.065),
+                             (grip,47.08,.48,.052)):
+            m.box(mat,(axis+s*dx,center,z+top-.12),(w,length-.37,.24),.21,0,1)
+            m.box(mat if mat!=felt else runner,(axis+s*dx,y+1.198,z+7.61),
+                  (w,12.46,.21),.19,0,1,(90,0,0))
+        # Rosette di fissaggio sulle testate a taglio radiale.
+        for h in (3.4,11.86):
+            x = axis+s*64.04
+            m.rod(iron,(x,y+.83,z+h),(x,y+1.13,z+h),1.01,12)
+            m.rod(brass,(x,y+1.08,z+h),(x,y+1.19,z+h),.69,10)
+            m.rod(rubber,(x,y+1.16,z+h),(x,y+1.23,z+h),.285,6)
+    m.rod(iron,(168.5,y+1.26,z+13.23),(287.5,y+1.26,z+13.23),.46,10)
+    # Barra fermatappeto alla base dell'alzata.
+    m.rod(satin,(170,y+1.92,z+1.44),(286,y+1.92,z+1.44),.76,12)
+    for s in sides:
+        x = axis+55.56*s
+        m.collar(brass,(x,y+1.92,z+1.44),(1,0,0),1.13,.69,2.38,14)
+        m.box(iron,(x,y+2.1,z+.41),(3.45,3.98,.8),.54,.18)
     edge(m,y,z+18,index==0)
     if index == 19:
         m.box(satin,(axis,239.36,z-.47),(138.31,1.28,.94),.41,.2,2)
@@ -120,13 +140,18 @@ def step(m,index):
 def skirt(m,side):
     # Zoccolo inclinato a tre strati. I tagli alle estremità sono verticali
     # per seguire la rampa senza oltrepassare il filo delle pareti.
-    def strip(mat, profile, ends=(-239.89,239.89)):
-        rings = []
-        for y in (ends[0],211.8,ends[1]):
-            row = [(axis+side*(72-d),y,slope(y)+(max(h,0) if y==ends[1] else h))
-                   for d,h in profile]
-            rings.append(row if side>0 else row[::-1])
-        m.loft(mat,rings,False)
+    def strip(mat, profile):
+        # Un modulo per coppia di pedate e giunto da 1,2 mm a ogni taglio.
+        # I bordi sottili non generano più triangoli lunghi oltre cinque metri.
+        for i in range(10):
+            start = -239.89 if i == 0 else -240 + 48*i + .06
+            end = 239.89 if i == 9 else -240 + 48*(i+1) - .06
+            rings = []
+            for y in ((start,211.8,end) if i == 9 else (start,end)):
+                row = [(axis+side*(72-d),y,slope(y)+(max(h,0) if y==239.89 else h))
+                       for d,h in profile]
+                rings.append(row if side>0 else row[::-1])
+            m.loft(mat,rings,False)
 
     strip(iron,[(0,-21),(2.9,-21.03),(3.06,22.64),(.07,22.61)])
     strip(walnut,[(2.82,-20.3),(3.58,-20.26),(3.67,19.22),
@@ -159,9 +184,14 @@ def rail(m,side):
     for start,end in [(-230.2,-79.77),(-79.72,79.77),(79.82,225.2)]:
         m.tube(grip,[(*at(y),2.36) for y in (start,end)],24)
         m.rod(iron,at(start,h=-2.05),at(end,h=-2.05),.48,10)
+        # Filetto scuro sul lato interno del corrimano.
+        m.rod(walnut,(x-2.27*side,*at(start,h=.29)[1:]),
+              (x-2.27*side,*at(end,h=.29)[1:]),.286,9)
     for y in (-79.74,79.79):
         m.collar(satin,at(y),tangent,2.52,2.23,1.58,24)
         m.collar(brass,at(y),tangent,2.58,2.38,.54,24)
+        for d in (-1.39,-1.03,1.03,1.39):
+            m.collar(iron,at(y,d),tangent,2.428,2.28,.162,20)
     for end in sides:
         y = 225 if end>0 else -230
         bend = []
@@ -241,7 +271,7 @@ def build(name):
     # Le collisioni di gioco sono il piano inclinato e le singole scatole
     # invisibili. Il piccolo UCX resta nel volume della prima pedata.
     m.collision((228,-228,-21),(132,18,4))
-    return m.finish(name,90000)
+    return m.finish(name,125000)
 
 
 if __name__ == "__main__":

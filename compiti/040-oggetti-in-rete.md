@@ -27,7 +27,8 @@ mappa condivisa della prima serata.
 
 ## Consegna
 
-Ramo `astra/040-oggetti-in-rete`. Versione Windows 0.0.4, la stessa per tutti i giocatori.
+Ramo `astra/040-oggetti-in-rete`, [#40](https://github.com/hoffo1987/VoxShow-3D/pull/40).
+Versione Windows 0.0.4, la stessa per tutti i giocatori.
 
 ### Oggetti mobili
 
@@ -88,6 +89,7 @@ processi separati. Le tolleranze sono 1 cm sulla posizione e 2 gradi sull'orient
 
 ### Risultati del 17 dicembre
 
+- `Tools\test.ps1 -SenzaBuild`, 53 test su 53 e verifiche della pianta e delle due ali.
 - Windows Development 0.0.4. Un'unica mappa `L_Casa`, 494 risorse del progetto. Preparazione
   dei contenuti senza errori o avvisi. Tutti i 49 file dello ZIP corrispondono per dimensione
   e CRC alla copia usata nelle prove.
@@ -95,11 +97,15 @@ processi separati. Le tolleranze sono 1 cm sulla posizione e 2 gradi sull'orient
   La mano del personaggio remoto si appoggia al bordo inferiore del libro.
 - `-Tutti`, 34 su 34. Raggiungibili 30 oggetti su 30. L'ospite ha usato il tasto F simulato
   per ogni presa e i comandi di carica e lancio del personaggio. Entrambe le copie hanno
-  registrato 30 voli. Tenere il libro dell'host e lanciare la bobina dell'ospite sono
-  rimaste azioni indipendenti.
+  registrato 30 voli. Durante il lancio della bobina da parte dell'ospite, l'host ha
+  mantenuto la presa sul proprio libro.
 - `-ConRitardo`, 21 su 21. Il libro e il cuscino avevano uno scarto massimo a riposo di
   0,52 mm e 0,03° fra i due processi. L'ospite ha rilevato 19 campioni del volo del libro
   e l'ospite rientrato 18 del cuscino. Le misure a riposo non descrivono il ritardo durante il volo.
+- `Tools\rete.ps1 -Pacchetto -ConVideo`, 90 controlli su 90. L'ospite è tornato in platea
+  a 13,48 s di proiezione. Nei due giri con video reale nessun salto, scarto medio di
+  13 e 14 ms. Gli avvisi di ffmpeg provengono dal file di solo testo della prova
+  `Vox.ProvaSerata`.
 
 Prova locale con host e un ospite alla volta. Restano da verificare la connessione Steam fra
 PC diversi e una serata a otto persone. Se la rotella allontana l'oggetto oltre la portata

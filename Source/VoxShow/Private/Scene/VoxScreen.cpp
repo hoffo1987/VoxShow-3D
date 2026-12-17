@@ -56,6 +56,9 @@ void AVoxScreen::SetWidth(float Centimeters)
 
 void AVoxScreen::SetCinemaCanvas(float WidthCm, float HeightCm, UMaterialInterface* Standby, UMaterialInterface* Projection)
 {
+	// In platea il decoder è già aperto durante il conto alla rovescia. Alla prima proiezione
+	// bastano circa 120 ms invece dei 220 di un avvio a freddo. Le repliche usano la misura del lettore.
+	Follow.PlayLead = 0.120;
 	// La scala X dell'attore indica la larghezza in metri al cinema del 021.
 	// Il quadro ruotato ha già la sua scala, quindi non deve ereditarla una seconda volta.
 	Panel->SetAbsolute(false, false, true);

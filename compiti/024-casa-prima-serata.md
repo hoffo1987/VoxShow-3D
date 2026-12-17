@@ -49,7 +49,7 @@ conflitto è `STATO.md`.
   - `SM_Proiettore`: socket `Rullo`, dove si monta la bobina.
   - `SM_TvRistoro`: socket `Schermo`.
   - I nomi dei socket sono una proposta di Claude. Se non vanno, cambiali nelle «Domande».
-- [ ] **Prove.**
+- [x] **Prove.**
   - Una foto di ogni luogo con `Tools/foto.ps1`.
   - La misura dei fps a 1080p sul PC di riferimento (60 fps, dettagli medi).
   - `Tools/test.ps1` e `Tools/rete.ps1` completi restano verdi: oggi 46 test e 78 passi.
@@ -153,6 +153,9 @@ Preparato con `Tools\pacchetto.ps1 -SenzaModelli` sulla copia del 039, dopo la r
 `L_Casa`. Il cook Development ha completato con zero errori e zero avvisi. Verificati nel suo elenco
 la sola mappa `L_Casa`, 325 materiali e texture, 14 asset per i personaggi e 154 per gli ambienti.
 Il pacchetto contiene i dati per l'avvio diretto del gioco senza dipendere da `L_Bivio`.
+Controllati i percorsi e l'integrità dei 49 file di `VoxShow-3D-0.0.3.zip` (1 079 507 960 byte).
+Dimensioni e CRC corrispondono ai file della cartella usata per la prova multiplayer.
+SHA-256 `330d311fd00282554a363f2532f53cea9a3f4523a236f103fe26f69e3e22d22e`.
 
 La prima prova in rete ha mostrato uno scarto medio di 86 ms fra il video e l'audio dell'host
 nei due secondi della replica. Se il lettore correggeva il video prima del mezzo secondo di misura,
@@ -161,4 +164,28 @@ parziale e lo scarto intero se è completa. La prova automatica `VoxShow.Scena.P
 entrambe le direzioni e la misura completa. Con `-ConVideo` la seconda proiezione dura 12 secondi
 e deve rispettare gli stessi limiti della prima, compreso lo scarto medio di 40 ms.
 
-Resta da misurare il comportamento con otto giocatori su macchine diverse.
+Nel pacchetto con la prova estesa la replica è rientrata a 17 ms. Alla prima proiezione
+il video partiva in anticipo di 113 ms e il 95° percentile dello scarto era di 116 ms,
+oltre il limite di 100 ms. In platea il decoder si apre già nel conto alla rovescia di 3,5 s.
+Il telo di gioco parte quindi con 120 ms di anticipo, poi il lettore si regola sulle proprie
+misure. Restano invariati i limiti di prova e i 220 ms iniziali degli altri schermi.
+
+Con questa taratura, lo scarto video medio sul telo dell'host è sceso a 28 ms alla prima
+proiezione e a 31 ms alla replica. Il 95° percentile è rispettivamente di 47 e 50 ms.
+Nessun salto e meno di 3 ms di differenza fra l'avvio dell'host e quello dell'ospite.
+La prima esecuzione completa di questa build ha superato 89 controlli su 90. Nel trasferimento
+della scena, un campione su 272 ha trovato il collegamento dell'host saturo. L'ospite ha
+ricevuto tutti e 12 i file identici all'originale anche dopo la disconnessione.
+
+Ripetuto `Tools\rete.ps1 -Pacchetto -ConVideo` sullo stesso pacchetto senza modifiche.
+**90/90 in 229 s**. Durante il trasferimento nessuna saturazione su 269 campioni dell'host.
+Una battuta del film è stata ritrasmessa con successo in 0,8 s dopo un errore di scrittura
+nella cartella di prova. Il rullo ha ricevuto le quattro take. Il video di «Prova serata»
+è fittizio e genera gli avvisi attesi di ffmpeg. «Prova cinema B» usa invece un video reale.
+
+- Lo scarto medio fra immagini e suono sull'host è stato di 13 e 12 ms nei due giri,
+  con il 95° percentile di 29 e 26 ms e nessun salto.
+- Avvii distanti 2,6 e 4,1 ms fra host e ospite. Al rientro la scena è ripresa a 13,12 s.
+  La prova misura il video sull'host e l'orologio e il suono su entrambe le istanze.
+
+Restano da provare gli inviti Steam da PC diversi con la 0.0.3 e il carico con otto giocatori.

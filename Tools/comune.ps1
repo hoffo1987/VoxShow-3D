@@ -125,7 +125,10 @@ function Get-VoxStudioFinishes {
     'MI_Foglia','MI_Lamina','MI_Germoglio','MI_Stelo','MI_Costa','MI_Sepalo','MI_Indaco',
     'MI_Ceramica','MI_Smalto','MI_Miele','MI_Argilla','MI_Terra','MI_Corteccia','MI_Torba','MI_FibraSecca',
     'MI_Fono','MI_Cielo','MI_Parquet','MI_Passatoia'
-    $sets = 'Lamina','Smalto','Humus','Fono','Cielo','Parquet','Passatoia'
+    'M_VoxTelaCinema'
+    $sets = 'Velluto','Damasco','Lamina','Smalto','Humus','Fono','Cielo','Parquet','Passatoia'
+    $sets += 'MoquetteCinema','FonoCinema','NoceCinema','SmaltoCinema'
+    $sets += 'PannoCabina','FrassinoCabina','BinarioCabina','VinileCabina','LinoleumCabina','FibraCabina','LaccaCabina'
     foreach ($name in $sets) { "M_Vox$name" }
     foreach ($name in ($sets + @('Fibra','Vena','Studio_Satinato'))) {
         "T_${name}_Tinta"

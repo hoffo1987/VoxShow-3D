@@ -15,10 +15,21 @@
 #include "ProceduralMeshComponent.h"
 #include "VoxShow.h"
 
+enum class EVoxMatter : uint8;
+class AVoxStudioProp;
+
 // L'origine comune è al centro della sala sul pavimento. Le misure sono in cm.
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
+	bool bPreview = true;
+	// La partita raccoglie gli oggetti liberi nell'ordine di allestimento, dopo quelli dello studio 01.
+	TFunction<AVoxStudioProp*(UStaticMeshComponent*, const TCHAR*, EVoxMatter, float)> AddLoose;
+	bool MakeLoose(UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) const;
+	UMaterialInstanceDynamic* StudioLights[8] = {};
+	bool Accepts(UStaticMesh* Mesh) const { return Mesh && (!bPreview || Mesh->HasValidNaniteData()); }
+	bool bCinemaLighting = false;
+	TWeakObjectPtr<UStaticMeshComponent> Entrance[2];
 	TMap<FName, UStaticMesh*> Models;
 	UMaterialInterface* Surface = nullptr;
 	UMaterialInterface* Wool = nullptr;
@@ -31,6 +42,17 @@ struct FVoxRoomDresser
 	UMaterialInterface* ScreenUI = nullptr;
 	UMaterialInterface* Print = nullptr;
 	UMaterialInterface* Satin = nullptr;
+	UMaterialInterface* CinemaCarpet = nullptr;
+	UMaterialInterface* CinemaFibre = nullptr;
+	UMaterialInterface* CinemaWood = nullptr;
+	UMaterialInterface* CinemaPaint = nullptr;
+	UMaterialInterface* BoothPaint = nullptr;
+	UMaterialInterface* BoothCloth = nullptr;
+	UMaterialInterface* BoothMetal = nullptr;
+	UMaterialInterface* BoothVinyl = nullptr;
+	UMaterialInterface* BoothWood = nullptr;
+	UMaterialInterface* BoothFibre = nullptr;
+	UMaterialInterface* BoothLinoleum = nullptr;
 
 	bool Prepare(UWorld* World, const FVector& Origin)
 	{
@@ -43,8 +65,14 @@ struct FVoxRoomDresser
 			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
 			TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
 			TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
+			TEXT("SM_PannelloSala"), TEXT("SM_AppliqueSala"), TEXT("SM_Fauteuil"), TEXT("SM_Popcorn"), TEXT("SM_Corsia"), TEXT("SM_FilaSala"), TEXT("SM_FronteFila"),
+			TEXT("SM_TendaSala"), TEXT("SM_Rosone"), TEXT("SM_PortaleSala"), TEXT("SM_CieloSala"),
+			TEXT("SM_PortaSala"), TEXT("SM_LanternaSala"), TEXT("SM_MascheraSala"), TEXT("SM_DiffusoreSala"), TEXT("SM_Ribalta"),
 			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
-			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube") })
+			TEXT("SM_ScalaCabina"), TEXT("SM_VanoScala"), TEXT("SM_BancoCabina"), TEXT("SM_PareteBanco"),
+			TEXT("SM_SoffittoCabina"), TEXT("SM_ArchivioCabina"), TEXT("SM_ConsolleCabina"),
+			TEXT("SM_ParquetCabina"), TEXT("SM_BoiserieCabina"), TEXT("SM_FoderaCabina"), TEXT("SM_PassatoiaSala"),
+			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube"), TEXT("Plane") })
 		{
 			const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
 				? TEXT("/Game/VoxShow/Modelli/Stanze") : TEXT("/Engine/BasicShapes");
@@ -80,6 +108,23 @@ struct FVoxRoomDresser
 		Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
 		PanelFabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFono.M_VoxFono"));
 		Ceiling = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Cielo.MI_Cielo"));
+		CinemaCarpet = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxMoquetteCinema.M_VoxMoquetteCinema"));
+		CinemaFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFonoCinema.M_VoxFonoCinema"));
+		CinemaWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxNoceCinema.M_VoxNoceCinema"));
+		CinemaPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSmaltoCinema.M_VoxSmaltoCinema"));
+		BoothPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLaccaCabina.M_VoxLaccaCabina"));
+		BoothCloth = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxPannoCabina.M_VoxPannoCabina"));
+		BoothMetal = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxBinarioCabina.M_VoxBinarioCabina"));
+		BoothVinyl = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxVinileCabina.M_VoxVinileCabina"));
+		BoothWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFrassinoCabina.M_VoxFrassinoCabina"));
+		BoothFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFibraCabina.M_VoxFibraCabina"));
+		BoothLinoleum = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLinoleumCabina.M_VoxLinoleumCabina"));
+		if (!CinemaCarpet || !CinemaFibre || !CinemaWood || !CinemaPaint ||
+			!BoothPaint || !BoothCloth || !BoothMetal || !BoothVinyl || !BoothWood || !BoothFibre || !BoothLinoleum)
+		{
+			UE_LOG(LogVoxShow, Error, TEXT("demo: mancano i rivestimenti del cinema, rigenerare le finiture"));
+			return false;
+		}
 		if (!PanelFabric || !Ceiling || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 		{
 			return false;
@@ -98,9 +143,9 @@ struct FVoxRoomDresser
 		return true;
 	}
 
-	UMaterialInstanceDynamic* Finish(FLinearColor Color, float Glow = 0.f, float Roughness = .82f) const
+	UMaterialInstanceDynamic* Finish(FLinearColor Color, float Glow = 0.f, float Roughness = .82f, FName Name = NAME_None) const
 	{
-		auto* Mat = UMaterialInstanceDynamic::Create(Surface, Stage);
+		auto* Mat = UMaterialInstanceDynamic::Create(Surface, Stage, Name);
 		Mat->SetVectorParameterValue(TEXT("Tint"), Color);
 		Mat->SetScalarParameterValue(TEXT("Glow"), Glow);
 		Mat->SetScalarParameterValue(TEXT("Roughness"), Roughness);
@@ -153,6 +198,15 @@ struct FVoxRoomDresser
 	// Le luci di riempimento senza ombre non devono illuminare lo studio accanto.
 	// I muri sono quelli di AVoxRoom in spazio mondo, la posizione è locale al palco.
 	FBox StudioBounds = FBox(ForceInit);
+	bool bHouseAccents = false;
+	void Accent(ULocalLightComponent* Source) const
+	{
+		if (!bHouseAccents) { return; }
+		Source->SetMaxDrawDistance(2150.f);
+		Source->SetMaxDistanceFadeRange(610.f);
+		Source->SetIndirectLightingIntensity(0.f);
+		Source->ComponentTags.Add(TEXT("VoxHouseAccent"));
+	}
 	float FillRadius(FVector Position, float Requested) const
 	{
 		if (!StudioBounds.IsValid) { return Requested; }
@@ -177,6 +231,8 @@ struct FVoxRoomDresser
 		// Il rimbalzo dei LED non deve disegnare una sorgente circolare sulla vetrata.
 		Bulb->SetSpecularScale(.045f);
 		Bulb->SetCastShadows(false);
+		Accent(Bulb);
+		if (bCinemaLighting) { Bulb->ComponentTags.Add(TEXT("CinemaLight")); }
 		Bulb->RegisterComponent();
 		return Bulb;
 	}
@@ -196,6 +252,7 @@ struct FVoxRoomDresser
 		Panel->SetSourceHeight(Height);
 		Panel->SetSpecularScale(bShadow ? .88f : .19f);
 		Panel->SetCastShadows(bShadow);
+		Accent(Panel);
 		// Ombra corta in centimetri mondo, adatta alle pinze e ai bordi del tessuto.
 		// Il contributo indiretto di Lumen proviene soprattutto dalle luci principali.
 		if (bShadow)
@@ -205,6 +262,7 @@ struct FVoxRoomDresser
 			Panel->SetShadowBias(.35f);
 			Panel->SetIndirectLightingIntensity(1.24f);
 		}
+		if (bCinemaLighting) { Panel->ComponentTags.Add(TEXT("CinemaLight")); }
 		Panel->RegisterComponent();
 		return Panel;
 	}
@@ -267,4 +325,10 @@ inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 	return true;
 }
 
+bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth);
+void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth);
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);
+bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places);
+bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal, UMaterialInterface* Stone);
+bool DressVoxLounge(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Tally);
+bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& Places);

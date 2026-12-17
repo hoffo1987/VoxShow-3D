@@ -170,3 +170,74 @@ bool FVoxAcousticsKnockTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("un'apertura non ha niente da bussare"), House.HearKnock(Ear(500, 500), TEXT("stanza_c")).bBlocked);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxAcousticsWingsTest, "VoxShow.Voce.Regole.DueAli",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxAcousticsWingsTest::RunTest(const FString& Parameters)
+{
+	// Sezione della pianta 024. Il solo collegamento tra i due lati è il foyer.
+	FVoxAcoustics House;
+	House.AddSpace({ TEXT("foyer"), FBox(FVector(-1390, -640, 0), FVector(0, 640, 320)), TEXT("foyer") });
+	for (int32 Side : {-1, 1})
+	{
+		const FName Id = Side < 0 ? TEXT("corridoio_sx") : TEXT("corridoio_dx");
+		const int32 Y = Side * 460;
+		House.AddSpace({ Id, FBox(FVector(0, Y - 180, 0), FVector(3700, Y + 180, 320)), TEXT("corridoio") });
+		House.AddPortal({ Id, TEXT("foyer"), Id, FVector(0, Y, 160), FVector::ForwardVector, false });
+	}
+	House.AddSpace({ TEXT("stanza_1"), FBox(FVector(60, -1560, 0), FVector(940, -660, 320)), TEXT("studio") });
+	House.AddPortal({ TEXT("stanza_1"), TEXT("corridoio_sx"), TEXT("stanza_1"), FVector(500, -650, 110),
+		-FVector::RightVector, true });
+
+	const FVoxEar Studio = Ear(500, -793);
+	const FVoxEar Lobby = Ear(-695, 0);
+	const FVoxHearing Through = House.Hear(Lobby, Studio);
+	TestTrue(TEXT("lo studio si sente dal foyer"), Through.Gain > 0.f && Through.Portals == 2 && Through.Doors == 1);
+	TestEqual(TEXT("dal foyer la voce arriva dall'ala sinistra"), Through.Apparent, FVector(0, -460, 160));
+	TestEqual(TEXT("nello studio arriva dalla porta"), House.Hear(Studio, Lobby).Apparent, FVector(500, -650, 110));
+	House.SetDoorState(TEXT("stanza_1"), EVoxDoorState::Closed);
+	TestTrue(TEXT("la chiusura isola lo studio dal foyer"), House.Hear(Lobby, Studio).bBlocked && House.Hear(Studio, Lobby).bBlocked);
+
+	for (int32 Side : {-1, 1})
+	{
+		const int32 Y = Side * 460;
+		const FVoxHearing Near = House.Hear(Ear(65, Y), Ear(65, -Y));
+		TestTrue(TEXT("vicino al bivio le voci passano da due aperture"), Near.Portals == 2 && Near.Doors == 0 && Near.Gain > 0.f);
+		TestEqual(TEXT("la voce entra nell'ala di chi ascolta"), Near.Apparent, FVector(0, Y, 160));
+		const FVoxHearing Far = House.Hear(Ear(1850, Y), Ear(1850, -Y));
+		TestEqual(TEXT("il percorso gira intorno al setto"), Far.PathLength, 4620.f);
+		TestFalse(TEXT("il percorso resta aperto"), Far.bBlocked);
+		TestEqual(TEXT("la distanza rende muta l'ala opposta"), Far.Gain, 0.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxAcousticsStairsTest, "VoxShow.Voce.Regole.ScalaCinema",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxAcousticsStairsTest::RunTest(const FString& Parameters)
+{
+	FVoxAcoustics House;
+	House.AddSpace({ TEXT("corridoio_dx"), FBox(FVector(0, 280, 0), FVector(3700, 640, 320)), TEXT("corridoio") });
+	House.AddSpace({ TEXT("proiettore"), FBox(FVector(3720, 110, 0), FVector(4320, 810, 320)), TEXT("proiettore") });
+	House.AddSpace({ TEXT("cinema"), FBox(FVector(1190, -580, -836), FVector(4320, 1500, 0)), TEXT("cinema") });
+	House.AddPortal({ TEXT("proiettore"), TEXT("corridoio_dx"), TEXT("proiettore"), FVector(3710, 460, 110),
+		FVector::ForwardVector, true });
+	const FVector Landing(4248, 484, 0);
+	House.AddPortal({ TEXT("cinema"), TEXT("proiettore"), TEXT("cinema"), Landing, -FVector::RightVector, false });
+	const FVoxEar Top{ Landing + FVector(0, 95, 72), NAME_None, false };
+	const FVoxEar Bottom{ Landing - FVector(0, 95, 72), NAME_None, false };
+	TestEqual(TEXT("sopra la scala si è in cabina"), House.SpaceAt(Top.Position), FName(TEXT("proiettore")));
+	TestEqual(TEXT("sotto la scala si è in platea"), House.SpaceAt(Bottom.Position), FName(TEXT("cinema")));
+	TestEqual(TEXT("il telo è nel volume del cinema"), House.SpaceAt(FVector(1300, 460, -448)), FName(TEXT("cinema")));
+	TestEqual(TEXT("la scala comunica senza ante"), House.Hear(Top, Bottom).Doors, 0);
+	TestTrue(TEXT("sui gradini ci si sente in entrambi i versi"), House.Hear(Top, Bottom).Gain > 0.f && House.Hear(Bottom, Top).Gain > 0.f);
+	const FVoxEar Hall = Ear(3600, 460);
+	const FVoxHearing Heard = House.Hear(Hall, Bottom);
+	TestTrue(TEXT("dalla platea si passa per scala e cabina"), Heard.Portals == 2 && Heard.Doors == 1 && Heard.Gain > 0.f);
+	House.SetDoorState(TEXT("proiettore"), EVoxDoorState::Locked);
+	TestTrue(TEXT("la voce non attraversa la soletta"), House.Hear(Hall, Bottom).bBlocked && House.Hear(Bottom, Hall).bBlocked);
+	TestTrue(TEXT("la porta della cabina non chiude la scala"), House.Hear(Top, Bottom).Gain > 0.f);
+	return true;
+}

@@ -12,6 +12,7 @@
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Tutti                  tutti
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Modello SM_Porta,SM_Telaio   solo questi, comunque
 #   -SeServe: senza Blender non è un errore, lo dice e basta (lo usa Tools\build.ps1).
+#   -SoloEsportazione: ferma la coda prima di Unreal, per aggiornare il catalogo dei pezzi del ristoro.
 # Blender: la variabile BLENDER, se no quello di Steam, se no quello di blender.org.
 # Dice in una riga com'è andata; i registri di ogni modello in Saved\Modelli\log, quello dell'editor in Saved\Logs.
 
@@ -19,7 +20,9 @@ param(
     [string[]]$Modello = @(),
     [switch]$Tutti,
     [switch]$SeServe,
-    [switch]$RiusaMateriali
+    [switch]$RiusaMateriali,
+    [switch]$AttendiTurno,
+    [switch]$SoloEsportazione
 )
 
 . "$PSScriptRoot\comune.ps1"
@@ -55,11 +58,45 @@ foreach ($parte in 'Modelli\finiture.py', 'Modelli\superfici.py', 'Tools\materia
     $improntaFiniture += (Get-FileHash -LiteralPath (Join-Path $Progetto $parte) -Algorithm SHA256).Hash
 }
 $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
+$registro = Join-Path $Progetto 'Source\VoxShow\Private\Character\VoxLoungeItems.inl'
+$catalogo = @{}
+if (Test-Path -LiteralPath $registro) {
+    foreach ($riga in Get-Content -LiteralPath $registro -Encoding UTF8) {
+        if ($riga -match '^VOX_ITEM\("(SM_\w+)", "(SM_\w+_P[0-9]+)",') {
+            $catalogo[$Matches[1]] = @($catalogo[$Matches[1]]) + $Matches[2] | Where-Object { $_ }
+        }
+    }
+}
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
+        $separa = $_.Directory.Name -eq 'Ristoro' -and (Select-String -LiteralPath $_.FullName -Quiet -SimpleMatch 'from loose import mark')
+        if ($_.Directory.Name -eq 'Ristoro') {
+            foreach ($helper in 'banco_ala','parquet_ali','galleria') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\Ali\$helper.py") -Algorithm SHA256).Hash
+            }
+        }
+        if ($_.Directory.Name -in 'Ali','Ristoro') {
+            $helpers = Get-ChildItem -LiteralPath $_.DirectoryName -File -Filter '*.py' | Where-Object BaseName -NotLike 'SM_*' | Sort-Object Name
+            foreach ($helper in $helpers) {
+                if ($helper.Name -eq 'loose.py' -and !$separa) { continue }
+                $impronta += (Get-FileHash -LiteralPath $helper.FullName -Algorithm SHA256).Hash
+            }
+        }
         if ($_.BaseName -in 'SM_Microfono','SM_Morsetto','SM_Avambraccio','SM_Bilanciere') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\braccio.py') -Algorithm SHA256).Hash
+        }
+        if ($_.BaseName -eq 'SM_AppliqueSala') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_PannelloSala.py') -Algorithm SHA256).Hash
+        }
+        if ($_.BaseName -eq 'SM_AntaIngresso') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Portone.py') -Algorithm SHA256).Hash
+        }
+        if ($_.BaseName -eq 'SM_Portone') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_VoxShow.py') -Algorithm SHA256).Hash
+        }
+        if ($_.BaseName -in 'SM_Caffe','SM_Pellicola','SM_VoxShow','SM_Portone') {
+            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'insegna.py') -Algorithm SHA256).Hash
         }
         if ($_.BaseName -eq 'SM_Seduta') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Divano.py') -Algorithm SHA256).Hash
@@ -80,6 +117,11 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         $nome = $_.BaseName
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
+        if ($separa) {
+            foreach ($pezzo in $catalogo[$nome]) {
+                $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\$pezzo.uasset"
+            }
+        }
         if ($nome -eq 'SM_Cuffie') {
             foreach ($parte in 'M_VoxArchetto_Studio_Satinato','M_VoxArchetto_Fibra','M_VoxArchetto_Vena','MI_Metallo_Cuffie','MI_Alluminio_Cuffie','MI_Ottone_Cuffie','MI_Opale_Cuffie','MI_Suola_Cuffie','MI_Legno_Cuffie','MI_Tela_Cuffie') {
                 $asset += Join-Path $Progetto "Content\VoxShow\Materiali\$parte.uasset"
@@ -101,7 +143,7 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
                 $asset += Join-Path $materiali "$parte.uasset"
             }
         }
-        [pscustomobject]@{ Nome = $nome; Area = $area; Script = $_.FullName; Impronta = $hash; Asset = $asset }
+        [pscustomobject]@{ Nome = $nome; Area = $area; Script = $_.FullName; Impronta = $hash; Asset = $asset; Separa = $separa }
     })
 if ($modelli.Count -eq 0) { Write-Output 'modelli: OK, in Modelli\ non ci sono script di modelli'; exit 0 }
 $nomi = $modelli.Nome
@@ -133,6 +175,22 @@ $finiture = -not $RiusaMateriali -and ($Tutti -or $Modello.Count -gt 0 -or $manc
 if ($daFare.Count -eq 0 -and -not $finiture) { Write-Output "modelli: OK, niente da rifare ($($modelli.Count) modelli)"; exit 0 }
 
 # L'editor importa e salva: con un altro editor aperto sullo stesso progetto si pestano i piedi.
+function Wait-VoxModelSlot {
+    # Il calcolo delle impronte può durare più dell'intervallo fra due prove
+    # automatiche di un altro ramo. Lascia terminare la prova senza interferire.
+    $limite = (Get-Date).AddMinutes(3)
+    while ((Get-Date) -lt $limite) {
+        $aperti = @(Get-VoxEditorAperti)
+        if ($aperti.Count -eq 0) { break }
+        $interattivi = @($aperti | Where-Object {
+            $processo = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.Id)" -ErrorAction SilentlyContinue
+            $processo.CommandLine -notmatch '(?:^|\s)-unattended\b'
+        })
+        if ($interattivi.Count -gt 0) { break }
+        Start-Sleep -Seconds 2
+    }
+}
+if ($AttendiTurno) { Wait-VoxModelSlot }
 Stop-VoxSeEditorAperto 'modelli'
 
 # 0. Il manichino di UE5, per le animazioni dei personaggi: dal motore al progetto, solo i pezzi che servono e solo
@@ -176,6 +234,10 @@ while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
         $file = Join-Path $fbx "$($m.Nome).fbx"
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
         $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$($m.Script)`" --python `"$script`" -- --esporta `"$fbx`""
+        if ($m.Separa) {
+            $separatore = Join-Path $Progetto 'Modelli\Ristoro\loose.py'
+            $argomenti = "-b --factory-startup --python-exit-code 1 --python `"$separatore`" --python `"$script`" -- --esporta `"$fbx`" --source `"$($m.Script)`""
+        }
         $p = Start-Process -FilePath $blender -ArgumentList $argomenti -WindowStyle Hidden -PassThru `
             -RedirectStandardOutput (Join-Path $registri "$($m.Nome).log") -RedirectStandardError (Join-Path $registri "$($m.Nome).err")
         $null = $p.Handle  # senza, in PowerShell 5.1 ExitCode resta vuoto
@@ -209,22 +271,31 @@ if ($esportati.Count + $errori.Count -ne @($daFare).Count) {
 }
 
 # 2. L'editor importa tutti gli FBX in un giro solo: aprirlo costa più di importare.
+if ($SoloEsportazione) {
+    if ($errori.Count) { throw ($errori -join ', ') }
+    Write-Output "modelli: esportati $($esportati.Count) gruppi in $fbx"
+    exit 0
+}
+$figli = @{}
+foreach ($padre in @($esportati)) {
+    $nome = $padre.nome
+    if (!($daFare | Where-Object { $_.Nome -eq $nome -and $_.Separa })) { continue }
+    $listaPezzi = Join-Path $fbx "$nome.pieces.json"
+    $pezzi = @(Get-Content -LiteralPath $listaPezzi -Raw -Encoding UTF8 | ConvertFrom-Json)
+    if (!$catalogo[$nome] -or ($pezzi.nome -join ',') -ne ($catalogo[$nome] -join ',')) {
+        throw "Catalogo diverso per $nome. Eseguire Tools/ristoro_pezzi.py --scrivi e ricompilare."
+    }
+    foreach ($p in $pezzi) {
+        $figli[$p.nome] = $p
+        $esportati += [pscustomobject]@{ nome = $p.nome; area = 'Ristoro'; fbx = (($fbx -replace '\\','/') + '/' + $p.nome + '.fbx'); triangoli_fonte = $p.triangoli_fonte }
+    }
+}
 $importati = @()
 if ($esportati.Count -gt 0 -or $finiture) {
     # Durante l'esportazione da Blender l'altro turno può aver aperto Unreal.
     # Lascia finire una prova automatica breve per non ricostruire tutta la coda.
     # Con un editor interattivo resta lo stop immediato.
-    $limite = (Get-Date).AddMinutes(3)
-    while ((Get-Date) -lt $limite) {
-        $aperti = @(Get-VoxEditorAperti)
-        if ($aperti.Count -eq 0) { break }
-        $interattivi = @($aperti | Where-Object {
-            $processo = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.Id)" -ErrorAction SilentlyContinue
-            $processo.CommandLine -notmatch '(?:^|\s)-unattended\b'
-        })
-        if ($interattivi.Count -gt 0) { break }
-        Start-Sleep -Seconds 2
-    }
+    Wait-VoxModelSlot
     Stop-VoxSeEditorAperto 'modelli' 'prima di importare gli FBX'
     if (Get-Process -Name 'VoxShow*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Binaries\Win64\VoxShow*.exe' }) {
         throw 'Il gioco 3D è aperto, importazione sospesa.'
@@ -251,12 +322,19 @@ if ($esportati.Count -gt 0 -or $finiture) {
         if ($r -and $r.ok) {
             $importati += $r
             $slot[$e.nome] = @($r.agganciati)
-            $impronte[$e.nome] = ($modelli | Where-Object { $_.Nome -eq $e.nome }).Impronta
+            if ($figli.ContainsKey($e.nome)) {
+                if ($r.collisioni -ne $figli[$e.nome].collisioni) { $errori += "$($e.nome): controllare i volumi UCX" }
+            } else {
+                $impronte[$e.nome] = ($modelli | Where-Object { $_.Nome -eq $e.nome }).Impronta
+            }
         } elseif ($r) {
             $errori += "$($e.nome): $($r.errore)"
         } else {
             $errori += "$($e.nome): l'editor non l'ha importato (codice $codice, registro in $log)"
         }
+    }
+    if ($errori.Count) {
+        foreach ($m in $daFare) { if ($m.Separa) { $impronte.Remove($m.Nome) } }
     }
     [IO.File]::WriteAllText($fileSlot, (ConvertTo-Json $slot), [Text.UTF8Encoding]::new($false))
     $ordinate = [ordered]@{}

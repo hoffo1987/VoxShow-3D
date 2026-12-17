@@ -33,6 +33,10 @@
 			"Enabled": false
 		},
 		{
+			"Name": "SignificanceManager",
+			"Enabled": true
+		},
+		{
 			"Name": "EnhancedInput",
 			"Enabled": true
 		},

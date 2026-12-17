@@ -1,6 +1,6 @@
 // La prova della voce in rete (Tools/rete.ps1). Si lancia sull'host insieme alla serata:
 //   -ExecCmds="Vox.Ospita, Vox.ProvaVoceRete"
-// Appena c'è un ospite: l'host entra nella prima sala di doppiaggio, chiude la porta, la riapre, poi mette l'ospite
+// Entrambi partono nel foyer. L'host entra nello studio 01, chiude la porta, la riapre, poi mette l'ospite
 // ON AIR e lo toglie, due secondi per passo. Ogni passo scrive una riga «voce-rete:»; quello che succede alla voce lo
 // scrivono le righe «voce:» dell'host (chi arriva a chi in rete) e dell'ospite (come sente l'host). Non serve un
 // microfono: si prova chi deve sentire chi, non il suono (quello lo prova Tools/voce.ps1).
@@ -8,16 +8,15 @@
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "Game/VoxPlayerState.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Voice/VoxVoiceSubsystem.h"
 #include "VoxShow.h"
 #include "World/VoxDoor.h"
-#include "World/VoxRoom.h"
 
 namespace
 {
@@ -47,6 +46,34 @@ namespace
 		UE_LOG(LogVoxShow, Display, TEXT("voce-rete: %s"), *Text);
 	}
 
+	// Il server senza rendering deve avere gli stessi luoghi e passaggi della visita in prima persona.
+	bool CheckHouse(const FVoxAcoustics& Graph)
+	{
+		if (Graph.GetSpaces().Num() != 14 || Graph.GetPortals().Num() != 13) { return false; }
+		auto Passage = [&Graph](FName From, FName To, FName Reverb, bool bLeaf, const FVector& Into)
+		{
+			const FVoxSpace* Room = Graph.FindSpace(To);
+			const FVoxPortal* Portal = Graph.FindPortal(To);
+			if (!Room || Room->Reverb != Reverb || !Portal || Portal->SpaceA != From || Portal->SpaceB != To ||
+				Portal->bHasDoor != bLeaf || !Portal->Normal.Equals(Into, .01)) { return false; }
+			// Sulla scala le orecchie attraversano la quota zero all'altezza del passaggio.
+			const FVector Delta = Into * 95. + FVector(0, 0, To == TEXT("cinema") ? -72. : 0.);
+			return Graph.SpaceAt(Portal->Center - Delta) == From && Graph.SpaceAt(Portal->Center + Delta) == To;
+		};
+		for (int32 Index = 1; Index <= 8; ++Index)
+		{
+			const bool bLeft = Index <= 4;
+			const FName Id(*FString::Printf(TEXT("stanza_%d"), Index));
+			if (!Passage(bLeft ? TEXT("corridoio_sx") : TEXT("corridoio_dx"), Id, TEXT("studio"), true,
+				FVector(0, bLeft ? -1 : 1, 0))) { return false; }
+		}
+		return Passage(TEXT("foyer"), TEXT("corridoio_sx"), TEXT("corridoio"), false, FVector::ForwardVector)
+			&& Passage(TEXT("foyer"), TEXT("corridoio_dx"), TEXT("corridoio"), false, FVector::ForwardVector)
+			&& Passage(TEXT("corridoio_sx"), TEXT("ristoro"), TEXT("ristoro"), false, FVector::ForwardVector)
+			&& Passage(TEXT("corridoio_dx"), TEXT("proiettore"), TEXT("proiettore"), true, FVector::ForwardVector)
+			&& Passage(TEXT("proiettore"), TEXT("cinema"), TEXT("cinema"), false, -FVector::RightVector);
+	}
+
 	class FNetVoiceProbe
 	{
 	public:
@@ -62,7 +89,7 @@ namespace
 			{
 				return true;
 			}
-			if (!Door.IsValid() || !Guest.IsValid())
+			if (!Door.IsValid() || !Guest.IsValid() || !Guest->GetPawn() || !Host.IsValid())
 			{
 				NetReport(TEXT("FERMO, l'ospite o la porta non ci sono più"));
 				return false;
@@ -85,6 +112,23 @@ namespace
 			case 4:
 				Guest->SetOnAir(false);
 				NetReport(TEXT("l'ospite non è più ON AIR"));
+				return true;
+			case 5:
+				// Due posizioni distinte. L'ospite muove il portone e vede la spia dell'host.
+				Host->SetOnAir(true);
+				if (!Guest->GetPawn()->TeleportTo(FVector(-1035,0,93),FRotator(0,180,0)))
+				{
+					NetReport(TEXT("FERMO, accesso al portone ostruito"));
+					return false;
+				}
+				return true;
+			case 6:
+				Host->SetOnAir(false);
+				if (!Guest->GetPawn()->TeleportTo(Arrival,FRotator::ZeroRotator))
+				{
+					NetReport(TEXT("FERMO, ritorno nel foyer ostruito"));
+					return false;
+				}
 				return true;
 			default:
 				NetReport(TEXT("FATTO"));
@@ -120,37 +164,44 @@ namespace
 			{
 				return true;
 			}
-			AVoxRoom* Room = nullptr;
-			AVoxDoor* RoomDoor = nullptr;
-			for (TActorIterator<AVoxDoor> It(World); It && !RoomDoor; ++It)
+			UVoxVoiceSubsystem* Voice = World->GetSubsystem<UVoxVoiceSubsystem>();
+			AVoxDoor* RoomDoor = Voice ? Voice->FindDoor(TEXT("stanza_1")) : nullptr;
+			if (!RoomDoor || !CheckHouse(Voice->GetAcoustics()))
 			{
-				if (!It->bHasLeaf)
-				{
-					continue;
-				}
-				for (TActorIterator<AVoxRoom> R(World); R; ++R)
-				{
-					if (R->RoomId == It->SpaceB && R->Kind == FName(TEXT("dubbing")))
-					{
-						Room = *R;
-						RoomDoor = *It;
-						break;
-					}
-				}
-			}
-			if (!RoomDoor)
-			{
-				NetReport(TEXT("FERMO, nella mappa non c'è una sala di doppiaggio con la porta (Tools/genera_mappa.ps1)"));
+				NetReport(TEXT("FERMO, controllare le due ali, gli otto studi e la scala nella mappa generata"));
 				return false;
 			}
-			const FBox Bounds = Room->GetSpaceBounds();
-			const FVector Center = Bounds.GetCenter();
-			const FVector Spot(Center.X, Center.Y, Bounds.Min.Z + HostPawn->GetSimpleCollisionHalfHeight() + 5.f);
+			const FVoxAcoustics& Graph = Voice->GetAcoustics();
+			const FVector GuestEar = Other->GetPawn()->GetPawnViewLocation();
+			if (Graph.SpaceAt(HostPawn->GetPawnViewLocation()) != TEXT("foyer") || Graph.SpaceAt(GuestEar) != TEXT("foyer"))
+			{
+				NetReport(TEXT("FERMO, i giocatori devono partire nel foyer"));
+				return false;
+			}
+			NetReport(TEXT("due giocatori nel foyer, 14 luoghi e 13 passaggi verificati"));
+			// Stesso punto libero della visita. Il centro dello studio è occupato dalla postazione.
+			const FVector Inward = RoomDoor->GetIntoRoom();
+			const FVector Spot = RoomDoor->GetActorLocation() + Inward * 143.
+				+ FVector(0, 0, HostPawn->GetSimpleCollisionHalfHeight() + 5.f);
 			RoomDoor->SetState(EVoxDoorState::Open);
-			HostPawn->TeleportTo(Spot, (RoomDoor->GetOpeningCenter() - Spot).GetSafeNormal2D().Rotation());
+			if (!HostPawn->TeleportTo(Spot, (-Inward).Rotation()) || Graph.SpaceAt(HostPawn->GetPawnViewLocation()) != RoomDoor->SpaceB)
+			{
+				NetReport(TEXT("FERMO, ingresso nello studio 01 ostruito"));
+				return false;
+			}
+			const FVoxHearing Heard = Graph.Hear({ GuestEar, NAME_None, false }, { HostPawn->GetPawnViewLocation(), NAME_None, false });
+			const FVoxPortal* Mouth = Graph.FindPortal(RoomDoor->SpaceA);
+			if (!Mouth || Heard.Portals != 2 || Heard.Doors != 1 || Heard.Gain <= 0.f ||
+				!Heard.Apparent.Equals(Mouth->Center, .1))
+			{
+				NetReport(TEXT("FERMO, la voce deve arrivare al foyer dall'imbocco dell'ala sinistra"));
+				return false;
+			}
 			Door = RoomDoor;
 			Guest = Other;
-			NetReport(FString::Printf(TEXT("l'host entra in %s, la porta è aperta, l'ospite è in corridoio"), *Room->RoomId.ToString()));
+			Host = Cast<AVoxPlayerState>(HostPC->PlayerState);
+			Arrival = Other->GetPawn()->GetActorLocation();
+			NetReport(FString::Printf(TEXT("l'host entra in %s, la porta è aperta, l'ospite è nel foyer"), *RoomDoor->SpaceB.ToString()));
 			Step = 1;
 			StepStart = Now;
 			return true;
@@ -161,6 +212,8 @@ namespace
 		double StepStart = 0.0;
 		TWeakObjectPtr<AVoxDoor> Door;
 		TWeakObjectPtr<AVoxPlayerState> Guest;
+		TWeakObjectPtr<AVoxPlayerState> Host;
+		FVector Arrival = FVector::ZeroVector;
 	};
 
 	FAutoConsoleCommand NetVoiceProbeCommand(TEXT("Vox.ProvaVoceRete"),

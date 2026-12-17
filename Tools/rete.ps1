@@ -4,7 +4,7 @@
 #   3. Un secondo ospite bussa: deve restare fuori e leggere che la serata è piena.
 #   4. Il gioco parte senza Steam in «Doppia da solo» e lo dice. Se Steam è chiuso è la prova vera; se è aperto si
 #      finge che non ci sia (-nosteam).
-#   5. La voce in rete (compito 004): un host e un ospite; l'host entra in una sala di doppiaggio e chiude la porta,
+#   5. La voce in rete (004 e 024). L'ospite è nel foyer. L'host entra nello studio 01 e chiude la porta,
 #      poi la riapre, poi mette l'ospite ON AIR (Vox.ProvaVoceRete). L'host deve smettere di mandare la sua voce
 #      all'ospite e ricominciare, tutti e due devono smettere di sentirsi a porta chiusa, chi è ON AIR non sente
 #      nessuno. Senza microfono: si prova chi sente chi; il suono lo prova Tools\voce.ps1.
@@ -33,6 +33,14 @@
 #      stesso sui due (stesso PC, stesso orologio), la scena non deve allontanarsi dall'orologio dell'host; l'ospite
 #      esce e rientra al punto giusto; senza il collegamento dei file il rullo aspetta e arriva appena c'è; l'host
 #      rivede da capo e ferma.
+#  10. Il doppiaggio nella stanza (compito 025, Vox.ProvaStanza): un host e un ospite con il suono acceso ma muto e un
+#      pack con un video vero. L'host dà il via e porta l'ospite al microfono della stanza 2: l'ospite la prende, e
+#      l'host non la può prendere. L'ospite, col microfono finto, registra la prima battuta, riascolta l'originale e la
+#      sua take, la rifà e la manda con Invio; registra la seconda, la scarta, la rifà e finisce. All'host deve
+#      arrivare la take rifatta, e l'ospite deve risultare finito con due take.
+#  11. Il computer della stanza (compito 026, Vox.ProvaComputer): un host e un ospite davanti ai computer delle stanze
+#      1 e 2. Ogni scelta è un clic che passa dallo schermo: l'host sceglie la scena, l'ospite prende Uno, l'host apre
+#      Due e lo dà a sé, sceglie 5 minuti e dà il via. Il computer dell'ospite deve passare al doppiaggio col timer.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -47,11 +55,13 @@
 #   ... -SoloSerata                                                       solo la 7 (due istanze)
 #   ... -SoloScena                                                        solo la 8 (due istanze)
 #   ... -SoloCinema                                                       solo la 9 (due istanze)
+#   ... -SoloStanza                                                       solo la 10 (due istanze)
+#   ... -SoloComputer                                                     solo la 11 (due istanze)
 #   ... -ConVideo                                                         nella 9 l'host ha la scheda video (una finestra
 #                                                                         piccola): si misura anche il video a tempo
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$ConVideo, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$SoloStanza, [switch]$SoloComputer, [switch]$ConVideo, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -80,7 +90,7 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema | Where-Object { $_ }).Count
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema, $SoloStanza, $SoloComputer | Where-Object { $_ }).Count
 $dueSole = $solo1 -gt 0
 $ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
@@ -187,18 +197,25 @@ try {
     $apertaV = Wait-VoxRiga $hostV 'rete: serata aperta'
     if (Test-Passo "voce: l'host apre la serata" $apertaV $hostV.Log) {
         $ospiteV = Start-VoxIstanza 'voce-ospite' '-nosteam -VoxLan "-ExecCmds=Vox.Entra 127.0.0.1"'
-        $entra = Wait-VoxRiga $hostV 'voce-rete: l''host entra in'
-        $null = Test-Passo "voce: entra un ospite, l'host va in una sala di doppiaggio" $entra $hostV.Log
+        $entra = Wait-VoxRiga $hostV 'voce-rete: (l''host entra in|FERMO)'
+        $null = Test-Passo "voce: partenza nel foyer, poi l'host entra nello studio 01" $(if ($entra -match "l'host entra in stanza_1,") { $entra }) $hostV.Log
         $parla = Wait-VoxRiga $ospiteV 'voce: .+ parla nello spazio' 30
         $null = Test-Passo "voce: l'ospite mette la voce dell'host nello spazio" $parla $ospiteV.Log
         $fatto = Wait-VoxRiga $hostV 'voce-rete: (FATTO|FERMO)' 60
         $null = Test-Passo 'voce: la prova arriva in fondo' ($(if ($fatto -match 'FATTO') { $fatto })) $hostV.Log
         $passi = @(
+            @($hostV, 'voce-rete: due giocatori nel foyer, 14 luoghi e 13 passaggi verificati', "ali, studi, ristoro e scala del cinema sulla mappa di rete"),
+            @($ospiteV, 'casa: allestimento pronto, 14 luoghi, 8 studi, portone, ristoro e cinema \(ospite\)', "l'ospite ha caricato la casa completa nella partita"),
+            @($hostV, 'casa: portone aperto', "l'host vede il portone aperto dall'ospite"),
+            @($ospiteV, 'casa: portone aperto', "il portone si apre anche sul PC dell'ospite"),
+            @($ospiteV, 'casa: portone chiuso', "il portone si richiude al rientro"),
+            @($ospiteV, 'casa: spie ON AIR aggiornate, maschera 1$', "l'ospite vede la spia dello studio 01"),
+            @($ospiteV, 'casa: spie ON AIR aggiornate, maschera 0$', "la spia si spegne a registrazione finita"),
             @($hostV, 'voce: in rete, .+ non arriva più a .+\(porta chiusa\)', "a porta chiusa l'host smette di mandare la sua voce all'ospite"),
             @($hostV, 'voce: in rete, .+ arriva di nuovo a ', "a porta riaperta la manda di nuovo"),
             @($hostV, 'voce: .+ -> porta chiusa', "a porta chiusa l'host non sente l'ospite"),
             @($ospiteV, 'voce: .+ -> porta chiusa', "a porta chiusa l'ospite non sente l'host"),
-            @($ospiteV, 'voce: .+ -> da una porta aperta', "a porta aperta l'ospite sente l'host dalla porta"),
+            @($ospiteV, 'voce: .+ -> da 2 passaggi, 1 con la porta aperta', "l'ospite sente l'host dalla porta dello studio attraverso l'ala sinistra"),
             @($hostV, 'voce: in rete, .+ non arriva più a .+\(chi ascolta è ON AIR\)', "chi è ON AIR non riceve la voce di nessuno"),
             @($ospiteV, 'voce: sei ON AIR', "l'ospite sa di essere ON AIR")
         )
@@ -381,6 +398,17 @@ try {
             @($ospiteK, 'cinema-prova: il rullo è arrivato [\d.]+ s dopo il collegamento \(2 take', "e arriva appena c'è il collegamento"),
             @($hostK, 'l''host ha fermato la proiezione', "l'host ferma la proiezione")
         )
+        if ($ConVideo) {
+            # La prova senza scheda video controlla solo il tempo della scena e della rete.
+            # Con il rendering attivo non basta che il lettore si sia aperto.
+            $passiK += @(
+                @($hostK, 'cinema: schermo largo 1120 cm in .+, VoxCinemaSchermo', "proiezione sul telo da 11,20 m della platea"),
+                @($hostK, 'cinema: platea al buio, [1-9]\d* luci, [1-9]\d* superfici', "le luci della platea scendono durante la proiezione"),
+                @($hostK, 'cinema: telo in proiezione, quadro', "il video viene mostrato sul telo"),
+                @($hostK, 'cinema-prova: video: scarto medio', "il lettore ha decodificato il video e misurato lo scarto dal suono"),
+                @($hostK, 'cinema: platea riaccesa, [1-9]\d* luci, [1-9]\d* superfici', "le luci risalgono a proiezione conclusa")
+            )
+        }
         foreach ($passo in $passiK) {
             $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
             $null = Test-Passo "cinema: $($passo[2])" $trovata $passo[0].Log
@@ -412,6 +440,92 @@ try {
         $orologi = @(Select-String -Path $ospiteK.Log -Pattern 'orologio: l''host è ([+-]?[\d.]+) ms' -Encoding UTF8 | ForEach-Object { [double]::Parse($_.Matches[0].Groups[1].Value, $cultura) })
         $orologioOk = if ($orologi.Count -gt 0 -and @($orologi | Where-Object { [math]::Abs($_) -ge 40 }).Count -eq 0) { "l'ospite stima l'orologio dell'host (ms): $($orologi -join ', ')" }
         $null = Test-Passo "cinema: l'ospite conosce l'orologio dell'host (meno di 40 ms)" $orologioOk $ospiteK.Log
+    }
+    Stop-VoxIstanze
+    }
+
+    # 10. Il doppiaggio nella stanza: la stanza, la take, il riascolto, il rifacimento, lo scarto, l'invio, «ho finito».
+    if (-not $dueSole -or $SoloStanza) {
+    $provaStanza = Join-Path $Saved 'Temp\stanza-prova'
+    Remove-Item $provaStanza -Recurse -Force -ErrorAction SilentlyContinue
+    $packStanza = Join-Path $provaStanza 'pack'
+    $takeHostD = Join-Path $provaStanza 'take-host'
+    $takeOspiteD = Join-Path $provaStanza 'take-ospite'
+    $mutoD = 'au.LinearGainScalarForFinalOutut 0'
+    $hostD = Start-VoxIstanza 'stanza-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeHostD`" `"-ExecCmds=$mutoD, Vox.Ospita, Vox.ProvaStanza host`"" -ConSuono
+    $prontoD = Wait-VoxRiga $hostD 'stanza-prova: (host: pack pronto|FALLITO)'
+    $prontoD = if ($prontoD -match 'pack pronto') { $prontoD }
+    $apertaD = if ($prontoD) { Wait-VoxRiga $hostD 'rete: serata aperta' 60 }
+    if (Test-Passo "stanza: l'host scrive il pack e apre la serata" $(if ($apertaD) { $prontoD }) $hostD.Log) {
+        $ospiteD = Start-VoxIstanza 'stanza-ospite' "-nosteam -VoxLan `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeOspiteD`" `"-ExecCmds=$mutoD, Vox.Entra 127.0.0.1, Vox.ProvaStanza esci`"" -ConSuono
+        $fineD = Wait-VoxRiga $ospiteD 'stanza-prova: (FATTO|FALLITO)' ($Attesa * 2)
+        $null = Test-Passo "stanza: la prova dell'ospite arriva in fondo" ($(if ($fineD -match 'FATTO') { $fineD })) $ospiteD.Log
+        $fineHD = Wait-VoxRiga $hostD 'stanza-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "stanza: e quella dell'host" ($(if ($fineHD -match 'FATTO') { $fineHD })) $hostD.Log
+        $passiD = @(
+            @($hostD, 'serata: .+ prende la stanza stanza_2', "l'ospite prende la stanza in cui entra"),
+            @($hostD, 'stanza-prova: host: la targhetta dice «.+»', 'la targhetta della porta dice di chi è'),
+            @($hostD, 'serata: no a .+: la stanza stanza_2 è di ', "l'host non può prendere la stanza dell'ospite"),
+            @($ospiteD, 'stanza: scena pronta in .+: 2 mie battute mute, 2 originali letti', "l'ospite prepara la scena senza le sue battute"),
+            @($ospiteD, 'stanza: lo schermo della stanza stanza_2 è acceso', 'lo schermo della sua stanza si accende'),
+            @($ospiteD, 'stanza: take di 01_Uno pronta', 'la take si registra al microfono'),
+            @($ospiteD, "stanza: riascolto l'originale della battuta 01_Uno", "O fa sentire l'originale"),
+            @($ospiteD, 'stanza: riascolto la mia take della battuta 01_Uno', 'P fa sentire la take'),
+            @($ospiteD, 'stanza: scartata la take nuova di 03_Uno', 'Backspace scarta'),
+            @($ospiteD, 'stanza: ho finito', 'Invio all''ultima battuta: «ho finito»'),
+            @($hostD, 'serata: .+ ha finito: 2 take su 2 battute', "l'host lo vede finito con le take già arrivate")
+        )
+        foreach ($passo in $passiD) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "stanza: $($passo[2])" $trovata $passo[0].Log
+        }
+        $mandataD = Wait-VoxRiga $ospiteD 'stanza-prova: ospite: mandata la take rifatta di 01_Uno: impronta (\w+) \(la prima era (\w+)\)' 5
+        $arrivataD = Wait-VoxRiga $hostD 'stanza-prova: host: ho la take di 01_Uno: impronta (\w+)' 5
+        $rifattaD = if ($mandataD -match 'impronta (\w+) \(la prima era (\w+)\)') { $Matches[1] }
+        $primaD = if ($mandataD -match 'la prima era (\w+)') { $Matches[1] }
+        $tenutaD = if ($arrivataD -match 'impronta (\w+)') { $Matches[1] }
+        $giustaD = if ($rifattaD -and $tenutaD -eq $rifattaD -and $primaD -ne $rifattaD) { "l'host ha la take rifatta: $tenutaD" }
+        $null = Test-Passo "stanza: all'host arriva la take rifatta, non la prima" $giustaD $hostD.Log
+    }
+    Stop-VoxIstanze
+    }
+
+    # 11. Il computer della stanza: host e ospite ci cliccano sopra (il puntatore passa dallo schermo, compito 026).
+    if (-not $dueSole -or $SoloComputer) {
+    $provaPc = Join-Path $Saved 'Temp\computer-prova'
+    Remove-Item $provaPc -Recurse -Force -ErrorAction SilentlyContinue
+    $packPc = Join-Path $provaPc 'pack'
+    # Con la scheda video (finestre piccole, luce leggera): lo schermo del computer si disegna solo così, e il clic passa
+    # dal pulsante disegnato.
+    $hostC = Start-VoxIstanza 'computer-host' "-nosteam -VoxLan -VoxStudioLight -VoxMaxGiocatori=2 `"-VoxPacks=$packPc`" `"-ExecCmds=Vox.Ospita, Vox.ProvaComputer host`"" -ConVideo
+    $prontoC = Wait-VoxRiga $hostC 'computer-prova: (host: pack pronto|FALLITO)'
+    $prontoC = if ($prontoC -match 'pack pronto') { $prontoC }
+    $apertaC = if ($prontoC) { Wait-VoxRiga $hostC 'rete: serata aperta' 60 }
+    if (Test-Passo "computer: l'host scrive il pack e apre la serata" $(if ($apertaC) { $prontoC }) $hostC.Log) {
+        $ospiteC = Start-VoxIstanza 'computer-ospite' "-nosteam -VoxLan -VoxStudioLight `"-VoxPacks=$packPc`" `"-ExecCmds=Vox.Entra 127.0.0.1, Vox.ProvaComputer esci`"" -ConVideo
+        $fineC = Wait-VoxRiga $ospiteC 'computer-prova: (FATTO|FALLITO)' ($Attesa * 3)
+        $null = Test-Passo "computer: la prova dell'ospite arriva in fondo" ($(if ($fineC -match 'FATTO') { $fineC })) $ospiteC.Log
+        $fineHC = Wait-VoxRiga $hostC 'computer-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "computer: e quella dell'host" ($(if ($fineHC -match 'FATTO') { $fineHC })) $hostC.Log
+        $passiC = @(
+            @($hostC, 'computer: [1-9]\d* computer nelle stanze di doppiaggio', "l'host ha i computer nelle stanze"),
+            @($ospiteC, 'computer: [1-9]\d* computer nelle stanze di doppiaggio', "anche l'ospite"),
+            @($hostC, 'computer: clic su «.+» \(scena:', "l'host sceglie la scena con un clic sullo schermo"),
+            @($hostC, "serata: l'host ha scelto «Prova computer»", 'la serata ha la scena'),
+            @($ospiteC, 'computer: il puntatore va su prendo:Uno', "il puntatore dell'ospite va sul pulsante"),
+            @($hostC, 'serata: .+ prende Uno', "l'ospite prende Uno dal suo computer"),
+            @($hostC, 'serata: .+ prende Due', "l'host prende Due dal cast"),
+            @($hostC, 'serata: si comincia «Prova computer» .+, timer di 5 minuti', "il via dal computer con 5 minuti"),
+            @($ospiteC, 'computer-prova: ospite: il doppiaggio parte, il computer conta Doppiaggio', "il computer dell'ospite passa al doppiaggio")
+        )
+        foreach ($passo in $passiC) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "computer: $($passo[2])" $trovata $passo[0].Log
+        }
+        $timerC = Wait-VoxRiga $ospiteC 'computer-prova: ospite: .+ \(timer di (\d+) s\)' 5
+        $secondiC = if ($timerC -match 'timer di (\d+) s') { [int]$Matches[1] }
+        $timerOk = if ($secondiC -ge 280 -and $secondiC -le 300) { "l'ospite vede $secondiC s" }
+        $null = Test-Passo "computer: l'ospite vede il timer di 5 minuti" $timerOk $ospiteC.Log
     }
     Stop-VoxIstanze
     }

@@ -19,7 +19,7 @@ del progetto, con PowerShell.
 
 - **Compilare**: `powershell -ExecutionPolicy Bypass -File Tools\build.ps1`. Dice in una riga se è andata bene;
   se no, dà il primo errore con file e riga. Il registro completo è in `Saved\Logs\build.log`. Poi rigenera la
-  mappa grezza se manca o se la pianta è cambiata, e prima i modelli di Astra cambiati (`Tools\modelli.ps1`, qui
+  mappa di gioco se manca o se la pianta è cambiata, e prima i modelli di Astra cambiati (`Tools\modelli.ps1`, qui
   sotto). Opzioni:
   - `-Gioco`: compila anche il gioco da solo, non solo l'editor;
   - `-Configurazione DebugGame`;
@@ -58,10 +58,10 @@ del progetto, con PowerShell.
   (`Tools/LEGGIMI-amici.txt`). La prima volta ci vuole qualche minuto. Prima di darlo, alza `ProjectVersion` in
   `Config/DefaultGame.ini` (host e ospiti devono avere la stessa) e lancia `Tools\rete.ps1 -Pacchetto`. I simboli
   per leggere i crash (`.pdb`) restano fuori dallo zip, in `Saved\Pacchetto`.
-- La mappa grezza: `powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1` la rifà da `Data/pianta.json`
-  (serve il progetto compilato). Non è nel repository: la prima volta la genera `build.ps1`. Con un editor aperto si
-  ferma (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza
-  Unreal (la lancia anche `test.ps1`).
+- La partita usa `L_Casa`. La genera `Tools\genera_mappa.ps1` dalla [pianta](Data/pianta.json) con un blocco
+  Git LFS. Con Unreal chiuso, `Tools\build.ps1` prepara i modelli, le finiture e la mappa. Per aggiornare
+  una copia con **tutti** i contenuti del 039 già pronti basta `Tools\build.ps1 -Gioco -SenzaModelli`.
+  Le prove della pianta e dei percorsi sono in `Tools\prova_pianta.py` e `Tools\prova_bivio.py`.
 - L'editor per gli agenti: `Tools\editor_mcp.ps1` apre l'editor senza finestra con Unreal MCP acceso,
   `node Tools\mcp_unreal.js python <script.py>` esegue uno script dentro l'editor, `Tools\editor_mcp.ps1 -Ferma` lo
   chiude. Non apre un secondo editor se ce n'è già uno (codice 2), e `-Ferma` chiude solo quello aperto da lui:
@@ -93,6 +93,34 @@ di ogni studio e lo stato dura fino alla chiusura della prova locale.
 Per isolare un effetto usa `.\Tools\demo.ps1 -SenzaLumen` o `.\Tools\demo.ps1 -SenzaNanite`.
 Quest'ultimo disattiva anche le ombre virtuali. Le opzioni durano una sessione. Entrambi gli avvii
 usano una finestra di 1600 × 900.
+
+La [luce della casa](compiti/038-illuminazione.md) si attiva al caricamento di
+`L_Casa` sia in partita sia nella prova. La camera limita le variazioni di
+esposizione quando si passa dal copione allo schermo. Le prime aperture dopo
+il cambio di renderer possono richiedere diversi minuti per gli shader e la
+preparazione delle mesh. I profili scelti da riga di comando durano un avvio.
+
+| Avvio del gioco | Prova con `Tools\demo.ps1` | Caratteristiche |
+| --- | --- | --- |
+| `-VoxHigh` | `-Profilo High` (predefinito) | Obiettivo 60 fps a 1080p. Lumen, TSR, Nanite e luci dinamiche. |
+| `-VoxMedium` | `-Profilo Medium` | Lumen con campo di irradianza, riflessi in spazio schermo e ombre virtuali. |
+| `-VoxEpic` | `-Profilo Epic` | Più campioni per le ombre, cronologia TSR al 200%. |
+| `-VoxStudioLight` | `-Leggera` | Compatibilità senza Nanite, Lumen o DXR. Risoluzione interna all'80% e ombre tradizionali fino a 1024. |
+
+Per isolare il costo di DXR aggiungi `-VoxSoftware` al gioco o `-Software`
+alla prova High o Epic. Su schede compatibili il progetto abilita il supporto
+a ray tracing hardware, proxy dedicati e MegaLights.
+
+Per ripetere il confronto a 1080p usa i comandi `-Verifica -ControllaCasa`
+e `-Verifica -ControllaCasa -Leggera` qui sotto. Per vedere i volti in partita
+usa `.\Tools\foto.ps1 -Gruppo -SoloLuceCasa -Risoluzione 1920x1080 -SenzaBuild`
+dopo la compilazione. Lo scatto con sette copie animate nel foyer non aggiunge
+una luce sulla camera. Accetta anche `-Profilo`, `-Leggera` e `-Software`.
+
+`.\Tools\profilo_ue.ps1 -Profilo High` acquisisce la prova separata di otto
+secondi con Unreal Insights e Memory Insights. Conserva la traccia locale e
+i due CSV in `Saved/ProfiliUE/`. L'audit Python dei pacchetti è descritto
+nel [resoconto delle verifiche](compiti/038-illuminazione.md).
 
 | Comandi | Azione |
 | --- | --- |
@@ -286,40 +314,177 @@ La prova completa verifica la quota degli occhi e la presa della rivista
 da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
 carico dalla parte del tavolino, poi lascia cadere il libro.
 
-### Visitare la casa
+### La casa in partita
 
-Avvia `Prova-Sala.cmd` o `Prova-Sala-Leggera.cmd`. Esci dalla Stanza 1 con
-**WASD** e usa **E** vicino alle porte. Guardando verso il foyer dal corridoio,
-il ristoro è a destra e la cabina del proiettore a sinistra. Nella cabina vai
-oltre il proiettore, aggira il parapetto dal lato della scritta **CINEMA** e
-scendi fino al varco della platea. **R** ti riporta allo studio.
+Host, ospiti e giocatori in solitaria partono nel foyer della stessa mappa.
+Girandoti vedi il portone, che si apre all'avvicinarsi di un giocatore. La tazza a sinistra indica
+gli studi 01–04 e la sala ristoro. La bobina a destra indica gli studi 05–08 e la cabina.
+In fondo alla cabina aggira il parapetto dal lato dell'archivio e scendi la scala verso **PLATEA**.
+Le spie ON AIR seguono chi registra in ciascuno studio. In proiezione il film della serata
+appare sullo schermo da 11,20 m e la platea si oscura. Le luci tornano a fine proiezione.
 
-Il 031 è una visita in `-VoxDemo`. Le altre sette postazioni e il proiettore
-sono allestimenti statici. La prova della voce sintetica, le regolazioni e i
-19 oggetti mobili restano nella Stanza 1. Il telo mostra il porto.
-
-Se la copia conserva i tre modelli del cinema importati prima di Nanite, blocca
-con Git LFS `SM_Poltrona.uasset`, `SM_Proiettore.uasset` e `SM_Rullo.uasset` sotto
-`Content/VoxShow/Modelli/Stanze/`. Con i materiali dello studio già presenti
-esegui `.\Tools\modelli.ps1 -Modello SM_Poltrona,SM_Proiettore,SM_Rullo -RiusaMateriali`
-e rilascia i tre blocchi.
-
-Con mappa e modelli aggiornati, questi comandi confrontano 15 viste, aggiungono
-4 foto del piano inferiore e verificano il passaggio della capsula del giocatore.
-Per la resa leggera ripeti i due comandi della demo con `-Leggera`.
+Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla volta.
 
 ```powershell
-.\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
-.\Tools\demo.ps1 -Verifica -ControllaCasa -CasaPrima
-.\Tools\demo.ps1 -Verifica -ControllaCasa
+.\Tools\foto.ps1 -Casa -Profilo Medium -SenzaBuild
+.\Tools\voce.ps1 -SenzaBuild
+.\Tools\rete.ps1 -SenzaBuild -ConVideo
 ```
 
-Le immagini sono in `Saved/Foto/CasaPrima` e `Saved/Foto/Casa`, oppure in
-`CasaLeggeraPrima` e `CasaLeggera`. La versione di confronto salta l'allestimento
-031 a parità di build, profilo, posizione e direzione della camera. Prima
-di salvare la foto del corridoio, del foyer, del ristoro, della Stanza 2 e del
-cinema, il controllo misura 180 fotogrammi in tempo reale a 1080p. Per la
-vista 6 della Stanza 1 usa `-Verifica -SoloMicrofono`.
+Le 15 immagini della partita singola sono in `Saved/Foto/Partita`. Il registro `Saved/Logs/foto.log` riporta
+i tempi a 1080p per vista. La prova in rete avvia host e ospite locali. Controlla fra l'altro il portone,
+la spia dello studio 01, la voce dalle due ali e il rientro durante il film. Per verificare la versione
+Windows già preparata con `Tools\pacchetto.ps1`, usa `Tools\rete.ps1 -Pacchetto -ConVideo`.
+
+### Oggetti in partita
+
+Nella versione Windows **0.0.5** ci sono **305 oggetti mobili**. Nella sala ristoro puoi sfilare
+una bottiglia dal distributore, prendere un cornetto dalla vetrina e spostare perfino le singole
+bustine di zucchero. Tra i 275 pezzi della sala ci sono anche la radio, i dischi e la pallina del
+calcetto. Restano i 19 oggetti dello studio 01, i libri degli studi 02–08 e i quattro secchielli
+di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
+
+| Comando | Azione |
+|---|---|
+| F guardando l'oggetto da vicino | Prendi |
+| Rotella | Avvicina o allontana |
+| Z e X | Ruota nei due sensi |
+| F oppure tasto destro | Lascia cadere |
+| Tieni premuto il tasto sinistro e rilascialo | Carica e lancia nella direzione dello sguardo |
+
+Ogni giocatore può tenere un oggetto. L'host assegna la presa alla prima persona che raggiunge
+l'oggetto. Chi entra più tardi ritrova gli oggetti dove sono in quel momento. Se qualcuno si
+scollega, lascia cadere quello che ha in mano. Il ripristino generale con Backspace resta nella visita.
+
+Per verificare le pose di arrivo su due istanze locali usa `Tools\prova_oggetti.ps1 -Pacchetto`
+oppure `Tools\prova_oggetti.ps1 -SenzaBuild` con l'editor già compilato e chiuso.
+Aggiungi `-Ristoro` per provare le prese direttamente dagli arredi, `-Tutti` per il giro completo
+o `-ConRitardo` per simulare anche ritardo e perdita di pacchetti. I dettagli sono nelle
+schede [040](compiti/040-oggetti-in-rete.md) e [041](compiti/041-ristoro-interattivo.md).
+
+### Visita locale di ingresso, corridoi, ristoro e cinema
+
+Per preparare la copia o aggiornare una pianta precedente, segui [la guida del 039](compiti/039-integrazione-ambienti.md#avvio).
+Apri **[Prova-Corridoi.cmd](Prova-Corridoi.cmd)** oppure esegui `Prova-Corridoi.cmd -Leggera`.
+Alla partenza girati per vedere il portone. Avvicinati per aprire i battenti e osservare
+la vetrata del vestibolo. Le ante si richiudono al rientro nel foyer.
+Oltre il salotto e il banco, segui la tazza a
+sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta agli studi 05–08
+e alla scala del cinema. **R** riporta alla partenza e **V** cambia la vista. Negli studi
+**E** aziona la porta e **L** la chiave dall'interno. Nella seconda ala cerca la cinepresa
+storica fra le nicchie. In cabina **P** prova il proiettore. In platea **F** serve per sedersi
+e **G** alterna la sala e lo schermo intero senza interrompere il film.
+
+La visita usa la stessa pianta della partita. Il riordino degli oggetti, il video
+di esempio e la selezione delle poltrone appartengono alla visita. `Prova-Sala.cmd` e
+`Prova-Sala-Leggera.cmd` iniziano invece nello studio 01. Premi **R** per tornare allo studio.
+Per percorrere automaticamente le due ali nella mappa aggiornata usa
+`Tools\demo.ps1 -Verifica -ControllaCasa`. Con `-CasaPrima` fotografa il piano terra prima degli arredi.
+
+### Prova locale della sala cinema
+
+Apri `Prova-Cinema.cmd` oppure `Prova-Cinema-Leggera.cmd` per partire in platea.
+Apri `Prova-Cabina.cmd` per partire accanto alla macchina da proiezione.
+Anche dalla platea puoi raggiungerla. Sali fino all'ultima fila, attraversa
+il varco **CABINA**, gira a destra e sali i venti gradini. Al piano superiore
+gira di nuovo a destra. Con **P** puoi provare in silenzio il trascinamento della
+pellicola e il video di ritorno sulla consolle. Premi ancora **P** per
+fermare la macchina. Anche uscendo dal locale la prova si arresta.
+I due strumenti sotto il monitor seguono la luminosità rispettivamente
+a sinistra e a destra dell'immagine. I tasti e i cursori sono scenografici.
+L'orologio a fianco del quadro elettrico segna l'ora locale del computer.
+La visione in platea conserva la sua sequenza di oscuramento.
+Per provare un doppiaggio già esportato, trascina un MP4 locale H.264 con
+audio AAC sul lanciatore. In alternativa usa `-VideoCinema "C:\Percorso\Film.mp4"`.
+Il quadro conserva le proporzioni originali. Nel profilo di prova il film si
+ripete. Entrando dalla casa il lettore cerca `Saved/Cinema/StellaSette.mp4`.
+Se il file manca resta visibile il telo a riposo e la sala rimane illuminata.
+
+- **WASD** per camminare, **Maiusc** per accelerare. Avvicinati a un posto libero e guarda la poltrona.
+- **F** per sederti o alzarti. Da seduto puoi anche alzarti con **Spazio** o muovendoti.
+- **G** per passare al film a tutto schermo e tornare alla stessa visuale. Funziona anche in piedi.
+- **P** dalla platea mette in pausa e rialza le luci. Premi di nuovo per riprendere la proiezione.
+- **I** alza o abbassa le luci senza interrompere il film. Prima della proiezione si spengono in sequenza la ribalta, il lampadario e le gole del soffitto. Le luci laterali si attenuano per ultime. Il colore del riflesso sulla platea segue quello dello schermo.
+- La guida scompare durante la proiezione. **H** la richiama o la nasconde. **R** fuori dalla visione a tutto schermo riporta allo studio.
+
+La prima apertura diretta senza MP4 genera un corto locale di venti secondi
+con Windows PowerShell, una o due voci italiane di Windows, Python con Pillow
+e ffmpeg con libx264. Il comando di rigenerazione è
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\film_cinema.ps1`.
+La demo usa soltanto l'audio già presente nel file. Microfono, invio di dati,
+sincronizzazione fra giocatori e salvataggio delle take restano fuori dalla prova.
+
+Per aggiornare una copia del 031 con i materiali già pronti, blocca con Git LFS
+ciascuno dei 29 file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
+con estensione `.uasset`. Blocca anche gli asset in `Content/VoxShow/Materiali/`
+per `M_VoxSuperficie`, `M_VoxSatinato`, `M_VoxLegno`, `M_VoxPanno`, `M_VoxTelaCinema`,
+`M_VoxVelluto`, `M_VoxDamasco`, `M_VoxMoquetteCinema`, `M_VoxFonoCinema`,
+`M_VoxNoceCinema`, `M_VoxSmaltoCinema`, `M_VoxFrassinoCabina`, `M_VoxPannoCabina`,
+`M_VoxFibraCabina`, `M_VoxBinarioCabina`, `M_VoxVinileCabina`, `M_VoxLinoleumCabina`,
+`M_VoxLaccaCabina` e le 39 texture dei tredici rivestimenti.
+Per ogni materiale dei rivestimenti sostituisci il prefisso `M_Vox` con `T_`
+e aggiungi i suffissi `_Tinta`, `_Rilievo` e `_Ruvido`. Il comando Python richiede NumPy.
+Su una copia nuova la generazione completa include già queste finiture.
+Rilascia i tuoi blocchi dopo l'importazione anche in caso di errore.
+
+```powershell
+. .\Tools\comune.ps1
+python -B -c "from pathlib import Path; import sys; sys.path.insert(0,'Modelli'); import finiture; finiture.cinema(Path('Saved/Modelli/fbx'))"
+$script = (Resolve-Path .\Tools\materiali_cinema.py).Path
+& (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$script" -unattended -nullrhi -nosplash -nosound -NoP4
+.\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_FilaSala,SM_FronteFila,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala,SM_Ribalta -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_ScalaCabina,SM_VanoScala,SM_Proiettore,SM_Rullo,SM_BancoCabina,SM_ArchivioCabina,SM_SoffittoCabina,SM_ConsolleCabina -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_ParquetCabina,SM_BoiserieCabina,SM_FoderaCabina,SM_PareteBanco,SM_PassatoiaSala -RiusaMateriali
+.\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
+$check = (Resolve-Path .\Tools\prova_superfici_cinema.py).Path
+& (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$check" -unattended -nullrhi -nosplash -nosound -NoP4
+.\Tools\demo.ps1 -Verifica -Cinema
+.\Tools\demo.ps1 -Verifica -Cinema -Leggera
+.\Tools\demo.ps1 -Verifica -FilmCinema
+.\Tools\demo.ps1 -Verifica -FilmCinema -Leggera
+.\Tools\demo.ps1 -Verifica -Cabina
+.\Tools\demo.ps1 -Verifica -Cabina -Leggera
+.\Tools\demo.ps1 -Verifica -FilmCabina
+.\Tools\demo.ps1 -Verifica -FilmBanco
+.\Tools\demo.ps1 -Verifica -FilmDettagli
+.\Tools\demo.ps1 -Verifica -ControllaCasa
+.\Tools\demo.ps1 -Verifica -ControllaCasa -Leggera
+```
+
+Il controllo delle superfici verifica le impostazioni dei tredici materiali e delle
+39 texture importate. Ricarica i 29 modelli in sola lettura e salva in
+`Saved/superfici-cinema.json` il conteggio delle normali del sorgente e delle
+normali, tangenti e binormali della geometria di riserva.
+Le prove salvano in `Saved/Foto/Cinema`, `CinemaLeggera`, `Cabina` o `CabinaLeggera` e usano il video
+senza uscita audio. Le riprese delle luci e del focus usano il passo fisso per la camera.
+Le misure della platea e della vista dal palco usano 180 fotogrammi in tempo reale.
+Per controllare il montaggio delle porte, confronta `uscita-frontale.png`,
+`uscita-palco.png` e `uscita-opposta.png`. Le due righe `cinema: uscita` nel
+registro indicano le distanze fra i bordi dei modelli importati. Guarda anche
+`bracciolo.png`, `poggiatesta.png`, `scocca.png` e `numero.png` per i dettagli
+delle poltrone, `rivestimento.png`, `targa.png`, `gradino.png` e `passi-buio.png`
+per i frontali delle file e le scale. Fra le 48 viste per profilo ci sono anche
+`intradosso.png`, `quinta.png`, `gradinata.png`, `traversa.png` e
+`ripresa-aria.png` per volta, pannelli fonoassorbenti e pavimentazione.
+
+La verifica della cabina salva 48 viste in `Saved/Foto/Cabina` o
+`CabinaLeggera`. Per il parquet e la salita guarda `pavimento.png`,
+`parete-scala.png` e `alzata.png`. Per la cabina guarda anche `binari.png`,
+`orologio.png`, `ingranaggi.png`, `aspirazione.png` e `pedana.png`.
+Per il banco guarda `strumenti.png`, `tavolo.png`, `visore.png`, `documenti.png`
+e `cassetti.png`. Per la consolle guarda `quadranti.png`, `mixer.png` e `tastiera.png`.
+I primi piani della parete sono `nastri.png`, `rastrelliera.png`, `lame.png` e
+`molle.png`. Quelli del soffitto sono `intradosso-cabina.png`, `sospensione.png`,
+`raccordi.png` e `diffusori-cabina.png`. La ripresa `-FilmDettagli` segue questi
+due gruppi e salva la sequenza da `dettagli-000.png` a `dettagli-374.png` a 30 fps.
+La ripresa `-FilmBanco` produce i fotogrammi da `banco-000.png` a `banco-374.png`.
+Per codificarla usa il comando della salita qui sotto con `banco-%03d.png`
+come sequenza d'ingresso e `Banco.mp4` come nome del video.
+La ripresa `-FilmCabina` genera 375 fotogrammi a 30 fps.
+Per vedere il movimento continuo salendo e le bobine in funzione puoi
+codificarlo con `ffmpeg -framerate 30 -i Saved/Foto/Cabina/visita-%03d.png -frames:v 375 -c:v libx264 -pix_fmt yuv420p -movflags +faststart Saved/Foto/VisitaCabina.mp4`.
+Il controllo del movimento del personaggio sulla stessa scala si esegue con
+`-ControllaCasa`.
 
 ### Controllare i giocatori
 

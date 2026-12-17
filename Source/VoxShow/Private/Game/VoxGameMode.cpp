@@ -12,17 +12,18 @@
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxPackSubsystem.h"
 #include "VoxShow.h"
+#include "World/VoxRoom.h"
 
 namespace
 {
-	// I posti intorno alla partenza: tre file di tre nel corridoio (largo 360 cm), così nessuno nasce dentro un altro.
-	constexpr float SpawnSpacingSide = 100.f;
-	constexpr float SpawnSpacingRow = 120.f;
+	// Tre file dal punto di partenza verso il bivio. Dietro rimane libero il sensore del portone.
+	constexpr float SpawnSpacingSide = 90.f;
+	constexpr float SpawnSpacingRow = 90.f;
 
 	FVector SpawnOffset(int32 Index)
 	{
 		static const float Sides[] = { 0.f, -SpawnSpacingSide, SpawnSpacingSide };
-		static const float Rows[] = { 0.f, -SpawnSpacingRow, SpawnSpacingRow };
+		static const float Rows[] = { 0.f, SpawnSpacingRow, 2.f*SpawnSpacingRow };
 		const int32 Slot = Index % 9;
 		return FVector(Rows[Slot / 3], Sides[Slot % 3], 0.f);
 	}
@@ -99,6 +100,19 @@ void AVoxGameMode::Tick(float DeltaSeconds)
 double AVoxGameMode::ServerNow() const
 {
 	return GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+bool AVoxGameMode::IsDubbingRoom(FName RoomId) const
+{
+	static const FName Dubbing(TEXT("dubbing"));
+	for (TActorIterator<AVoxRoom> It(GetWorld()); It; ++It)
+	{
+		if (It->RoomId == RoomId && It->Kind == Dubbing)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void AVoxGameMode::PushEvening()
@@ -218,6 +232,9 @@ void AVoxGameMode::HandleEvening(AVoxPlayerController* From, EVoxEveningAsk Ask,
 		break;
 	case EVoxEveningAsk::HoIlRullo:
 		Evening.SetReelLoad(By, A, N);
+		break;
+	case EVoxEveningAsk::Stanza:
+		Error = A.IsEmpty() || IsDubbingRoom(FName(*A)) ? Evening.TakeRoom(By, A) : FString::Printf(TEXT("«%s» non è una stanza di doppiaggio"), *A);
 		break;
 	}
 	if (!Error.IsEmpty())

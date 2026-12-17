@@ -6,6 +6,8 @@ import unreal as ue
 ROOT = "/Game/VoxShow/Materiali"
 LIB = ue.MaterialEditingLibrary
 ASSETS = ue.EditorAssetLibrary
+BOOTH_FINISHES = ("PannoCabina", "FrassinoCabina", "BinarioCabina", "VinileCabina",
+                  "LinoleumCabina", "FibraCabina", "LaccaCabina")
 # Colore lineare, ruvidità, metallicità, emissione. I parametri sono modificabili per istanza.
 SURFACES = {
     "MI_Foglia": ((0.082, 0.37, 0.147), 0.46, 0, 0),
@@ -89,6 +91,13 @@ def texture(folder, name, normal):
     compression = mode.TC_NORMALMAP if normal else mode.TC_MASKS if rough else mode.TC_DEFAULT
     tex.set_editor_property("compression_settings", compression)
     tex.set_editor_property("srgb", not normal and not rough)
+    # Solo i rivestimenti estesi ad alta risoluzione beneficiano delle pagine
+    # SVT. Le piccole mappe ripetute restano nel normale streaming delle mip.
+    if name.startswith(("T_Passatoia_", "T_Parquet_", "T_Fono_", "T_Cielo_")):
+        width, height = tex.blueprint_get_size_x(), tex.blueprint_get_size_y()
+        use_svt = (max(width, height) >= 4096 and min(width, height) > 0
+                   and not (width & (width-1) or height & (height-1)))
+        tex.set_editor_property("virtual_texture_streaming", use_svt)
     if normal:
         tex.set_editor_property("flip_green_channel", False)
     save(tex)
@@ -182,6 +191,10 @@ def master(name, maps=None, tiling=False):
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
     if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
         base.set_editor_property("used_with_nanite", True)
+    if name in {"M_Vox"+key for key in BOOTH_FINISHES} or name in {
+                "M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco",
+                "M_VoxMoquetteCinema", "M_VoxFonoCinema", "M_VoxNoceCinema", "M_VoxSmaltoCinema"}:
+        base.set_editor_property("used_with_instanced_static_meshes", True)
 
     def expr(cls, x, y, **props):
         node = LIB.create_material_expression(base, cls, x, y)
@@ -242,21 +255,25 @@ def master(name, maps=None, tiling=False):
         edge = expr(ue.MaterialExpressionFresnel, -775, -190, exponent=3., base_reflect_fraction=.094)
         link(edge, prop.MP_OPACITY)
     elif maps:
+        def sampler(index, kind):
+            prefix = "SAMPLERTYPE_VIRTUAL_" if maps[index].get_editor_property("virtual_texture_streaming") else "SAMPLERTYPE_"
+            return getattr(ue.MaterialSamplerType, prefix + kind)
+
         color = expr(ue.MaterialExpressionTextureSample, -820, -175, texture=maps[0],
-                     sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+                     sampler_type=sampler(0, "COLOR"))
         relief = expr(ue.MaterialExpressionTextureSample, -340, 580, texture=maps[1],
-                      sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+                      sampler_type=sampler(1, "NORMAL"))
         if tiling:
             coord = coordinates()
             rough_map = expr(ue.MaterialExpressionTextureSample, -990, 275, texture=maps[2],
-                             sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_MASKS)
+                             sampler_type=sampler(2, "MASKS"))
             scale = expr(ue.MaterialExpressionVectorParameter, -1540, 50, parameter_name="RepeatUV",
                          default_value=ue.LinearColor(1., 1., 0., 0.))
             mask = expr(ue.MaterialExpressionComponentMask, -1280, 50, r=True, g=True, b=False, a=False)
             if not LIB.connect_material_expressions(scale, "", mask, ""):
                 raise RuntimeError(f"manca la scala di {name}")
             product = multiply(coord, mask, -175, -1070)
-            if name == "M_VoxLegno":
+            if name in {"M_VoxLegno", "M_VoxNoceCinema", "M_VoxMoquetteCinema", "M_VoxFrassinoCabina"}:
                 shift = expr(ue.MaterialExpressionVectorParameter, -1540, -465, parameter_name="OffsetUV",
                              default_value=ue.LinearColor(0., 0., 0., 0.))
                 offset = expr(ue.MaterialExpressionComponentMask, -1280, -465, r=True, g=True, b=False, a=False)
@@ -269,16 +286,31 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
-        if name in {"M_VoxPanno", "M_VoxFodera"}:
+        if name in {"M_VoxFoyerOpalina","M_VoxRistoroOpalino"}:
+            emission = expr(ue.MaterialExpressionScalarParameter, -35, -505, parameter_name="Glow", default_value=0.)
+            link(multiply(albedo, emission, -395, 180), prop.MP_EMISSIVE_COLOR)
+        if name == "M_VoxRistoroVetreria":
+            # Bottiglia Nanite piena. Una luce di bordo tinta simula lo spessore del vetro.
+            rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=2.7, base_reflect_fraction=.021)
+            light = expr(ue.MaterialExpressionAdd, -210, -600, const_b=.65)
+            connect(albedo, light, "A")
+            gain = expr(ue.MaterialExpressionMultiply, -10, -620, const_b=.36)
+            connect(rim, gain, "A")
+            link(multiply(light, gain, -455, 205), prop.MP_EMISSIVE_COLOR)
+        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco", "M_VoxMoquetteCinema", "M_VoxPannoCabina",
+                    "M_VoxFoyerSaia", "M_VoxRistoroVelluto", "M_VoxRistoroLana"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
-            gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=.54)
+            gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=1.42 if name == "M_VoxVelluto" else .54)
             add = expr(ue.MaterialExpressionAdd, -10, -580, const_b=1.)
             if not (LIB.connect_material_expressions(rim, "", gain, "A") and
                     LIB.connect_material_expressions(gain, "", add, "A")):
                 raise RuntimeError("profilo del tessuto mancante")
             albedo = multiply(albedo, add, -220, 210)
         if name == "M_VoxFodera":
+            # Spostamento di mezzo passo. La simulazione limita la flessione
+            # a 6,6 cm prima della correzione di contatto.
+            base.set_editor_property("max_world_position_offset_displacement", 9.)
             # UV0 resta alla trama. Gli altri canali contengono i due scarti dal punto
             # medio fra le pose, in centimetri mondo. La matrice del componente
             # fornisce già al renderer traslazione e rotazione della parte rigida.
@@ -298,6 +330,8 @@ def master(name, maps=None, tiling=False):
         elif name == "M_VoxLamina":
             link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
         elif name.startswith("M_VoxArchetto_"):
+            # L'apertura è limitata a 0,55 cm da FVoxStudioProp.
+            base.set_editor_property("max_world_position_offset_displacement", 1.)
             link(_bow(expr, connect), prop.MP_WORLD_POSITION_OFFSET)
         link(albedo, prop.MP_BASE_COLOR)
         link(relief, prop.MP_NORMAL)
@@ -422,11 +456,51 @@ def pop_screen():
     save(base)
 
 
+def booth_finishes(folder):
+    for name in BOOTH_FINISHES:
+        maps = [texture(folder, f"T_{name}_{key}", key=="Rilievo")
+                for key in ("Tinta", "Rilievo", "Ruvido")]
+        master("M_Vox"+name, maps, tiling=True)
+
+
+def cinema_finishes(folder, surfaces_only=False):
+    fabrics = () if surfaces_only else ("Velluto","Damasco")
+    for name in fabrics+("MoquetteCinema","FonoCinema","NoceCinema","SmaltoCinema"):
+        maps = [texture(folder,f"T_{name}_{key}",key=="Rilievo")
+                for key in ("Tinta","Rilievo","Ruvido")]
+        master("M_Vox"+name, maps, tiling=True)
+    if not surfaces_only:
+        booth_finishes(folder)
+        cinema_screen()
+
+
+def cinema_screen():
+    # Il telo a riposo riceve le luci della sala. In proiezione il lettore
+    # sostituisce il campione di tessuto con il fotogramma del video.
+    base = get_or_create("M_VoxTelaCinema",ue.Material,ue.MaterialFactoryNew())
+    LIB.delete_all_material_expressions(base)
+    base.set_editor_property("shading_model",ue.MaterialShadingModel.MSM_UNLIT)
+    sample = LIB.create_material_expression(base,ue.MaterialExpressionTextureSampleParameter2D,-620,-250)
+    sample.set_editor_property("parameter_name","MediaTexture")
+    sample.set_editor_property("texture",ue.load_asset(ROOT+"/T_Velluto_Tinta"))
+    sample.set_editor_property("sampler_type",ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    level = LIB.create_material_expression(base,ue.MaterialExpressionScalarParameter,-600,80)
+    level.set_editor_property("parameter_name","Lamp")
+    level.set_editor_property("default_value",1.)
+    signal = LIB.create_material_expression(base,ue.MaterialExpressionMultiply,-230,-140)
+    if not (LIB.connect_material_expressions(sample,"RGB",signal,"A") and
+            LIB.connect_material_expressions(level,"",signal,"B") and
+            LIB.connect_material_property(signal,"",ue.MaterialProperty.MP_EMISSIVE_COLOR)):
+        raise RuntimeError("collegamento del telo del cinema")
+    save(base)
+
+
 def prepare(items, folder=None):
     plain = master("M_VoxSuperficie")
     folder = Path(folder) if folder is not None else Path(items[0]["fbx"]).parent
     master("M_VoxVetro")
     master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
+    cinema_finishes(folder)
     master("M_VoxRegia", (texture(folder, "T_Studio_Regia", False),))
     master("M_VoxStampa", (texture(folder, "T_Studio_Stampa", False),))
     finishes = {}

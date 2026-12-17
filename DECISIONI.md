@@ -36,6 +36,7 @@ Da qui in poi ogni decisione si aggiunge in fondo: chi propone la scrive «da co
 | 22 | La voce con Resonance Audio, che c'è nel motore, al posto di Steam Audio; si riparla di Steam Audio 4.8.1 dopo la prima serata (vedi sotto). | Claude, compito 004 | da confermare |
 | 23 | Ad Astra (GPT) tutti i compiti più complessi su modelli, animazioni, personaggi e grafica, anche dentro Unreal; Claude resta sul codice dei sistemi (vedi sotto). | utente | decisa dall'utente il 15 dicembre 2026 |
 | 24 | Movimento originale del doppiatore 03 in Unreal, con commedia fisica e clip pronte soltanto dove servono. | utente e Astra | confermata dall’utente il 16 dicembre 2026 |
+| 25 | Foyer comune, due corridoi e cinema sotto la cabina anche nella mappa della partita. | utente e Astra | confermata dall’utente il 17 dicembre 2026 |
 
 ### 20. Come usare Unreal MCP
 
@@ -168,3 +169,13 @@ della decisione 21 per il doppiatore 03. Astra costruisce in Unreal pose e passi
 esistenti restano disponibili per gli usi in cui servono. La direzione scelta è «Commedia fisica più
 spinta, con anticipi, slanci e pose esagerate». Il gesto del personaggio visibile agli altri lascia
 invariati la prima persona, il movimento della capsula e il segnale della voce.
+
+### 25. Ingresso comune e due corridoi
+
+16 dicembre 2026. La richiesta sui corridoi sostituisce la proposta 6 per la prova di Astra.
+Dal foyer si guarda il setto. A sinistra quattro studi e il ristoro, a destra quattro studi
+e la cabina con la scala del cinema. Le ali comunicano passando dal foyer.
+La prova locale 036 parte dal 031. Assi paralleli, misure e numerazione sono ipotesi di lavoro.
+Il 17 dicembre l'utente ha chiesto di usare questa casa anche nella partita multiplayer.
+La pianta condivisa è ora quella a due ali. La partita e la visita usano gli stessi dati.
+Le quote, i volumi vocali e i passaggi sono descritti nel [024](compiti/024-casa-prima-serata.md).

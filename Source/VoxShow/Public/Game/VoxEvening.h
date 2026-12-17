@@ -54,6 +54,8 @@ enum class EVoxEveningAsk : uint8
 	Ferma,
 	/** A: l'impronta del rullo. N: quanto è pronto su questo PC (0–100; 100: take e scena pronte per il cinema). */
 	HoIlRullo,
+	/** A: l'id di una stanza di doppiaggio (AVoxRoom::RoomId), vuoto per lasciare la propria (compito 025). */
+	Stanza,
 };
 
 USTRUCT()
@@ -178,6 +180,10 @@ struct VOXSHOW_API FVoxEveningPlayer
 	/** Quanto è pronto il rullo sul suo PC, da 0 a 100 (100: si può proiettare); -1 se non si sa (compito 021). */
 	UPROPERTY()
 	int32 ReelLoad = -1;
+
+	/** La sua stanza di doppiaggio (AVoxRoom::RoomId), vuota se non ne ha una (compito 025). */
+	UPROPERTY()
+	FString Room;
 };
 
 /** Tutto lo stato della serata: AVoxGameState lo replica così com'è. */
@@ -244,6 +250,8 @@ struct VOXSHOW_API FVoxEveningView
 	/** Le battute di un giocatore in questo giro, nell'ordine della scena. */
 	TArray<FString> LinesOf(const FString& Key) const;
 	FString NameOf(const FString& Key) const;
+	/** Chi ha questa stanza di doppiaggio ed è nella partita; nullo se è libera. */
+	const FVoxEveningPlayer* RoomOwner(const FString& Room) const;
 
 	static const TCHAR* PhaseName(EVoxEveningPhase Phase);
 };
@@ -315,6 +323,11 @@ public:
 	FString StopShow(const FString& By);
 	/** Quanto è pronto il rullo sul PC di Key (Print: l'impronta del rullo che ha). */
 	void SetReelLoad(const FString& Key, const FString& Print, int32 Load);
+	/**
+	 * La stanza di doppiaggio di By (compito 025), in ogni fase; Room vuota: la lascia. Una stanza è di un giocatore
+	 * solo; quella di chi è uscito la può prendere un altro. Che Room sia una stanza di doppiaggio lo guarda l'host.
+	 */
+	FString TakeRoom(const FString& By, const FString& Room);
 
 	/** La Policy delle take (UVoxTakeMail): vuoto se la take di Clip da Key si tiene. */
 	FString TakeRefusal(const FString& Key, const FString& Clip) const;

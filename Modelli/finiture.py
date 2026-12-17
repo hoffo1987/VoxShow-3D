@@ -148,7 +148,199 @@ def _satin(folder):
     _save_finish(folder, "T_Studio_Satinato", colour, relief, .025, rough)
 
 
+def cinema_surfaces(folder):
+    """Campioni continui, separati dalle finiture di casa. Luce e scala in centimetri in scena."""
+    n = 2048
+    rng = np.random.default_rng(353507)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+    tau = 2*np.pi
+
+    def field(rows, columns, flow=None):
+        return _noise(rng, n, rows, columns, flow)
+
+    # Moquette a bouclé. Le asole serrate catturano la luce sulle sommità,
+    # interrotte da piccole zone di pelo tagliato più chiaro. Campione da 72 cm.
+    strand = field(931, 680)
+    line = field(84, 232)
+    wool = rng.standard_normal((n,n), dtype="f")
+    lay = np.tanh(.94*field(12, 21)+.36*field(64, 46))
+    a = 198*x+.066*line+.018*strand
+    b = 223*y+.23*np.cos(a*np.pi)+.093*field(201, 88)
+    loop = (.5+.5*np.cos(tau*a))**.62*(.66+.34*np.cos(tau*b))
+    knot = np.clip(field(301, 233)-1.12, 0, 1)
+    nap = .035*lay+.05*line+.08*strand+.064*wool
+    _save_finish(folder, "T_MoquetteCinema", np.clip(.57+.23*loop+nap+.138*knot,.17,1),
+                 .75*loop+.29*strand+.17*wool+.19*knot, .063,
+                 15*strand-46*loop-23*lay+11*wool)
+    del strand, line, lay, a, b, loop, knot, nap
+
+    # Pannello in fibra pressata con fori sfalsati. Il bordo compresso
+    # è più liscio e più chiaro, nel fondo scuro resta il velo fonoassorbente.
+    q = 48*y
+    du = (42*x+.5*(np.floor(q) % 2)) % 1-.5
+    dv = q % 1-.5
+    distance = np.sqrt((du*1.14)**2+dv**2)
+    core = np.clip((.184-distance)*20, 0, 1)
+    lip = np.exp(-((distance-.195)*30)**2)
+    fibre = .54*field(1093, 384)+.36*field(551, 1370)+.46*wool
+    dye = .029*field(15, 42)+.026*field(151, 53)
+    _save_finish(folder, "T_FonoCinema", np.clip((.739+dye+.066*fibre)*(1-.9*core)+.085*lip,.027,1),
+                 -2.52*core+.226*lip+.117*fibre+.053*wool,.026,40*core+18*fibre-49*lip)
+    del du, dv, core, lip, fibre, dye, distance
+
+    # Noce segato in quarti. I pori seguono la curvatura della vena anziché
+    # attraversarla. Il taglio delle singole doghe è deciso nelle UV del parquet.
+    flow = y+.011*field(6,3)+.002*field(17,7)+.00074*field(77,19)
+    ring = tau*(68*flow+.39*field(51,4,flow)+.067*field(176,21,flow))
+    early = (.5+.5*np.cos(ring))**6
+    band = field(102,5,flow)
+    filament = field(901,69,flow)
+    pores = np.clip(field(1228,235,flow)+.4*filament-.81,0,1)*(.51+.49*early)
+    ray = np.clip(field(413,46,flow)-1.57,0,1)
+    value = .723+.074*band+.045*filament+.067*field(13,3,flow)-.141*early-.25*pores+.13*ray
+    _save_finish(folder,"T_NoceCinema",np.clip(value,.24,1.),
+                 .05*filament-.14*early-.37*pores+.065*ray+.015*wool,.165,
+                 17*early-16*band+92*pores-29*ray+6*wool)
+    del flow, ring, early, band, filament, pores, ray, value
+
+    # Vernice a polvere, con buccia d'arancia e minime variazioni di gloss.
+    paint = field(377,403)+.49*field(875,811)
+    coat = field(28,19)+.38*field(117,94)
+    _save_finish(folder,"T_SmaltoCinema",np.clip(.862+.019*coat+.035*paint+.011*wool,.65,1),
+                 .142*paint+.032*wool,.021,13*coat+17*paint+4*wool)
+
+
+def booth(folder):
+    """Campioni periodici della sola cabina. Tutti i passi sono cicli per campione."""
+    n = 2048
+    rng = np.random.default_rng(350035)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+    tau = 2*np.pi
+
+    def field(rows, columns, flow=None):
+        return _noise(rng, n, rows, columns, flow)
+
+    def save(name, value, height, warmth, rough):
+        _save_finish(folder, "T_"+name+"Cabina", np.clip(value,.04,1), height, warmth, rough)
+
+    # La porosità aperta del frassino segue l'accrescimento, anche lungo
+    # il ventaglio. I listelli del parquet ruotano le loro UV con la fibra.
+    dust = rng.standard_normal((n,n), dtype="f")
+    f = y+.024*field(4,3)+.0045*field(18,9)+.0008*field(61,14)
+    curl = 47*f+.38*field(21,5,f)+.026*field(334,37,f)
+    ring = (.5+.5*np.cos(tau*curl))**7
+    pore = np.clip(field(1087,158,f)-.5,0,1)*(.13+.87*ring)
+    grain = field(815,53,f)
+    tone = field(45,4,f)
+    save("Frassino", .81+.067*tone+.044*grain-.14*ring-.36*pore+.028*field(11,7),
+         .054*grain-.385*pore-.121*ring+.028*dust,.121,13*grain+76*pore-12*tone+4*dust)
+    del f, curl, ring, pore, grain, tone
+
+    # Panno a coste. Ordito e trama si scambiano il rilievo a ogni incrocio.
+    u = x*278+.053*field(23,88)
+    v = y*244+.048*field(167,27)
+    a,b = np.cos(tau*u),np.cos(tau*v)
+    twist = np.cos(np.pi*u)*np.cos(np.pi*v)
+    thread = .28*(a+b)+.24*twist+.19*(a-b)*twist
+    clump = field(201,86)
+    save("Panno", .724+.19*thread+.045*clump+.032*dust,
+         thread+.063*dust+.034*clump,.025,16*dust-26*thread+9*clump)
+    del u,v,a,b,twist,thread,clump
+
+    # Pannelli del soffitto in fibre di legno mineralizzate.
+    strand = field(1067,124)+.57*field(113,1080)
+    holes = ((71*x+.031*field(53,92)) % 1-.5)**2+((65*y) % 1-.5)**2
+    dimples = np.exp(-105*holes)
+    fleck = np.clip(field(788,956)-1.21,0,1)
+    save("Fibra", .742+.047*strand+.023*dust+.041*field(54,73)-.42*dimples-.19*fleck,
+         .15*strand+.078*dust-1.6*dimples-.29*fleck,.04,13*strand+24*fleck+31*dimples)
+    del strand,holes,dimples,fleck
+
+    # Piastra spazzolata. I segni di utensile si interrompono lungo il profilo.
+    brush = field(1720,9)+.47*field(901,81)
+    hair = np.clip(field(1953,6)-1.56,0,1)
+    cast = field(41,5)
+    save("Binario",.823+.054*brush-.095*hair+.012*cast+.027*dust,
+         .102*brush-.08*hair+.04*dust,.005,25*brush+9*dust+31*hair-6*cast)
+    del brush,hair,cast
+
+    # Grana del vinile stampato. Creste compresse e pelle fra i solchi.
+    skin = field(284,238)+.58*field(465,393)
+    crease = np.exp(-np.square(2.87*skin))
+    save("Vinile",.764-.161*crease+.031*dust+.032*field(16,23),
+         -.352*crease+.054*dust+.062*skin,.032,39*crease+9*dust-11*skin)
+    del skin,crease
+
+    # Linoleum da taglio con inclusioni di sughero e tracce superficiali.
+    cork = field(815,724)+.44*field(1012,1085)
+    vein = np.tanh(.57*field(58,26)+.33*field(236,120))
+    score = np.zeros_like(dust)
+    for i in range(23):
+        u,v = rng.uniform(.14,.86,2)
+        a = rng.uniform(-1.6,1.6)
+        half = rng.uniform(.016,.117)
+        ix,iy = int(u*n),int(v*n)
+        s = np.s_[iy-250:iy+251,ix-250:ix+251]
+        dy,dx = np.ogrid[-250:251,-250:251]
+        cross = dx*np.sin(a)-dy*np.cos(a)
+        along = (dx*np.cos(a)+dy*np.sin(a))/(half*n)
+        score[s] += np.exp(-cross**2*1.54)*np.clip(1-along**2,0,1)
+    save("Linoleum",.734+.057*cork+.029*dust+.063*vein+.132*score,
+         .095*cork+.041*dust-.234*score,.032,11*dust+13*cork-19*score+11*vein)
+    del cork,vein,score
+
+    # Laccatura satinata delle carenature con buccia fine e fondo steso.
+    base = field(31,11)+.34*field(137,84)
+    enamel = field(643,582)+.39*field(1151,983)
+    save("Lacca",.907+.016*base+.017*enamel+.011*dust,
+         .09*enamel+.022*dust+.023*base,.014,14*enamel+9*base+4*dust)
+
+
+def cinema(folder):
+    """Velluto spazzolato e tessuto a spina di pesce. Ogni mappa si richiude sui quattro bordi."""
+    cinema_surfaces(folder)
+    booth(folder)
+    n = 2048
+    rng = np.random.default_rng(4708)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+    fibres = rng.standard_normal((n,n), dtype="f")
+    # Il pelo pettinato si apre in ciuffi. Dove cambia verso prende più luce
+    # radente. A distanza restano solo i passaggi larghi della spazzola.
+    streak = _noise(rng,n,12,123)
+    slant = .011*_noise(rng,n,7,9)
+    nap = _noise(rng,n,11,26)+.45*_noise(rng,n,42,49)
+    comb = np.tanh(1.38*(nap+.27*streak+.15*_noise(rng,n,94,149)))
+    filament = _noise(rng,n,483,1694,y+.003*streak+.14*slant)
+    tuft = _noise(rng,n,195,512)+.58*filament
+    warp = np.sin(np.pi*2*(293*x+slant*7))*np.cos(np.pi*2*227*y)
+    tone = .766+.017*streak+.061*comb+.079*fibres+.032*warp+.062*tuft
+    pile = .19*fibres+.105*warp+.27*filament+.19*tuft+.14*comb
+    _save_finish(folder,"T_Velluto",np.clip(tone,.32,1.),pile,.12,
+                 -38*comb+21*fibres+8*streak+17*tuft)
+    del comb, filament, tuft, warp, pile, nap, tone
+    # Armatura a saia spezzata. Una zona di inversione stretta fra le coste
+    # evita discontinuità nella normale quando la mappa si ripete.
+    u = x + slant*.035 + .00021*_noise(rng,n,46,74)
+    v = y + .00038*_noise(rng,n,56,22)
+    direction = np.abs((u*32)%1-.5)
+    rib = .5+.5*np.cos(2*np.pi*(v*62+direction*2.0)+.15*streak)
+    # I due fili affiorano a turno, con leggere fiammature.
+    warp = np.cos(2*np.pi*352*u)
+    weft = np.cos(2*np.pi*310*v)
+    yarn = np.maximum(warp+1.15*(rib-.5), weft-1.15*(rib-.5))
+    fleck = _noise(rng,n,299,51)*.54+_noise(rng,n,47,357)*.46
+    dye = .031*fleck+.021*_noise(rng,n,14,13)
+    tone = .548+.131*rib+.087*yarn+.064*fibres+dye
+    _save_finish(folder,"T_Damasco",np.clip(tone,.18,1.),
+                 .65*rib+.45*yarn+.16*fibres+.07*fleck,.076,
+                 15*fibres-38*rib-17*yarn+13*fleck)
+
+
 def generate(folder):
+    cinema(folder)
     _oak(folder)
     _cloth(folder)
     _satin(folder)

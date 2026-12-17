@@ -91,11 +91,16 @@ void FVoxDriftMeter::Sample(double Now, double Drift, bool bPlaying, double Sinc
 	++SettledCount;
 	// Lo scarto medio del primo mezzo secondo assestato dice quanto il lettore ci ha messo a ripartire: la prossima volta
 	// si salta avanti tanto di più (o di meno).
-	if (MeasureLead != EVoxVideoMove::Nothing && Now - SettledSince >= 0.5)
+	// In platea un salto può interrompere la misura di Play già al primo quadro assestato.
+	// Teniamo metà dello scarto per la replica, senza affidare a un solo quadro l'intero anticipo.
+	const bool bEarlyCorrection = MeasureLead == EVoxVideoMove::Play && OverSince >= 0.0 &&
+		Now - OverSince >= Follow.Persist && Now - SettledSince < 0.5;
+	if (MeasureLead != EVoxVideoMove::Nothing && (Now - SettledSince >= 0.5 || bEarlyCorrection))
 	{
 		FixStart();
 		double& Lead = MeasureLead == EVoxVideoMove::Play ? Follow.PlayLead : Follow.SeekLead;
-		Lead = FMath::Clamp(Lead - SettledSum / SettledCount, 0.0, 0.5);
+		const double Correction = (bEarlyCorrection ? 0.5 : 1.0) * SettledSum / SettledCount;
+		Lead = FMath::Clamp(Lead - Correction, 0.0, 0.5);
 		MeasureLead = EVoxVideoMove::Nothing;
 	}
 	else if (Stats.bStartMeasured)

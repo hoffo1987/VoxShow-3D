@@ -5,6 +5,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Game/VoxDubbing.h"
 #include "Game/VoxGameMode.h"
 #include "GameFramework/Character.h"
 #include "InputAction.h"
@@ -33,6 +34,8 @@ namespace
 	constexpr float DoorReach = 180.f;
 	// L'host accetta un po' di più, per il ritardo della rete.
 	constexpr float ServerDoorReach = 320.f;
+	/** Quanto ci mette la vista ad andare sullo schermo del computer e a tornare (s). */
+	constexpr float ComputerBlend = 0.35f;
 	const TCHAR* SettingsSection = TEXT("VoxShow.Voce");
 
 	void AddKey(UInputMappingContext* Context, const UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate)
@@ -81,6 +84,18 @@ void AVoxPlayerController::CreateInputActions()
 	Mapping->MapKey(InteractAction, EKeys::E);
 	Mapping->MapKey(KeyAction, EKeys::L);
 	Mapping->MapKey(TalkAction, EKeys::T);
+
+	// Il registratore della stanza di doppiaggio, come in VoxShow 2D (Spazio e T restano salto e push-to-talk).
+	const TPair<const TCHAR*, FKey> DubKeys[] = {
+		{ TEXT("Registra"), EKeys::R }, { TEXT("Originale"), EKeys::O }, { TEXT("TuaTake"), EKeys::P }, { TEXT("Invia"), EKeys::Enter },
+		{ TEXT("BattutaPrima"), EKeys::Left }, { TEXT("BattutaDopo"), EKeys::Right }, { TEXT("Scarta"), EKeys::BackSpace } };
+	DubActions.Reset();
+	for (const TPair<const TCHAR*, FKey>& DubKey : DubKeys)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this, DubKey.Key);
+		Mapping->MapKey(Action, DubKey.Value);
+		DubActions.Add(Action);
+	}
 }
 
 void AVoxPlayerController::SetupInputComponent()
@@ -101,6 +116,22 @@ void AVoxPlayerController::SetupInputComponent()
 		Input->BindAction(KeyAction, ETriggerEvent::Started, this, &ThisClass::UseKey);
 		Input->BindAction(TalkAction, ETriggerEvent::Started, this, &ThisClass::StartTalk);
 		Input->BindAction(TalkAction, ETriggerEvent::Completed, this, &ThisClass::StopTalk);
+		// Nello stesso ordine di DubActions.
+		void (UVoxDubbing::*const Keys[])() = { &UVoxDubbing::Record, &UVoxDubbing::PlayOriginal, &UVoxDubbing::PlayMine,
+			&UVoxDubbing::Enter, &UVoxDubbing::Prev, &UVoxDubbing::Next, &UVoxDubbing::Drop };
+		for (int32 Index = 0; Index < DubActions.Num() && Index < UE_ARRAY_COUNT(Keys); ++Index)
+		{
+			Input->BindAction(DubActions[Index], ETriggerEvent::Started, this, &ThisClass::DubKey, Keys[Index]);
+		}
+	}
+}
+
+void AVoxPlayerController::DubKey(void (UVoxDubbing::*Key)())
+{
+	UVoxDubbing* Dubbing = UVoxDubbing::Get(this);
+	if (Dubbing && !IsMenuOpen() && Dubbing->IsActive())
+	{
+		(Dubbing->*Key)();
 	}
 }
 
@@ -149,6 +180,10 @@ void AVoxPlayerController::BeginPlay()
 
 void AVoxPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UsedComputer.IsValid())
+	{
+		LeaveComputer();
+	}
 	if (GEngine && GEngine->GameViewport)
 	{
 		if (Menu)
@@ -166,8 +201,75 @@ void AVoxPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void AVoxPlayerController::ToggleMenu()
+{
+	if (UsedComputer.IsValid())
+	{
+		LeaveComputer();
+		return;
+	}
+	SetMenuOpen(!bMenuOpen);
+}
+
+void AVoxPlayerController::EnterComputer(AVoxComputer& Computer)
+{
+	UsedComputer = &Computer;
+	FVector2D Size(16.0, 9.0);
+	if (GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->GetViewportSize(Size);
+	}
+	Computer.AimView(Size.Y > 0.0 ? static_cast<float>(Size.X / Size.Y) : 16.f / 9.f);
+	SetViewTargetWithBlend(&Computer, ComputerBlend, VTBlend_Cubic);
+	if (APawn* Body = GetPawn())
+	{
+		// La vista passa dove c'è la testa: il proprio corpo non si vede (solo su questo PC).
+		HiddenActors.AddUnique(Body);
+	}
+	SetShowMouseCursor(true);
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+	SetMouseLocation(FMath::RoundToInt(Size.X / 2.0), FMath::RoundToInt(Size.Y / 2.0));
+	ShowHint(TEXT("Clicca sullo schermo. E o Esc per tornare a camminare."), 4.f);
+}
+
+void AVoxPlayerController::LeaveComputer()
+{
+	AVoxComputer* Computer = UsedComputer.Get();
+	UsedComputer.Reset();
+	if (Computer)
+	{
+		Computer->Finish();
+	}
+	if (APawn* Body = GetPawn())
+	{
+		HiddenActors.Remove(Body);
+		SetViewTargetWithBlend(Body, ComputerBlend, VTBlend_Cubic);
+	}
+	if (!bMenuOpen)
+	{
+		SetShowMouseCursor(false);
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void AVoxPlayerController::OnUnPossess()
+{
+	if (UsedComputer.IsValid())
+	{
+		LeaveComputer();
+	}
+	Super::OnUnPossess();
+}
+
 void AVoxPlayerController::SetMenuOpen(bool bOpen)
 {
+	if (bOpen && UsedComputer.IsValid())
+	{
+		LeaveComputer();
+	}
 	bMenuOpen = bOpen;
 	if (Menu)
 	{
@@ -190,6 +292,15 @@ void AVoxPlayerController::SetMenuOpen(bool bOpen)
 void AVoxPlayerController::Move(const FInputActionValue& Value)
 {
 	APawn* ControlledPawn = GetPawn();
+	if (UsedComputer.IsValid())
+	{
+		// Un passo fa tornare a camminare.
+		if (!Value.Get<FVector2D>().IsNearlyZero())
+		{
+			LeaveComputer();
+		}
+		return;
+	}
 	if (bMenuOpen || !ControlledPawn)
 	{
 		return;
@@ -202,7 +313,7 @@ void AVoxPlayerController::Move(const FInputActionValue& Value)
 
 void AVoxPlayerController::Look(const FInputActionValue& Value)
 {
-	if (bMenuOpen)
+	if (IsMenuOpen())
 	{
 		return;
 	}
@@ -213,7 +324,7 @@ void AVoxPlayerController::Look(const FInputActionValue& Value)
 
 void AVoxPlayerController::StartJump()
 {
-	if (ACharacter* Body = GetPawn<ACharacter>(); Body && !bMenuOpen)
+	if (ACharacter* Body = GetPawn<ACharacter>(); Body && !IsMenuOpen())
 	{
 		Body->Jump();
 	}
@@ -316,8 +427,23 @@ AVoxDoor* AVoxPlayerController::FindDoorInReach() const
 
 void AVoxPlayerController::Interact()
 {
+	if (UsedComputer.IsValid())
+	{
+		LeaveComputer();
+		return;
+	}
 	if (bMenuOpen || !GetPawn())
 	{
+		return;
+	}
+	// Prima il computer che si guarda da vicino (compito 026), poi la porta.
+	if (AVoxComputer* Computer = AVoxComputer::FindLookedAt(*this))
+	{
+		const FString Why = Computer->Begin(*this);
+		if (!Why.IsEmpty())
+		{
+			ShowHint(Why);
+		}
 		return;
 	}
 	if (AVoxDoor* Door = FindDoorInReach())
@@ -332,7 +458,7 @@ void AVoxPlayerController::Interact()
 
 void AVoxPlayerController::UseKey()
 {
-	if (!bMenuOpen && GetPawn())
+	if (!IsMenuOpen() && GetPawn())
 	{
 		ServerUseDoor(FindDoorInReach(), true);
 	}

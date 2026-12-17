@@ -80,6 +80,8 @@ bool FVoxFoliage::Add(UStaticMeshComponent& Pot)
 	Plant.Frame = Pot.GetComponentTransform();
 	Pot.SetBoundsScale(1.34f);
 	Pot.SetEvaluateWorldPositionOffset(true);
+	// Oltre la stanza la flessione delle singole lamine non è più leggibile.
+	Pot.SetWorldPositionOffsetDisableDistance(1200);
 	for (int32 I=0; I<Pot.GetNumMaterials(); ++I)
 	{
 		auto* Source = Pot.GetMaterial(I);

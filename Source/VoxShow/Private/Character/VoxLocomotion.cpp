@@ -3,9 +3,13 @@
 #include "Character/VoxMouth.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "TwoBoneIK.h"
+#include "VoxGrabComponent.h"
 #include "VoxShoe.h"
+#include "VoxStudioProp.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -147,6 +151,15 @@ namespace VoxActing
 		double Heading = 0.;
 	};
 
+	// Dati copiati prima della valutazione parallela. Al distacco il bersaglio
+	// rimane relativo al corpo: la mano non insegue l'oggetto in volo.
+	struct FCarry
+	{
+		FVector Center = FVector::ZeroVector;
+		double Inset = 0., Blend = 0., Charge = -1., Released = 0.;
+		bool bThrow = false;
+	};
+
 	// Stato della recitazione, solo locale. Non sposta il giocatore né la sua camera.
 	struct FMotion
 	{
@@ -164,6 +177,7 @@ namespace VoxActing
 		bool bFlying = false, bInitial = true, bReset = true;
 		FVector Direction = Y, LastLocation = FVector::ZeroVector;
 		FFoot Feet[2];
+		FCarry Carry;
 
 		// Fuori campo il motore può saltare la posa per molti fotogrammi.
 		// Al rientro la velocità istantanea non è una partenza o una frenata.
@@ -695,7 +709,15 @@ namespace VoxActing
 			const double Panic = FMath::Max(0.,M.Brake);
 			const double Rise = 3. + 2.8*Breath + Wind*(7.+6.*Throw+3.*Trail) + Cue*(8.+8.*M.Accent)
 				+ 13.*M.Air + 9.*Panic + Left*3.*RestWeight;
-			const FQuat Clavicle = Rotate(Y,-S*Rise)*Rotate(Z,S*(3.+7.*Wind*Throw));
+			const double Hold = Left ? 0. : Ease(0.,1.,M.Carry.Blend);
+			const double Charge = FMath::Max(0.,M.Carry.Charge);
+			const double Toss = M.Carry.bThrow ? Beat(0.,.09,.135,.32,M.Carry.Released) : 0.;
+			FQuat Clavicle = Rotate(Y,-S*Rise)*Rotate(Z,S*(3.+7.*Wind*Throw));
+			if (Hold > 0.)
+			{
+				const FQuat ReachOut = Rotate(Y,12.+6.*Charge)*Rotate(Z,-14.+8.*Charge-12.*Toss);
+				Clavicle = FQuat::Slerp(Clavicle,ReachOut,Hold);
+			}
 			FTransform Joint = Attach(Shoulder);
 			Joint.SetRotation((Stance(0.,0.,SwingYaw) * Clavicle * Rest(Shoulder).GetRotation()).GetNormalized());
 			Put(Shoulder,Joint);
@@ -784,6 +806,20 @@ namespace VoxActing
 			const double TurnIn = FMath::Clamp(Cross+Open*.24,-26.,32.)*Ease(6.,48.,Bend);
 			FQuat Frame = Rotate(Z,.54*SwingYaw)*Rotate(X,UpperAngle)*Rotate(Y,-S*Open)*Rotate(Z,S*TurnIn);
 			FVector FingersAim = X;
+			auto ReachTo = [&](const FVector& Goal, const FVector& Pole, double Weight)
+			{
+				const FVector ToGoal = Goal.GetSafeNormal();
+				const double A = FVector::Dist(Rest(Upper).GetLocation(),Rest(Lower).GetLocation());
+				const double B = FVector::Dist(Rest(Lower).GetLocation(),Rest(Hand).GetLocation());
+				const double D = FMath::Clamp(Goal.Size(),FMath::Abs(A-B)+.1,A+B-.1);
+				const double Along = (D*D+A*A-B*B)/(2.*D);
+				const FVector Side = FVector::VectorPlaneProject(Pole,ToGoal).GetSafeNormal();
+				const FVector JointPos = ToGoal*Along+Side*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
+				const FVector HingeAxis = FVector::CrossProduct(JointPos,Goal).GetSafeNormal();
+				const FQuat Target = FRotationMatrix::MakeFromXZ(HingeAxis,-JointPos).ToQuat();
+				Frame = FQuat::Slerp(Frame,Target,Weight);
+				Bend = FMath::Lerp(Bend,FMath::RadiansToDegrees(FMath::Acos((D*D-A*A-B*B)/(2.*A*B))),Weight);
+			};
 			if (Lapel > 0.)
 			{
 				// Il 03 si prende un respiro e si liscia il cardigan. Il punto
@@ -793,20 +829,22 @@ namespace VoxActing
 				const double Pull = Ease(1.055,1.35,Time);
 				const FVector Cloth(-10.+3.*Brush-6.*Pull,18.5+4.*(1.-Lapel),-6.+5.5*Brush-8.*Pull);
 				const FVector Goal = At(Chest).GetLocation()+ChestTurn.RotateVector(Cloth)-Attach(Upper).GetLocation();
-				const FVector ToGoal = Goal.GetSafeNormal();
-				const double A = FVector::Dist(Rest(Upper).GetLocation(),Rest(Lower).GetLocation());
-				const double B = FVector::Dist(Rest(Lower).GetLocation(),Rest(Hand).GetLocation());
-				const double D = FMath::Clamp(Goal.Size(),FMath::Abs(A-B)+.1,A+B-.1);
-				const double Along = (D*D+A*A-B*B)/(2.*D);
-				const FVector Pole = ChestTurn.RotateVector(FVector(-27.,9.,-21.));
-				const FVector Side = FVector::VectorPlaneProject(Pole,ToGoal).GetSafeNormal();
-				const FVector JointPos = ToGoal*Along+Side*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
-				const FVector HingeAxis = FVector::CrossProduct(JointPos,Goal).GetSafeNormal();
-				const FQuat Target = FRotationMatrix::MakeFromXZ(HingeAxis,-JointPos).ToQuat();
-				Frame = FQuat::Slerp(Frame,Target,Lapel);
-				Bend = FMath::Lerp(Bend,FMath::RadiansToDegrees(FMath::Acos((D*D-A*A-B*B)/(2.*A*B))),Lapel);
+				ReachTo(Goal,ChestTurn.RotateVector(FVector(-27.,9.,-21.)),Lapel);
 				FingersAim = ChestTurn.RotateVector(FVector(1.,-.24,.54+.29*Brush-.36*Pull).GetSafeNormal());
 				Roll = FMath::Lerp(Roll,-57.+12.*Pull,Lapel);
+			}
+			if (Hold > 0.)
+			{
+				// Il gomito si apre sotto carico. Al lancio la spalla accompagna il
+				// palmo verso il centro, poi le dita si aprono prima del rientro.
+				FVector ToProp = M.Carry.Center-Attach(Upper).GetLocation()+FVector(6.,15.,6.)*Toss;
+				ToProp.Y = FMath::Max(10.,ToProp.Y);
+				const FVector Aim = ToProp.GetSafeNormal();
+				const FVector Pole = Rotate(Aim,28.+23.*Charge-15.*Toss).RotateVector(FVector::CrossProduct(Aim,X));
+				const double Distance = FMath::Max(24.,ToProp.Size()-M.Carry.Inset*(1.-Toss));
+				ReachTo(Aim*Distance,Pole,Hold);
+				FingersAim = (FingersAim*(Lapel*(1.-Hold))+Aim*Hold).GetSafeNormal(UE_SMALL_NUMBER,Aim);
+				Roll = FMath::Lerp(Roll,-26.-13.*Charge+31.*Toss,Hold);
 			}
 			const FQuat Humerus = Frame*Neutral;
 			const FQuat Forearm = Frame*Rotate(X,Bend-RestBend)*Neutral;
@@ -816,17 +854,18 @@ namespace VoxActing
 			Orient(Upper,Humerus);
 			Orient(Lower,Forearm*Rotate(WristAxis,.79*Pronation));
 			FQuat Wrist = Forearm*Rotate(WristAxis,Pronation);
-			if (Lapel > 0.)
+			const double Contact = FMath::Lerp(Lapel,1.,Hold);
+			if (Contact > 0.)
 			{
 				// Nel rientro la direzione delle dita si libera prima del polso.
 				const FQuat Align = FQuat::FindBetweenNormals(Forearm.RotateVector(WristAxis),FingersAim);
 				const double Limit = FMath::DegreesToRadians(31.)/FMath::Max(.001,Align.GetAngle());
-				const double Aim = FMath::Min(Lapel,Limit) * Ease(.08,.72,Lapel);
+				const double Aim = FMath::Min(Contact,Limit) * Ease(.08,.72,Contact);
 				Wrist = FQuat::Slerp(FQuat::Identity,Align,Aim)*Wrist;
 			}
 			Orient(Hand,Wrist);
-			Finger(Hand,FVector(.46556,0.,-.88501*S),(1.-Lapel)*FMath::Clamp(Palm,-28.,27.));
-			Finger(Hand,FVector(.88501*S,0.,.46556),(1.-Lapel)*S*FMath::Clamp(Flick,-15.,15.));
+			Finger(Hand,FVector(.46556,0.,-.88501*S),(1.-Contact)*FMath::Clamp(Palm,-28.,27.));
+			Finger(Hand,FVector(.88501*S,0.,.46556),(1.-Contact)*S*FMath::Clamp(Flick,-15.,15.));
 			static const FName Fingers[2][15] = {
 				{TEXT("index_01_l"),TEXT("index_02_l"),TEXT("index_03_l"),TEXT("middle_01_l"),TEXT("middle_02_l"),TEXT("middle_03_l"),
 				 TEXT("ring_01_l"),TEXT("ring_02_l"),TEXT("ring_03_l"),TEXT("pinky_01_l"),TEXT("pinky_02_l"),TEXT("pinky_03_l"),
@@ -853,6 +892,12 @@ namespace VoxActing
 				const double Pinch = Beat(.92,1.065,1.15,1.34,Time-.018*Digit);
 				Grip = FMath::Lerp(Grip,Digit==4 ? .33 : .04+.04*Digit+.30*Pinch,Lapel);
 				Grip = FMath::Lerp(Grip,Digit==4 ? .17 : -.09+.04*Digit,OpenHand);
+				if (Hold > 0.)
+				{
+					const double Closed = Digit==4 ? .54 : .45+.065*Digit+.18*Charge;
+					const double OpenAt = Ease(.008*Digit,.07+.008*Digit,M.Carry.Released);
+					Grip = FMath::Lerp(Grip,FMath::Lerp(Closed,.025,OpenAt),Hold);
+				}
 				const double Amount = FMath::Clamp(Grip,-.13,1.);
 				if (Segment == 0)
 				{
@@ -1029,6 +1074,7 @@ struct FVoxLocomotionProxy final : public FAnimInstanceProxy
 		if (DeltaSeconds > 0.) { LastUpdate = Now; }
 		Motion.Advance(DeltaSeconds,Player->GetActorTransform(),FVector(-Velocity.Y,Velocity.X,0.),
 			Player->GetCharacterMovement()->IsFalling(),Mouth ? Mouth->GetOpening() : 0.,bGap);
+		UpdateCarry(*Player,InInstance->GetSkelMeshComponent()->GetComponentTransform());
 		Hair.Update(InInstance->GetSkelMeshComponent(),Motion,FVector(-Velocity.Y,Velocity.X,Velocity.Z));
 	}
 
@@ -1041,6 +1087,56 @@ struct FVoxLocomotionProxy final : public FAnimInstanceProxy
 	}
 
 private:
+	void UpdateCarry(const ACharacter& Player, const FTransform& Mesh)
+	{
+		if (Motion.Delta <= 0.) { return; }
+		auto& Carry = Motion.Carry;
+		const auto* Grip = Player.IsLocallyControlled() ? nullptr : Player.FindComponentByClass<UVoxGrabComponent>();
+		AVoxStudioProp* Item = Grip ? Grip->Held() : nullptr;
+		if (IsValid(Item) && Item->Body)
+		{
+			LastItem = Item;
+			LastThrow = Item->ThrowSerial;
+			Carry.Center = Mesh.InverseTransformPosition(Item->Body->Bounds.Origin);
+			// Arretra il polso della lunghezza del palmo e di parte del volume afferrato.
+			Carry.Inset = 8.+FMath::Clamp(.48*Item->Body->Bounds.SphereRadius,1.,19.);
+			if (Item->Matter == EVoxMatter::Paper && Item->Body->GetStaticMesh())
+			{
+				// Il margine in basso a destra gira con la copertina. Il polso
+				// rimane fuori dal volume e le dita si chiudono sul taglio.
+				const FBox Pages = Item->Body->GetStaticMesh()->GetBoundingBox();
+				const FVector Edge = Pages.GetCenter()+Pages.GetExtent()*FVector(.32,.98,0.);
+				Carry.Center = Mesh.InverseTransformPosition(Item->GetActorTransform().TransformPosition(Edge));
+				Carry.Inset = 11.5;
+			}
+			Carry.Charge = Item->GripCharge;
+			Carry.Blend = Motion.bReset ? 1. : FMath::Min(1.,Carry.Blend+Motion.Delta/.17);
+			Carry.Released = 0.;
+			Carry.bThrow = false;
+		}
+		else if (Motion.bReset || Carry.Blend <= 0.)
+		{
+			LastItem.Reset();
+			Carry = {};
+		}
+		else
+		{
+			if (LastItem.IsValid())
+			{
+				// Un'interruzione durante la carica non equivale a un lancio.
+				Carry.bThrow = LastItem->ThrowSerial != LastThrow;
+				LastItem.Reset();
+			}
+			Carry.Released += Motion.Delta;
+			if (!Carry.bThrow || Carry.Released > .12)
+			{
+				Carry.Blend = FMath::Max(0.,Carry.Blend-Motion.Delta/.22);
+			}
+		}
+	}
+
+	TWeakObjectPtr<AVoxStudioProp> LastItem;
+	uint16 LastThrow = 0;
 	double LastUpdate = -1.;
 	VoxActing::FMotion Motion;
 	VoxActing::FExposure Exposure;

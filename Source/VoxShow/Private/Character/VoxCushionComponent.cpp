@@ -1,4 +1,5 @@
 #include "VoxCushionComponent.h"
+#include "VoxStudioProp.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -87,6 +88,8 @@ bool UVoxCushionComponent::Fit(UStaticMeshComponent& Core)
 	}
 	LastRotation = Core.GetComponentQuat();
 	SetBoundsScale(1.25f);
+	// La fodera è procedurale. Fuori dalla stanza si esclude tutta la superficie.
+	SetCullDistance(2400.f);
 	return !Panels.IsEmpty();
 }
 
@@ -165,8 +168,9 @@ void UVoxCushionComponent::FindContacts(UStaticMeshComponent& Core)
 	const FCollisionResponseParams Response(Core.GetCollisionResponseToChannels());
 	const auto ProbeBox = FCollisionShape::MakeBox(Core.GetStaticMesh()->GetBoundingBox().GetExtent()+FVector(9.));
 	const bool bNear = GetWorld()->OverlapBlockingTestByChannel(From,Frame.GetRotation(),ECC_PhysicsBody,ProbeBox,Query,Response);
-	const FVector LinearSpeed = Core.GetPhysicsLinearVelocity();
-	const FVector Spin = Core.GetPhysicsAngularVelocityInRadians();
+	const bool bSimulating = Core.IsSimulatingPhysics();
+	const FVector LinearSpeed = bSimulating ? Core.GetPhysicsLinearVelocity() : FVector::ZeroVector;
+	const FVector Spin = bSimulating ? Core.GetPhysicsAngularVelocityInRadians() : FVector::ZeroVector;
 	for (auto& N : Nodes)
 	{
 		if (!N.bSurface) { continue; }
@@ -184,7 +188,7 @@ void UVoxCushionComponent::FindContacts(UStaticMeshComponent& Core)
 			const double Pressure = N.Limit-FVector::DotProduct(N.ContactNormal,N.Offset);
 			const FVector Approach = LinearSpeed+FVector::CrossProduct(Spin,Hit.ImpactPoint-From);
 			const double Closing = -FVector::DotProduct(Approach,Hit.ImpactNormal);
-			if (Pressure > 0. && Closing > 24.)
+			if (bSimulating && Pressure > 0. && Closing > 24.)
 			{
 				const double Resistance = Core.GetMass()*FMath::Min(Pressure*860.+Closing*14.,5800.)/Nodes.Num();
 				Core.AddForceAtLocation(Hit.ImpactNormal*Resistance,Hit.ImpactPoint);
@@ -251,23 +255,25 @@ void UVoxCushionComponent::Integrate(double Step, const FVector& Load, const FVe
 	}
 }
 
-bool UVoxCushionComponent::Advance(UStaticMeshComponent& Core, double Seconds)
+bool UVoxCushionComponent::Advance(UStaticMeshComponent& Core, double Seconds, const FVoxPropPose* Remote)
 {
 	if (Seconds <= UE_SMALL_NUMBER) { return true; }
 	const double Dt = FMath::Min(Seconds,.067);
 	const FQuat Orientation = Core.GetComponentQuat();
-	const FVector Speed = Core.GetPhysicsLinearVelocity();
+	// La copia dell'ospite non ha una propria simulazione rigida. La stoffa
+	// usa inerzia, rotazione e quiete del corpo che ha colpito le superfici.
+	const FVector Speed = Remote ? FVector(Remote->Velocity) : Core.GetPhysicsLinearVelocity();
 	const FVector Gravity(0.,0.,GetWorld()->GetGravityZ());
 	const FVector Apparent = Gravity-(Speed-LastVelocity)/Seconds;
 	LastVelocity = Speed;
 	// L'urto entra già da Push. Evitare di contarlo anche come accelerazione uniforme.
 	const double Response = bHeld ? .83 : (SinceImpact < .04 ? .08 : .24);
 	const FVector Load = Orientation.UnrotateVector(Apparent.GetClampedToMaxSize(3400.))*Response;
-	const FVector Spin = Orientation.UnrotateVector(Core.GetPhysicsAngularVelocityInRadians());
+	const FVector Spin = Orientation.UnrotateVector(Remote ? FVector(Remote->Spin) : Core.GetPhysicsAngularVelocityInRadians());
 	FindContacts(Core);
 	const int32 Steps = FMath::CeilToInt(Dt*144.);
 	for (int32 I = 0; I < Steps; ++I) { Integrate(Dt/Steps,Load,Spin); }
-	const bool bMoving = bHeld || Core.IsAnyRigidBodyAwake();
+	const bool bMoving = bHeld || (Remote ? !Remote->bResting : Core.IsAnyRigidBodyAwake());
 	Idle = bMoving ? 0. : Idle+Dt;
 	Skin(Idle >= .65);
 	SinceImpact += Dt;

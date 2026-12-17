@@ -6,6 +6,7 @@
 #include "VoxCinema.generated.h"
 
 class AVoxScreen;
+class UMaterialInstanceDynamic;
 struct FVoxEveningView;
 
 /**
@@ -39,6 +40,9 @@ public:
 	virtual bool IsTickable() const override;
 	virtual TStatId GetStatId() const override;
 
+	/** L'allestimento crea la tela nella sala di questo mondo prima della prima proiezione. */
+	void MountAuditorium(AVoxScreen& Canvas, AActor& Stage, UMaterialInstanceDynamic& Standby);
+
 	/** Quanto è pronto su questo PC il rullo con questa impronta: 0–100 (100: si può proiettare). */
 	int32 GetReelLoad(const FString& ReelPrint) const;
 
@@ -65,6 +69,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AVoxScreen> Screen;
+	TSharedPtr<struct FVoxAuditoriumLights> Auditorium;
 
 	/** Il rullo che si prepara o è pronto qui. */
 	FString PreparedPrint;

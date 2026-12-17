@@ -13,7 +13,7 @@ public class VoxShow : ModuleRules
 		// (compito 004): Resonance Audio come spazializzatore e riverbero, e le impostazioni dei plugin audio.
 		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystemUtils", "EngineSettings", "Slate",
 			"SlateCore", "ResonanceAudio", "AudioExtensions", "CoreOnline", "PhysicsCore", "ProceduralMeshComponent",
-			"AnimationCore" });
+			"AnimationCore", "RenderCore", "RHI", "SignificanceManager" });
 
 		// Lo schermo della scena (compito 009): il lettore video di Unreal e il suono calcolato da noi. AudioMixer serve
 		// anche alla voce spaziale.
@@ -22,5 +22,8 @@ public class VoxShow : ModuleRules
 		// La take (compito 010): il microfono a 48 kHz, fuori dalla chat vocale. Il plugin AudioCapture porta il
 		// microfono di Windows (WASAPI).
 		PrivateDependencyModuleNames.Add("AudioCaptureCore");
+
+		// Il computer della stanza (compito 026): lo schermo nel mondo e il puntatore che ci clicca sopra.
+		PrivateDependencyModuleNames.Add("UMG");
 	}
 }

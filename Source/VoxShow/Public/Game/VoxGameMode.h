@@ -9,7 +9,7 @@ class AVoxPlayerController;
 struct FVoxTakeArrived;
 
 /**
- * Le regole della partita, sull'host: chi entra ha un personaggio nel corridoio, accanto agli altri, e il registro dice
+ * Le regole della partita, sull'host: chi entra ha un personaggio nel foyer, accanto agli altri, e il registro dice
  * quanti sono (Tools/rete.ps1 lo legge). Tiene la serata (FVoxEvening, compito 015): la mostra a tutti con
  * AVoxGameState, risponde alle richieste dei giocatori e decide quali take tenere (UVoxTakeMail::Policy).
  */
@@ -39,6 +39,8 @@ protected:
 
 private:
 	double ServerNow() const;
+	/** Se nella mappa c'è una stanza con questo id e di tipo dubbing (compito 025). */
+	bool IsDubbingRoom(FName RoomId) const;
 	void PushEvening();
 	void OnTakeArrived(APlayerState* Player, const FVoxTakeArrived& Take);
 

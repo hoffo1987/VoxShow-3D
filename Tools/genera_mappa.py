@@ -2,9 +2,8 @@
 
 La mappa (/Game/VoxShow/Mappa/L_Casa) non si tocca a mano: si cambia la pianta e si rilancia questo script.
 Ogni pezzo generato ha il tag "VoxGenerato"; a ogni giro si tolgono i pezzi vecchi e si rifanno tutti.
-Costruisce il corridoio con le finestre degli studi, le stanze dietro (pavimento, muri, soffitto, una luce), le porte
-(AVoxDoor: anta, targhetta, tre stati), i luoghi (AVoxRoom: dove si sente la voce e con che riverbero), le luci del
-corridoio e il punto di partenza.
+Le due ali partono dal foyer. Ogni vano collega due luoghi della voce, anche sulla scala del cinema.
+La visita di L_Bivio usa la stessa pianta. AVoxGameMode distribuisce gli ospiti attorno al PlayerStart.
 
 Come si lancia:
 - nell'editor: menu File > Execute Python Script, oppure nella console Python  py "<progetto>/Tools/genera_mappa.py";
@@ -120,7 +119,7 @@ def _openings(plan):
     return by_side
 
 
-def check_plan(plan):
+def _check_corridor(plan):
     """Gli errori della pianta, in italiano. Lista vuota se va bene."""
     errors = []
     for key in ("wall", "door", "corridor", "rooms"):
@@ -143,7 +142,7 @@ def check_plan(plan):
             errors.append(f"{rid}: side deve essere uno di {', '.join(SIDES)}")
         if room.get("entrance", "door") not in ENTRANCES:
             errors.append(f"{rid}: entrance deve essere door o opening")
-        if not isinstance(room.get("at"), (int, float)):
+        if not isinstance(room.get("at"), (int, float)) or not math.isfinite(room["at"]):
             errors.append(f"{rid}: manca «at»")
     if errors:
         return errors
@@ -178,6 +177,85 @@ def check_plan(plan):
             if b["lo"] < a["hi"]:
                 errors.append(f"{a['room']['id']} e {b['room']['id']}: le aperture si sovrappongono sul muro {side}")
     return errors
+
+
+def _corridor_plan(plan, wing):
+    """Quote locali di una sola ala. La pianta caricata rimane di sola lettura."""
+    corridor = dict(plan["corridor"], id=wing["id"], name=wing["name"])
+    corridor.pop("wings")
+    return {"wall": plan["wall"], "door": plan["door"], "kinds": plan["kinds"],
+            "corridor": corridor, "rooms": [room for room in plan["rooms"] if room["wing"] == wing["id"]]}
+
+
+def _check_house(plan):
+    """Vincoli dei moduli costruiti in Blender e delle aperture fra le due quote."""
+    c, foyer, cinema = plan["corridor"], plan["foyer"], plan["cinema"]
+    wall, door = plan["wall"], plan["door"]
+    if (wall["thickness"], wall["height"], c["width"], c["length"], door["width"], door["height"]) != (
+            20, 320, 360, 3700, 110, 220):
+        return ["le quote di muro, corridoio e porta non corrispondono ai modelli delle ali"]
+    wings = c["wings"]
+    if [(w["id"], w["y"]) for w in wings] != [("corridoio_sx", -460), ("corridoio_dx", 460)]:
+        return ["assi delle ali non validi"]
+    if foyer["id"] != "foyer" or cinema["id"] != "cinema" or cinema["anchor"] != "proiettore":
+        return ["identificativi di foyer, cinema o cabina non validi"]
+    if not (foyer["entry_x"] < foyer["door_x"] < foyer["portal_x"] < 0 and
+            104 < foyer["entry_half_width"] < foyer["hall_half_width"] and
+            0 < foyer["portal_half_width"] < foyer["hall_half_width"] and
+            0 < foyer["portal_height"] < wall["height"]):
+        return ["limiti del foyer non validi"]
+    errors = []
+    ids = {room["id"] for room in plan["rooms"]}
+    if len(ids) != len(plan["rooms"]):
+        return ["una stanza compare due volte"]
+    for i, wing in enumerate(wings):
+        local = _corridor_plan(plan, wing)
+        side = "left" if i == 0 else "right"
+        end = "ristoro" if i == 0 else "proiettore"
+        expected = {f"stanza_{j}" for j in range(1 + 4*i, 5 + 4*i)} | {end}
+        if {r["id"] for r in local["rooms"]} != expected:
+            errors.append(f"{wing['id']}: mancano gli studi o la testata prevista")
+        for room in local["rooms"]:
+            if room["side"] != ("end" if room["id"] == end else side):
+                errors.append(f"{room['id']}: lato errato nell'ala")
+            kind = {"ristoro": "lounge", "proiettore": "projector"}.get(room["id"], "dubbing")
+            if room["kind"] != kind or room.get("entrance", "door") != ("opening" if kind == "lounge" else "door"):
+                errors.append(f"{room['id']}: tipo di stanza o ingresso non valido")
+            if room.get("width", door["width"]) <= 0:
+                errors.append(f"{room['id']}: larghezza del vano non valida")
+        errors.extend(_check_corridor(local))
+    if len(ids) != 10:
+        errors.append("le due ali richiedono otto studi e due testate")
+    if errors:
+        return errors
+
+    # L'apertura indica il passaggio delle orecchie sulla rampa, senza parete o terzo volume.
+    dx, dy, dz = cinema["offset"]
+    sx, sy, sz = cinema["size"]
+    stairs = cinema["stairs"]
+    x, y, z = stairs["offset"]
+    if (not all(math.isfinite(v) for v in (dx, dy, dz, sx, sy, sz, x, y, z, stairs["height"], stairs["width"]))
+            or min(sx, sy, sz, stairs["height"], stairs["width"]) <= 0 or dz + sz/2 != 0
+            or z + stairs["height"]/2 != 0 or stairs["yaw"] != 270
+            or abs(x-dx) + stairs["width"]/2 > sx/2 or abs(y-dy) >= sy/2):
+        errors.append("il passaggio della scala deve unire cabina e cinema a quota zero")
+    # AVoxGameMode dispone i giocatori in tre file e tre colonne a partire da un solo PlayerStart.
+    spawn = plan["spawn"]
+    if not (foyer["door_x"] + 189 < spawn["x"] <= -900 and abs(spawn["y"]) <= 15 and spawn["yaw"] == 0):
+        errors.append("la partenza non lascia spazio per la griglia dei giocatori nel foyer")
+    return errors
+
+
+def check_plan(plan):
+    """Una pianta v1 resta utilizzabile per i controlli dei singoli moduli."""
+    if plan.get("version", 1) == 1:
+        return _check_corridor(plan)
+    if plan["version"] != 2 or plan.get("units") != "cm":
+        return ["versione o unità di misura della pianta non valida"]
+    try:
+        return _check_house(plan)
+    except (KeyError, TypeError, ValueError) as exc:
+        return [f"dati della pianta incompleti o non validi ({exc})"]
 
 
 def _box(name, folder, material, center, size):
@@ -223,24 +301,25 @@ def _add_window(pieces, plan, wall, opening):
     return hi
 
 
-def build_layout(plan):
-    """Tutti i pezzi della mappa, come dati: scatole, ante, targhette, luci, partenza."""
-    errors = check_plan(plan)
-    if errors:
-        raise PlanError("pianta non valida: " + "; ".join(errors))
+def _corridor_layout(plan, *, open_start=False):
+    """Un'ala nella sua origine. La testata aperta combacia col piano del foyer a X = 0."""
     t = plan["wall"]["thickness"]
     height = plan["wall"]["height"]
     c = plan["corridor"]
-    length, width, half = c["length"], c["width"], c["width"] / 2
+    length, width = c["length"], c["width"]
+    left = 0 if open_start else -t
+    middle, span = (left + length + t) / 2, length + t - left
     pieces = [
-        _box("Pavimento", "Generato/Corridoio", "floor", (length / 2, 0, -5), (length + 2 * t, width + 2 * t, 10)),
-        _box("Soffitto", "Generato/Corridoio", "ceiling", (length / 2, 0, height + 5), (length + 2 * t, width + 2 * t, 10)),
+        _box("Pavimento", "Generato/Corridoio", "floor", (middle, 0, -5), (span, width + 2 * t, 10)),
+        _box("Soffitto", "Generato/Corridoio", "ceiling", (middle, 0, height + 5), (span, width + 2 * t, 10)),
     ]
     walls = _walls(plan)
     yaw_inward = {"left": 90, "right": -90, "start": 0, "end": 180}
     for side, items in _openings(plan).items():
         wall = walls[side]
-        cursor, n = wall["from"], 0
+        if open_start and side == "start":
+            continue
+        cursor, n = left if wall["axis"] == "x" else wall["from"], 0
         for o in items:
             if o["lo"] > cursor:
                 n += 1
@@ -266,6 +345,8 @@ def build_layout(plan):
             n += 1
             pieces.append(_wall_box(wall, cursor, wall["to"], 0, height, t, f"Muro {side} {n}"))
     pieces += _rooms(plan)
+    if open_start:
+        return pieces  # Luci della volta e arredi delle ali montati in gioco.
     light = c.get("light", {})
     spacing = light.get("spacing", 600)
     x, n = spacing / 2, 0
@@ -349,27 +430,129 @@ def _rooms(plan):
     return pieces
 
 
+def _wing(plan, wing):
+    """Le coordinate degli studi restano locali all'ala fino a questa traslazione."""
+    hall = wing["id"]
+    yield dict(type="door", name="Imbocco " + hall.rsplit("_", 1)[-1], folder="Generato/Porte",
+               room=hall, space_a=plan["foyer"]["id"], space_b=hall, label="", has_leaf=False,
+               width=plan["corridor"]["width"], height=plan["wall"]["height"], yaw=0, location=(0, wing["y"], 0))
+    for p in _corridor_layout(_corridor_plan(plan, wing), open_start=True):
+        if p["type"] == "door":
+            p["label"] = ""  # Targa in rilievo applicata dall'allestimento.
+        key = "center" if "center" in p else "location"
+        x, y, z = p[key]
+        p[key] = x, y + wing["y"], z
+        yield p
+
+
+def _foyer(plan, pieces):
+    t, h = plan["wall"]["thickness"], plan["wall"]["height"]
+    c, foyer = plan["corridor"], plan["foyer"]
+    axis = c["wings"][1]["y"]
+    outer, inner = axis + c["width"]/2, axis - c["width"]/2
+    entry, back, portal = foyer["entry_x"], foyer["door_x"], foyer["portal_x"]
+    vestibule, front = foyer["entry_half_width"], foyer["hall_half_width"]
+    opening, clear = foyer["portal_half_width"], foyer["portal_height"]
+
+    def box(name, x0, x1, y0, y1, z0=0, z1=h, mat="wall"):
+        pieces.append(_box(name, "Generato/Bivio", mat,
+                          ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+                          (x1 - x0, y1 - y0, z1 - z0)))
+
+    # Il vestibolo è più raccolto del disimpegno. Le due superfici sono
+    # complanari ma disgiunte. Il pavimento cambia a metà del portale.
+    for name, a, b, half in (("Ingresso", back, portal, front), ("Bivio", portal, 0, outer)):
+        box("Pavimento " + name, a, b, -half, half, -10, 0, "floor")
+        box("Cielo " + name, a, b, -half, half, h, h + 10, "ceiling")
+    # Il portone si apre verso un atrio riparato. I battenti sono mobili
+    # durante la visita. Il volume vocale del foyer si estende fino al vetro.
+    box("Pavimento atrio", entry, back, -vestibule, vestibule, -10, 0, "floor")
+    box("Cielo atrio", entry, back, -vestibule, vestibule, h, h + 10, "ceiling")
+    box("Fondo atrio", entry-t, entry, -vestibule-t, vestibule+t)
+    box("Sopraluce", back-t, back, -104, 104, 222)
+    for sign in (-1, 1):
+        box(f"Vetrata atrio {sign}", entry, back-t, *sorted((sign*vestibule, sign*(vestibule+t))))
+        box(f"Spalla ingresso {sign}", back-t, back, *sorted((sign*104, sign*front)))
+    box("Architrave", portal - t / 2, portal + t / 2, -opening, opening, clear)
+    box("Setto", 0, t, -inner + t, inner - t)
+    for s in (-1, 1):
+        for name, a, b, lo, hi in (
+            ("Fianco ingresso", back - t, portal - t / 2, front, front + t),
+            ("Spalla portale", portal - t / 2, portal + t / 2, opening, outer),
+            ("Fianco bivio", portal - t / 2, 0, outer, outer + t),
+        ):
+            box(f"{name} {s}", a, b, *sorted((s * lo, s * hi)))
+    pieces.append(dict(type="room", id=foyer["id"], name="Luogo " + foyer["name"], folder="Generato/Luoghi",
+                       label=foyer["name"], kind="foyer", reverb=foyer["reverb"],
+                       center=(entry / 2, 0, h / 2), size=(-entry, outer * 2, h)))
+
+
+def _cinema(plan, pieces):
+    cinema = plan["cinema"]
+    anchor = cinema["anchor"]
+    booth = next(p for p in pieces if p.get("id") == anchor)
+    x, y, _ = booth["center"]
+
+    def at(offset):
+        return x + offset[0], y + offset[1], offset[2]
+
+    # Platea e rampa condividono il volume. L'allestimento sostituisce il pavimento
+    # intero della cabina con tre porzioni attorno al vano e monta la rampa fisica.
+    stairs = cinema["stairs"]
+    pieces.extend([
+        dict(type="room", id=cinema["id"], name="Luogo " + cinema["name"], folder="Generato/Luoghi",
+             label=cinema["name"], kind="cinema", reverb=cinema["reverb"],
+             center=at(cinema["offset"]), size=tuple(cinema["size"])),
+        dict(type="door", room=cinema["id"], name="Scala per la platea", folder="Generato/Porte", label="",
+             has_leaf=False, width=stairs["width"], height=stairs["height"], space_a=anchor, space_b=cinema["id"],
+             yaw=stairs["yaw"], location=at(stairs["offset"])),
+    ])
+
+
+def build_layout(plan):
+    """Luoghi e vani comuni a L_Casa e alla visita di L_Bivio."""
+    errors = check_plan(plan)
+    if errors:
+        raise PlanError("pianta non valida: " + "; ".join(errors))
+    if plan.get("version", 1) == 1:
+        return _corridor_layout(plan)
+    pieces = [p for wing in plan["corridor"]["wings"] for p in _wing(plan, wing)]
+    _cinema(plan, pieces)
+    _foyer(plan, pieces)
+    spawn = plan["spawn"]
+    pieces.append(dict(type="spawn", name="Partenza", folder="Generato",
+                       location=(spawn["x"], spawn["y"], 100), yaw=spawn["yaw"]))
+    return pieces
+
+
 def summary(pieces):
     count = {}
     for p in pieces:
         key = {"box": "scatole", "door": "porte e passaggi", "room": "luoghi", "light": "luci",
                "spawn": "partenze", "window": "finestre"}[p["type"]]
         count[key] = count.get(key, 0) + 1
-    return ", ".join(f"{v} {k}" for k, v in sorted(count.items()))
+    return ", ".join("1 partenza" if k == "partenze" and v == 1 else f"{v} {k}" for k, v in sorted(count.items()))
 
 
 # ---------------------------------------------------------------- dentro l'editor
 
-def _spawn_in_editor(pieces):
+def _spawn_in_editor(pieces, map_path=MAP_PATH):
     import unreal
+
+    # Se il modulo Runtime non è stato ricompilato, fermarsi prima di sostituire il livello.
+    house_class = None
+    if map_path == MAP_PATH:
+        house_class = getattr(unreal, "VoxHouse", None)
+        if house_class is None:
+            raise RuntimeError("manca AVoxHouse, ricompilare VoxShowEditor")
 
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    if unreal.EditorAssetLibrary.does_asset_exist(MAP_PATH):
-        if not les.load_level(MAP_PATH):
-            raise RuntimeError(f"non riesco ad aprire {MAP_PATH}")
-    elif not les.new_level(MAP_PATH, False):
-        raise RuntimeError(f"non riesco a creare {MAP_PATH}")
+    if unreal.EditorAssetLibrary.does_asset_exist(map_path):
+        if not les.load_level(map_path):
+            raise RuntimeError(f"non riesco ad aprire {map_path}")
+    elif not les.new_level(map_path, False):
+        raise RuntimeError(f"non riesco a creare {map_path}")
 
     old = [a for a in eas.get_all_level_actors() if any(str(tag) == TAG for tag in a.tags)]
     if old:
@@ -481,8 +664,21 @@ def _spawn_in_editor(pieces):
             continue
         mark(actor, p)
 
+    # Solo la mappa di gioco ha il gestore replicato. L_Bivio monta la propria visita locale.
+    if house_class is not None:
+        actor = eas.spawn_actor_from_class(house_class, unreal.Vector(0, 0, 0))
+        if not actor:
+            raise RuntimeError("impossibile creare AVoxHouse")
+        mark(actor, {"name": "Allestimento della casa", "folder": "Generato"})
+        houses = [a for a in eas.get_all_level_actors() if isinstance(a, house_class)]
+        if len(houses) != 1 or houses[0] != actor or not any(str(tag) == TAG for tag in actor.tags):
+            raise RuntimeError("serve un solo AVoxHouse con il tag VoxGenerato")
+        origin = actor.get_actor_location()
+        if (origin.x, origin.y, origin.z) != (0, 0, 0):
+            raise RuntimeError("AVoxHouse fuori dall'origine della pianta")
+
     if not les.save_current_level():
-        raise RuntimeError(f"non riesco a salvare {MAP_PATH}")
+        raise RuntimeError(f"non riesco a salvare {map_path}")
     return warnings
 
 

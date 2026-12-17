@@ -1,4 +1,5 @@
 #include "VoxStudioPreview.h"
+#include "VoxAuditorium.h"
 #include "HAL/IConsoleManager.h"
 
 #include "Camera/CameraComponent.h"
@@ -131,6 +132,13 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	CreateOverlay();
 	StartCinema();
 	if (!bChecking && FParse::Param(FCommandLine::Get(),TEXT("VoxCinema"))) { EnterCinema(); }
+	if (!bChecking && FParse::Param(FCommandLine::Get(),TEXT("VoxCabina")))
+	{
+		SetFirstPerson(true);
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		Player->SetActorLocation(CinemaOrigin+VoxAuditorium::PlanBooth+FVector(-166,-126,90),false,nullptr,ETeleportType::TeleportPhysics);
+		PC->SetControlRotation(FRotator(-9,38,0));
+	}
 	UE_LOG(LogVoxShow, Display, TEXT("sala: pronta, stanza_1, durata prova %.2f s"), Speech.GetDuration());
 	return true;
 }
@@ -630,6 +638,14 @@ void UVoxStudioPreview::UpdateOverlay()
 {
 	const TCHAR* Moods[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
 	if (!bShowControls) { return; }
+	if (InBooth() && !Hands.IsHolding())
+	{
+		Status->SetText(FText::FromString(TEXT("CABINA DI PROIEZIONE")));
+		Prompt->SetText(FText::FromString(bBenchPreview ? TEXT("P    Ferma la prova       H    Guida")
+			: TEXT("P    Prova il proiettore       H    Guida")));
+		AimPoint->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
 	if (InCinema() && !Hands.IsHolding())
 	{
 		FVector SeatLocation;
@@ -798,7 +814,7 @@ void UVoxStudioPreview::CheckDemo()
 	TraceShade();
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (Phase >= 160 || bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
+	if (Now - StartedAt > (Phase >= 154 || bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;
@@ -906,6 +922,7 @@ void UVoxStudioPreview::CheckDemo()
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaArredi"))) { Phase=143; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmSeduta"))) { Phase=145; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxCinema"))) { Phase=160; EnterCinema(); bShowControls=false; CheckSeconds=0; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxCabina"))) { Phase=154; bShowControls=false; CheckSeconds=0; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaCasa"))) { Phase=147; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }

@@ -13,10 +13,11 @@ Ricostruire sotto la cabina una grande sala cinematografica percorribile e prova
 - [x] Verificare il percorso, la proiezione, i particolari e i tempi nei due profili.
 - [x] Progettare soffitto, pareti e arredi autonomi rispetto allo studio.
 - [x] Oscurare la sala prima del film e rialzare le luci in pausa.
+- [x] Ricostruire il percorso dal fondo della sala al proiettore e gli arredi della cabina.
 
 ## Contratti usati
 
-Prova `-VoxDemo`, accesso e cabina del 031. Pianta e rete invariate.
+Prova `-VoxDemo`, accesso e ingombro della cabina del 031. Pianta e rete invariate.
 
 ## Domande
 
@@ -37,6 +38,11 @@ a una poltrona libera si prende posto. **G** alterna la sala e il film anche in 
 luci senza interrompere il film. La guida si spegne con le luci e **H** la richiama. Con `Prova-Sala.cmd`
 si raggiunge la platea a piedi attraverso la cabina.
 
+Con `Prova-Cabina.cmd` si parte accanto al proiettore. **P** in cabina
+avvia e arresta una prova muta del corto sul monitor di controllo.
+Si può trascinare un proprio MP4 sul lanciatore. La prova in cabina si
+interrompe all'uscita e lascia libera la proiezione della platea.
+
 ## Scelte di scena
 
 L'utente ha chiesto un cinema neutro con arredi propri e la stessa cura dello studio.
@@ -46,22 +52,23 @@ schermo da 11,20 × 6,30 m. L'allestimento è in `VoxAuditorium.cpp`, agganciato
 volume della cabina. Il tag `VoxCinemaSchermo` conserva la direzione verso
 il pubblico e la larghezza in metri in scala X. Nessuna scrittura sulla mappa.
 
-I quindici modelli in `Modelli/Stanze/` sono generati in Blender e importati da
-FBX. Nella verifica finale in Blender MCP ogni modello ha una mappa UV e da
-tre a nove materiali. Le prove in Unreal hanno guidato le correzioni agli
+I sedici modelli della sala in `Modelli/Stanze/` sono generati in Blender e importati da
+FBX. La revisione delle finiture aggiunge otto modelli per la scala e la cabina.
+Le prove in Unreal hanno guidato le correzioni agli
 ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
 
 | Zona | Modelli | Dettagli |
 |---|---|---|
 | Soffitto | `SM_CieloSala`, `SM_Rosone` | Sei campate a sezione curva con gole e faretti. Una sospensione centrale a due anelli con vetro, giunti e tiranti. |
 | Pareti | `SM_PannelloSala`, `SM_AppliqueSala`, `SM_DiffusoreSala` | Quattro vele imbottite per campata, canaline incassate e fascia traforata. Diffusori con sospensioni e griglia incrociata. |
-| Proiezione | `SM_TendaSala`, `SM_PortaleSala`, `SM_MascheraSala` | Teli su binari, orli piombati, pieghe con trama continua e cornice nera attorno al film. |
+| Proiezione | `SM_TendaSala`, `SM_PortaleSala`, `SM_MascheraSala`, `SM_Ribalta` | Teli su binari, orli piombati, pieghe con trama continua e cornice nera. Tre profili ellittici con nastri antiscivolo, noce e luci schermate. |
 | Platea | `SM_Fauteuil`, `SM_Popcorn`, `SM_Corsia`, `SM_FilaSala`, `SM_FronteFila` | Scocca a doppio guscio con cinque alette curve, poggiatesta, supporto lombare, portabicchiere e impunture. Targa di fila con luce di cortesia e gradini con segnapasso incassati. |
 | Fondo e uscite | `SM_LanternaSala`, `SM_PortaSala` | Ghiera ottica, lamelle di ventilazione, porte a due battenti con visori, maniglioni a spinta, cerniere a tre nodi e chiudiporta a slitta. |
 
 `Modelli/finiture.py` genera per il velluto e il tessuto a spina di pesce
-le mappe di tinta, normale e ruvidità. Nel profilo alto Unreal carica 63 modelli
-Nanite su 63. La prova controlla anche gli avvisi sui materiali incompatibili
+le mappe di tinta, normale e ruvidità a 2048 × 2048 pixel. Il verso dei ciuffi
+varia la risposta alla luce del velluto. Nella saia le coste si invertono
+fra gli orditi. La prova controlla anche gli avvisi sui materiali incompatibili
 con Nanite e con le istanze.
 
 ### Finiture delle file
@@ -102,16 +109,46 @@ le laterali 128 cm. I 28 indicatori di fila poggiano sulle pedane in asse
 con il perno del bracciolo. I cartellini numerati seguono l'inclinazione
 dello schienale.
 
+### Dal fondo della sala alla cabina
+
+`VoxBooth.cpp` allestisce il locale da 6 × 7 m a partire dal volume
+`proiettore`. Le venti alzate da 18 cm di `SM_ScalaCabina` coprono il
+dislivello di 3,60 m. In `SM_VanoScala` ci sono la soglia, i rivestimenti,
+le quattro lampade verticali, il parapetto e il rinvio ottico. Fra i
+corrimani rimangono circa 118 cm. Il pavimento sotto l'ultima pedata
+è arretrato di 2 cm. Gli appoggi del personaggio restano separati dai
+volumi che intercettano la camera e gli oggetti.
+
+La macchina `SM_Proiettore` ha 108.540 triangoli e 12 volumi di collisione.
+In coordinate locali della cabina, in centimetri, è a (−6, 10, 0) con
+rotazione −90° attorno a Z. I centri delle bobine da 46 cm sono a
+(−8, −33, 188) e (−2, −33, 64). L'origine di `SM_Rullo` sta sul bordo
+inferiore e il centro del foro passante è (0, 0, 23). Per evitare lo
+scarto angolare emerso durante la prova, l'asse X locale di ogni perno
+è allineato al mozzo. Flange e rotolo sono solidali al perno. Il centro
+resta fermo mentre la pellicola simulata avanza di 45,6 cm al secondo a regime,
+con raggi fissi di 18 e 13 cm e inerzia in partenza e in arresto.
+Il rinvio fra obiettivo e lanterna è scenografico.
+
+`SM_BancoCabina` comprende il riavvolgitore, una giuntatrice, uno sgabello,
+una lampada snodata e il piano luminoso. `SM_ArchivioCabina` conserva le
+copie in scatole e raccoglitori. `SM_ConsolleCabina` ospita il monitor,
+con un piano 16:9 che adatta le proporzioni al video. Le sospensioni
+e le prese d'aria sono in `SM_SoffittoCabina`. La prova resta locale.
+L'aggancio del rullo in rete sarà parte dei compiti 024 e 028.
+
 ## Luce e proiezione
 
 La sala si apre illuminata con il telo chiaro. Quando il lettore è pronto,
 la prova attende 2,3 s. Nei successivi 2,3 s si spengono in sequenza luce
-generale, sospensione e gole. La luce laterale scende al 4,8% della potenza
+di ribalta, sospensione e gole. La luce laterale scende al 4,7% della potenza
 iniziale. Le superfici emissive e i numeri dei posti si attenuano insieme
 alle sorgenti. Il lettore parte oltre il 96% della transizione automatica.
 Se si mette in pausa o si lascia la sala, le luci risalgono.
 
-Una luce rettangolare è allineata al telo. Per darle colore e intensità il
+Una luce rettangolare è allineata al telo. Due sorgenti laterali prendono
+il colore dalle undici colonne di sinistra e di destra della stessa
+miniatura del film. Per calcolare colore e intensità il
 motore campiona il materiale video su una superficie di 32 × 18 pixel fino a
 otto volte al secondo. La lettura dalla GPU è asincrona. Il campione viene
 smussato nel tempo per evitare scatti fra un fotogramma e l'altro.
@@ -128,7 +165,7 @@ Il corto originale *Stella sette* si rigenera con `Tools/film_cinema.ps1`
 e `Tools/film_cinema.py`. Contiene 480 fotogrammi H.264, traccia AAC stereo
 di 20 secondi e quattro battute sintetiche italiane. Le prove senza finestra
 riconoscono la traccia e disattivano l'uscita audio. Le riprese delle prove
-sono mute. Il corto originale con audio è accessibile dalla galleria.
+sono mute. Il corto originale conserva la traccia audio.
 L'ascolto dentro la partita non è stato verificato. Nessun accesso al
 microfono, trasporto di rete, aggancio a una take o modifica alla serata
 condivisa.
@@ -140,21 +177,31 @@ l'avanzamento del video durante il focus, il ritorno alla stessa inquadratura,
 la percorrenza della corsia fino alla ribalta e ritorno, le luci, la pausa,
 la ripresa e l'inversione del focus in piedi. Controlla che la guida si spenga
 al buio e risponda ad **H**. Ho spostato le luci da **L** a **I** perché **L**
-azionava anche la chiave delle porte. Quarantuno immagini per profilo,
+azionava anche la chiave delle porte. Quarantatré immagini per profilo,
 comprese le riprese oblique delle uscite e i primi piani di maniglione, cerniere,
 scocca, bracciolo, poggiatesta, numero, rivestimento, targhe e segnapasso.
 
+`-Verifica -Cabina` controlla avvio, proporzioni del video e arresto con **P**.
+Confronta il centro di ogni bobina con la posizione iniziale del perno
+(tolleranza di 0,1 mm), verifica l'angolo in base alla lunghezza di
+pellicola trascinata a ogni fotogramma della ripresa e salva 18 viste.
+`-Verifica -FilmCabina` riprende la salita e il movimento della macchina
+per 375 fotogrammi a 30 fps. Il collaudo del cammino usa separatamente
+`-ControllaCasa` e la capsula del personaggio.
+
 Con `-Verifica -FilmCinema` la ripresa inizia dall'ingresso con le luci accese.
 Per ogni profilo vengono catturati 212 fotogrammi della transizione luminosa e
-133 del focus a passo fisso di 30 fps. Galleria locale in `Saved/Foto/Cinema.html`.
-I video delle luci in galleria partono dal fotogramma 10, appena si stabilizza
-la ricostruzione temporale. Le clip escludono la guida.
+133 del focus a passo fisso di 30 fps. Sulla copia Astra le due riprese per
+telefono sono in `Saved/Foto/Cabina-035/`, nei file `Luci-e-focus.mp4` e
+`Salita-mobile.mp4`. La prima parte dal fotogramma 10, appena si
+stabilizza la ricostruzione temporale. Entrambe escludono la guida.
+La versione meno compressa della salita è `Salita-e-proiettore.mp4`.
 
 Nelle viste `accesa`, `transizione` e `buio` la camera è immobile. Sui PNG a
 1920 × 1080 ho escluso il rettangolo del telo con un margine (da x 680 a
 1239, da y 345 a 744). La media dei valori 0,2126 R + 0,7152 G + 0,0722 B
-sul resto dell'immagine, in scala 0–255, passa da 47,13 a 7,94 a 0,89 in
-alta qualità e da 38,97 a 4,07 a 0,57 in leggera. È una misura del contrasto
+sul resto dell'immagine, in scala 0–255, passa da 51,10 a 14,82 a 1,35 in
+alta qualità e da 42,53 a 10,53 a 0,82 in leggera. È una misura del contrasto
 dei fotogrammi del corto di prova. Il contributo del telo varia con il film.
 
 i5-14400F, RX 9060 XT, 16 GB. Mediana e p95 in millisecondi, 180 fotogrammi
@@ -164,10 +211,10 @@ In leggero la risoluzione interna è all'80%.
 
 | Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Platea | 1,72 / 1,95 | 7,58 / 9,19 | 14,24 / 14,67 | 16,67 / 16,68 |
-| Alto | Palco | 1,66 / 1,83 | 16,61 / 17,20 | 15,16 / 15,51 | 16,67 / 16,68 |
-| Leggero | Platea | 2,11 / 3,05 | 5,44 / 8,56 | 10,82 / 11,15 | 16,67 / 16,70 |
-| Leggero | Palco | 1,87 / 2,31 | 3,89 / 6,11 | 11,34 / 11,92 | 16,67 / 16,68 |
+| Alto | Platea | 1,85 / 2,10 | 7,60 / 9,27 | 15,11 / 15,81 | 16,67 / 16,68 |
+| Alto | Palco | 2,50 / 3,03 | 16,86 / 17,81 | 15,62 / 16,36 | 16,70 / 17,52 |
+| Leggero | Platea | 1,84 / 2,22 | 4,23 / 5,37 | 10,87 / 11,15 | 16,67 / 16,68 |
+| Leggero | Palco | 1,83 / 2,27 | 3,95 / 5,50 | 12,70 / 12,94 | 16,67 / 16,68 |
 
 ## Ripetibilità e integrazione
 
@@ -176,6 +223,7 @@ quello del 017, con le 36 forme verificate prima di questa revisione. Nella
 versione precedente erano state provate anche le due visite complete della
 Stanza 1 e le viste sul microfono. In questa revisione ho ripetuto
 il percorso del cinema, i controlli sulle sedute e le riprese in sala.
+Ho aggiunto il collaudo delle bobine, del monitor e dei comandi della cabina.
 
 Il piano di collisione per i passi del personaggio nel vano scala rimane
 continuo. Per camera e oggetti restano i venti gradini da 24 cm di pedata.
@@ -188,9 +236,10 @@ percorre la corsia centrale nelle due direzioni per due giri consecutivi,
 senza riposizionare il personaggio. In entrambi i profili la prima risalita
 ha richiesto 14,93 s camminando e la seconda 6,75 s correndo.
 
-Nella versione `1073c08`, con `-Verifica -ControllaCasa`, ho controllato gli 11 varchi e due
-giri della scala fra cabina e platea in entrambi i profili. La risalita
-della scala ha richiesto 3,57 e 3,58 s in alto, 3,57 s in entrambe le risalite in leggero.
+Con `-Verifica -ControllaCasa` ho verificato gli 11 varchi e due giri
+della nuova scala fra cabina e platea in entrambi i profili. Ognuna delle
+quattro risalite ha richiesto 3,57 s. La ripresa a passo fisso della scala
+è stata eseguita nel profilo alto, con un percorso di camera separato.
 
 Compilati editor e gioco in Development. Superati i 51 test di VoxShow,
 i 64 controlli della pianta e le 3 prove di `Tools/prova_modelli.py`. Il
@@ -201,11 +250,12 @@ nel README.
 
 ### Raccordo con la [prova dei corridoi](https://github.com/hoffo1987/VoxShow-3D/pull/33)
 
-Il 035 usa la cabina del 031 in `L_Casa`. Il 036 usa `L_Bivio`. Le due prove
+Il 035 sostituisce scala e cabina del 031 in `L_Casa` e ne conserva
+l'ingombro. Il 036 usa `L_Bivio`. Le due prove
 restano distinte. All’integrazione servono entrambi gli avvii di
 `Tools/demo.ps1` e i comandi e le verifiche di entrambi i rami in
 `VoxStudioPreview.cpp` e `.h`. Conservare l'ingresso dal foyer del 036 e
-l’avvio diretto del cinema del 035.
+gli avvii diretti della platea e della cabina del 035.
 
 Per la geometria, il parametro `Booth` di `DressVoxCinema` è il centro della
 cabina nel riferimento locale della scena. Lo scarto rispetto a

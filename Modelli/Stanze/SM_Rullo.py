@@ -1,55 +1,81 @@
-"""Bobina da 36 cm. Le finestre sono ritagliate direttamente nei due dischi."""
-
-import sys
-from math import cos, radians, sin
-from mathutils import Vector
+"""Bobina smontabile da 46 cm. Il bordo inferiore poggia a terra, l'asse è a 23 cm."""
+from math import cos, sin, tau, radians
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sys
+from mathutils import Vector
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
 
+alloy, steel, brass, black = "MI_Alluminio", "MI_Metallo", "MI_Ottone", "MI_Tela"
 
-def flange(m, y):
-    """Ogni mezzo settore va dal centro della finestra al centro del raggio."""
-    silver = "MI_Alluminio"
-    profiles = []
-    for z in (y - .44, y + .44):
-        def point(radius, angle):
-            a = radians(angle + 6)
-            m.vertices.append(Vector((radius*cos(a), z, 18+radius*sin(a))))
-            return len(m.vertices)-1
 
-        outer = [point(18, i*12) for i in range(30)]
-        inner = [point(4.8, i*30) for i in range(12)]
-        # Aperture trilobate, strette alla radice e raccordate alla corona.
-        arc = [(15.7, 0), (15.7, 21), (15.65, 40), (15, 47),
-               (13.7, 49), (7.5, 40), (6.6, 28), (6.35, 0)]
-        holes = []
-        for k in range(3):
-            loop = [point(r, 120*k+a) for r, a in arc]
-            loop += [point(r, 120*k-a) for r, a in arc[-2:0:-1]]
-            holes.append(loop)
-            for sign in (-1, 1):
-                cap = [outer[(10*k+i*sign) % 30] for i in range(6)]
-                cap += [inner[(4*k+i*sign) % 12] for i in (2, 1, 0)]
-                cap += [loop[(sign*i) % 14] for i in range(7, -1, -1)]
-                m.face(cap if (z < y) == (sign > 0) else cap[::-1], silver)
-        profiles.append([outer, inner[::-1]] + [h[::-1] for h in holes])
-    for front, back in zip(*profiles):
-        for i in range(len(front)):
-            m.face((front[i-1], back[i-1], back[i], front[i]), silver, True)
+def flange(m, side):
+    # Sei finestre raccordate, con nervatura ribattuta lungo il taglio.
+    # Per settore si costruiscono le due superfici ed il risvolto passante.
+    def point(r,a,y):
+        return Vector((r*cos(a),side*y,23+r*sin(a)))
+
+    arc = [(20.9,0),(20.9,12),(20.9,19),(20.74,21.3),(20.32,23.1),
+           (19.69,24.38),(18.81,24.86),(17.92,24.79),(12,22.17),
+           (8.3,18.14),(7.92,16.33),(7.56,13.18),(7.31,8.16),(7.19,3.8),(7.18,0)]
+    boundary = [(21.85,0),(21.85,6),(21.85,12),(21.85,18),(21.85,24),
+                (21.85,30),(19,30),(16,30),(12,30),(9,30),(6.1,30),
+                (6.1,22.5),(6.1,15),(6.1,7.5),(6.1,0)]
+    # I bordi comuni tra settori adiacenti hanno lo stesso indice.
+    seam={}
+    for k in range(6):
+        a = tau*k/6
+        for sign in (-1,1):
+            def ring(coords,h):
+                indices=[]
+                for r,t in coords:
+                    vertex=point(r,a+sign*radians(t),h)
+                    key=tuple(round(p,4) for p in vertex)
+                    if key not in seam:
+                        seam[key]=len(m.vertices)
+                        m.vertices.append(vertex)
+                    indices.append(seam[key])
+                return indices
+
+            def link(outer,inner,slot,smooth):
+                for i in range(len(outer)-1):
+                    face=(outer[i],outer[i+1],inner[i+1],inner[i])
+                    m.face(face[::-1] if side*sign>0 else face,slot,smooth)
+
+            bevel = [(r+.22*(r-14)/7,t*1.027) for r,t in arc]
+            lip = [(r+.48*(r-14)/7,t*1.05) for r,t in arc]
+            rim=top=ring(boundary,2.77)
+            for coords,h,slot,smooth in ((lip,2.77,alloy,False),(bevel,2.91,alloy,True),
+                                         (arc,2.78,alloy,True),(arc,2.17,steel,True),
+                                         (bevel,2.13,alloy,True),(boundary,2.13,alloy,False)):
+                current=ring(coords,h)
+                link(top,current,slot,smooth)
+                top=current
+            link(top[:6],rim[:6],alloy,True)
+            link(top[10:],rim[10:],alloy,True)
+        # Identificatore di orientamento, tre teste fresate e nervature dei raggi.
+        t=a+tau/12
+        if not k:
+            m.rod(brass,point(10,t,2.75),point(18,t,2.75),.18,10)
+        for offset in (-.023,.023):
+            m.rod(alloy,point(8.7,t+offset,2.69),point(19.8,t+offset,2.69),.184,10)
+        m.rod(steel,point(5.36,a,2.66),point(5.36,a,2.98),.31,12)
+        m.rod(black,point(5.36,a,2.95),point(5.36,a,3.0),.145,6)
+    for metal,r1,r2,z,d in ((alloy,23,21.68,2.49,.78),(steel,22.64,22.14,2.89,.1),
+                              (brass,22.47,22.28,2.96,.08),(alloy,6.17,3.47,2.42,.83),
+                              (steel,4.52,2.1,2.88,.21)):
+        m.collar(metal,(0,z*side,23),(0,1,0),r1,r2,d,96 if r1>20 else 48)
 
 
 def build(name):
-    m = Model()
-    for y in (-2.5, 2.5):
-        flange(m, y)
-    m.collar("MI_Metallo", (0, 0, 18), (0, 1, 0), 16.95, 4.6, 4.14, 24)
-    # Mozzo in ottone con foro passante da 34 mm per il perno da 30 mm.
-    m.collar("MI_Ottone", (0, 0, 18), (0, 1, 0), 4.94, 1.7, 6, 12)
-    m.box("MI_Ottone", (-16.95, 0, 18), (.85, 4.08, 4.4))
-    return m.finish(name, 1000)
+    m=Model()
+    for side in (-1,1):
+        flange(m,side)
+    m.collar(steel,(0,0,23),(0,1,0),6.02,3.4,4.28,48)
+    m.collar(brass,(0,0,23),(0,1,0),3.51,1.7,6,48)
+    m.collision((0,0,23),(41,6,41))
+    return m.finish(name,24500)
 
 
 if __name__ == "__main__":
-    export_static(__file__, build)
+    export_static(__file__,build)

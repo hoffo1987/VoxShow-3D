@@ -150,25 +150,41 @@ def _satin(folder):
 
 def cinema(folder):
     """Velluto spazzolato e tessuto a spina di pesce. Ogni mappa si richiude sui quattro bordi."""
-    n = 1024
+    n = 2048
     rng = np.random.default_rng(4708)
     x = np.arange(n, dtype="f")[None, :] / n
     y = x.T
     fibres = rng.standard_normal((n,n), dtype="f")
-    streak = _noise(rng,n,8,90)
+    # Il pelo pettinato si apre in ciuffi. Dove cambia verso prende più luce
+    # radente. A distanza restano solo i passaggi larghi della spazzola.
+    streak = _noise(rng,n,12,123)
     slant = .011*_noise(rng,n,7,9)
-    nap = _noise(rng,n,13,35)+.55*_noise(rng,n,42,49)
-    warp = np.sin(np.pi*2*(251*x+slant*7))*np.cos(np.pi*2*183*y)
-    tone = .77+.023*streak+.052*nap+.092*fibres+.037*warp
-    _save_finish(folder,"T_Velluto",np.clip(tone,.32,1.),.24*fibres+.09*warp+.11*nap,.18,
-                 19*nap+21*fibres-9*streak)
+    nap = _noise(rng,n,11,26)+.45*_noise(rng,n,42,49)
+    comb = np.tanh(1.38*(nap+.27*streak+.15*_noise(rng,n,94,149)))
+    filament = _noise(rng,n,483,1694,y+.003*streak+.14*slant)
+    tuft = _noise(rng,n,195,512)+.58*filament
+    warp = np.sin(np.pi*2*(293*x+slant*7))*np.cos(np.pi*2*227*y)
+    tone = .766+.017*streak+.061*comb+.079*fibres+.032*warp+.062*tuft
+    pile = .19*fibres+.105*warp+.27*filament+.19*tuft+.14*comb
+    _save_finish(folder,"T_Velluto",np.clip(tone,.32,1.),pile,.12,
+                 -38*comb+21*fibres+8*streak+17*tuft)
+    del comb, filament, tuft, warp, pile, nap, tone
     # Armatura a saia spezzata. Una zona di inversione stretta fra le coste
     # evita discontinuità nella normale quando la mappa si ripete.
-    direction = np.abs((x*32)%1-.5)
-    relief = .5+.5*np.cos(2*np.pi*(y*62+direction*2.0)+.16*streak)
-    weft = np.sin(2*np.pi*144*(x+y))*np.sin(2*np.pi*212*(x-y))
-    _save_finish(folder,"T_Damasco",np.clip(.59+.115*relief+.047*weft+.06*fibres,.18,1.),
-                 relief*.43+.15*weft+.18*fibres,.16,18*fibres-54*relief)
+    u = x + slant*.035 + .00021*_noise(rng,n,46,74)
+    v = y + .00038*_noise(rng,n,56,22)
+    direction = np.abs((u*32)%1-.5)
+    rib = .5+.5*np.cos(2*np.pi*(v*62+direction*2.0)+.15*streak)
+    # I due fili affiorano a turno, con leggere fiammature.
+    warp = np.cos(2*np.pi*352*u)
+    weft = np.cos(2*np.pi*310*v)
+    yarn = np.maximum(warp+1.15*(rib-.5), weft-1.15*(rib-.5))
+    fleck = _noise(rng,n,299,51)*.54+_noise(rng,n,47,357)*.46
+    dye = .031*fleck+.021*_noise(rng,n,14,13)
+    tone = .548+.131*rib+.087*yarn+.064*fibres+dye
+    _save_finish(folder,"T_Damasco",np.clip(tone,.18,1.),
+                 .65*rib+.45*yarn+.16*fibres+.07*fleck,.076,
+                 15*fibres-38*rib-17*yarn+13*fleck)
 
 
 def generate(folder):

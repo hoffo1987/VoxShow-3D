@@ -49,6 +49,26 @@ void UVoxStudioPreview::StartCinema()
 			CinemaOrigin = CinemaScreen->GetComponentLocation()-VoxAuditorium::Screen;
 			StudioExposure = Lens->PostProcessSettings.AutoExposureBias;
 			StandbyScreen = Cast<UMaterialInstanceDynamic>(CinemaScreen->GetMaterial(0));
+			BoothLens=FindObjectFast<UMaterialInstanceDynamic>(*It,TEXT("BoothLens"));
+			auto Part=[&](FName Tag)->UStaticMeshComponent*
+			{
+				const auto Parts=It->GetComponentsByTag(UStaticMeshComponent::StaticClass(),Tag);
+				return Parts.Num()==1 ? Cast<UStaticMeshComponent>(Parts[0]) : nullptr;
+			};
+			BoothReturn=Part(TEXT("BoothReturn"));
+			for (int32 I=0;I<2;++I)
+			{
+				Reels[I]=Part(I ? TEXT("BoothTakeup") : TEXT("BoothFeed"));
+				if (Reels[I].IsValid())
+				{
+					auto* Spindle=Reels[I]->GetAttachParent();
+					if (Spindle && Spindle->ComponentHasTag(TEXT("BoothSpindle")))
+					{
+						Hubs[I]=Spindle->GetComponentLocation();
+					}
+					else { Reels[I].Reset(); }
+				}
+			}
 			for (FName Name : {TEXT("HouseDiffuser"),TEXT("HouseCove"),TEXT("HouseSconce"),
 				TEXT("HouseStep"),TEXT("HouseOptic"),TEXT("HouseExit")})
 			{
@@ -66,6 +86,8 @@ void UVoxStudioPreview::StartCinema()
 				Downstairs.Add(Source);
 				Source->SetVisibility(false);
 				if (Source->ComponentHasTag(TEXT("CinemaBounce"))) { ProjectionLight=CastChecked<URectLightComponent>(Source); }
+				else if (Source->ComponentHasTag(TEXT("CinemaLeft"))) { FilmWings[0]=CastChecked<URectLightComponent>(Source); }
+				else if (Source->ComponentHasTag(TEXT("CinemaRight"))) { FilmWings[1]=CastChecked<URectLightComponent>(Source); }
 				else { CinemaLights.Add(Source,Source->Intensity); }
 			}
 			return;
@@ -131,6 +153,7 @@ struct FVoxProjectionSample
 {
 	FRHIGPUTextureReadback Copy{FName(TEXT("VoxProjection"))};
 	FLinearColor Mean=FLinearColor::Black;
+	FLinearColor Edges[2]={FLinearColor::Black,FLinearColor::Black};
 	TAtomic<bool> bReady{false};
 	bool bPending=false; // solo sul render thread
 };
@@ -147,6 +170,7 @@ void UVoxStudioPreview::ReadFilmLight(float Delta)
 	if (FilmSample && FilmSample->bReady.Load())
 	{
 		MeterColor=FilmSample->Mean;
+		for (int32 I=0;I<2;++I) { WingSample[I]=FilmSample->Edges[I]; }
 		if (++MeterCount==3 || MeterCount%80==0)
 		{
 			UE_LOG(LogVoxShow,Display,TEXT("cinema: campione %d, RGB %.3f %.3f %.3f"),
@@ -181,10 +205,13 @@ void UVoxStudioPreview::ReadFilmLight(float Delta)
 					for (int32 X=0;X<32;++X)
 					{
 						const FColor C=Data[Y*Stride+X];
-						Total+=FLinearColor(C.R,C.G,C.B,0);
+						const FLinearColor Pixel(C.R,C.G,C.B,0);
+						Total+=Pixel;
+						if (X<11 || X>=21) { Sample->Edges[X<11?0:1]+=Pixel; }
 					}
 				}
 				Sample->Copy.Unlock();
+				for (auto& Edge : Sample->Edges) { Edge/=255.f*11*18; }
 			}
 			Sample->Mean=Total/(255.f*32*18);
 			Sample->Mean.A=1.f;
@@ -227,8 +254,11 @@ void UVoxStudioPreview::SetCinemaLighting(float Delta,bool bInside)
 		{
 			if (auto* Light=Lamp.Key.Get())
 			{
-				const bool bWall=Light->ComponentHasTag(TEXT("CinemaSide"));
-				Light->SetIntensity(Lamp.Value*(bWall ? .048f+.952f*Sides : House));
+				float Level=House;
+				if (Light->ComponentHasTag(TEXT("CinemaSide"))) { Level=.047f+.953f*Sides; }
+				else if (Light->ComponentHasTag(TEXT("CinemaVault"))) { Level=Cove; }
+				else if (Light->ComponentHasTag(TEXT("CinemaFrontal"))) { Level=1.f-FMath::SmoothStep(.04f,.47f,CinemaFade); }
+				Light->SetIntensity(Lamp.Value*Level);
 			}
 		}
 		auto Dim=[&](FName Name,float Glow)
@@ -238,7 +268,7 @@ void UVoxStudioPreview::SetCinemaLighting(float Delta,bool bInside)
 		Dim(TEXT("HouseDiffuser"),1.78f*House);
 		Dim(TEXT("HouseCove"),1.14f*Cove);
 		Dim(TEXT("HouseSconce"),.108f+2.28f*Sides);
-		Dim(TEXT("HouseStep"),.063f+.71f*Low);
+		Dim(TEXT("HouseStep"),.079f+.68f*Low);
 		Dim(TEXT("HouseExit"),.067f+.43f*Low);
 		if (StandbyScreen) { StandbyScreen->SetScalarParameterValue(TEXT("Glow"),.52f*Low); }
 		if (LastLightFade<0 || (LastLightFade<.72f)!=(CinemaFade<.72f))
@@ -275,12 +305,68 @@ void UVoxStudioPreview::SetCinemaLighting(float Delta,bool bInside)
 	if (bSignal) { ReadFilmLight(Delta); }
 	if (auto* Lamp=ProjectionLight.Get())
 	{
-		ScreenColor=FMath::Lerp(ScreenColor,MeterColor,FMath::Min(1.f,Delta*7.5f));
-		const float Peak=FMath::Max3(ScreenColor.R,ScreenColor.G,ScreenColor.B);
-		FLinearColor Tint=ScreenColor/FMath::Max(.001f,Peak);
-		Tint.A=1;
-		Lamp->SetLightColor(Tint,false);
-		Lamp->SetIntensity(Ignition*FMath::Min(1.f,Peak*2.35f)*1460.f);
+		auto Bounce=[&](URectLightComponent* Panel,FLinearColor& Color,FLinearColor Sample,float Lumens)
+		{
+			// Una dissolvenza esponenziale evita scatti tra due campioni a 8 Hz.
+			Color=FMath::Lerp(Color,Sample,1.f-FMath::Exp(-7.5f*Delta));
+			const float Peak=FMath::Max3(Color.R,Color.G,Color.B);
+			FLinearColor Tint=Color/FMath::Max(.001f,Peak);
+			Tint.A=1;
+			Panel->SetLightColor(Tint,false);
+			Panel->SetIntensity(Ignition*FMath::Min(1.f,Peak*1.98f)*Lumens);
+		};
+		Bounce(Lamp,ScreenColor,MeterColor,1630.f);
+		for (int32 I=0;I<2;++I)
+		{
+			if (auto* Edge=FilmWings[I].Get()) { Bounce(Edge,WingColor[I],WingSample[I],336.f); }
+		}
+	}
+}
+
+bool UVoxStudioPreview::InBooth() const
+{
+	if (!CinemaScreen.IsValid() || !Player.IsValid()) { return false; }
+	const FVector P=Player->GetActorLocation()-CinemaOrigin-VoxAuditorium::PlanBooth;
+	return P.X>-300 && P.X<156 && FMath::Abs(P.Y)<350 && P.Z>0 && P.Z<320;
+}
+
+void UVoxStudioPreview::RunBooth(float Delta)
+{
+	const bool bRunning=(bBenchPreview || bProjectorRunning) && FilmPlayer && FilmPlayer->IsPlaying();
+	if (!bRunning && MotorSpeed==0.f) { return; }
+	if (bBenchPreview && bRunning && !FeedMaterial && BoothReturn.IsValid() && FilmTexture && FilmTexture->GetWidth()>1)
+	{
+		auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/VoxShow/Materiali/M_VoxTelaCinema.M_VoxTelaCinema"));
+		if (Base)
+		{
+			FeedMaterial=UMaterialInstanceDynamic::Create(Base,this);
+			FeedMaterial->SetTextureParameterValue(TEXT("MediaTexture"),FilmTexture);
+			FeedMaterial->SetScalarParameterValue(TEXT("Lamp"),1.92f*MotorSpeed);
+			// La texture di Electra può essere ancora il segnaposto quadrato.
+			const FIntPoint Size=FilmPlayer->GetVideoTrackDimensions(INDEX_NONE,INDEX_NONE);
+			const double Ratio=Size.X>0 && Size.Y>0 ? double(Size.X)/Size.Y : 16./9.;
+			const double Width=FMath::Min(.92,.5175*Ratio);
+			BoothReturn->SetRelativeScale3D(FVector(Width,Width/Ratio,1));
+			BoothReturn->SetMaterial(0,FeedMaterial);
+		}
+	}
+	const float Old=MotorSpeed;
+	MotorSpeed=FMath::FInterpConstantTo(Old,bRunning ? 1.f : 0.f,Delta,bRunning ? 2.4f : 1.65f);
+	if (BoothLens && Old!=MotorSpeed) { BoothLens->SetScalarParameterValue(TEXT("Glow"),.045f+2.25f*MotorSpeed); }
+	if (FeedMaterial && bBenchPreview && Old!=MotorSpeed)
+	{
+		FeedMaterial->SetScalarParameterValue(TEXT("Lamp"),1.92f*MotorSpeed);
+	}
+	// Passo simulato da 19 mm a 24 fotogrammi/s, su due raggi diversi.
+	// L'origine della bobina è al bordo inferiore. Il perno resta fisso.
+	FilmTravel+=45.6*Delta*(Old+MotorSpeed)*.5;
+	for (int32 I=0;I<2;++I)
+	{
+		if (auto* Reel=Reels[I].Get(); Reel && Reel->GetAttachParent())
+		{
+			const double Angle=FMath::RadiansToDegrees(FilmTravel/(I ? 13. : 18.));
+			Reel->GetAttachParent()->SetRelativeRotation(FRotator(0,90,-FMath::Fmod(Angle,360.)));
+		}
 	}
 }
 
@@ -295,14 +381,17 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 		for (auto& Lamp : Downstairs) { if (Lamp.IsValid()) { Lamp->SetVisibility(bBelow); } }
 		for (auto& Lamp : Upstairs) { if (Lamp.IsValid()) { Lamp->SetVisibility(!bBelow); } }
 	}
-	if (bInside!=bAtCinema)
+	const bool bWasTesting=bBenchPreview;
+	if (!InBooth()) { bBenchPreview=false; }
+	else if (!bMenu && !Hands.IsHolding() && PC->WasInputKeyJustPressed(EKeys::P)) { bBenchPreview=!bBenchPreview; }
+	if (bInside!=bAtCinema || bWasTesting!=bBenchPreview)
 	{
 		bAtCinema=bInside;
 		LampDelay=2.3f;
 		bHouseLights=false;
 		bCinemaPaused=false;
 		bProjectorRunning=false;
-		if (bInside && !FilmPlayer)
+		if ((bInside || bBenchPreview) && !FilmPlayer)
 		{
 			FString File;
 			if (!FParse::Value(FCommandLine::Get(),TEXT("VoxCinemaVideo="),File))
@@ -340,8 +429,17 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 			}
 			else { UE_LOG(LogVoxShow,Warning,TEXT("cinema: film assente, resta il fotogramma")); }
 		}
-		else if (FilmPlayer && !bInside) { FilmPlayer->Pause(); }
+		else if (FilmPlayer && !bInside && !bBenchPreview)
+		{
+			FilmPlayer->Pause();
+			if (bWasTesting) { FilmPlayer->Rewind(); }
+			if (FeedMaterial) { FeedMaterial->SetScalarParameterValue(TEXT("Lamp"),0.f); }
+		}
+		if (!FilmPlayer) { bBenchPreview=false; }
+		if (FilmSound) { FilmSound->SetVolumeMultiplier(bInside ? 1.f : 0.f); }
 	}
+	if (bBenchPreview && FilmPlayer && FilmPlayer->HasError()) { bBenchPreview=false; }
+	if (bBenchPreview && FilmPlayer && FilmPlayer->IsReady() && !FilmPlayer->IsPlaying()) { FilmPlayer->Play(); }
 	if (!bMenu && bInside && FocusTime==0 && PC->WasInputKeyJustPressed(EKeys::I) && FilmPlayer && FilmPlayer->IsPlaying())
 	{
 		bHouseLights=!bHouseLights;
@@ -361,6 +459,7 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 		}
 	}
 	SetCinemaLighting(Delta,bInside);
+	RunBooth(Delta);
 	if (!FilmPlayer || !CinemaScreen.IsValid()) { return false; }
 	if (bInside && !FilmMaterial && FilmPlayer->IsPlaying() && FilmTexture->GetWidth()>1)
 	{

@@ -46,8 +46,10 @@ struct FVoxRoomDresser
 			TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
 			TEXT("SM_PannelloSala"), TEXT("SM_AppliqueSala"), TEXT("SM_Fauteuil"), TEXT("SM_Popcorn"), TEXT("SM_Corsia"), TEXT("SM_FilaSala"), TEXT("SM_FronteFila"),
 			TEXT("SM_TendaSala"), TEXT("SM_Rosone"), TEXT("SM_PortaleSala"), TEXT("SM_CieloSala"),
-			TEXT("SM_PortaSala"), TEXT("SM_LanternaSala"), TEXT("SM_MascheraSala"), TEXT("SM_DiffusoreSala"),
+			TEXT("SM_PortaSala"), TEXT("SM_LanternaSala"), TEXT("SM_MascheraSala"), TEXT("SM_DiffusoreSala"), TEXT("SM_Ribalta"),
 			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
+			TEXT("SM_ScalaCabina"), TEXT("SM_VanoScala"), TEXT("SM_BancoCabina"),
+			TEXT("SM_SoffittoCabina"), TEXT("SM_ArchivioCabina"), TEXT("SM_ConsolleCabina"),
 			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube"), TEXT("Plane") })
 		{
 			const TCHAR* Folder = FCString::Strncmp(Name, TEXT("SM_"), 3) == 0
@@ -274,4 +276,5 @@ inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 }
 
 bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth);
+void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth);
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);

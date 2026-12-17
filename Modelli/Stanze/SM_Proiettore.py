@@ -1,68 +1,574 @@
-"""Proiettore su colonna rastremata. Il perno della bobina è a destra, a quota 137 cm."""
+"""Proiettore a pellicola 35 mm. Fronte verso −Y, piano di scorrimento X=43 cm."""
 
 import sys
+from math import atan2, cos, sin, tau, hypot, ceil
 from pathlib import Path
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from comune import Model, export_static
+
+enamel, paint, iron, black = "MI_Petrolio", "MI_Parete", "MI_Metallo", "MI_Tela"
+brass, satin, wood, oak = "MI_Ottone", "MI_Alluminio", "MI_Noce", "MI_Legno"
+white, display, glass, red = "MI_Opale", "MI_Schermo", "MI_Smalto", "MI_InOnda"
+front, side = (90,0,0), (90,0,90)
+
+
+def screw(m, center, axis, r=.57, slot=satin):
+    def at(t):
+        return tuple(v+t*r*d for v,d in zip(center,axis))
+    m.tube(slot, [(*at(-.23),r),(*at(.16),r),(*at(.32),.82*r)],10)
+    m.rod(black,at(.25),at(.39),.45*r,6)
+
+
+def cable(m, points, radius, slot=black):
+    knots = [points[0],*points,points[-1]]
+    path = []
+    for i in range(len(points)-1):
+        for j in range(5):
+            t = j/5
+            v = [.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3)
+                 for a,b,c,d in zip(*knots[i:i+4])]
+            path.append((*v,radius))
+    m.tube(slot,[*path,(*points[-1],radius)],10)
+
+
+def contour(u,v,w,h,radii,steps=6):
+    # Quattro raggi indipendenti per spalle, appoggio inferiore e risvolti.
+    for j,(sx,sy) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+        r = radii[j]
+        for k in range(steps+1):
+            a = (j+k/steps)*tau/4
+            yield u+sx*(w/2-r)+r*cos(a), v+sy*(h/2-r)+r*sin(a)
+
+
+def plinth(m):
+    # Piedini antivibranti con controdado fra piattello e pressofusione.
+    for x in (-30,30):
+        for y in (-32,46):
+            m.tube(black,[(x,y,h,r) for h,r in ((0,6.1),(.48,6.8),(2.3,6.8),(2.97,5.75))],22)
+            m.rod(satin,(x,y,2.88),(x,y,4.7),4.3,6)
+            m.rod(iron,(x,y,4.51),(x,y,5.94),6.31,18)
+    m.box(iron,(0,7,7.23),(79,101,5.64),11,1.52,5)
+    m.box(satin,(0,7,9.12),(79.28,101.24,1.04),11.13,.37,5)
+    m.box(enamel,(0,7,10.6),(77.9,99.87,2.76),10,1.02,5)
+    for x in (-31,31):
+        for y in (-33,47):
+            screw(m,(x,y,11.98),(0,0,1),1.29)
+    # Colonna scatolata, piede svasato, lato posteriore rientrante.
+    levels = [(11.5,6.9,68,85,11),(12.48,6.9,68,85,11),(13.8,7.28,66,82.5,10),
+              (17.85,8.5,57.4,74,8),(20.3,8.97,55,72.2,7),(27,9,54,72,7),
+              (72,5,50,64,7),(78,5,50.7,64,7),(81,5.4,54,65,8),
+              (84.11,5.5,61,72,9),(85.32,5.5,62,73,9)]
+    m.loft(enamel,[[(x,y,z) for x,y in contour(0,cy,w,d,[r]*4)] for z,cy,w,d,r in levels])
+    for mat,y,w,h,t in ((black,-27.1,36,57,1.48),(paint,-27.91,34.46,55.3,1.4)):
+        m.box(mat,(0,y,51.25),(w,h,t),3.7,.49,4,front)
+    m.box(iron,(0,-28.61,68),(26,6.9,.76),2.86,.24,4,front)
+    for x in (-10,10):
+        m.rod(satin,(x,-28.95,68),(x,-31.2,68),1.84,16)
+    m.box(wood,(0,-31.47,68),(24.8,3.54,2.88),1.58,.95,4,front)
+    for j in range(11):
+        z = 31+j*2.28
+        m.box(black,(0,-28.58,z),(25.7,1.34,.4),.6,steps=3,rotation=front)
+        m.box(iron,(0,-28.92,z+.28),(24.96,1.24,.31),.48,.13,1,(57,0,0))
+    for x in (-14,14):
+        for z in (26.8,75.2):
+            screw(m,(x,-28.6,z),(0,-1,0),.7,iron)
+    # Portelli di servizio con piastra forata, cerniere e nervature.
+    for s in (-1,1):
+        for mat,x,w,h,t in ((black,25.79,47,51,3.21),(iron,27,45.23,49.51,1.57)):
+            m.box(mat,(s*x,8,50),(w,h,t),4,.62,3,side)
+        for j in range(13):
+            y = -9.8+j*2.96
+            m.box(black,(s*27.77,y,47),(1.57,32.4,.36),.71,steps=2,rotation=side)
+            m.box(enamel,(s*28.18,y-.48,47.3),(.64,1.41,31.43),.27,.14,1,
+                  (0,0,24*s))
+        for y in (-11,27):
+            for z in (28.8,70.68):
+                screw(m,(s*27.78,y,z),(s,0,0),.68)
+        m.box(satin,(s*26.9,7,21.98),(51,2.16,1.56),1,.38,3,side)
+    # Sommità della colonna e ralla graduata per l'alzo della macchina.
+    m.box(iron,(0,5.5,86.08),(65,80,3.6),9,1.16,4)
+    m.box(wood,(0,5.5,88.21),(65.5,80.5,1.9),9,.62,4)
+    m.box(satin,(0,5.5,89.41),(65.2,80.2,1.12),9,.39,4)
+    m.tube(iron,[(0,5,z,r) for z,r in ((89.91,28.5),(91.24,28.5),(92,27.3),
+                                          (94.25,24.2),(97.5,24.2),(99.5,27.2),(102,27.2))],48)
+    m.rod(brass,(0,5,94.45),(0,5,95.54),24.8,48)
+    for j in range(44):
+        a = j*tau/44
+        m.rod(satin,(24.16*cos(a),5+24.16*sin(a),95.52),
+              (24.16*cos(a),5+24.16*sin(a),97.47 if j%4==0 else 96.58),.14,6)
+    m.box(iron,(0,8,102),(63.4,112,6.6),9,1.83,5)
+    for x in (-27,27):
+        m.box(satin,(x,8,104.7),(4.9,107,3.8),2.3,1.2,3)
+
+
+def body(m):
+    # La sezione perpendicolare al banco ottico cambia da una campata
+    # all'altra. La spalla sinistra è asimmetrica per alloggiare la turbina.
+    def cover(slot, sections):
+        m.loft(slot,[[(x,-d,z) for x,z in contour(cx,cz,w,h,(r*.67,r,6,6))]
+                     for d,cx,cz,w,h,r in sections])
+    cover(enamel,[(-70,-2,134,59,53,13),(-68.55,-2,134.5,64,58,14),
+                  (-65,-2,136,68,63,16),(-59,-2,136.3,69,63.6,16),
+                  (-17,-2,136.3,69,63.6,16),(-11,-1.7,136.6,68.3,63,16),
+                  (3.5,-1,136.5,65,60,14),(5.5,-1,136.3,63.83,58,14)])
+    m.box(black,(-1,-6,135),(62,57,2.95),9,1.11,4,front)
+    cover(satin,[(6.71,-1,136,63,58,13),(7.13,-1,136,64.6,59.2,13),
+                 (8.55,-1,136,64.6,59.2,13),(8.85,-1,136,63.6,58.4,13)])
+    cover(paint,[(8.4,-1,136,63,58,13),(9.3,-1,136,64.54,59.1,13),
+                 (12,-.5,136,65.72,60.27,14),(39,.4,136,63.92,60.27,14),
+                 (44,1,136,62,58.67,14),(48,1.8,136,58,56.12,12),
+                 (49.3,2,136,56.3,54.1,12)])
+    m.box(black,(2,-49.4,136),(55.2,52.4,2.27),8.36,.98,5,front)
+    m.box(enamel,(2,-50.68,136),(54.4,51.48,2.46),8.33,.87,5,front)
+    # Impugnatura del portobiettivo e viti sul frontale.
+    for x in (-20.63,24.63):
+        for z in (115.87,156.1):
+            screw(m,(x,-51.91,z),(0,-1,0),.94)
+    m.box(iron,(-16.99,-52.17,135.17),(9.66,30.18,1.79),4.4,.68,5,front)
+    for z in (123.68,146.74):
+        m.rod(satin,(-17,-52,z),(-17,-55.65,z),2.35,22)
+        m.rod(brass,(-17,-55.5,z),(-17,-56.92,z),1.69,16)
+    m.rod(wood,(-17,-55.94,123.1),(-17,-55.94,147.2),1.48,22)
+    # Flangia superiore ed estrazione aria, maniglia con due attacchi fusi.
+    m.box(black,(0,39.4,168.12),(40,49.66,1.52),5.4,.52,4)
+    m.box(iron,(0,39.4,168.77),(38.9,48.69,1.55),5.15,.54,4)
+    for i in range(14):
+        y = 19.8+i*3
+        m.box(black,(0,y,169.5),(31.2,2.09,.47),1,steps=3)
+        m.box(enamel,(0,y+.73,169.94),(30.61,.91,1.15),.41,.2,1,(-22,0,0))
+    for y in (-38,-13.5):
+        m.box(iron,(1,y,166.3),(14.6,8.54,2.39),3.13,.92,3)
+        m.box(satin,(1,y,169.15),(7.41,6.15,6.5),2.27,1.21,3)
+        for x in (-4.35,6.35):
+            screw(m,(x,y,167.48),(0,0,1),.64)
+    m.box(iron,(1,-25.75,172.27),(7.45,30.58,4.28),2.95,1.88,4)
+    m.box(wood,(1,-25.75,172.3),(7.85,18.48,4.58),2.28,1.91,5)
+    m.box(oak,(1,-25.75,174.59),(1.12,17.4,.31),.5,.12,3)
+
+
+def optics(m):
+    # La sezione torna all'interno del barilotto. Le lamelle concentriche
+    # assorbono i riflessi ai bordi e lasciano visibile solo la pupilla.
+    def lens(path, n=64, closed=True):
+        base = len(m.faces)
+        m.loft(iron,[[(10+r*cos(j*tau/n),-d,139+r*sin(j*tau/n)) for j in range(n)]
+                     for d,r,_ in path],closed=closed)
+        for i,(_,_,mat) in enumerate(path if closed else path[:-1]):
+            for j in range(n):
+                m.surface[base+i*n+j] = mat, True
+        if not closed:
+            m.surface[-1] = path[-1][2], True
+    lens([(51,18.42,iron),(52.58,18.96,iron),(53.54,18.92,satin),
+          (54,18.33,satin),(54.14,16.91,black),(54.14,16.25,iron),
+          (55.9,15.92,iron),(56.4,15.36,brass),(56.4,14.55,brass),
+          (57.55,14.55,black),(57.55,13.83,black),(64.96,13.83,satin),
+          (65.42,14.67,satin),(66.89,14.67,satin),(67.2,14.27,iron),
+          (67.2,12.95,iron),(70.64,12.95,brass),(70.64,13.94,brass),
+          (71.56,13.94,iron),(72.3,14.72,iron),(80.1,14.72,iron),
+          (80.77,14.01,brass),(81.68,14.01,brass),(82.07,13.47,black),
+          (82.55,13.47,iron),(83.1,14.38,iron),(84,14.86,iron),
+          (89.84,15.29,iron),(90.73,15.15,satin),(91.47,14.62,satin),
+          (91.6,14.12,black),(91.39,13.66,iron),(91.31,12.96,iron),
+          (91.02,12.52,brass),(90.82,12.01,black),(90.31,12.01,black),
+          (90.2,11.63,iron),(89.57,11.63,black),(89.52,11.29,black),
+          (88.97,11.29,iron),(88.87,10.96,iron),(87.19,10.82,black),
+          (86.73,10.38,black),(85,10.38,black),(85,9.85,black),
+          (84.14,9.85,black),(84.01,9.45,iron),(75,9.12,black),(51,9,iron)])
+    lens([(83.2,9.74,glass),(85.31,10.69,glass),(86.13,10.8,glass),
+          (86.86,10.16,glass),(87.5,8.52,glass),(87.94,6.99,iron),
+          (88.03,6.74,glass),(88.17,6.13,glass),(88.34,4.87,black),
+          (88.4,4.27,glass),(88.47,3.54,glass),(88.5,2.4,white)],64,False)
+    for i in range(8):
+        a = (i+.5)*tau/8
+        screw(m,(10+17.6*cos(a),-54.03,139+17.6*sin(a)),(0,-1,0),.64,iron)
+        screw(m,(10+13.29*cos(a),-91.27,139+13.29*sin(a)),(0,-1,0),.34,satin)
+    # Due ghiere distinte. Cannelure larghe per la focale e impronta fine
+    # obliqua per il fuoco, realizzate nel profilo e non applicate a rilievo.
+    for d,length,r,rise,twist,n in ((57.72,6.97,14.01,.92,0,40),(72.64,7.14,14.83,.56,.035,84)):
+        levels = [(0,r-.36,0),(.32,r,.72),(.72,r,1),(length-.72,r,1),
+                  (length-.32,r,.72),(length,r-.36,0),(length,r-1,0),(0,r-1,0)]
+        rings = []
+        for y,base,k in levels:
+            ring = []
+            for j in range(n*3):
+                a = j*tau/(n*3)+twist*y/length
+                q = base+(rise*k if j%3 else 0)
+                ring.append((10+q*cos(a),-d-y,139+q*sin(a)))
+            rings.append(ring)
+        m.loft(iron,rings,closed=True)
+    for j in range(52):
+        a = j*tau/52
+        x,z = 10+12.96*cos(a),139+12.96*sin(a)
+        m.rod(satin,(x,-67.59,z),(x,-69.98 if j%4==0 else -68.56,z),.119,6)
+    m.box(red,(10,-66.15,153.66),(.97,1.31,.31),.42,.12,3)
+    # Stabilizzatore sotto il teleobiettivo con doppia asta di guida.
+    for x in (4.52,15.48):
+        m.rod(satin,(x,-50.32,116.8),(x,-83.9,116.8),1.52,20)
+        m.rod(iron,(x,-82.63,116.8),(x,-84.28,116.8),1.79,18)
+        screw(m,(x,-84.27,116.8),(0,-1,0),.87)
+    m.box(iron,(10,-81.9,119),(18.66,7.62,5.51),2.71,1.32,3,front)
+    m.box(satin,(10,-81.9,123),(8.64,2.92,2.16),.95,.48,3)
+    m.rod(iron,(10,-81.9,122.46),(10,-81.9,125.85),2.76,18)
+
+
+def ventilation(m):
+    # Turbina assiale sulla fiancata opposta al percorso della pellicola.
+    y,z = 34.6,134
+    m.box(black,(-36.13,y,z),(56,48.31,2.91),10.75,1.24,5,side)
+    m.box(iron,(-37.45,y,z),(54.73,46.84,2.12),10.12,.84,5,side)
+    m.rod(black,(-38.29,y,z),(-38.96,y,z),21.23,48)
+    m.collar(enamel,(-39.52,y,z),(1,0,0),21.13,18.88,2.07,48)
+    m.collar(satin,(-40.55,y,z),(1,0,0),20.31,19.83,.49,48)
+    m.collar(black,(-40.31,y,z),(1,0,0),19.09,18.05,1.67,48)
+    for j in range(17):
+        a = tau*j/17
+        rings = []
+        for k in range(6):
+            r = 4.84+2.81*k
+            b = a+.58*(k/5)**1.4
+            rings.append([(x,y+r*cos(b+db),z+r*sin(b+db)) for x,db in
+                          ((-39.1,.092),(-39.19,.13),(-40.75,-.088),(-40.68,-.13))])
+        m.loft(iron,[list(reversed(ring)) for ring in rings])
+    m.tube(enamel,[(-x,y,z,r) for x,r in ((38.64,5.6),(41,5.6),(42.17,4.59))],28)
+    for r in (6.6,9,11.4,13.8,16.2,18.6):
+        m.collar(satin,(-41.58,y,z),(1,0,0),r+.15,r-.15,.42,44)
+    for i in range(5):
+        a = tau*i/5
+        m.rod(iron,(-41.98,y+4.4*cos(a),z+4.4*sin(a)),
+              (-41.02,y+19.18*cos(a),z+19.18*sin(a)),.52,10)
+    m.rod(satin,(-42,y,z),(-42.54,y,z),3.7,26)
+    m.rod(iron,(-42.49,y,z),(-42.72,y,z),2.98,24)
+    screw(m,(-42.68,y,z),(-1,0,0),1.04,brass)
+    for dy in (-21.45,21.45):
+        for dz in (-17.36,17.36):
+            screw(m,(-38.47,y+dy,z+dz),(-1,0,0),.82)
+    # Portello di ispezione laterale con vetrino e scatto a leva.
+    for mat,x,w,h,d in ((black,-33.16,33,45,3.95),(enamel,-34.71,31.11,43.04,2.79)):
+        m.box(mat,(x,-26,134.35),(w,h,d),5.74,1.11,4,side)
+    m.collar(satin,(-36.66,-26,143),(1,0,0),9.78,8.46,1.36,36)
+    m.rod(black,(-36,-26,143),(-37.25,-26,143),8.56,36)
+    m.tube(glass,[(-x,-26,143,r) for x,r in ((37.21,7.89),(37.86,6.7),(38.04,4.7))],36)
+    for j in range(5):
+        m.box(iron,(-36.05,-26,118.84+2.57*j),(22.42,1.54,.59),.72,steps=2,rotation=side)
+    for dy in (-11.81,11.81):
+        for z in (116.76,152.4):
+            screw(m,(-36.07,-26+dy,z),(-1,0,0),.72)
+    for z in (121.3,143.84):
+        m.box(iron,(-32.68,-8.92,z+4.1),(8.3,9.52,4.27),1.81,.68,3,side)
+        m.rod(brass,(-34.69,-8.92,z),(-34.69,-8.92,z+8.23),1.31,18)
+        m.rod(iron,(-34.69,-8.92,z+3.46),(-34.69,-8.92,z+4.82),1.42,18)
+    m.rod(iron,(-33.8,-41.24,135),(-38.47,-41.24,135),2.11,20)
+    m.box(satin,(-38.17,-41.24,131),(3.36,11.52,1.72),1.5,.69,4,side)
+    screw(m,(-39,-41.24,135),(-1,0,0),.94,iron)
+    # Tubo di aspirazione secondario fra il banco e il basamento.
+    cable(m,[(-26,22,70),(-33,22,70),(-39,21,76),(-41,20,88),
+             (-41,15,99),(-38,10,106),(-31,8,109)],2.61)
+    for x,y,z in ((-32,22,70),(-34,9,108)):
+        m.rod(satin,(x-1.11,y,z),(x+2.1,y,z),3.18,20)
+
+
+
+# Raggi con segno. La pellicola passa sulle due facce opposte del tenditore.
+guides = [(2,188,-18),(-22,165,-3.4),(-16,154,4.35),(-30,151,-4.96),
+          (-30,127,-4.96),(-14,117,6.1),(-23,101,-3.34),(0,93,4),(-4,64,-13)]
+
+
+def transport(m):
+    # Le flange delle bobine, asset separati, girano fra X=40 e X=46.
+    # Fuselli torniti, bloccaggio a quarto di giro e bracci portamozzo.
+    for y,z,s in ((2,188,1),(-4,64,-1)):
+        m.box(iron,(30.61,y,z-s*21),(21.72,53.42,8.56),8.43,1.71,5,side)
+        m.box(paint,(34.94,y,z-s*21),(18.26,51.61,3.8),8.41,1.46,5,side)
+        m.box(enamel,(36.84,y,z-s*24),(11.74,28.96,1.1),5.57,.45,4,side)
+        for t in (15,32):
+            screw(m,(37.39,y,z-s*t),(1,0,0),1.27)
+        m.tube(iron,[(x,y,z,r) for x,r in ((32,8.78),(37.4,8.78),(38.11,7.9),(38.4,5.83))],36)
+        m.rod(satin,(38.23,y,z),(39.11,y,z),5.32,28)
+        m.rod(black,(39,y,z),(39.82,y,z),3.97,24)
+        m.rod(satin,(39.61,y,z),(47.6,y,z),1.5,24)
+        m.tube(brass,[(x,y,z,r) for x,r in ((46.11,3.23),(46.42,3.61),(47.43,3.61),
+                                             (48.2,2.77),(48.44,2.37))],28)
+        m.box(iron,(48.83,y,z),(1.83,6.12,1.7),.83,.56,4,side)
+        screw(m,(49.67,y,z),(1,0,0),.61)
+    # Piastra del movimento con risalto per la croce di Malta e sportello.
+    m.box(iron,(32.71,-19.25,133.7),(47.74,63.74,4.14),9,1.23,5,side)
+    m.box(enamel,(34.76,-19.25,133.7),(46,62.1,2.85),8.16,1.08,5,side)
+    m.box(iron,(34.17,-10,109.7),(38,45,4.52),8,1.69,5,side)
+    m.box(satin,(36.45,-10,109.7),(36.33,43.32,1.8),7.51,.61,4,side)
+    for j,(y,z,signed) in enumerate(guides[1:-1],1):
+        # I due orli di contenimento restano all'esterno della larghezza utile.
+        r = abs(signed)-.044
+        m.rod(iron,(34.18,y,z),(39.5,y,z),r+.83,26)
+        m.rod(brass,(39.18,y,z),(39.91,y,z),r*.84,24)
+        m.tube(satin,[(x,y,z,q) for x,q in (
+            (39.65,.66*r),(40.42,.66*r),(40.61,r+.46),(40.85,r+.67),
+            (41.12,r+.67),(41.23,r),(44.77,r),(44.88,r+.67),(45.19,r+.67),
+            (45.37,r+.44),(45.45,r-.04),(45.46,r*.65))],28)
+        m.rod(iron,(45.39,y,z),(45.78,y,z),r*.82,26)
+        if j in (2,3,4,5):
+            for i in range(10):
+                a = tau*i/10
+                dy, dz = .65*r*cos(a),.65*r*sin(a)
+                m.rod(black,(45.67,y+dy,z+dz),(45.86,y+dy,z+dz),.095*r,10)
+            # Corona di riscontro del sincronismo. I due dischi della finestra
+            # hanno un riferimento solidale alla battuta sul passaggio del film.
+            m.collar(brass,(45.79,y,z),(1,0,0),r*.93,r*.83,.24,28)
+            m.box(white,(45.93,y,z+.874*r),(.69,.31,.16),.14,steps=1,rotation=side)
+        m.tube(brass,[(45.71,y,z,.49*r),(46.26,y,z,.48*r),(46.54,y,z,.4*r)],18)
+        screw(m,(46.48,y,z),(1,0,0),.28*r,satin)
+    # Pressore e otturatore. Due colonnine tengono la slitta apribile
+    # separata dal tratto verticale di pellicola a Y=-34,96.
+    m.box(iron,(39.91,-38.81,139),(6.37,12.41,16.76),1.97,.94,4,side)
+    m.box(brass,(44.3,-35.61,139),(1.17,10.19,6.61),.42,.24,3,side)
+    m.box(satin,(48.31,-38.81,139),(5.27,11.44,1.21),1.84,.46,4,side)
+    for dz in (-3.75,3.75):
+        screw(m,(48.88,-38.81,139+dz),(1,0,0),.69,iron)
+    m.box(black,(48.95,-38.81,139),(3.04,3.02,.37),1.17,.14,4,side)
+    m.box(white,(49.17,-38.81,139),(1.46,1.11,.16),.42,.062,3,side)
+    for y in (-33,-27):
+        m.rod(satin,(39.26,y,133.1),(39.26,y,144.9),.77,14)
+    m.box(iron,(42.37,-30.17,139),(8.64,9.43,11.42),1.38,.67,4,side)
+    m.box(satin,(42.82,-34.69,139),(.42,8.62,5.33),.17,.13,2,side)
+    m.box(enamel,(47.94,-29.97,139),(7.63,8.54,1.08),1.23,.37,4,side)
+    m.rod(iron,(48.26,-30,139),(49.13,-30,139),2.79,24)
+    m.rod(brass,(48.99,-30,139),(50.04,-30,139),2.16,24)
+    m.box(iron,(50.16,-28.43,139),(6.63,1.33,1.24),.61,.39,3,side)
+    screw(m,(50.76,-30,139),(1,0,0),.64)
+    # Motore indipendente, con riduttore, giunto e tendicinghia.
+    y,z = 31,130
+    m.box(black,(32.81,37,134.37),(52.47,48.47,2.54),8.77,.91,4,side)
+    m.box(enamel,(34.07,37,134.37),(50.63,46.94,1.96),8.37,.81,4,side)
+    m.tube(iron,[(x,y,z,r) for x,r in ((34.71,14.61),(36.37,14.61),(37.24,13.61),
+                                       (39.09,12.82),(39.81,12.66),(40.56,11.98))],40)
+    m.collar(satin,(40.44,y,z),(1,0,0),11.89,10.76,1.08,44)
+    for j in range(16):
+        a = tau*j/16
+        m.rod(satin,(40.47,y+5.33*cos(a),z+5.33*sin(a)),
+              (40.47,y+10.98*cos(a),z+10.98*sin(a)),.52,8)
+    m.rod(enamel,(40.46,y,z),(41.61,y,z),6.12,32)
+    m.rod(brass,(41.53,y,z),(42.01,y,z),4.77,28)
+    m.rod(black,(41.99,y,z),(42.23,y,z),4.13,28)
+    for j in range(3):
+        a = tau*j/3
+        screw(m,(42.22,y+2.9*cos(a),z+2.9*sin(a)),(1,0,0),.61)
+    for j in range(8):
+        m.box(iron,(35.02,52,119.7+2.88*j),(10.53,1.46,.65),.65,steps=2,rotation=side)
+    for h in (123,129,135,141):
+        m.rod(brass,(34.77,60,h),(37.23,60,h),1.27,16)
+    cable(m,[(36.76,60,123),(40,60,123),(41.8,58,118),(41,47,110),
+             (39,30,106),(38,16,104),(36,9,101),(32,5,100)],.84)
+    cable(m,[(36.76,60,129),(41,60,129),(44,58,122),(44,51,111),
+             (42,43,106),(39,29,100),(38,14,96),(35,5,95)],.76,iron)
+    for j in range(4):
+        m.rod(satin,(34.97,16+j*11.41,152.86),(36.51,16+j*11.41,152.86),1.25,16)
+    cable(m,[(36.87,60,141),(42,60,141),(42,55,148),(40,45,151),
+             (36.25,39,153),(35.94,27.41,153),(36.03,16,153),(38,12,151),
+             (38,10,144),(35,5,143)],.72)
+    cable(m,[(36.74,60,135),(41.9,60,135),(42.37,55.25,142),
+             (41.31,46.1,148),(37.19,36,149),(36,27,149),(35.74,16,149),
+             (37,10,140),(35,6,137)],.54,iron)
+
+
+def film(m):
+    # Tangenti comuni e archi di avvolgimento nel piano YZ.
+    angles = []
+    for (y,z,r),(u,v,s) in zip(guides,guides[1:]):
+        dy, dz = u-y,v-z
+        d = hypot(dy,dz)
+        c = (r-s)/d
+        k = (1-c*c)**.5
+        angles.append(atan2(dz*c + dy*k,dy*c - dz*k))
+    path = []
+    for i,(y,z,r) in enumerate(guides):
+        a,b = angles[max(0,i-1)],angles[min(i,len(angles)-1)]
+        sweep = (b-a)%tau if r<0 else -((a-b)%tau)
+        count = max(1,ceil(abs(sweep)*10))
+        for j in range(count+1 if sweep else 1):
+            t = a+sweep*j/count
+            path.append((y+r*cos(t),z+r*sin(t)))
+    # Tre nastri continui intervallati da due file di perforazioni passanti.
+    # Il passo resta 4,75 mm anche sulle curve. La giunzione parte fra i dischi.
+    def strip(x1,x2,points):
+        sections = []
+        for j,(y,z) in enumerate(points):
+            y1,z1 = points[max(0,j-1)]
+            y2,z2 = points[min(len(points)-1,j+1)]
+            d = hypot(y2-y1,z2-z1)
+            dy,dz = (z2-z1)*.027/d,(y1-y2)*.027/d
+            sections.append([(x,y+dy*s,z+dz*s) for x,s in
+                             ((x1,-1),(x2,-1),(x2,1),(x1,1))])
+        m.loft(black,sections,False)
+    strip(41.64,44.36,path)
+    strip(41.25,41.36,path)
+    strip(44.64,44.75,path)
+    offset = 0
+    for (y,z),(u,v) in zip(path,path[1:]):
+        length = hypot(u-y,v-z)
+        def point(d):
+            return y+(u-y)*d/length,z+(v-z)*d/length
+        while offset < length:
+            if offset>=0:
+                segment = [point(offset),point(offset+.287)]
+                strip(41.35,41.65,segment)
+                strip(44.35,44.65,segment)
+            offset += .475
+        offset -= length
+
+
+def console(m):
+    # Plancia posteriore ribassata, labbro di protezione e visiera per il display.
+    for slot,y,w,h,t in ((black,69.94,58.8,52.46,3.8),(satin,71.94,58.28,51.58,2.38),
+                         (iron,73.41,57.31,50.43,2.13),(enamel,74.55,55.72,48.76,1.56)):
+        m.box(slot,(-2,y,134.37),(w,h,t),6.37,.68,5,front)
+    for x in (-25.78,21.78):
+        for z in (114.24,154.5):
+            screw(m,(x,75.32,z),(0,1,0),.74)
+    m.box(black,(-6,75.41,144),(31,16.36,1.88),2.56,.74,4,front)
+    m.box(satin,(-6,76.26,144),(28.92,13.87,.67),1.37,.21,4,front)
+    m.box(black,(-6,76.56,144),(28.41,13.23,.38),1.26,.15,4,front)
+    m.box(display,(-6,76.67,144),(27,12,.26),.91,.094,4,front)
+    m.box(iron,(-6,76.92,152.36),(32.4,4.83,1.09),.86,.42,3)
+    for x in (-21.74,9.74):
+        m.box(iron,(x,76.09,144.23),(1.2,15.77,3.08),.53,.39,3,front)
+    # Encoder zigrinato con scala graduata, spia accensione e tasto di arresto.
+    x,z = 17.12,141.98
+    m.rod(black,(x,75.14,z),(x,75.91,z),6.43,42)
+    m.rod(satin,(x,75.85,z),(x,76.64,z),4.99,38)
+    m.tube(iron,[(x,y,z,r) for y,r in ((76.44,4.11),(77.13,4.39),(79.94,4.39),
+                                        (80.45,3.94),(80.69,3.51))],36)
+    m.rod(satin,(x,80.52,z),(x,80.81,z),3.29,32)
+    m.rod(iron,(x,80.76,z),(x,81,z),2.72,32)
+    for j in range(32):
+        a = j*tau/32
+        dx,dz = 4.38*cos(a),4.38*sin(a)
+        m.rod(iron,(x+dx,77.13,z+dz),(x+dx,79.91,z+dz),.18,7)
+        if j<20 or j>28:
+            k = 6.24 if j%4==0 else 5.85
+            m.rod(satin,(x+5.33*cos(a),75.93,z+5.33*sin(a)),
+                  (x+k*cos(a),75.93,z+k*sin(a)),.105,6)
+    m.rod(white,(x+1.01,81,z+1.41),(x+1.39,81,z+1.98),.22,8)
+    m.rod(black,(x,75.22,152.3),(x,76.24,152.3),1.86,22)
+    m.tube(red,[(x,y,152.3,r) for y,r in ((76.18,1.31),(76.77,1.18),(77.13,.77))],20)
+    m.rod(satin,(x,75.28,128.44),(x,76.32,128.44),4.08,32)
+    m.rod(black,(x,76.12,128.44),(x,77.53,128.44),3.47,32)
+    m.tube(iron,[(x,y,128.44,r) for y,r in ((77.09,2.62),(78.71,2.62),(79.04,2.18))],28)
+    m.box(red,(x,79.05,128.44),(2.14,2.14,.18),.27,.063,3,front)
+
+    # Pittogrammi fisici orientati all'operatore. Avvio, pausa, avanti, indietro.
+    m.box(iron,(-6,75.59,130.23),(31.64,8.35,1.5),2.38,.67,4,front)
+    for i in range(4):
+        x = 4.86-i*7.24
+        z = 130.23
+        m.box(black,(x,76.47,z),(6.75,6.45,.84),1.41,.32,4,front)
+        m.box(satin if i==1 else enamel,(x,77.12,z),(6.13,5.84,1.21),
+              1.14,.47,4,front)
+        if i==2:
+            for s in (-1,1):
+                m.box(white,(x+.71*s,77.73,z),(.68,2.95,.15),.28,.05,2,front)
+        else:
+            direction = 1 if i==0 else -1
+            for dx in ((0,) if i==1 else (-.94,.94)):
+                width = .77 if i!=1 else 1.19
+                arrow = [(x+dx-width,z-1.42*direction),(x+dx-width,z+1.42*direction),
+                         (x+dx+width,z)]
+                if direction<0:
+                    arrow = [(2*(x+dx)-u,v) for u,v in arrow]
+                m.loft(white if i!=1 else black,[[(u,y,v) for u,v in arrow]
+                                                 for y in (77.66,77.83)],False)
+    # Connettori di segnale con ghiera esagonale, multipolare e alimentazione.
+    m.box(black,(-1.4,75.52,118.88),(42.36,8.61,1.33),2.47,.47,4,front)
+    for i,x in enumerate((-16.66,-8.97,.39,11.94)):
+        r = 2.71 if i<2 else 3.32
+        m.rod(satin,(x,76,118.88),(x,76.85,118.88),r,6)
+        m.rod(iron,(x,76.7,118.88),(x,77.61,118.88),r*.82,22)
+        m.rod(black,(x,77.53,118.88),(x,77.69,118.88),r*.64,22)
+        if i<2:
+            for j in range(3):
+                a = tau*j/3+tau/4
+                dx, dz = .85*cos(a),.85*sin(a)
+                m.rod(brass,(x+dx,77.65,118.88+dz),(x+dx,78.19,118.88+dz),.19,8)
+        else:
+            m.tube(iron,[(x,y,118.88,q) for y,q in
+                         ((77.3,1.94),(77.94,2.23),(79.97,2.23),(81.26,1.42))],18)
+            for y in (78,78.67,79.34):
+                m.rod(satin,(x,y,118.88),(x,y+.39,118.88),2.31,18)
+
+    # Alimentatore sul dorso della colonna e guaine flessibili rientranti.
+    m.box(black,(0,40.93,49.76),(35.69,58.91,9.85),4.44,1.73,4,front)
+    m.box(iron,(0,46.21,49.76),(34.31,57.44,3.11),3.88,1.19,4,front)
+    m.box(enamel,(0,47.79,49.76),(32.79,56.09,1.15),3.41,.44,4,front)
+    for i in range(12):
+        z = 29.8+i*2.35
+        m.box(black,(0,48.32,z),(25.93,1.47,.58),.68,steps=2,rotation=front)
+        m.box(iron,(0,48.61,z+.41),(25.36,1.26,.46),.56,.17,2,(124,0,0))
+    for x in (-13,13):
+        for z in (25.7,74.32):
+            screw(m,(x,48.36,z),(0,1,0),.73)
+    for i,x in enumerate((.39,11.94)):
+        u = 8.44 if i else -7.18
+        m.box(black,(u,48.56,66),(11.74,11.31,1.32),2.4,.51,3,front)
+        m.rod(satin,(u,49.15,66),(u,50.15,66),4.11,18)
+        m.tube(iron,[(u,y,66,r) for y,r in ((50,3.47),(51.37,3.47),(52.17,2.91),
+                                              (55.66,2.91),(57.44,1.44))],18)
+        for y in (52.67,53.79,54.91):
+            m.rod(brass if y<53 else black,(u,y,66),(u,y+.57,66),3.01,18)
+        cable(m,[(x,80.7,118.88),(x,82.34,118.41),(x,83.5,115.34),(x,83.2,106.24),
+                 (u,80.1-i*3.1,81),(u,78-i*4,68),(u,72-i*4,63.63),
+                 (u,63.5,65.48),(u,57,66)],1.03 if i else .81,black if i else iron)
+
+
+def service(m):
+    # Dispositivo di regolazione con manovella decentrata e scala incisa.
+    m.box(black,(36.26,.68,133.68),(16.4,34.41,2.32),4.61,.96,4,side)
+    m.box(iron,(37.51,.68,133.68),(15.32,33.36,1.55),4.38,.54,4,side)
+    for z in (120.32,147.33):
+        screw(m,(38.23,.68,z),(1,0,0),.78)
+    y,z = .68,134.24
+    m.rod(satin,(38.17,y,z),(39.25,y,z),6.36,36)
+    m.rod(black,(39.17,y,z),(39.64,y,z),5.88,36)
+    for j in range(32):
+        a = tau*j/32
+        r = 4.65 if j%4 else 4.13
+        m.rod(satin,(39.67,y+r*cos(a),z+r*sin(a)),
+              (39.67,y+5.54*cos(a),z+5.54*sin(a)),.103,6)
+    m.rod(brass,(39.52,y,z),(40.71,y,z),3.64,28)
+    m.rod(iron,(40.62,y,z),(42.42,y,z),2.88,24)
+    m.box(satin,(42.94,y,z-3.36),(3.86,11.44,1.67),1.9,.61,4,side)
+    screw(m,(43.73,y,z),(1,0,0),1.04,iron)
+    m.tube(wood,[(x,y,z-7.11,r) for x,r in ((43.62,.92),(44.17,1.54),
+            (45.15,1.39),(47.57,1.59),(48.15,1.36))],20)
+    screw(m,(48.12,y,z-7.11),(1,0,0),.76,brass)
+    for y,z in ((5,143),(6,137),(5,100),(5,95)):
+        m.rod(iron,(30,y,z),(35.19,y,z),1.61,18)
+        m.rod(satin,(35.09,y,z),(35.62,y,z),1.46,18)
+    # Sulla piastrina della lampada ritorna l'onda stilizzata del microfono.
+    for x,mat,w,h in ((35.16,satin,14.61,6.75),(35.62,iron,13.85,6.22)):
+        m.box(mat,(x,51.25,144.1),(w,h,.88),2.03,.31,4,side)
+    for j,height in enumerate((.95,2.23,3.24,1.8,3.73,2.28,1.21)):
+        m.box(brass,(36.16,51.25+(j-3)*1.11,144.1),(.62,height,.31),.29,.12,3,side)
 
 
 def build(name):
     m = Model()
-    dark, teal, gold = "MI_Metallo", "MI_Petrolio", "MI_Ottone"
-    front, side = (90, 0, 0), (90, 0, 90)
-    m.box(dark, (0, 0, 4), (55, 67, 8), 9, 3, 4)
-    start = len(m.vertices)
-    m.box(teal, (0, 0, 49), (43, 46, 85), 6, 2, 4)
-    for v in m.vertices[start:]:
-        v.x *= 1 - .22*(v.z-6.5)/85
-    m.box(dark, (0, 0, 92), (51, 65, 8), 5, 2)
-    m.box("MI_Legno", (0, 0, 94.2), (51.3, 65.3, 1.65), 5, .65)
-    m.box(gold, (0, 0, 8.4), (44, 47, 1.3), 6, .48)
-    # Portello con guarnizione, prese d'aria e maniglia a ponte.
-    m.box(dark, (0, -23, 49), (28, 67, 1.8), 3, .7, 3, front)
-    m.box(teal, (0, -23.8, 49), (26.4, 65.3, 1), 2.4, .45, 3, front)
-    for i in range(-3, 4):
-        m.box(dark, (0, -24.34, 36+i*3.35), (19-.53*i**2, 1.42, .6),
-              .68, steps=2, rotation=front)
-    for x in (-7.5, 7.5):
-        m.rod(dark, (x, -24, 72), (x, -27, 72), 1.25)
-    m.rod(gold, (-8.4, -26.65, 72), (8.4, -26.65, 72), 1.1)
-    m.rod(dark, (0, -24, 62), (0, -25, 62), 2, 16)
-    m.rod(gold, (0, -25, 62), (0, -25.4, 62), 1.45, 12)
-
-    # Ralla girevole e coperchio di legno.
-    m.tube(dark, [(0, 0, 95, 18), (0, 0, 97, 18), (0, 0, 99, 14), (0, 0, 102, 14)], 24)
-    m.rod(gold, (0, 0, 99), (0, 0, 100), 14.5, 24)
-    m.box(teal, (0, 0, 122), (44, 60, 43), 7, 4, 5)
-    m.box(dark, (0, 0, 143.5), (39, 55, 3), 5, 1)
-    m.box("MI_Legno", (0, 0, 145.4), (36, 52, 1.8), 4, .65)
-    for z in (112, 116, 120, 124):
-        for x in (-22, 22):
-            m.box(dark, (x, 6, z), (22, 2.1, .49), 1, steps=2, rotation=side)
-
-    # Obiettivo a soffietto, anelli di messa a fuoco e vetro convesso.
-    m.tube(dark, [(0, -29, 123, 16), (0, -32, 123, 16), (0, -34, 123, 13.5),
-                  (0, -35, 123, 11), (0, -47, 123, 10.1)], 28)
-    for y, r, mat in ((-32, 16.25, gold), (-36, 11.7, dark), (-38, 11.5, dark),
-                      (-40, 11.4, dark), (-42, 11.3, gold), (-44, 11.1, dark)):
-        m.rod(mat, (0, y+.6, 123), (0, y-.6, 123), r, 28)
-    m.collar(gold, (0, -47, 123), (0, 1, 0), 11.15, 9.35, 3.8, 28)
-    m.tube("MI_Schermo", [(0, -47, 123, 9.5), (0, -48.7, 123, 8.4),
-                          (0, -49.65, 123, 5.3), (0, -50, 123, 2)], 28)
-    # Le due facce della bobina montata corrono a x = 24,5 e 30,5.
-    m.rod(dark, (20, 0, 137), (24, 0, 137), 6, 24)
-    m.rod(gold, (24, 0, 137), (32.5, 0, 137), 1.5, 20)
-    for i, x in enumerate((-12, 0, 12)):
-        m.rod(dark, (x, 29, 121), (x, 33, 121), 4, 16)
-        m.rod(gold, (x, 33, 121), (x, 34, 121), 3, 14)
-        m.box(dark, (x, 34, 121), (.55, 4.65, .25), .24,
-              steps=1, rotation=(90, 28*(i-1), 0))
-    m.collision((0, 0, 49), (50, 64, 98))
-    m.collision((0, 0, 122), (44, 60, 48))
-    m.collision((0, -40, 123), (22, 20, 22))
-    return m.finish(name, 5000)
+    plinth(m)
+    body(m)
+    optics(m)
+    ventilation(m)
+    transport(m)
+    film(m)
+    console(m)
+    service(m)
+    # Ingombri solidi distinti. I dischi delle bobine restano ai rispettivi asset.
+    for center, size in [
+        ((0,7,6),(78,100,12)), ((0,8,48),(54,74,73)),
+        ((0,6,92),(64,78,16)), ((0,8,102),(63,112,7)),
+        ((-1,12,134.5),(66,125,59)), ((-36,34,134),(12,51,46)),
+        ((-2,72,134),(56,12,50)), ((10,-70.8,139),(29,41.54,29)),
+        ((10,-67.4,119),(17,34,9)), ((40,-19,131),(17,48,68)),
+        ((31.64,2,176),(10.1,21,41)), ((31.64,-4,76),(10.1,21,41))]:
+        m.collision(center,size)
+    return m.finish(name,120000)
 
 
 if __name__ == "__main__":
-    export_static(__file__, build)
+    export_static(__file__,build)

@@ -331,65 +331,6 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	{
 		Set.Block(Booth+FVector(228,End,-5),{144,110,10},FloorMat,true)->CanCharacterStepUpOn = ECB_Yes;
 	}
-	Furniture(TEXT("SM_Proiettore"),Booth+FVector(-11,0,0),90,true);
-	Furniture(TEXT("SM_Rullo"),Booth+FVector(-11,27.5,119),0);
-	Set.Softbox(Booth+FVector(-160,119,212),Booth+FVector(-11,0,109),Amber,235,345,93,105);
-	Furniture(TEXT("SM_Pianta"),Booth+FVector(-29,270,.1),145,true,.89);
-	Furniture(TEXT("SM_Archivio"),Booth+FVector(-128,-324,0),0,true);
-	Furniture(TEXT("SM_Tavolino"),Booth+FVector(-129,245,.1),0,true);
-	Furniture(TEXT("SM_Libro"),Booth+FVector(-125,245,42.22),-15);
-	Furniture(TEXT("SM_Stampe"),Booth+FVector(-121,345,173),180);
-	Set.Block(Booth+FVector(148,0,48),{16,480,96},Oak,true);
-	Set.Block(Booth+FVector(148,0,98),{19,480,5},Grain,true);
-	Set.Block(Booth+FVector(148,0,94),{17,476,2},Glow);
-	Set.Block(Booth+FVector(219,-245,53),{162,10,106},Oak,true);
-	Set.Block(Booth+FVector(295,188,171),{8,210,66},Dark);
-	Text(TEXT("CINEMA"),Booth+FVector(290,188,174),180,29,170);
-	Set.Light(Booth+FVector(169,227,144),Amber,144,326);
-	Furniture(TEXT("SM_Stampe"),Booth+FVector(295,-82,151),90);
-
-	const FVector Pit = Booth-FVector(0,0,360);
-	auto* Carpet = Set.Grain(Set.Wool,{.068f,.027f,.035f},5,24);
-	Set.Block(Pit+FVector(228,0,-5),{144,700,10},Carpet,true)->CanCharacterStepUpOn = ECB_Yes;
-	Set.Block(Pit+FVector(305,0,180),{10,720,360},Dark,true);
-	for (double Side : {-1.,1.}) { Set.Block(Pit+FVector(228,355*Side,180),{144,10,360},Dark,true); }
-	Set.Block(Pit+FVector(148,56,175),{16,588,350},Dark,true);
-	// Il raggio della capsula supera la pedata. Sui singoli spigoli il contatto
-	// in salita può bloccarsi fra due alzate. Solo per i passi, un solo piano
-	// segue i 20 gradini. Gli oggetti e la camera trovano ancora il legno.
-	const FVector Run(0,480,360);
-	const FRotator Slope = FRotationMatrix::MakeFromXY(FVector::ForwardVector,Run).Rotator();
-	auto* Ramp = NewObject<UBoxComponent>(Set.Stage,NAME_None,RF_Transient);
-	Ramp->SetupAttachment(Set.Stage->GetRootComponent());
-	Ramp->SetCanEverAffectNavigation(false);
-	Ramp->SetGenerateOverlapEvents(false);
-	Ramp->InitBoxExtent(FVector(72,Run.Size()*.5,8));
-	// La punta arrotondata sale di 34 * (1/cos(angolo) - 1) = 8,5 cm.
-	Ramp->SetRelativeLocationAndRotation(Booth + FVector(228,0,-188.5) - Slope.RotateVector(FVector(0,0,8)),Slope);
-	Ramp->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Ramp->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Ramp->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
-	Ramp->CanCharacterStepUpOn = ECB_Yes;
-	Ramp->RegisterComponent();
-	for (int32 I=0; I<20; ++I)
-	{
-		const double Y = 228.-24.*I;
-		const double Z = -18.*(I+1);
-		auto* Step = Set.Block(Booth+FVector(228,Y,Z-9.),{144,24,18},Oak,true);
-		Step->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
-		Set.Block(Booth+FVector(228,Y-10.9,Z+.05),{142,1.7,.14},Edge);
-		for (double Side : {-1.,1.})
-		{
-			Set.Block(Booth+FVector(228+Side*55,Y-10.9,Z+.14),{26,1.4,.08},Glow);
-		}
-		if (I%5==1)
-		{
-			Set.Light(Booth+FVector(180,Y,Z+64),Amber,72,194);
-			Set.Block(Booth+FVector(158,Y,Z+62),{4,24,10},Edge);
-			Set.Block(Booth+FVector(160.1,Y,Z+62),{.4,20,6},Glow);
-		}
-	}
-	Set.Light(Pit+FVector(222,-289,165),Amber,168,315);
-	Text(TEXT("PLATEA"),Pit+FVector(225,-349,154),90,22,123);
+	DressVoxBooth(Set,Booth);
 	return DressVoxCinema(Set,World,Booth);
 }

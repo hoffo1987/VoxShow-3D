@@ -53,6 +53,9 @@ TEST_SOUND = "S_ProvaVoce"
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    "SM_Ribalta": 1,
+    "SM_ScalaCabina": 1, "SM_VanoScala": 1, "SM_ConsolleCabina": 2, "SM_BancoCabina": 51,
+    "SM_ArchivioCabina": 1, "SM_SoffittoCabina": 1, "SM_Rullo": 1, "SM_Proiettore": 12,
     "SM_Fauteuil": 4, "SM_Corsia": 1, "SM_FilaSala": 1, "SM_FronteFila": 1, "SM_PortaleSala": 1, "SM_TendaSala": 1, "SM_Popcorn": 1,
     "SM_Rosone": 1, "SM_CieloSala": 1, "SM_AppliqueSala": 1, "SM_PannelloSala": 1,
     "SM_DiffusoreSala": 1, "SM_PortaSala": 1, "SM_LanternaSala": 1, "SM_MascheraSala": 1,
@@ -69,6 +72,10 @@ STUDIO_UCX = {
 # Obiettivi per istanza nel percorso senza Nanite. Sono triangoli della riserva,
 # calcolati sulla sorgente Blender senza le collisioni UCX, mai sul LOD già ridotto.
 FALLBACK_BUDGET = {
+    "SM_Ribalta": 22600, "SM_DiffusoreSala": 24400,
+    "SM_ScalaCabina": 51000, "SM_VanoScala": 25500, "SM_ConsolleCabina": 38000,
+    "SM_BancoCabina": 65500, "SM_ArchivioCabina": 34500, "SM_SoffittoCabina": 25500,
+    "SM_Rullo": 13500, "SM_Proiettore": 82500,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
     "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,

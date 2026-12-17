@@ -319,6 +319,13 @@ vista 6 della Stanza 1 usa `-Verifica -SoloMicrofono`.
 ### Prova locale della sala cinema
 
 Apri `Prova-Cinema.cmd` oppure `Prova-Cinema-Leggera.cmd` per partire in platea.
+Apri `Prova-Cabina.cmd` per partire accanto alla macchina da proiezione.
+Anche dalla platea puoi raggiungerla. Sali fino all'ultima fila, attraversa
+il varco **CABINA**, gira a destra e sali i venti gradini. Al piano superiore
+gira di nuovo a destra. Con **P** puoi provare in silenzio il trascinamento della
+pellicola e il video di ritorno sulla consolle. Premi ancora **P** per
+fermare la macchina. Anche uscendo dal locale la prova si arresta.
+La visione in platea conserva la sua sequenza di oscuramento.
 Per provare un doppiaggio già esportato, trascina un MP4 locale H.264 con
 audio AAC sul lanciatore. In alternativa usa `-VideoCinema "C:\Percorso\Film.mp4"`.
 Il quadro conserva le proporzioni originali. Nel profilo di prova il film si
@@ -340,7 +347,7 @@ La demo usa soltanto l'audio già presente nel file. Microfono, invio di dati,
 sincronizzazione fra giocatori e salvataggio delle take restano fuori dalla prova.
 
 Per aggiornare una copia del 031 con i materiali già pronti, blocca con Git LFS
-ciascuno dei quindici file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
+ciascuno dei 24 file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
 con estensione `.uasset`. Blocca anche gli asset in `Content/VoxShow/Materiali/`
 per `M_VoxSuperficie`, `M_VoxSatinato`, `M_VoxLegno`, `M_VoxPanno`, `M_VoxTelaCinema`,
 `M_VoxVelluto`, `M_VoxDamasco` e le sei texture `T_Velluto_*` e `T_Damasco_*`
@@ -353,12 +360,18 @@ Rilascia i tuoi blocchi dopo l'importazione anche in caso di errore.
 python -B -c "from pathlib import Path; import sys; sys.path.insert(0,'Modelli'); import finiture; finiture.cinema(Path('Saved/Modelli/fbx'))"
 $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 & (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$script" -unattended -nullrhi -nosplash -nosound -NoP4
-.\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_FilaSala,SM_FronteFila,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_FilaSala,SM_FronteFila,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala,SM_Ribalta -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_ScalaCabina,SM_VanoScala,SM_Proiettore,SM_Rullo,SM_BancoCabina,SM_ArchivioCabina,SM_SoffittoCabina,SM_ConsolleCabina -RiusaMateriali
 .\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
 .\Tools\demo.ps1 -Verifica -Cinema
 .\Tools\demo.ps1 -Verifica -Cinema -Leggera
 .\Tools\demo.ps1 -Verifica -FilmCinema
 .\Tools\demo.ps1 -Verifica -FilmCinema -Leggera
+.\Tools\demo.ps1 -Verifica -Cabina
+.\Tools\demo.ps1 -Verifica -Cabina -Leggera
+.\Tools\demo.ps1 -Verifica -FilmCabina
+.\Tools\demo.ps1 -Verifica -ControllaCasa
+.\Tools\demo.ps1 -Verifica -ControllaCasa -Leggera
 ```
 
 Le prove salvano in `Saved/Foto/Cinema` o `CinemaLeggera` e usano il video
@@ -370,6 +383,13 @@ registro indicano le distanze fra i bordi dei modelli importati. Guarda anche
 `bracciolo.png`, `poggiatesta.png`, `scocca.png` e `numero.png` per i dettagli
 delle poltrone, `rivestimento.png`, `targa.png`, `gradino.png` e `passi-buio.png`
 per i frontali delle file e le scale.
+
+La verifica della cabina salva 18 viste in `Saved/Foto/Cabina` o
+`CabinaLeggera`. La ripresa `-FilmCabina` genera 375 fotogrammi a 30 fps.
+Per vedere il movimento continuo salendo e le bobine in funzione puoi
+codificarlo con `ffmpeg -framerate 30 -i Saved/Foto/Cabina/visita-%03d.png -frames:v 375 -c:v libx264 -pix_fmt yuv420p -movflags +faststart Saved/Foto/VisitaCabina.mp4`.
+Il controllo del movimento del personaggio sulla stessa scala si esegue con
+`-ControllaCasa`.
 
 ### Controllare i giocatori
 

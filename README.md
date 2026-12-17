@@ -336,6 +336,27 @@ i tempi a 1080p per vista. La prova in rete avvia host e ospite locali. Controll
 la spia dello studio 01, la voce dalle due ali e il rientro durante il film. Per verificare la versione
 Windows già preparata con `Tools\pacchetto.ps1`, usa `Tools\rete.ps1 -Pacchetto -ConVideo`.
 
+### Oggetti in partita
+
+Nella versione Windows **0.0.4** puoi prendere i 19 oggetti dello studio 01, i libri degli studi
+02–08 e i quattro secchielli di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
+
+| Comando | Azione |
+|---|---|
+| F guardando l'oggetto da vicino | Prendi |
+| Rotella | Avvicina o allontana |
+| Z e X | Ruota nei due sensi |
+| F oppure tasto destro | Lascia cadere |
+| Tieni premuto il tasto sinistro e rilascialo | Carica e lancia nella direzione dello sguardo |
+
+Ogni giocatore può tenere un oggetto. L'host assegna la presa alla prima persona che raggiunge
+l'oggetto. Chi entra più tardi ritrova gli oggetti dove sono in quel momento. Se qualcuno si
+scollega, lascia cadere quello che ha in mano. Il ripristino generale con Backspace resta nella visita.
+
+Per verificare le pose di arrivo su due istanze locali usa `Tools\prova_oggetti.ps1 -Pacchetto`
+oppure `Tools\prova_oggetti.ps1 -SenzaBuild` con l'editor già compilato e chiuso.
+La [scheda 040](compiti/040-oggetti-in-rete.md) descrive i controlli di rete.
+
 ### Visita locale di ingresso, corridoi, ristoro e cinema
 
 Per preparare la copia o aggiornare una pianta precedente, segui [la guida del 039](compiti/039-integrazione-ambienti.md#avvio).
@@ -349,7 +370,7 @@ e alla scala del cinema. **R** riporta alla partenza e **V** cambia la vista. Ne
 storica fra le nicchie. In cabina **P** prova il proiettore. In platea **F** serve per sedersi
 e **G** alterna la sala e lo schermo intero senza interrompere il film.
 
-La visita usa la stessa pianta della partita. I comandi per sperimentare con gli oggetti, il video
+La visita usa la stessa pianta della partita. Il riordino degli oggetti, il video
 di esempio e la selezione delle poltrone appartengono alla visita. `Prova-Sala.cmd` e
 `Prova-Sala-Leggera.cmd` iniziano invece nello studio 01. Premi **R** per tornare allo studio.
 Per percorrere automaticamente le due ali nella mappa aggiornata usa

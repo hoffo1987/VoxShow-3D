@@ -61,10 +61,11 @@ bool AVoxStudioProp::Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter M
 	Mass = Kg;
 	Matter = Material;
 	Body->SetStaticMesh(Model);
-	// In partita gli oggetti da lancio della prova restano in posa su tutti i PC.
+	// Un corpo di sola interrogazione permette di mirare senza simulare due volte.
 	if (!bSimulate)
 	{
-		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Body->SetNotifyRigidBodyCollision(false);
 		SetActorTransform(Home);
 		return true;
 	}
@@ -103,7 +104,113 @@ bool AVoxStudioProp::FitCover()
 
 FVector AVoxStudioProp::Center() const
 {
-	return Body->GetCenterOfMass();
+	return Body->IsSimulatingPhysics() ? Body->GetCenterOfMass() : Body->Bounds.Origin;
+}
+
+FRotator FVoxPropPose::Rotation() const
+{
+	return FRotator(FRotator::DecompressAxisFromShort(Pitch), FRotator::DecompressAxisFromShort(Yaw),
+		FRotator::DecompressAxisFromShort(Roll));
+}
+
+void AVoxStudioProp::Capture(FVoxPropPose& Pose)
+{
+	bAtRest = HolderId == INDEX_NONE && !Body->IsAnyRigidBodyAwake();
+	const FVector At = GetActorLocation();
+	const FRotator Angles = GetActorRotation();
+	// Ripristino automatico solo se l'oggetto esce dal volume del livello.
+	// Il cinema è sotto l'ingresso, compreso fra le quote -836 e 0.
+	if (HolderId == INDEX_NONE && (At.ContainsNaN() || Angles.ContainsNaN() || At.Z < -1050. ||
+		At.Z > 600. || At.X < -1600. || At.X > 5000. || FMath::Abs(At.Y) > 2000.))
+	{
+		PutBack();
+		bAtRest = true;
+	}
+	const auto Where = GetActorLocation();
+	const auto Facing = GetActorRotation();
+	Pose.Position = Where.GridSnap(.1);
+	Pose.Pitch = FRotator::CompressAxisToShort(Facing.Pitch);
+	Pose.Yaw = FRotator::CompressAxisToShort(Facing.Yaw);
+	Pose.Roll = FRotator::CompressAxisToShort(Facing.Roll);
+	Pose.Holder = HolderId;
+	Pose.Charge = GripCharge < 0.f ? 0 : uint8(1 + FMath::RoundToInt(FMath::Clamp(GripCharge, 0.f, 1.f)*254.f));
+	Pose.bResting = bAtRest;
+	Pose.Throws = ThrowSerial;
+	if (Matter == EVoxMatter::Fabric)
+	{
+		Pose.Velocity = bAtRest ? FVector::ZeroVector : Body->GetPhysicsLinearVelocity().GridSnap(.1);
+		Pose.Spin = bAtRest ? FVector::ZeroVector : Body->GetPhysicsAngularVelocityInRadians().GridSnap(.1);
+	}
+	if (Cover || bHeadphones)
+	{
+		Pose.Pinch = GripPoint;
+		Pose.Impacts = CushionImpact.Impacts;
+		Pose.Contact = CushionImpact.Contact;
+		Pose.Normal = CushionImpact.Normal;
+		Pose.Speed = CushionImpact.Speed;
+	}
+}
+
+void AVoxStudioProp::Receive(const FVoxPropPose& Pose, double Now)
+{
+	const bool bFirst = ReceivedAt < 0.;
+	const bool bMove = bFirst || Pose.Position != Target.Position || Pose.Pitch != Target.Pitch ||
+		Pose.Yaw != Target.Yaw || Pose.Roll != Target.Roll || Pose.bResting != Target.bResting;
+	if (bMove)
+	{
+		StartLocation = GetActorLocation();
+		StartRotation = GetActorQuat();
+		Elapsed = 0.f;
+		// Ingresso a partita iniziata, recupero da fuori mappa e quiete devono
+		// convergere anche se non arriva più alcun aggiornamento.
+		if (bFirst || Pose.bResting || FVector::DistSquared(StartLocation, Pose.Position) > FMath::Square(210.))
+		{
+			BlendSeconds = 0.f;
+			SetActorLocationAndRotation(Pose.Position, Pose.Rotation(), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		else
+		{
+			BlendSeconds = float(FMath::Clamp(Now-ReceivedAt, .016, .065));
+		}
+		ReceivedAt = Now;
+	}
+	GripCharge = Pose.Charge ? float(Pose.Charge-1)/254.f : -1.f;
+	if (bHeadphones && !bFirst && Target.Impacts != Pose.Impacts)
+	{
+		FlexSpeed = FMath::Clamp(FlexSpeed+(.55-FMath::Abs(Pose.Normal.X))*Pose.Speed*.05,-11.,11.);
+	}
+	if (Cover)
+	{
+		if (Pose.Holder != HolderId || (Pose.Holder != INDEX_NONE && Pose.Pinch != Target.Pinch))
+		{
+			if (Pose.Holder != INDEX_NONE) { Cover->Pinch(GetActorTransform().TransformPosition(Pose.Pinch)); }
+			else { Cover->LetGo(); }
+			SetActorTickEnabled(true);
+		}
+		Cover->Tension = FMath::Max(0.f, GripCharge);
+		if (!Pose.bResting) { SetActorTickEnabled(true); }
+		if (!bFirst && Target.Impacts != Pose.Impacts)
+		{
+			FHitResult Hit;
+			Hit.ImpactPoint = GetActorTransform().TransformPosition(Pose.Contact);
+			Hit.ImpactNormal = GetActorTransform().TransformVectorNoScale(Pose.Normal);
+			Cover->Push(Hit, Pose.Speed);
+			SetActorTickEnabled(true);
+		}
+	}
+	HolderId = Pose.Holder;
+	bAtRest = Pose.bResting;
+	ThrowSerial = Pose.Throws;
+	Target = Pose;
+}
+
+void AVoxStudioProp::Interpolate(float DeltaSeconds)
+{
+	if (Elapsed >= BlendSeconds) { return; }
+	Elapsed = FMath::Min(Elapsed+DeltaSeconds, BlendSeconds);
+	const float Weight = Elapsed / BlendSeconds;
+	SetActorLocationAndRotation(FMath::Lerp(StartLocation, FVector(Target.Position), Weight),
+		FQuat::Slerp(StartRotation,Target.Rotation().Quaternion(),Weight),false,nullptr,ETeleportType::TeleportPhysics);
 }
 
 void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Charging)
@@ -111,19 +218,19 @@ void AVoxStudioProp::StepHeadband(double DeltaSeconds, bool bHeld, float Chargin
 	// Molla torsionale smorzata. Vicino ai padiglioni la forcella trasla con tutta
 	// la coppa. Fra le cerniere il materiale incurva la lamina e le sue cuciture.
 	if (!bHeld && !bHeadbandActive && FlexSpeed == 0.) { return; }
-	const double Target = bHeld ? .37 - .64*FMath::Max(0.f, Charging) : 0.;
+	const double TargetSpread = bHeld ? .37 - .64*FMath::Max(0.f, Charging) : 0.;
 	const double Start = Spread;
 	double Time = FMath::Clamp(DeltaSeconds,0.,.1);
 	while (Time > 0.)
 	{
 		const double Step = FMath::Min(Time,1./180.);
-		FlexSpeed += (690.*(Target-Spread) - 25.*FlexSpeed)*Step;
+		FlexSpeed += (690.*(TargetSpread-Spread) - 25.*FlexSpeed)*Step;
 		Spread = FMath::Clamp(Spread+Step*FlexSpeed,-.35,.55);
 		Time -= Step;
 	}
-	if (FMath::Abs(Target-Spread)<.0005 && FMath::Abs(FlexSpeed)<.01)
+	if (FMath::Abs(TargetSpread-Spread)<.0005 && FMath::Abs(FlexSpeed)<.01)
 	{
-		Spread = Target;
+		Spread = TargetSpread;
 		FlexSpeed = 0.;
 	}
 	if (Spread != Start || Start != LastSpread)
@@ -164,6 +271,7 @@ void AVoxStudioProp::PutBack()
 
 void AVoxStudioProp::Throw(FVector Direction, FVector InheritedVelocity, float Charge)
 {
+	++ThrowSerial;
 	const float Speed = FMath::Lerp(355.f, 1030.f, Charge) / FMath::Sqrt(.83f + .86f*Mass);
 	const FVector Right = FVector::CrossProduct(FVector::UpVector, Direction).GetSafeNormal();
 	Body->SetPhysicsLinearVelocity(InheritedVelocity + Direction*Speed + FVector::UpVector*(64.f+78.f*Charge));
@@ -199,6 +307,13 @@ void AVoxStudioProp::Impact(UPrimitiveComponent*, AActor*, UPrimitiveComponent* 
 		const double Side = FMath::Abs(Contact.ImpactNormal | GetActorForwardVector());
 		FlexSpeed = FMath::Clamp(FlexSpeed+(.55-Side)*Speed*.05,-11.,11.);
 	}
+	if (GetNetMode() == NM_ListenServer && ((Cover && Speed >= 58.) || (bHeadphones && Speed >= 48.)))
+	{
+		++CushionImpact.Impacts;
+		CushionImpact.Contact = GetActorTransform().InverseTransformPosition(Contact.ImpactPoint);
+		CushionImpact.Normal = GetActorTransform().InverseTransformVectorNoScale(Contact.ImpactNormal);
+		CushionImpact.Speed = uint16(FMath::Min(4000.,Speed));
+	}
 	if (Cover)
 	{
 		Cover->Push(Contact, Speed);
@@ -211,7 +326,8 @@ void AVoxStudioProp::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Cover)
 	{
-		if (!Cover->Advance(*Body, DeltaSeconds)) { SetActorTickEnabled(false); }
+		const FVoxPropPose* Remote = Body->IsSimulatingPhysics() ? nullptr : &Target;
+		if (!Cover->Advance(*Body, DeltaSeconds, Remote)) { SetActorTickEnabled(false); }
 	}
 	else
 	{
@@ -242,6 +358,7 @@ void FVoxStudioHands::Take(AVoxStudioProp* Item, const FHitResult& Hit)
 	Handle->GrabComponentAtLocationWithRotation(Item->Body, NAME_None, Item->Center(), Item->GetActorRotation());
 	if (Handle->GetGrabbedComponent() != Item->Body) { return; }
 	Held = Item;
+	Item->GripPoint = Item->GetActorTransform().InverseTransformPosition(Hit.ImpactPoint);
 	if (Item->Cover)
 	{
 		Item->Cover->Pinch(Hit.ImpactPoint);

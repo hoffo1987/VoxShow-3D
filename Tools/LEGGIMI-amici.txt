@@ -24,6 +24,14 @@ Premi E vicino a una porta e L per girare la chiave dall'interno. Il portone si 
 Dal foyer segui la tazza a sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta agli
 studi 05–08 e alla cabina del proiettore. Scendi la scala in cabina per entrare in platea.
 
+Giocare con gli oggetti
+Punta un oggetto da vicino. Quando compare il suggerimento, premi F per prenderlo.
+Usa la rotella per avvicinarlo o allontanarlo e tieni premuto Z o X per ruotarlo.
+Con F o il tasto destro lo lasci cadere. Per lanciarlo tieni premuto il tasto sinistro,
+prendi la mira e rilascialo. Più a lungo carichi, più lontano lo lanci.
+Prova il tavolino dello studio 01, i libri negli altri studi e i popcorn in platea.
+Chiunque può raccogliere un oggetto appena lasciato da un altro giocatore.
+
 Se qualcosa non va
 - Se Windows chiede il permesso di rete per VoxShow, rispondi di sì.
 - Se il gioco non parte, installa «Microsoft Visual C++ Redistributable» (x64) dal sito di Microsoft e riprova.

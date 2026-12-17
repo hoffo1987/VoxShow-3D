@@ -43,6 +43,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 037 Sala ristoro | Astra | [Sala ristoro](compiti/037-ristoro.md) nella prova a due ali del 036. Revisione 04. Diciannove modelli, 24 materiali dedicati e 72 mappe. Nuovi vetri ed etichette, pasticceria, salotto, TV con spia dello studio 01, impianto stereo e calcio balilla. Verificata nelle due rese. Build e 51 test superati. [#36](https://github.com/hoffo1987/VoxShow-3D/pull/36) basata sulla #33. |
 | [038 Luce della casa](compiti/038-illuminazione.md) | Astra | integrato con il 035 e la [#37](https://github.com/hoffo1987/VoxShow-3D/pull/37). Luce comune a partita e prova locale. High, Medium, Epic e leggero. Verifiche a 1080p con PerfToolset, Unreal Insights e pacchetto Windows Development. Nel foyer con sette copie animate, 9,27 ms mediani in High sulla RX 9060 XT. |
 | [039 Integrazione degli ambienti](compiti/039-integrazione-ambienti.md) | Astra | In `main` con la [#38](https://github.com/hoffo1987/VoxShow-3D/pull/38). Dal foyer alle due ali, al ristoro, alla cinepresa, alla cabina e alla platea del 035. Verificati entrambi i profili, cinema, cabina e 51 test. Avvio da `Prova-Corridoi.cmd`. |
+| [040 Oggetti in rete](compiti/040-oggetti-in-rete.md) | Astra | Windows 0.0.4. Presa, rotazione, rilascio, lancio e posa del braccio per host e ospiti. 30 oggetti negli otto studi e in platea. Verificati due oggetti in mano contemporaneamente, contesa, rientro e ritardo di rete simulato. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
@@ -54,7 +55,7 @@ La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-d
 restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
 
 Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
-Si prende il primo numero libero. Dopo il 039 si riparte dal 040.
+Si prende il primo numero libero. Dopo il 040 si riparte dal 041.
 
 ## Aspetta l'utente
 

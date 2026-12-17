@@ -3,6 +3,8 @@
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Math/RotationMatrix.h"
+#include "Scene/VoxCinema.h"
+#include "Scene/VoxScreen.h"
 
 bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 {
@@ -254,10 +256,7 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	Portal->SetRelativeScale3D(FVector(1,1,1.055));
 	Portal->SetMaterialByName(TEXT("MI_Opale"),Indirect);
 	Detail(TEXT("SM_MascheraSala"),Screen,-90,Drape);
-	auto* Film = Set.Prop(TEXT("Plane"),Delta+Screen,0,false,{Width/100.,6.3,1},Standby);
-	Film->SetRelativeRotation(FRotationMatrix::MakeFromXY(FVector(0,-1,0),FVector(0,0,-1)).Rotator());
-	Film->ComponentTags.Add(TEXT("VoxDemoCinema"));
-	Box(Screen-FVector(2,0,0),{1,1120,630},Ink);
+	Box(Screen-FVector(2,0,0),{1,Width,ScreenHeight},Ink);
 	for (double S : {-1.,1.})
 	{
 		// Luce radente dal binario, con una seconda sorgente alla base del sipario.
@@ -427,14 +426,36 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	Set.Light(Delta+FVector(5110,-298,-201),Honey,141,314);
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
-	auto* Anchor = World->SpawnActor<AActor>(Params);
-	if (!Anchor) { return false; }
-	auto* Root = NewObject<USceneComponent>(Anchor,NAME_None,RF_Transient);
-	Anchor->SetRootComponent(Root);
-	Root->RegisterComponent();
-	Anchor->SetActorLocation(Set.Stage->GetActorLocation()+Delta+Screen);
-	Anchor->SetActorScale3D(FVector(Width/100.,1,1));
-	Anchor->Tags.Add(TEXT("VoxCinemaSchermo"));
+	const FVector Center = Set.Stage->GetActorLocation()+Delta+Screen;
+	if (Set.bPreview)
+	{
+		// La visita autonoma ha il suo lettore e la dissolvenza a tutto schermo.
+		auto* Film = Set.Prop(TEXT("Plane"),Delta+Screen,0,false,{Width/100.,ScreenHeight/100.,1},Standby);
+		Film->SetRelativeRotation(FRotationMatrix::MakeFromXY(FVector(0,-1,0),FVector(0,0,-1)).Rotator());
+		Film->ComponentTags.Add(TEXT("VoxDemoCinema"));
+		auto* Anchor = World->SpawnActor<AActor>(Params);
+		if (!Anchor) { return false; }
+		auto* Root = NewObject<USceneComponent>(Anchor,NAME_None,RF_Transient);
+		Anchor->SetRootComponent(Root);
+		Root->RegisterComponent();
+		Anchor->SetActorLocation(Center);
+		Anchor->SetActorScale3D(FVector(Width/100.,1,1));
+		Anchor->Tags.Add(TEXT("VoxCinemaSchermo"));
+	}
+	else
+	{
+		// Sul server e su ogni ospite il riferimento del 021 è la tela stessa.
+		// Il lettore è locale, solo i tempi della serata arrivano dalla rete.
+		auto* Cinema = World->GetSubsystem<UVoxCinema>();
+		if (!Cinema) { return false; }
+		Params.Owner = Set.Stage;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* Canvas = World->SpawnActor<AVoxScreen>(Center,FRotator::ZeroRotator,Params);
+		if (!Canvas) { return false; }
+		Canvas->Tags.Add(TEXT("VoxCinemaSchermo"));
+		Canvas->SetCinemaCanvas(Width,ScreenHeight,Standby,ScreenBase);
+		Cinema->MountAuditorium(*Canvas,*Set.Stage,*Standby);
+	}
 	UE_LOG(LogVoxShow,Display,TEXT("cinema: %d file, %d posti, telo %.2f m"),Rows,SeatCount,Width/100.);
 	return true;
 }

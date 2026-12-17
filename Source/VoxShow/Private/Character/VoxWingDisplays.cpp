@@ -119,13 +119,13 @@ void DressStand(FVoxRoomDresser& Set, FVector Wall, int32 Number, UMaterialInter
 }
 }
 
-bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& Places, UMaterialInterface* Tally)
+bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& Places)
 {
 	for (const TCHAR* Name : WingModels)
 	{
 		const FString Path = FString::Printf(TEXT("/Game/VoxShow/Modelli/Ali/%s.%s"),Name,Name);
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr,*Path);
-		if (!Mesh || !Mesh->HasValidNaniteData())
+		if (!Set.Accepts(Mesh))
 		{
 			UE_LOG(LogVoxShow, Error, TEXT("ali: modello assente o senza Nanite %s"),*Path);
 			return false;
@@ -170,7 +170,6 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 	auto* Porcelain = Grain(Enamel,{.89f,.706f,.479f},1,1,.28f);
 	auto* Card = Set.Grain(Cloth,{.9f,.781f,.556f},2,2);
 	auto* Glow = Set.Finish({1.f,.819f,.618f},2.06f);
-	auto* Standby = Grain(Enamel,{.019f,.007f,.009f},1,1,.31f);
 	auto* Line = Set.Finish({.789f,.924f,1.f},1.54f);
 	auto* Rust = Grain(Cloth,{.357f,.088f,.061f},1.7f,1.7f,.89f);
 	auto* Fabric = Grain(Cloth,{.031f,.113f,.13f},6.25f,6.25f,.86f);
@@ -269,7 +268,7 @@ bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& 
 			Slot(Wall,TEXT("MI_Tela"),J==2 ? Deep : FeltBack);
 			Slot(Wall,TEXT("MI_Legno"),Slats);
 			Slot(Wall,TEXT("MI_Miele"),LightOak);
-			Slot(Wall,TEXT("MI_InOnda"),Number==1 ? Tally : Standby);
+			Slot(Wall,TEXT("MI_InOnda"),Set.StudioLights[Number-1]);
 			Set.Label(TEXT("ON AIR"),Axis+FVector(-115,S*170.61,225),float(-90*S),10.5,53)->SetTextRenderColor(Ivory);
 			Piece(WingModels[6+Number-1],Axis+FVector(0,0,320),Mirror);
 			if (Number!=3 && Number!=6)

@@ -4,7 +4,7 @@
 #   3. Un secondo ospite bussa: deve restare fuori e leggere che la serata è piena.
 #   4. Il gioco parte senza Steam in «Doppia da solo» e lo dice. Se Steam è chiuso è la prova vera; se è aperto si
 #      finge che non ci sia (-nosteam).
-#   5. La voce in rete (compito 004): un host e un ospite; l'host entra in una sala di doppiaggio e chiude la porta,
+#   5. La voce in rete (004 e 024). L'ospite è nel foyer. L'host entra nello studio 01 e chiude la porta,
 #      poi la riapre, poi mette l'ospite ON AIR (Vox.ProvaVoceRete). L'host deve smettere di mandare la sua voce
 #      all'ospite e ricominciare, tutti e due devono smettere di sentirsi a porta chiusa, chi è ON AIR non sente
 #      nessuno. Senza microfono: si prova chi sente chi; il suono lo prova Tools\voce.ps1.
@@ -187,18 +187,25 @@ try {
     $apertaV = Wait-VoxRiga $hostV 'rete: serata aperta'
     if (Test-Passo "voce: l'host apre la serata" $apertaV $hostV.Log) {
         $ospiteV = Start-VoxIstanza 'voce-ospite' '-nosteam -VoxLan "-ExecCmds=Vox.Entra 127.0.0.1"'
-        $entra = Wait-VoxRiga $hostV 'voce-rete: l''host entra in'
-        $null = Test-Passo "voce: entra un ospite, l'host va in una sala di doppiaggio" $entra $hostV.Log
+        $entra = Wait-VoxRiga $hostV 'voce-rete: (l''host entra in|FERMO)'
+        $null = Test-Passo "voce: partenza nel foyer, poi l'host entra nello studio 01" $(if ($entra -match "l'host entra in stanza_1,") { $entra }) $hostV.Log
         $parla = Wait-VoxRiga $ospiteV 'voce: .+ parla nello spazio' 30
         $null = Test-Passo "voce: l'ospite mette la voce dell'host nello spazio" $parla $ospiteV.Log
         $fatto = Wait-VoxRiga $hostV 'voce-rete: (FATTO|FERMO)' 60
         $null = Test-Passo 'voce: la prova arriva in fondo' ($(if ($fatto -match 'FATTO') { $fatto })) $hostV.Log
         $passi = @(
+            @($hostV, 'voce-rete: due giocatori nel foyer, 14 luoghi e 13 passaggi verificati', "ali, studi, ristoro e scala del cinema sulla mappa di rete"),
+            @($ospiteV, 'casa: allestimento pronto, 14 luoghi, 8 studi, portone, ristoro e cinema \(ospite\)', "l'ospite ha caricato la casa completa nella partita"),
+            @($hostV, 'casa: portone aperto', "l'host vede il portone aperto dall'ospite"),
+            @($ospiteV, 'casa: portone aperto', "il portone si apre anche sul PC dell'ospite"),
+            @($ospiteV, 'casa: portone chiuso', "il portone si richiude al rientro"),
+            @($ospiteV, 'casa: spie ON AIR aggiornate, maschera 1$', "l'ospite vede la spia dello studio 01"),
+            @($ospiteV, 'casa: spie ON AIR aggiornate, maschera 0$', "la spia si spegne a registrazione finita"),
             @($hostV, 'voce: in rete, .+ non arriva più a .+\(porta chiusa\)', "a porta chiusa l'host smette di mandare la sua voce all'ospite"),
             @($hostV, 'voce: in rete, .+ arriva di nuovo a ', "a porta riaperta la manda di nuovo"),
             @($hostV, 'voce: .+ -> porta chiusa', "a porta chiusa l'host non sente l'ospite"),
             @($ospiteV, 'voce: .+ -> porta chiusa', "a porta chiusa l'ospite non sente l'host"),
-            @($ospiteV, 'voce: .+ -> da una porta aperta', "a porta aperta l'ospite sente l'host dalla porta"),
+            @($ospiteV, 'voce: .+ -> da 2 passaggi, 1 con la porta aperta', "l'ospite sente l'host dalla porta dello studio attraverso l'ala sinistra"),
             @($hostV, 'voce: in rete, .+ non arriva più a .+\(chi ascolta è ON AIR\)', "chi è ON AIR non riceve la voce di nessuno"),
             @($ospiteV, 'voce: sei ON AIR', "l'ospite sa di essere ON AIR")
         )
@@ -381,6 +388,17 @@ try {
             @($ospiteK, 'cinema-prova: il rullo è arrivato [\d.]+ s dopo il collegamento \(2 take', "e arriva appena c'è il collegamento"),
             @($hostK, 'l''host ha fermato la proiezione', "l'host ferma la proiezione")
         )
+        if ($ConVideo) {
+            # La prova senza scheda video controlla solo il tempo della scena e della rete.
+            # Con il rendering attivo non basta che il lettore si sia aperto.
+            $passiK += @(
+                @($hostK, 'cinema: schermo largo 1120 cm in .+, VoxCinemaSchermo', "proiezione sul telo da 11,20 m della platea"),
+                @($hostK, 'cinema: platea al buio, [1-9]\d* luci, [1-9]\d* superfici', "le luci della platea scendono durante la proiezione"),
+                @($hostK, 'cinema: telo in proiezione, quadro', "il video viene mostrato sul telo"),
+                @($hostK, 'cinema-prova: video: scarto medio', "il lettore ha decodificato il video e misurato lo scarto dal suono"),
+                @($hostK, 'cinema: platea riaccesa, [1-9]\d* luci, [1-9]\d* superfici', "le luci risalgono a proiezione conclusa")
+            )
+        }
         foreach ($passo in $passiK) {
             $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
             $null = Test-Passo "cinema: $($passo[2])" $trovata $passo[0].Log

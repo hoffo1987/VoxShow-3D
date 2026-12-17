@@ -1,44 +1,52 @@
 {
-  "version": 1,
+  "version": 2,
   "units": "cm",
   "notes": [
-    "La pianta della casa: Tools/genera_mappa.py costruisce da qui la mappa grezza /Game/VoxShow/Mappa/L_Casa.",
-    "Il corridoio va lungo l'asse X, da 0 (sala ristoro) a length (stanza del proiettore); il centro è y = 0.",
-    "side: left (y negativa) e right (y positiva) guardando verso la stanza del proiettore; start e end sono le due testate.",
-    "at: per left e right è la x del centro dell'apertura; per start e end è la y (0 = in mezzo).",
-    "door: una porta con anta e targhetta; opening: un passaggio aperto, senza anta.",
-    "Dietro ogni apertura c'è la sua stanza: larga width (lungo il muro del corridoio, centrata su at) e profonda depth.",
-    "Le misure delle stanze vengono da kinds, per tipo; una stanza può avere le sue (room_width, depth).",
-    "reverb: il riverbero del luogo, per la voce e i suoni (compito 004)."
+    "L_Casa e L_Bivio usano gli stessi luoghi, ingombri e passaggi. L'origine è ai piedi del setto nel foyer.",
+    "Ogni ala parte da x = 0 e corre verso +X. L'asse y dell'ala è l'origine locale per le stanze.",
+    "side indica il lato sinistro (left), destro (right) o la testata (end). at è la X del vano sui lati e la Y locale in testata.",
+    "door indica un'anta. opening è un passaggio senza anta. width misura il vano, room_width e depth l'interno.",
+    "Nel foyer le larghezze sono semilarghezze rispetto a Y = 0. Le quote del cinema e della scala sono relative al centro del pavimento della cabina.",
+    "La rampa collega direttamente cabina e cinema. Gli occhi passano da un volume vocale all'altro a Z = 0.",
+    "La partenza è nel foyer. In partita AVoxGameMode distribuisce i personaggi attorno al medesimo punto."
   ],
   "wall": { "thickness": 20, "height": 320 },
   "door": { "width": 110, "height": 220 },
   "corridor": {
-    "id": "corridoio",
-    "name": "Corridoio",
     "reverb": "corridoio",
-    "length": 4800,
+    "length": 3700,
     "width": 360,
-    "light": { "spacing": 600, "intensity": 1200, "radius": 700, "color": [255, 205, 160] }
+    "wings": [
+      { "id": "corridoio_sx", "name": "Ala sx", "y": -460 },
+      { "id": "corridoio_dx", "name": "Ala dx", "y": 460 }
+    ]
   },
   "kinds": {
     "dubbing": { "room_width": 880, "depth": 600, "reverb": "studio", "light": 700 },
-    "foyer": { "room_width": 880, "depth": 700, "reverb": "foyer", "light": 1400 },
     "lounge": { "room_width": 1000, "depth": 900, "reverb": "ristoro", "light": 1600 },
     "projector": { "room_width": 700, "depth": 600, "reverb": "proiettore", "light": 700 }
   },
   "rooms": [
-    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "side": "left", "at": 600, "entrance": "door", "depth": 900 },
-    { "id": "stanza_2", "name": "Stanza 2", "kind": "dubbing", "side": "left", "at": 1500, "entrance": "door" },
-    { "id": "stanza_3", "name": "Stanza 3", "kind": "dubbing", "side": "left", "at": 3300, "entrance": "door" },
-    { "id": "stanza_4", "name": "Stanza 4", "kind": "dubbing", "side": "left", "at": 4200, "entrance": "door" },
-    { "id": "stanza_5", "name": "Stanza 5", "kind": "dubbing", "side": "right", "at": 600, "entrance": "door" },
-    { "id": "stanza_6", "name": "Stanza 6", "kind": "dubbing", "side": "right", "at": 1500, "entrance": "door" },
-    { "id": "stanza_7", "name": "Stanza 7", "kind": "dubbing", "side": "right", "at": 3300, "entrance": "door" },
-    { "id": "stanza_8", "name": "Stanza 8", "kind": "dubbing", "side": "right", "at": 4200, "entrance": "door" },
-    { "id": "foyer", "name": "Foyer", "kind": "foyer", "side": "right", "at": 2400, "entrance": "opening", "width": 400 },
-    { "id": "ristoro", "name": "Sala ristoro", "kind": "lounge", "side": "start", "at": 0, "entrance": "opening", "width": 200 },
-    { "id": "proiettore", "name": "Stanza del proiettore", "kind": "projector", "side": "end", "at": 0, "entrance": "door" }
+    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 500, "entrance": "door", "depth": 900 },
+    { "id": "stanza_2", "name": "Stanza 2", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 1400, "entrance": "door" },
+    { "id": "stanza_3", "name": "Stanza 3", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 2300, "entrance": "door" },
+    { "id": "stanza_4", "name": "Stanza 4", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 3200, "entrance": "door" },
+    { "id": "stanza_5", "name": "Stanza 5", "kind": "dubbing", "wing": "corridoio_dx", "side": "right", "at": 500, "entrance": "door" },
+    { "id": "stanza_6", "name": "Stanza 6", "kind": "dubbing", "wing": "corridoio_dx", "side": "right", "at": 1400, "entrance": "door" },
+    { "id": "stanza_7", "name": "Stanza 7", "kind": "dubbing", "wing": "corridoio_dx", "side": "right", "at": 2300, "entrance": "door" },
+    { "id": "stanza_8", "name": "Stanza 8", "kind": "dubbing", "wing": "corridoio_dx", "side": "right", "at": 3200, "entrance": "door" },
+    { "id": "ristoro", "name": "Sala ristoro", "kind": "lounge", "wing": "corridoio_sx", "side": "end", "at": 0, "entrance": "opening", "width": 280 },
+    { "id": "proiettore", "name": "Stanza del proiettore", "kind": "projector", "wing": "corridoio_dx", "side": "end", "at": 0, "entrance": "door" }
   ],
-  "spawn": { "x": 2400, "y": 0, "yaw": 0 }
+  "foyer": {
+    "id": "foyer", "name": "Foyer", "reverb": "foyer",
+    "entry_x": -1390, "door_x": -1140, "portal_x": -418,
+    "entry_half_width": 211, "hall_half_width": 310, "portal_half_width": 260, "portal_height": 266
+  },
+  "cinema": {
+    "id": "cinema", "name": "Cinema", "reverb": "cinema", "anchor": "proiettore",
+    "offset": [-1265, 0, -418], "size": [3130, 2080, 836],
+    "stairs": { "offset": [228, 24, -110], "width": 144, "height": 220, "yaw": 270 }
+  },
+  "spawn": { "x": -935, "y": 0, "yaw": 0 }
 }

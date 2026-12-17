@@ -1,10 +1,11 @@
-"""Controlli geometrici del prototipo 036, anche senza Unreal."""
+"""Controlli sulla pianta comune alla partita e alla visita, senza Unreal."""
 
 from collections import defaultdict, deque
 from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+import sys
 import zlib
 
 import genera_bivio as fork
@@ -23,9 +24,9 @@ def inside(p, box):
 class TestFork(unittest.TestCase):
     def setUp(self):
         plan = house.load_plan()
-        previous = house.build_layout(plan)
-        self.pieces = fork.layout(plan)
-        self.assertEqual(house.build_layout(plan), previous)
+        self.plan = plan
+        self.pieces = house.build_layout(plan)
+        self.assertEqual(fork.layout(plan), self.pieces)
         self.rooms = {p["id"]: p for p in self.pieces if p["type"] == "room"}
         self.doors = {p["room"]: p for p in self.pieces if p["type"] == "door"}
         self.boxes = [p for p in self.pieces if p["type"] == "box"]
@@ -108,15 +109,41 @@ class TestFork(unittest.TestCase):
         self.assertEqual(len(table),len(models))
 
     def test_entry(self):
-        self.assertEqual(bounds(self.rooms["foyer"])[0][0], fork.ENTRY)
+        entry, back = self.plan["foyer"]["entry_x"], self.plan["foyer"]["door_x"]
+        self.assertEqual(bounds(self.rooms["foyer"])[0][0], entry)
         walls = [p for p in self.boxes if p["material"]=="wall"]
-        for x in range(fork.ENTRY+46, fork.SPAWN, 4):
+        for x in range(entry+46, self.plan["spawn"]["x"], 4):
             for y in (-83,0,83):
                 for z in (5,95,190):
                     self.assertFalse(any(inside((x,y,z), w) for w in walls))
                     self.assertTrue(inside((x,y,z),self.rooms["foyer"]))
-        self.assertTrue(any(inside((fork.BACK-10,0,241),w) for w in walls))
-        self.assertTrue(any(inside((fork.ENTRY-10,0,121),w) for w in walls))
+        self.assertTrue(any(inside((back-10,0,241),w) for w in walls))
+        self.assertTrue(any(inside((entry-10,0,121),w) for w in walls))
+
+    def test_party_arrival(self):
+        # La griglia di AVoxGameMode parte davanti al sensore e va verso il bivio.
+        # Tutti i nove posti devono essere liberi, incluso quello di rientro.
+        starts = [p for p in self.pieces if p["type"] == "spawn"]
+        self.assertEqual(len(starts), 1)
+        x, y, z = starts[0]["location"]
+        self.assertEqual((x, y, z), (-935, 0, 100))
+        positions = [(x+row, y+side) for row in (0,90,180) for side in (0,-90,90)]
+        radius, half_height = 34, 88
+        for (u, v), (a, b) in combinations(positions, 2):
+            self.assertGreater((u-a)**2 + (v-b)**2, (2*radius)**2)
+        # Ingombri cautelativi del portone, dei due vasi, del salotto, del tavolo e del banco.
+        furniture = [(-1140, 0, 20, 111), (-962, 244, 30, 30), (-499, -261, 38, 38),
+                     (-677, -265, 150, 60), (-642, -171, 30, 30), (-652, 197, 98, 37)]
+        obstacles = [(*box["center"][:2], box["size"][0]/2, box["size"][1]/2)
+                     for box in self.boxes if bounds(box)[2][0] < z+half_height
+                     and bounds(box)[2][1] > z-half_height]
+        for u, v in positions:
+            self.assertGreater(u-self.plan["foyer"]["door_x"], 189)
+            for d in (-1, 1):
+                self.assertTrue(inside((u, v, z+d*half_height), self.rooms["foyer"]))
+            for a, b, dx, dy in obstacles + furniture:
+                gap = max(abs(u-a)-dx, 0)**2 + max(abs(v-b)-dy, 0)**2
+                self.assertGreater(gap, radius**2, ((u, v), (a, b)))
 
     def test_sight(self):
         starts = [p for p in self.pieces if p["type"] == "spawn"]
@@ -349,4 +376,4 @@ class TestStone(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(testRunner=unittest.TextTestRunner(stream=sys.stdout))

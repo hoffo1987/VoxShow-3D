@@ -59,7 +59,14 @@ if (-not $SenzaModelli) {
     if ($esitoModelli -notmatch 'niente da rifare') { $riga += '; ' + ($esitoModelli -replace '^modelli: OK, ', 'modelli ') }
 }
 
-# La mappa grezza si rifà se manca o se la pianta, lo script o i modelli di porte e finestre sono più nuovi.
+# Le finiture specifiche di ingresso, ali e ristoro sono condivise con la visita.
+# Al primo avvio le prepara lo stesso generatore, con i suoi blocchi LFS.
+if (!$SenzaMappa -and !$SenzaModelli) {
+    $esitoFiniture = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'prepara_bivio.ps1') -SoloMappa -SeMancanoFiniture
+    if ($LASTEXITCODE) { Write-Output "$riga; $esitoFiniture"; exit 1 }
+}
+
+# L_Casa si rifà se manca o se la pianta, lo script o i modelli di porte e finestre sono più nuovi.
 if (-not $SenzaMappa) {
     $mappa = Join-Path $Progetto 'Content\VoxShow\Mappa\L_Casa.umap'
     $fonti = @((Join-Path $Progetto 'Data\pianta.json'), (Join-Path $PSScriptRoot 'genera_mappa.py')) +

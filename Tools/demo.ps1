@@ -27,8 +27,10 @@ try {
         $ControllaCasa = $true
     }
     if ($FilmAli -or $FilmDettagliAli) { $Bivio = $true; $ControllaCasa = $true }
-    if ($Bivio -and $CasaPrima) { throw 'Il confronto prima degli arredi si usa nella mappa 031.' }
+    if ($Bivio -and $CasaPrima) { throw 'Il confronto prima degli arredi si usa con -ControllaCasa in L_Casa.' }
     $livello = if ($Bivio) { 'L_Bivio' } else { 'L_Casa' }
+    # La verifica dell'intera casa percorre le due ali anche nella mappa di gioco.
+    if ($ControllaCasa -and !$CasaPrima) { $Bivio = $true }
     if ($FilmMicrofono -or $FilmBraccio) { $SoloMicrofono = $true }
     $altreProve = $FilmTenda -or $FilmOggetti -or $FilmFoglie -or $SoloOggetti
     if ($FilmDettagli) { $FilmBanco = $true }
@@ -125,7 +127,7 @@ try {
         'Cuscino','Guanciale','Bobina','Rivista','Tazza','Libro','Frollino','Piattino','Occhiali','Tastiera','Mouse','Cursore') {
         $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
     }
-    if ($Bivio) {
+    if (!$CasaPrima) {
         foreach ($model in Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py') {
             $necessari += "Content\VoxShow\Modelli\Ristoro\$($model.BaseName).uasset"
         }

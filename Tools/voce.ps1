@@ -3,11 +3,13 @@
 # passa dalla stessa strada di quella che arriva dalla rete e si misura quello che esce.
 #   1. Nella stessa stanza, a sinistra: si sente più forte a sinistra (Resonance Audio, binaurale).
 #   2. A destra: più forte a destra.
-#   3. Dal corridoio con la porta aperta: più bassa e più ovattata.
-#   4-5. Porta chiusa, porta chiusa a chiave: silenzio.
-#   6. Chi ascolta è ON AIR: silenzio.
+#   3. Attivazione di ON AIR nel parlato e controllo del silenzio prima della registrazione.
+#   4. Dal corridoio con la porta aperta, voce più bassa e ovattata.
+#   5-7. Silenzio con la porta chiusa, chiusa a chiave o con chi ascolta ON AIR.
+#   8. Nel foyer si sente chi parla appena dentro lo studio 01, attraverso la porta e l'ala sinistra.
+#   9. A metà di un'ala la voce dell'altra è fuori portata per la distanza da percorrere via foyer.
 # Quello che si è sentito va in Saved\voce-prova.wav: ascoltalo in cuffia per sentire con le tue orecchie destra e
-# sinistra (sei pezzi, nell'ordine qui sopra, con una pausa in mezzo).
+# sinistra (nove pezzi, nell'ordine qui sopra, con una pausa in mezzo).
 # Serve la mappa con le stanze (Tools\genera_mappa.ps1, lo fa anche Tools\build.ps1).
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File Tools\voce.ps1              compila se serve, poi la prova

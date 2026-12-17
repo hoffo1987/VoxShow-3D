@@ -90,6 +90,13 @@ namespace VoxGaitProbe
 
 			// Il corridoio misura 360 cm. Il percorso evita le piante sul lato opposto agli studi.
 			Base = bPlay ? FVector(480, -91, 0) : FVector(355, -114, 0);
+			for (TActorIterator<AVoxRoom> It(World); It; ++It)
+			{
+				if (It->RoomId != TEXT("corridoio_sx")) { continue; }
+				const FBox Lane = It->GetSpaceBounds();
+				Base += FVector(Lane.Min.X,Lane.GetCenter().Y,Lane.Min.Z);
+				break;
+			}
 			if (bPortrait)
 			{
 				FBox Bounds(ForceInit);

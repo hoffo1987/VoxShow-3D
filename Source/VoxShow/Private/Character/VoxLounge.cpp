@@ -158,7 +158,7 @@ bool DressVoxLounge(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Tally)
 	{
 		const FString Path = FString::Printf(TEXT("/Game/VoxShow/Modelli/Ristoro/%s.%s"),Part.Model,Part.Model);
 		auto* Model = LoadObject<UStaticMesh>(nullptr,*Path);
-		if (!Model || !Model->HasValidNaniteData())
+		if (!Set.Accepts(Model))
 		{
 			UE_LOG(LogVoxShow,Error,TEXT("ristoro: manca il modello Nanite %s"),*Path);
 			return false;

@@ -15,6 +15,7 @@ class UVoxVoiceSubsystem;
  * impostazioni della voce spaziale) e si registra quello che esce, per misurare:
  * - sinistra e destra nella stessa stanza: Resonance deve mettere la voce dalla parte giusta;
  * - porta aperta: più bassa e più ovattata;
+ * - dal foyer si sente la voce dello studio aperto e a metà di un'ala l'altra è fuori portata;
  * - porta chiusa, porta chiusa a chiave, chi ascolta ON AIR: silenzio;
  * - chi ascolta va ON AIR mentre l'altro parla, senza che nessuno si sposti: dal via libera alla take
  *   (UVoxVoiceSubsystem::IsQuietForTake) non deve uscire più niente.
@@ -40,6 +41,8 @@ private:
 		EVoxDoorState Door = EVoxDoorState::Open;
 		bool bOnAir = false;
 		bool bSilent = false;
+		double RoomTail = 0.0;
+		bool bMixerChecked = false;
 		/** Si registra dal cambio in poi, con la voce che continua da dove era: niente assestamento. */
 		bool bTransition = false;
 		/** Per il cambio: dopo quanto la take ha il via libera, e dopo quanto il suono tace davvero. */

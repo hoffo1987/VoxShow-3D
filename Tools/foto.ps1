@@ -12,15 +12,24 @@
 #                                                                          e quanto si sono aperte le bocche
 #   ... -ConSuono                                                          con l'audio (di solito è spento): la bocca si muove anche in silenzio
 #   ... -Gruppo -Risoluzione 1920x1080 -SenzaBuild                         sette giocatori visibili, tempi in foto.log
+#   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 15 viste in Saved\Foto\Partita
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
     [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$SenzaBuild, [switch]$Leggera,
-    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software)
+    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa)
 
 . "$PSScriptRoot\comune.ps1"
 
+if ($Casa) {
+    if ($Modello -or $Livello -or $Gruppo) { Write-Output 'foto: usare -Casa da solo o con un profilo grafico.'; exit 2 }
+    if (!$PSBoundParameters.ContainsKey('Risoluzione')) { $Risoluzione = '1920x1080' }
+    if (!(Test-Path -LiteralPath (Join-Path $Progetto 'Content\VoxShow\Mappa\L_Casa.umap'))) {
+        Write-Output 'foto: preparare la mappa di gioco prima della prova.'
+        exit 1
+    }
+}
 if ($Gruppo) {
     if ($Livello -or ($Modello -and $Modello -ne 'SK_Persona') -or $Luogo -ne 'foyer') {
         Write-Output 'foto: -Gruppo usa SK_Persona nel foyer. Non specificare un altro modello, luogo o livello.'
@@ -28,14 +37,15 @@ if ($Gruppo) {
     }
     $Modello = 'SK_Persona'
 }
-if (-not $Modello -and -not $Livello) {
+if (-not $Casa -and -not $Modello -and -not $Livello) {
     Write-Output 'foto: quale modello? -Modello SM_Leggio (i nomi sono quelli degli script in Modelli\), oppure -Livello <mappa>'
     exit 2
 }
 Stop-VoxSeEditorAperto 'foto' 'servono la RAM e la scheda video libere'
 
 if (-not $SenzaBuild) {
-    $esitoBuild = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1')
+    $buildArgs = if ($Casa) { '-SenzaMappa','-SenzaModelli' } else { @() }
+    $esitoBuild = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') @buildArgs
     $codiceBuild = $LASTEXITCODE
     if ($codiceBuild -ne 0) {
         Write-Output $esitoBuild
@@ -48,7 +58,10 @@ $exe = Join-Path (Get-VoxEngine) 'Engine\Binaries\Win64\UnrealEditor.exe'  # con
 $log = Join-Path $Logs 'foto.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 $cultura = [Globalization.CultureInfo]::InvariantCulture
-if ($Livello) {
+if ($Casa) {
+    $mappa = '/Game/VoxShow/Mappa/L_Casa'
+    $comando = 't.MaxFPS 0,Vox.FotoCasa esci'
+} elseif ($Livello) {
     $mappa = $Livello
     $comando = "Vox.Scatto $($Attesa.ToString($cultura)) esci"
 } else {
@@ -61,8 +74,9 @@ if ($lato.Count -ne 2) { Write-Output "foto: la risoluzione si scrive come 1600x
 # Il livello di prova usa la voce originale anche senza uscita audio.
 $suono = if ($ConSuono) { '' } else { ' -nosound' }
 $riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono `"-abslog=$log`" `"-ExecCmds=$comando`""
+if ($Casa) { $riga += ' -ForceRes -ini:Engine:[OnlineSubsystem]:bHasVoiceEnabled=false,[Voice]:bEnabled=false' }
 if ($Leggera) { $riga += ' -VoxStudioLight' }
-elseif ($Gruppo) { $riga += " -Vox$Profilo" }
+elseif ($Gruppo -or $Casa) { $riga += " -Vox$Profilo" }
 if ($Software) { $riga += ' -VoxSoftware' }
 $inizio = Get-Date
 $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
@@ -91,6 +105,24 @@ if (-not $finale) {
 }
 $testo = ($finale.Line -replace '^.*?foto:\s*', '').Trim()
 if ($testo -like 'FATTO*') {
+    if ($Casa) {
+        if (!(Select-String -Path $log -SimpleMatch 'casa: allestimento pronto, 14 luoghi' -Quiet)) {
+            Write-Output "foto: manca l'allestimento della partita in $log"
+            exit 1
+        }
+        $viste = 'foyer','portone','corridoio_sx','corridoio_dx','ristoro','proiettore','cinema'
+        $viste += 1..8 | ForEach-Object { "stanza_$_" }
+        $tempi = Select-String -Path $log -Pattern 'foto: partita ' -Encoding UTF8
+        foreach ($vista in $viste) {
+            $png = Get-Item -LiteralPath (Join-Path $Saved "Foto\Partita\$vista.png") -ErrorAction SilentlyContinue
+            $misura = $tempi | Where-Object { $_.Line -like "*foto: partita $vista,* fps*" } | Select-Object -Last 1
+            if (!$png -or $png.Length -eq 0 -or $png.LastWriteTime -lt $inizio -or !$misura) {
+                Write-Output "foto: mancano lo scatto aggiornato o i tempi di $vista. Registro in $log"
+                exit 1
+            }
+            Write-Output ($misura.Line -replace '^.*?foto:', 'foto:')
+        }
+    }
     if ($Gruppo) {
         $tempi = Select-String -Path $log -Pattern 'foto: gruppo di 7 corpi' -Encoding UTF8 | Select-Object -Last 1
         if (-not $tempi) { Write-Output 'foto: tempi del gruppo assenti'; exit 1 }

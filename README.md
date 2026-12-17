@@ -19,7 +19,7 @@ del progetto, con PowerShell.
 
 - **Compilare**: `powershell -ExecutionPolicy Bypass -File Tools\build.ps1`. Dice in una riga se è andata bene;
   se no, dà il primo errore con file e riga. Il registro completo è in `Saved\Logs\build.log`. Poi rigenera la
-  mappa grezza se manca o se la pianta è cambiata, e prima i modelli di Astra cambiati (`Tools\modelli.ps1`, qui
+  mappa di gioco se manca o se la pianta è cambiata, e prima i modelli di Astra cambiati (`Tools\modelli.ps1`, qui
   sotto). Opzioni:
   - `-Gioco`: compila anche il gioco da solo, non solo l'editor;
   - `-Configurazione DebugGame`;
@@ -58,10 +58,10 @@ del progetto, con PowerShell.
   (`Tools/LEGGIMI-amici.txt`). La prima volta ci vuole qualche minuto. Prima di darlo, alza `ProjectVersion` in
   `Config/DefaultGame.ini` (host e ospiti devono avere la stessa) e lancia `Tools\rete.ps1 -Pacchetto`. I simboli
   per leggere i crash (`.pdb`) restano fuori dallo zip, in `Saved\Pacchetto`.
-- La mappa grezza: `powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1` la rifà da `Data/pianta.json`
-  (serve il progetto compilato). Non è nel repository: la prima volta la genera `build.ps1`. Con un editor aperto si
-  ferma (codice 2): lì si usa File > Execute Python Script. `python Tools\prova_pianta.py` prova la pianta senza
-  Unreal (la lancia anche `test.ps1`).
+- La partita usa `L_Casa`. La genera `Tools\genera_mappa.ps1` dalla [pianta](Data/pianta.json) con un blocco
+  Git LFS. Con Unreal chiuso, `Tools\build.ps1` prepara i modelli, le finiture e la mappa. Per aggiornare
+  una copia con **tutti** i contenuti del 039 già pronti basta `Tools\build.ps1 -Gioco -SenzaModelli`.
+  Le prove della pianta e dei percorsi sono in `Tools\prova_pianta.py` e `Tools\prova_bivio.py`.
 - L'editor per gli agenti: `Tools\editor_mcp.ps1` apre l'editor senza finestra con Unreal MCP acceso,
   `node Tools\mcp_unreal.js python <script.py>` esegue uno script dentro l'editor, `Tools\editor_mcp.ps1 -Ferma` lo
   chiude. Non apre un secondo editor se ce n'è già uno (codice 2), e `-Ferma` chiude solo quello aperto da lui:
@@ -314,7 +314,29 @@ La prova completa verifica la quota degli occhi e la presa della rivista
 da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
 carico dalla parte del tavolino, poi lascia cadere il libro.
 
-### Ingresso, corridoi, ristoro e cinema nella stessa prova
+### La casa in partita
+
+Host, ospiti e giocatori in solitaria partono nel foyer della stessa mappa.
+Girandoti vedi il portone, che si apre all'avvicinarsi di un giocatore. La tazza a sinistra indica
+gli studi 01–04 e la sala ristoro. La bobina a destra indica gli studi 05–08 e la cabina.
+In fondo alla cabina aggira il parapetto dal lato dell'archivio e scendi la scala verso **PLATEA**.
+Le spie ON AIR seguono chi registra in ciascuno studio. In proiezione il film della serata
+appare sullo schermo da 11,20 m e la platea si oscura. Le luci tornano a fine proiezione.
+
+Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla volta.
+
+```powershell
+.\Tools\foto.ps1 -Casa -Profilo Medium -SenzaBuild
+.\Tools\voce.ps1 -SenzaBuild
+.\Tools\rete.ps1 -SenzaBuild -ConVideo
+```
+
+Le 15 immagini della partita singola sono in `Saved/Foto/Partita`. Il registro `Saved/Logs/foto.log` riporta
+i tempi a 1080p per vista. La prova in rete avvia host e ospite locali. Controlla fra l'altro il portone,
+la spia dello studio 01, la voce dalle due ali e il rientro durante il film. Per verificare la versione
+Windows già preparata con `Tools\pacchetto.ps1`, usa `Tools\rete.ps1 -Pacchetto -ConVideo`.
+
+### Visita locale di ingresso, corridoi, ristoro e cinema
 
 Per preparare la copia o aggiornare una pianta precedente, segui [la guida del 039](compiti/039-integrazione-ambienti.md#avvio).
 Apri **[Prova-Corridoi.cmd](Prova-Corridoi.cmd)** oppure esegui `Prova-Corridoi.cmd -Leggera`.
@@ -326,37 +348,12 @@ e alla scala del cinema. **R** riporta alla partenza e **V** cambia la vista. Ne
 **E** aziona la porta e **L** la chiave dall'interno. Nella seconda ala cerca la cinepresa
 storica fra le nicchie. In cabina **P** prova il proiettore. In platea **F** serve per sedersi
 e **G** alterna la sala e lo schermo intero senza interrompere il film.
-La partita in rete conserva la pianta di `L_Casa`.
 
-### Visitare la casa del 031
-
-Avvia `Prova-Sala.cmd` o `Prova-Sala-Leggera.cmd`. Esci dalla Stanza 1 con
-**WASD** e usa **E** vicino alle porte. Guardando verso il foyer dal corridoio,
-il ristoro è a destra e la cabina del proiettore a sinistra. Nella cabina vai
-oltre il proiettore e aggira il parapetto dal lato dell'archivio. Scendi
-i venti gradini e segui la freccia **PLATEA**. **R** ti riporta allo studio.
-
-Il 031 è una visita in `-VoxDemo`. Le altre sette postazioni sono statiche.
-Con il 035 puoi avviare le bobine e il monitor in cabina. La prova della voce sintetica, le regolazioni e i
-19 oggetti mobili restano nella Stanza 1. Il cinema del 035 si raggiunge dalla
-stessa scala dopo aver aggiornato modelli e codice.
-
-Con mappa e modelli aggiornati, questi comandi confrontano 15 viste, aggiungono
-4 foto del piano inferiore e verificano il passaggio della capsula del giocatore.
-Per la resa leggera ripeti i due comandi della demo con `-Leggera`.
-
-```powershell
-.\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
-.\Tools\demo.ps1 -Verifica -ControllaCasa -CasaPrima
-.\Tools\demo.ps1 -Verifica -ControllaCasa
-```
-
-Le immagini sono in `Saved/Foto/CasaPrima` e `Saved/Foto/Casa`, oppure in
-`CasaLeggeraPrima` e `CasaLeggera`. La versione di confronto salta l'allestimento
-031 a parità di build, profilo, posizione e direzione della camera. Prima
-di salvare la foto del corridoio, del foyer, del ristoro, della Stanza 2 e del
-cinema, il controllo misura 180 fotogrammi in tempo reale a 1080p. Per la
-vista 6 della Stanza 1 usa `-Verifica -SoloMicrofono`.
+La visita usa la stessa pianta della partita. I comandi per sperimentare con gli oggetti, il video
+di esempio e la selezione delle poltrone appartengono alla visita. `Prova-Sala.cmd` e
+`Prova-Sala-Leggera.cmd` iniziano invece nello studio 01. Premi **R** per tornare allo studio.
+Per percorrere automaticamente le due ali nella mappa aggiornata usa
+`Tools\demo.ps1 -Verifica -ControllaCasa`. Con `-CasaPrima` fotografa il piano terra prima degli arredi.
 
 ### Prova locale della sala cinema
 

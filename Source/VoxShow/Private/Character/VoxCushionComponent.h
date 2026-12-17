@@ -4,6 +4,8 @@
 #include "ProceduralMeshComponent.h"
 #include "VoxCushionComponent.generated.h"
 
+struct FVoxPropPose;
+
 /** Imbottitura in coordinate locali. Il corpo Chaos guida volo e rotazione,
  *  la fodera segue le molle, incluse le cuciture sui confini dei materiali. */
 UCLASS(Transient)
@@ -16,7 +18,7 @@ public:
 	void Pinch(FVector WorldPoint);
 	void LetGo();
 	void Push(const FHitResult& Hit, double Speed);
-	bool Advance(UStaticMeshComponent& Core, double Seconds);
+	bool Advance(UStaticMeshComponent& Core, double Seconds, const FVoxPropPose* Remote);
 	void Restore();
 	float Tension = 0.f;
 	double HangingAngle() const { return FMath::Clamp((GripLocation.X-Center.X)*1.45,-22.,22.); }

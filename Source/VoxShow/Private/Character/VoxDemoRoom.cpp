@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "ProceduralMeshComponent.h"
 #include "VoxShow.h"
@@ -127,18 +128,29 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 		return Part;
 	};
 	bool bReady = true;
+	// La visita e l'host hanno i corpi Chaos. Gli ospiti costruiscono la stessa
+	// collezione nello stesso ordine e usano i corpi solo per la mira.
+	const bool bSimulate = bPreview || World->GetNetMode() != NM_Client;
+	auto MakeItem = [&](UStaticMesh* Mesh, const TCHAR* Name, EVoxMatter Matter, float Kg, const FTransform& Pose) -> AVoxStudioProp*
+	{
+		auto* Item = World->SpawnActor<AVoxStudioProp>();
+		if (!Item || !Item->Prepare(Mesh,Name,Matter,Kg,Pose,bSimulate))
+		{
+			if (Item) { Item->Destroy(); }
+			bReady = false;
+			return nullptr;
+		}
+		Item->Slot = Items.Add(Item);
+		return Item;
+	};
 	auto Loose = [&](FName Model, const TCHAR* Name, EVoxMatter Matter, float Kg,
 		FVector Base, float Yaw, UStaticMeshComponent* Support = nullptr) -> AVoxStudioProp*
 	{
 		// Il riferimento è il piano di appoggio. Nessun vincolo col mobile una volta creato.
 		FTransform Pose(FRotator(0, Yaw, 0), Base);
 		Pose *= Support ? Support->GetComponentTransform() : Set.Stage->GetActorTransform();
-		auto* Item = World->SpawnActor<AVoxStudioProp>();
-		if (!Item || !Item->Prepare(Set.Models.FindChecked(Model),Name,Matter,Kg,Pose,bPreview))
-		{
-			bReady = false;
-			return nullptr;
-		}
+		auto* Item = MakeItem(Set.Models.FindChecked(Model),Name,Matter,Kg,Pose);
+		if (!Item) { return nullptr; }
 		auto* Skin = Item->Body.Get();
 		Item->bHeadphones = Model == TEXT("SM_Cuffie");
 		if (!Item->bHeadphones) { SetVoxDemoSlot(Skin,TEXT("MI_Ottone"),Brass); }
@@ -153,9 +165,8 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Set.Grain(Set.CoverCloth,Cream,1,1));
 			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Set.Grain(Set.CoverCloth,{.64f,.30f,.067f},1,1));
 			SetVoxDemoSlot(Skin,TEXT("MI_Petrolio"),Set.Grain(Set.CoverCloth,{.028f,.114f,.121f},1,1));
-			if (bPreview && !Item->FitCover()) { bReady = false; return nullptr; }
+			if ((bPreview || FApp::CanEverRender()) && !Item->FitCover()) { bReady = false; return nullptr; }
 		}
-		Items.Add(Item);
 		return Item;
 	};
 	auto Plant = [&](FVector At, float Yaw, double Scale)
@@ -608,6 +619,14 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 	Set.StudioBounds.Init();
 	if (!bReady) { return false; }
 	if (bPreview && FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return true; }
+	Set.AddLoose = [&](UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) -> AVoxStudioProp*
+	{
+		if (!Display) { return nullptr; }
+		auto* Item = MakeItem(Display->GetStaticMesh(), Label, Matter, Kg, Display->GetComponentTransform());
+		if (!Item) { return nullptr; }
+		for (int32 I=0; I<Display->GetNumMaterials(); ++I) { Item->Body->SetMaterial(I, Display->GetMaterial(I)); }
+		return Item;
+	};
 	if (!DressVoxHouse(Set,World,Receiver)) { return false; }
 	for (int32 I=0; I<2; ++I) { Entrance[I] = Set.Entrance[I]; }
 	return true;

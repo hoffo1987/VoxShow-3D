@@ -4,8 +4,10 @@ from pathlib import Path
 from math import cos, sin, pi, tau
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Ali"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from banco_ala import Joinery
 from comune import export_static
+from loose import mark
 
 W, O, B, K, S = 'MI_Noce','MI_Legno','MI_Ottone','MI_Metallo','MI_Alluminio'
 T, L, C, R = 'MI_Petrolio','MI_Smalto','MI_Ceramica','MI_Argilla'
@@ -19,11 +21,14 @@ def player(m):
     m.slab(S,-108,38,71.8,80,54,.58,3.64,.18)
     m.turn(K,-117,37,[(72,22),(73,23),(74.2,23),(74.31,22.4)],64)
     m.turn(S,-117,37,[(74,22.6),(74.34,22.8),(75.3,22.5)],64)
+    record = len(m.vertices)
     m.turn("MI_Suola",-117,37,[(75.3,21),(75.73,21)],96)
     for i in range(9):
         r=9+i*1.18
         m.collar(K,(-117,-37,75.73),(0,0,1),r+.065,r,.09,72)
     m.turn("MI_Toppa",-117,37,[(75.71,6.2),(75.84,6.2)],48)
+    # Il perno di centratura resta invece sul giradischi.
+    mark(m, record, 'il vinile', 'Plastic', .226, 'cylinder', group='vinile', pull=(0, 0, 9))
     m.turn(B,-117,37,[(75.81,.59),(76.7,.58),(76.91,.37)],20)
     m.turn(K,-81,23,[(72.08,5),(75.47,5.23),(77.16,4.83)],28)
     m.turn(B,-81,23,[(77,3),(79.61,3.4)],24)
@@ -36,13 +41,14 @@ def player(m):
         a=tau*i/64
         m.rod(S,(-117+21.48*cos(a),-37+21.48*sin(a),75.31),
                (-117+22.34*cos(a),-37+22.34*sin(a),75.33),.17,6)
-    m.collar(P,(-117,-37,75.86),(0,0,1),5.28,5.12,.08,48)
     m.turn(K,-78,40,[(72.09,2.41),(73,2.12),(76,.78),(77,.71)],16)
     m.rail(S,(-78,40,77),(-82,44,79),.39)
     m.rail(D,(-82,44,79),(-83,45,79.8),.61)
     m.slab(D,-89,29,72.34,2,12,.76,.87,.29)
     m.slab(O,-89,32,73.07,4,2.11,1.23,.56,.26)
     # Matrici incise nei solchi vuoti e anello di centratura dell'etichetta.
+    label = len(m.vertices)
+    m.collar(P,(-117,-37,75.86),(0,0,1),5.28,5.12,.08,48)
     for r in (1.14,3.83,6.41,7.36,8.12,12.77,17.42,20.56):
         m.collar(C if r<6 else D,(-117,-37,75.848 if r<6 else 75.736),
                  (0,0,1),r+.065,r,.037,64)
@@ -51,6 +57,7 @@ def player(m):
         m.slab(C,-117+i*.37,34.49,75.868,.21,h,.082)
     for k in range(2):
         m.slab(P,-117,39.16+k*.54,75.871,3.91-1.11*k,.23,.082)
+    mark(m, label, 'il vinile', 'Plastic', .226, 'cylinder', group='vinile', pull=(0, 0, 9))
     for i in range(4):
         t=tau*(.125+.25*i)
         m.turn(S,-108+50.24*cos(t),38+31.14*sin(t),[(72,1.19),(72.37,1.37),(72.58,1.2)],12)
@@ -70,6 +77,7 @@ def headphones(m):
     m.slab(K,x,d,66.94,21,14,.77,4,.24,4)
     m.turn(B,x,d,[(67,3),(68,2.67),(69,1.25),(94,1.25),(95,2.5)],16)
     m.slab(O,x,d,96,12,5,3.28,2.21,.82,4)
+    phones = len(m.vertices)
     for u in (-2.41,2.41):
         m.wire(B,[(x+14*cos(i*pi/26),d+u,84+15.93*sin(i*pi/26)) for i in range(27)],.55)
     m.wire(K,[(x+14*cos(i*pi/26),d,84+15.93*sin(i*pi/26)) for i in range(5,22)],2.41,12)
@@ -89,6 +97,14 @@ def headphones(m):
     m.wire(D,lead,.29,6)
     m.rail(K,lead[-1],(-27.7,64,64.67),.83)
     m.rail(B,(-27.7,64,64.67),(-29,66.41,64.67),.34)
+    # Lascia il vuoto fra i due padiglioni e sotto l'archetto sul portacuffie.
+    # Il cavo avvolto segue i padiglioni senza trascinare il mobile.
+    bodies = [((x, -d, 99.87), (15.8, 5, 4.46))]
+    for s in (-1, 1):
+        bodies.append(((x+s*10.83, -d, 80.8), (8.75, 14.6, 14.6)))
+        bodies.append(((x+s*11.31, -d, 92.4), (7.51, 5.19, 11.23)))
+    mark(m, phones, 'le cuffie dello stereo', 'Plastic', .394, 'hull',
+         boxes=bodies, pull=(0, 0, 32))
 
 
 def build(name):
@@ -107,12 +123,14 @@ def build(name):
         m.panel(B,s*110,70.63,38,2.45,3.35,21,1.2,.61)
         # Affiancare le custodie, con spessori, altezze e bande della costa diversi.
         for j in range(21):
+            sleeve = len(m.vertices)
             x=s*(37.91+j*2.39+1.23)
             z=35.48+sin(j*3.71+s)
             d=45.4+sin(2.6*j)*1.44
             m.slab((P,W,O,T,F,K,L,A)[(j+s)%8],x,d,z,2.23,35,(z-19)*2,.66,.28)
             for h in (24,28,40):
                 m.panel((W,P,B)[j%3],x,d+17.52,h,1.49,.18,1 if h!=40 else 13)
+            mark(m, sleeve, 'il disco nella custodia', 'Paper', .267, 'box', pull=(0, 53, 0))
     m.slab(O,0,37,60.57,399,67,6,8,1.43,6)
     m.rim(B,0,37,57.84,399.25,67.26,8.1,.68,.83,9,True)
     m.panel(K,0,44,37,63.4,39,33,1.21,.38)
@@ -139,6 +157,7 @@ def build(name):
     player(m)
     headphones(m)
     # Radio da tavolo con scala a scorrimento e maniglia.
+    radio = len(m.vertices)
     m.panel(R,123,36,79.8,55,19,32.46,7,2.87,7)
     m.rim(B,123,45.1,79.8,53,30,6,.8,.83)
     m.panel(J,116,45.46,80,35,.91,25,4,.29)
@@ -168,6 +187,7 @@ def build(name):
     for i in (-1,1):
         m.screw(116+i*10.91,48.16,90.23)
         m.panel(K,141,46.19,73 if i<0 else 86,9.43,.44,9.43,4.52,.11)
+    mark(m, radio, 'la radio portatile', 'Plastic', 1.75, 'hull')
     for i in range(21):
         a=tau*i/21
         for sign in (-1,1):

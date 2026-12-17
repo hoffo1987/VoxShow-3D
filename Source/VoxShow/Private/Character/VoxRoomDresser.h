@@ -15,11 +15,17 @@
 #include "ProceduralMeshComponent.h"
 #include "VoxShow.h"
 
+enum class EVoxMatter : uint8;
+class AVoxStudioProp;
+
 // L'origine comune è al centro della sala sul pavimento. Le misure sono in cm.
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
 	bool bPreview = true;
+	// La partita raccoglie gli oggetti liberi nell'ordine di allestimento, dopo quelli dello studio 01.
+	TFunction<AVoxStudioProp*(UStaticMeshComponent*, const TCHAR*, EVoxMatter, float)> AddLoose;
+	bool MakeLoose(UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) const;
 	UMaterialInstanceDynamic* StudioLights[8] = {};
 	bool Accepts(UStaticMesh* Mesh) const { return Mesh && (!bPreview || Mesh->HasValidNaniteData()); }
 	bool bCinemaLighting = false;

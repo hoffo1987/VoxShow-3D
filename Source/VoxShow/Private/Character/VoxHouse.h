@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "VoxDemoRoom.h"
+#include "VoxStudioProp.h"
 #include "VoxHouse.generated.h"
 
 /** Un solo regista degli arredi in L_Casa. La geometria resta locale, lo stato viene dall'host. */
@@ -16,9 +17,17 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	AVoxStudioProp* Item(int32 Slot) const;
+	AVoxStudioProp* CarriedBy(int32 PlayerId) const;
 
 private:
 	void ReadPlayers();
+	UFUNCTION()
+	void ReceiveProps();
+
+	UPROPERTY(ReplicatedUsing=ReceiveProps)
+	TArray<FVoxPropPose> Props;
+
 	FVoxDemoRoom House;
 	FBox Studios[8];
 	uint8 Displayed = 0;

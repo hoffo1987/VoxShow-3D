@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comune import Model, export_static
+from loose import mark
 from salotto import NUT, WOOD, DARK, BRASS, TEAL, HONEY
 from salotto import leg, turn, wire, scatter, cushion, rotate, tack, BLACK
 
@@ -133,9 +134,11 @@ def lounge(m):
     cushion(m, HONEY, head, 41.24, 16.97, 9.16, power=3.71, n=84,
             buttons=((-19, 0), (0, 0), (19, 0)), tuft=TEAL,
             pull=2.96, trim=TEAL, thread=TEAL)
+    lumbar = len(m.vertices)
     scatter(m, TEAL, TEAL, -5, -4.11, 55.33, 54, 25.11, -7, -4, 1.4,
             buttons=((-14, 0), (0, 0), (14, 0)), tuft=HONEY, pull=3.01,
             dye=lambda i, j: HONEY if j==10 else None, thread=HONEY)
+    return lumbar
 
 
 def footstool(m):
@@ -190,9 +193,12 @@ def build(name):
     m = Model()
     spine(m)
     chassis(m)
-    lounge(m)
+    lumbar = lounge(m)
+    remote = len(m.vertices)
     control(m)
     rotate(m, 0, angle=107)
+    mark(m, lumbar, 'il cuscino lombare', 'Fabric', .461, 'ellipsoid', end=remote)
+    mark(m, remote, 'il telecomando', 'Plastic', .134, 'hull')
     footstool(m)
     return m.finish(name, 78000)
 

@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bar import Bar, export_static, NUT, DARK, BLACK, SILVER, GOLD, TEAL, IVORY, PAPER, GLOW
+from loose import mark
 
 
 # Finiture riservate agli ingredienti. I nomi degli slot sono quelli della casa.
@@ -342,8 +343,8 @@ def tart(m, x, y, z, index):
 
 
 def display(m):
-    # Alzata a due gradini con telaio in tubolare cromato, aperta sul
-    # lato del servizio. La luce è schermata per non abbagliare chi entra.
+    # Alzata passante, aperta sul lato del servizio e davanti ai clienti.
+    # La luce è schermata per non abbagliare chi entra.
     m.box(NUT,(258,275,109),(125,57,6),4.61,.91,4)
     m.box(TEAL,(258,275,112.51),(123,55,2.14),3.81,.61)
     m.box(DARK,(258,288,119),(117,25,11),1.71,.32)
@@ -360,24 +361,14 @@ def display(m):
         x=222+36*col
         for row in (0,1):
             y=264+24*row
-            z=(113.56,124.47)[row]
+            # Il fondo metallico sporge di 0,04 cm sotto z. Il vassoio si
+            # sfila in piano prima di ruotare per evitare la plafoniera.
+            z=(113.65,124.57)[row]
+            pull = (0, 35+24*row, 2+2*row)
+            tray = len(m.vertices)
             m.box(SILVER,(x,y,z+.51),(35.41,21,1.1),2.11,.34)
             m.box(PAPER,(x,y,z+1.16),(34.67,20.44,.24),1.34)
             h=z+1.28
-            # Una famiglia per colonna, anche sulla seconda alzata.
-            if col == 0:
-                for i, side in enumerate((-1, 1)):
-                    u = x+side*8.46
-                    v = y-.29+.51*sin(i+row*4)
-                    begin = len(m.vertices)
-                    pastry_arc(m, u, v, h, row*2+i, width=.956, detail=row==0)
-                    m.yaw(begin, u, v, (9, -6, -7, 8)[2*row+i])
-            elif col == 1:
-                for j in range(3):
-                    bun(m, x+(j-1)*11.3, y+.64*cos(7*j+4*row), h, 3*row+j)
-            else:
-                for j in range(3):
-                    tart(m, x+(j-1)*11.5, y-.81*cos(3*j+5*row), h, 3*row+j)
             # Pieghe dei fogli di carta e frammenti di pasta sul fondo.
             for j in range(22):
                 t = 1.94*j+3.45*col+row
@@ -389,6 +380,33 @@ def display(m):
                 m.rod(SILVER, (x+s*17.24, y-8.51, h-.06),
                       (x+s*17.24, y+8.51, h-.06), .26, 10)
             m.box(SILVER, (x, y+10.27, h-.11), (33.4, .44, .54), .21, .11)
+            m.box(GOLD,(x,y-10.24,z+.86),(34.71,.61,.8),.28,.14)
+            if not row:
+                for s in (-1, 1):
+                    t = x+16.27*s
+                    m.front(GOLD, t, 253.54, z+.90, 1.76, 1.78, .97, .46, .18)
+                    m.pin(t, 253.06, z+.90, .51)
+            mark(m, tray, "il vassoio", "Metal", .28, "tray", surface=h, pull=pull)
+            # Le briciole viaggiano con la carta. Pirottini, panna e
+            # decorazioni di frutta seguono invece il singolo dolce.
+            if col == 0:
+                for i, side in enumerate((-1, 1)):
+                    u = x+side*8.46
+                    v = y-.29+.51*sin(i+row*4)
+                    begin = len(m.vertices)
+                    pastry_arc(m, u, v, h, row*2+i, width=.956, detail=row==0)
+                    m.yaw(begin, u, v, (9, -6, -7, 8)[2*row+i])
+                    mark(m, begin, "il cornetto", "Food", .075, "hull", pull=pull)
+            elif col == 1:
+                for j in range(3):
+                    begin = len(m.vertices)
+                    bun(m, x+(j-1)*11.3, y+.64*cos(7*j+4*row), h, 3*row+j)
+                    mark(m, begin, "il maritozzo", "Food", .118, "hull", pull=pull)
+            else:
+                for j in range(3):
+                    begin = len(m.vertices)
+                    tart(m, x+(j-1)*11.5, y-.81*cos(3*j+5*row), h, 3*row+j)
+                    mark(m, begin, "la crostatina", "Food", .094, "hull", pull=pull)
     # Zoccolo rivestito, portalampada e fiancate con fermi cromati.
     m.box(GOLD,(258,275,151.7),(126.41,55.44,.89),4.11,.31,4)
     m.box(GOLD,(258,275,111.97),(125.41,57.44,.64),4.64,.21,4)
@@ -400,8 +418,6 @@ def display(m):
             m.post(TEAL,x,y,[(143,1.51),(146,1.87),(148,2.77),(149.61,2.77)],16)
             m.rim(GOLD,x,y,144,1.71,.31,16)
     for x in (222,258,294):
-        for h,y in ((114.41,253.76),(125.41,277.76)):
-            m.box(GOLD,(x,y,h),(34.71,.61,.8),.28,.14)
         m.front(GOLD,x,247.31,110,29,5.51,1.47,.84,.21)
     # Due lampade incassate e la feritoia di smaltimento sul retro.
     for x in (222,294):
@@ -420,10 +436,6 @@ def display(m):
         m.front(DARK, x, 275.14, 119.4, 31.7, 3.62, .83, 1.19, .23)
         for k in range(3):
             m.front(SILVER, x, 274.63, 118.4+k*.94, 30.72, .29, .41, .12)
-        for s in (-1, 1):
-            t = x+16.27*s
-            m.front(GOLD, t, 253.54, 114.46, 1.76, 1.78, .97, .46, .18)
-            m.pin(t, 253.06, 114.46, .51)
     for x in (223,258,293):
         m.front(DARK,x,246.26,109,26,4.61,.74,.66)
         m.front(PAPER,x,245.71,109,25.3,3.97,.47,.29)
@@ -535,13 +547,10 @@ def layers(m, x, y, z, start, end, n):
 def served(m):
     # Piatto e forchettina di dessert, con la faccia tagliata verso il banco.
     u, v = 135, 283
+    plate = len(m.vertices)
     m.post(IVORY, u, v, [(106, 6.31), (106.41, 7.41), (108, 12.41),
                          (108.46, 12.57), (108.61, 12.31), (106.81, 10.01)], 40)
     m.rim(GOLD, u, v, 108.47, 12.47, .19)
-    z = layers(m, u+8, v+.97, 106.81, 2.95, 3.57, 19)
-    rosette(m, u-4.81, v-.47, z, 1.51)
-    cherry(m, u-4.81, v-.47, z+2.17, 1.13)
-    leaf(m, u-4.81, v-.47, z+1.11, .39)
     for j in range(14):
         a = tau*j/14
         r = 8.67+.44*cos(j*2.14)
@@ -551,6 +560,13 @@ def served(m):
     for j in range(3):
         m.post(BERRY, u+3.71+j*1.41, v-5.04+.37*j, [(106.81, .61-.13*j),
                                                        (106.94, .46-.13*j)], 12)
+    mark(m, plate, "il piatto da dessert", "Ceramic", .41, "plate", surface=106.81)
+    start = len(m.vertices)
+    z = layers(m, u+8, v+.97, 106.81, 2.95, 3.57, 19)
+    rosette(m, u-4.81, v-.47, z, 1.51)
+    cherry(m, u-4.81, v-.47, z+2.17, 1.13)
+    leaf(m, u-4.81, v-.47, z+1.11, .39)
+    mark(m, start, "la fetta di torta", "Food", .184, "hull")
     start = len(m.vertices)
     m.tube(TEAL, [(118, y, z, r) for y, z, r in (
         (269, 106.73, .36), (269.43, 106.81, .74), (271.76, 106.86, .86),
@@ -565,9 +581,11 @@ def served(m):
         m.tube(SILVER, [(x, 288.37, 106.23, .21), (x, 289.61, 106.31, .21),
                         (x, 290.81, 106.61, .17), (x, 292.91, 107.71, .06)], 8)
     m.yaw(start, 118, 282, -9)
+    mark(m, start, "la forchettina", "Metal", .039, "hull")
 
 
 def cake(m, x, y):
+    stand = len(m.vertices)
     m.post(IVORY, x, y, [(106, 9.41), (107.61, 9.71), (109, 7.41), (111, 3.9),
                          (117, 3.11), (119, 8.74), (121, 17.41), (122.54, 18.42),
                          (123.41, 18.41), (123.51, 17.71), (122.43, 16.58)], 48)
@@ -577,7 +595,15 @@ def cake(m, x, y):
     m.loft(PAPER, [[(x+(16.54+.61*(j%2))*cos(tau*j/96),
                      y+(16.54+.61*(j%2))*sin(tau*j/96), h) for j in range(96)]
                    for h in (122.43, 122.63)], False)
+    # Le briciole visibili nel vano della fetta mancante restano sul pizzo.
     start, end = -.351*pi, 1.275*pi
+    for i in range(17):
+        t = end+.03+.31*(1+sin(i*1.61))
+        r = 6.41+6.04*sin(i*.78)
+        morsel(m, COCOA if i%2 else CRUMB, x+r*cos(t), y+r*sin(t),
+               122.72, .24+.14*cos(i), i*.71)
+    mark(m, stand, "l'alzata", "Ceramic", 1.14, "plate", surface=122.63)
+    whole = len(m.vertices)
     h = layers(m, x, y, 122.63, start, end, 136)
     for i in range(11):
         t = start+(end-start)*(i+.5)/11
@@ -599,11 +625,7 @@ def cake(m, x, y):
         r = 15.71
         morsel(m, CRUMB if i%4==0 else GANACHE, x+r*cos(t), y+r*sin(t),
                123.11+.17*cos(i), .54+.14*sin(i*.91), t+1.61, .86)
-    for i in range(17):
-        t = end+.03+.31*(1+sin(i*1.61))
-        r = 6.41+6.04*sin(i*.78)
-        morsel(m, COCOA if i%2 else CRUMB, x+r*cos(t), y+r*sin(t),
-               122.72, .24+.14*cos(i), i*.71)
+    mark(m, whole, "la torta", "Food", 1.43, "hull")
 
 
 def utensils(m):
@@ -625,12 +647,17 @@ def utensils(m):
     for u in (11, 16):
         m.rod(SILVER, (x+u, y, 108.31), (x+u, y, 108.62), .39, 12)
     m.yaw(first, x, y, 7)
+    mark(m, first, "la paletta da torta", "Metal", .119, "hull")
 
     # Pinza a molla sulla destra. Ganasce smerlate piegate su tre nervature.
     x, y = 330, 278
+    first = len(m.vertices)
     m.box(PAPER, (x, y, 106.39), (12.74, 31.44, .78), .91, .21)
     for side in (-1, 1):
         m.box(TEAL, (x+side*5.31, y, 106.79), (.27, 30.91, .12), .11)
+    mark(m, first, "il tovagliolo", "Fabric", .019, "tray", surface=106.78)
+    first = len(m.vertices)
+    for side in (-1, 1):
         rows = []
         for u, dy, w, h in ((.27, 12, 1.04, 1.8), (1.21, 11.71, 1.06, 1.89),
                              (1.83, 9.84, 1.14, 1.91), (1.97, 6, 1.27, 1.83),
@@ -648,17 +675,23 @@ def utensils(m):
         m.box(TEAL, (x+side*2.18, y+2.06, 108.47), (1.14, 8.44, 2.3),
               .54, .31, rotation=(4, 0, 3*side))
     m.wrap(GOLD, x, y+11.41, 108.54, 1.54, .94, 2.71, 18)
+    # La piega più bassa della ganascia appoggia sulla stoffa.
+    for vertex in m.vertices[first:]:
+        vertex.z += .25
+    mark(m, first, "la pinza", "Metal", .144, "hull")
 
 
 def bell(m):
     # Una piccola campana da banco meccanica, con battente e base tornita.
     x,y=121,257
+    start = len(m.vertices)
     m.post(NUT,x,y,[(106,7.61),(107.21,7.61),(108.21,6.91)])
     m.post(GOLD,x,y,[(108,5.11),(109.21,6.31),(110.8,6.26),(112.7,5.53),
                     (114.12,3.64),(114.76,1.74)],28)
     m.rim(GOLD,x,y,107.71,7.37,.21)
     m.rim(DARK,x,y,109.19,6.11,.24)
     m.post(BLACK,x,y,[(114.6,.81),(116.4,.81),(116.87,1.66),(117.41,1.57)])
+    mark(m, start, "il campanello", "Metal", .35, "hull")
 
 
 def build(name):

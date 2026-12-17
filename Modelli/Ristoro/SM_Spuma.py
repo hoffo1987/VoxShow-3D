@@ -3,9 +3,11 @@ import sys
 from pathlib import Path
 from math import cos, sin, pi, tau
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Ali"))
 from banco_ala import Joinery
 from comune import export_static
+from loose import mark
 
 W, O, B, K, S = 'MI_Noce','MI_Legno','MI_Ottone','MI_Metallo','MI_Alluminio'
 T, L, C, R = 'MI_Petrolio','MI_Smalto','MI_Ceramica','MI_Argilla'
@@ -15,6 +17,7 @@ F, H, J = 'MI_Parete','MI_Tela','MI_Risvolto'
 
 # Ripiani dal basso verso l'alto, due colonne di tasti per ogni coppia.
 SHELVES = ((0,5),(1,6),(2,3),(4,7))
+FLAVORS = ("aranciata", "cedrata", "chinotto", "spuma", "gassosa", "amarena", "limone", "acqua")
 LABEL = "MI_Toppa"
 GREEN, BLUE, AMBER = "MI_Lamina", "MI_Indaco", "MI_Sepalo"
 CHERRY, BROWN = "MI_Labbra", "MI_Terra"
@@ -191,7 +194,7 @@ def build(name):
     for j in range(4):
         z=55+j*27
         m.slab(K,-14,60,z,91,23,2,.63,.24)
-        m.panel(S,-14,70,z,91,3,2.85,.94)
+        m.panel(S,-14,70,z-.43,91,3,2.85,.94)
         if j==3:
             # La plafoniera dell'ultimo ripiano si fissa al cassonetto.
             m.panel(K,-14,67,z+27.39,90,8,2.52,1.03,.37)
@@ -200,15 +203,18 @@ def build(name):
             x=-50+12*i
             cell=SHELVES[j][0 if i<4 else 1]
             if (j,i) not in ((0,1),(3,3),(1,5)):
+                start = len(m.vertices)
                 beverage(m,x,-58-.61*sin(i*4.9+j),z+1,cell,.091*sin(i*1.94-j))
+                mark(m, start, "la bottiglia di " + FLAVORS[cell], "Glass",
+                     .53, "bottle", radius=DRINKS[cell][2], pull=(0, 27, 0))
             m.panel(C,x,71.64,z,8.35,.49,2,.67)
             m.panel(DRINKS[cell][1],x,71.95,z,5.66,.22,.78)
             m.rail(K,(x-6,49,z+1.42),(x-6,69,z+1.42),.49,6)
-        # I due fermi lasciano libera la zona stampata della bottiglia.
+        # Le guide sono laterali. Il vano frontale rimane libero per sfilare le bibite.
         for h,r in ((3.6,.61),(16.3,.41)):
-            m.rail(S,(-60,64,z+h),(32,64,z+h),r)
             for s in (-1,1):
                 m.rail(K,(-14+46*s,64,z+h),(-14+43.61*s,64,z+h),r+.51,12)
+                m.rail(S,(-14+43.61*s,64,z+h),(-14+43.61*s,49,z+h),r)
     m.rim(B,51,74.63,109,25.15,111,3.87,.88,.62)
     m.panel(T,51,73,109,26,4,112,4,1.16)
     m.panel(K,51,75,148,19,3,22,4,.67)

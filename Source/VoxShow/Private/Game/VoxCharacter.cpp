@@ -5,6 +5,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Character/VoxBodyMesh.h"
+#include "Character/VoxGrabComponent.h"
 #include "Character/VoxLocomotion.h"
 #include "Character/VoxMouth.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -59,6 +60,7 @@ AVoxCharacter::AVoxCharacter(const FObjectInitializer& ObjectInitializer)
 	GetMesh()->SetOwnerNoSee(true);
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Mouth = CreateDefaultSubobject<UVoxMouthComponent>(TEXT("Bocca"));
+	CreateDefaultSubobject<UVoxGrabComponent>(TEXT("Presa"));
 
 	NameTag = CreateDefaultSubobject<UTextRenderComponent>(TEXT("NameTag"));
 	NameTag->SetupAttachment(GetCapsuleComponent());
@@ -143,6 +145,15 @@ void AVoxCharacter::BeginPlay()
 	{
 		Lighting->RegisterBody(*GetMesh());
 	}
+}
+
+void AVoxCharacter::UnPossessed()
+{
+	if (HasAuthority())
+	{
+		if (auto* Grab = FindComponentByClass<UVoxGrabComponent>()) { Grab->ReleaseOnServer(); }
+	}
+	Super::UnPossessed();
 }
 
 void AVoxCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)

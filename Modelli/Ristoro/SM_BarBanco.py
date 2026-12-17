@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bar import (Bar, export_static, NUT, OAK, TEAL, DARK, BLACK, GOLD, IVORY, GLOW,
                  SILVER, HONEY, PAPER, RED, FELT)
 from SM_Spuma import AMBER, GREEN, beverage, finish_drinks
+from loose import mark
 
 PULP, PEEL = 'MI_Costa', 'MI_FibraSecca'
 
@@ -180,6 +181,7 @@ def highball(m,x,y,sign):
     m.post(PAPER,x,y,[(108.735,6.21),(108.851,6.44),(109.08,6.44),(109.18,6.3)],40)
     for radius in (5.66,6.06):
         m.wrap(TEAL,x,y,109.18,radius,radius-.16,.052,40)
+    glass_start = len(m.vertices)
     sections=[]
     for h,r,k in ((109.64,2.64,0),(109.18,3.54,0),(109.18,4,0),(109.36,4.23,0),
                   (109.84,4.41,0),(110.4,4.28,0),(110.81,4.23,0),(111.42,4.18,.18),
@@ -213,6 +215,7 @@ def highball(m,x,y,sign):
         radial=v.x+sign*5.15
         d=v.z-.465
         v.x,v.y,v.z=x+radial*cos(a)+d*sin(a),y+radial*sin(a)-d*cos(a),125.38+v.y
+    return glass_start
 
 
 def opener(m,x,y,z):
@@ -248,20 +251,43 @@ def aperitif(m):
         for i,(_,_,slot) in enumerate(grip[:-1]):
             offset=face+20*i
             m.surface[offset:offset+20]=[(slot,True)]*20
-        highball(m,-17+sign*7.61,278.23,sign)
+    m.yaw(start,-17,273,-9)
+    mark(m, start, "il vassoio delle bibite", "Wood", .64, "tray", surface=108.735)
+
+    # Ogni elemento conserva l'orientamento del vassoio. Ghiaccio, agrume
+    # sul bordo e cannuccia seguono il bicchiere, il sottobicchiere è libero.
+    for sign in (-1,1):
+        start = len(m.vertices)
+        glass_start = highball(m,-17+sign*7.61,278.23,sign)
+        m.yaw(start,-17,273,-9)
+        mark(m, start, "il sottobicchiere", "Wood", .032, "cylinder",
+             end=glass_start, surface=109.18, radius=6.36)
+        mark(m, glass_start, "il bicchiere con ghiaccio", "Glass", .46, "cylinder",
+             surface=124.27, radius=5.13)
+        start = len(m.vertices)
         beverage(m,-17+sign*15,266.11,108.735,0 if sign<0 else 1,
                  yaw=pi/20,detail=True)
+        m.yaw(start,-17,273,-9)
+        mark(m, start, "la bottiglia di aranciata" if sign < 0 else "la bottiglia di cedrata",
+             "Glass", .53, "bottle", radius=3.98 if sign < 0 else 3.74)
 
     # La guarnizione è appoggiata sulla piccola coppetta tra le due bottiglie.
+    start = len(m.vertices)
     m.post(IVORY,-17,267.32,[(108.735,3.64),(109.07,4.32),(109.81,5.2),
                              (110.02,5.19),(110.09,4.88),(109.38,4.11),(109.32,3.33)],40)
     m.rim(GOLD,-17,267.32,109.95,5.16,.104,40)
+    m.yaw(start,-17,273,-9)
+    mark(m, start, "la coppetta", "Ceramic", .078, "plate", surface=109.352)
     cut=len(m.vertices)
     orange(m,4.06,False)
     for v in m.vertices[cut:]:
         v.x,v.y,v.z=v.x-17,v.y+267.32,v.z+109.352
+    m.yaw(cut,-17,273,-9)
+    mark(m, cut, "la fetta d'arancia", "Food", .027, "cylinder", radius=4.03)
+    start = len(m.vertices)
     opener(m,-23.28,260.62,108.735)
     m.yaw(start,-17,273,-9)
+    mark(m, start, "l'apribottiglie", "Metal", .081, "hull")
 
 
 def build(name):

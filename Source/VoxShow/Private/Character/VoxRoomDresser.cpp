@@ -3,7 +3,18 @@
 #include "Math/RotationMatrix.h"
 #include "VoxBoom.h"
 #include "VoxLectern.h"
+#include "VoxStudioProp.h"
 #include "World/VoxRoom.h"
+
+bool FVoxRoomDresser::MakeLoose(UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) const
+{
+	// Nella visita le copie decorative restano sul palco. In partita il corpo mobile
+	// ne riceve posizione e materiali, senza lasciare un doppione sotto l'oggetto.
+	if (bPreview) { return true; }
+	if (!AddLoose || !AddLoose(Display, Label, Matter, Kg)) { return false; }
+	Display->DestroyComponent();
+	return true;
+}
 
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally)
 {
@@ -53,6 +64,15 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		if (Model==TEXT("SM_Stampe")) { Slot(P,TEXT("MI_Schermo"),Set.Print); }
 		if (Model==TEXT("SM_Schermo")) { Slot(P,TEXT("MI_Schermo"),Set.Film); }
 		if (Model==TEXT("SM_Computer")) { Slot(P,TEXT("MI_Schermo"),Set.ScreenUI); }
+		// Come nello studio 01 gli oggetti incontrano il monitor, il telo e
+		// il braccio del microfono senza ostacolare la capsula o la camera.
+		if (!Set.bPreview && !bSolid && (Model==TEXT("SM_Computer") || Model==TEXT("SM_Schermo") ||
+			Model==TEXT("SM_Morsetto") || Model==TEXT("SM_Bilanciere") || Model==TEXT("SM_Avambraccio") ||
+			Model==TEXT("SM_Microfono") || Model==TEXT("SM_Fogli")))
+		{
+			P->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
+			P->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		}
 		return P;
 	};
 	auto Text = [&](const TCHAR* Caption,FVector At,float Yaw,float Size,float Width)
@@ -177,7 +197,8 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		}
 		Furniture(TEXT("SM_Poltrona"),Center+FVector(-Side*349,0,0),-Side*90,true);
 		Furniture(TEXT("SM_Tavolino"),Center+FVector(-Side*250,0,0),12*Side,true);
-		Furniture(TEXT("SM_Libro"),Center+FVector(-Side*250,0,42.15),-12);
+		auto* Book = Furniture(TEXT("SM_Libro"),Center+FVector(-Side*250,0,42.15),-12);
+		if (!Set.MakeLoose(Book,TEXT("il libro"),EVoxMatter::Paper,.51f)) { return false; }
 		const FVector Work = Center + FVector(94*Side,0,.7);
 		auto* Rug = Furniture(TEXT("SM_Tappeto"),Center+FVector(42*Side,0,.1),N*90.,false,.89);
 		Slot(Rug,TEXT("MI_Petrolio"),Set.Grain(Set.Wool,Tone*.109f,1,1));

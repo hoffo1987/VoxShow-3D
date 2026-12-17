@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comune import Model, export_static
+from loose import mark
 from salotto import NUT, WOOD, DARK, RUST, TEAL, HONEY, BONE
 from salotto import leg, wire, scatter, cushion, rotate, tack, BLACK, BRASS
 
@@ -165,19 +166,29 @@ def build(name):
             return x+u, 13.11+v, 35.1+h+.041*v + .0021*u*u
         cushion(m, RUST, seat, 32.98, 31.7, 10.02, power=7.5,
                 n=60, buttons=((-13, -10), (13, -10)), pull=2.26, phase=x)
+    left = len(m.vertices)
     scatter(m, TEAL, BONE, -106, -2, 63.4, 43, 42, 13, -13, .33, thread=TEAL,
             dye=lambda i, j: HONEY if j in (9, 10) else BONE if j==12 else None)
+    gold = len(m.vertices)
     scatter(m, HONEY, HONEY, -83, 13, 56.11, 42, 26, -9, 9, 2.1, buttons=((0, 0),),
             tuft=RUST, pull=3.31, thread=BONE)
+    ivory = len(m.vertices)
     scatter(m, BONE, TEAL, 105, -.71, 63.31, 42, 44, -15, 16, 3.1,
             dye=lambda i, j: RUST if j in (9, 10) else HONEY if j==11 else None)
+    small = len(m.vertices)
     scatter(m, TEAL, TEAL, 72, 10, 57.1, 37, 28, 6, -6, 1.7,
             buttons=((-8, 0), (8, 0)), tuft=TEAL, pull=3.14, thread=HONEY)
+    phones = len(m.vertices)
     monitors(m)
     # La curva comune mantiene le sedute tangenti alla scocca.
     for p in m.vertices:
         t = p.x/217
         p.x, p.y = (217-p.y)*sin(t), 217-(217-p.y)*cos(t)
+    mark(m, left, 'il cuscino petrolio', 'Fabric', .57, 'ellipsoid', end=gold)
+    mark(m, gold, 'il cuscino ocra', 'Fabric', .39, 'ellipsoid', end=ivory)
+    mark(m, ivory, 'il cuscino avorio', 'Fabric', .58, 'ellipsoid', end=small)
+    mark(m, small, 'il cuscino piccolo', 'Fabric', .37, 'ellipsoid', end=phones)
+    mark(m, phones, 'le cuffie del divano', 'Plastic', .326, 'hull')
     return m.finish(name, 78000)
 
 

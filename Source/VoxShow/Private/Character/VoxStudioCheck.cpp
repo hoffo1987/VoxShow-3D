@@ -20,6 +20,7 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
+#include "Widgets/SWidget.h"
 #include "VoxCushionComponent.h"
 #include "World/VoxStudioWindow.h"
 
@@ -305,9 +306,19 @@ void UVoxStudioPreview::CheckCinema()
 	switch (Phase)
 	{
 	case 160:
-		if (CheckSeconds>18.f) { Fail(TEXT("lettore del cinema")); return; }
-		if (!FilmMaterial || !FilmPlayer || !FilmPlayer->IsPlaying() || CheckSeconds<.8f) { return; }
-		IFileManager::Get().MakeDirectory(*Folder,true);
+		if (CheckSeconds>22.f) { Fail(TEXT("lettore o luce di proiezione")); return; }
+		if (LightSurfaces.Num()!=6 || !ProjectionLight.IsValid()) { Fail(TEXT("circuiti del cinema")); return; }
+		if (bProjectorRunning && CinemaFade<.96f) { Fail(TEXT("proiezione anticipata")); return; }
+		if (!CinemaFrame) { IFileManager::Get().MakeDirectory(*Folder,true); }
+		if (bMovie && CinemaFrame<212)
+		{
+			Photo(FString::Printf(TEXT("luci-%03d"),CinemaFrame++));
+			return;
+		}
+		if (!bMovie && !CinemaFrame && CheckSeconds>.72f) { Photo(TEXT("accesa")); ++CinemaFrame; return; }
+		if (!bMovie && CinemaFrame==1 && CinemaFade>=.57f) { Photo(TEXT("transizione")); ++CinemaFrame; return; }
+		if (!FilmMaterial || !FilmPlayer || !FilmPlayer->IsPlaying() || Ignition<1.f || MeterCount<6) { return; }
+		if (!bMovie && CinemaFrame==2) { Photo(TEXT("buio")); ++CinemaFrame; return; }
 		if (bMovie)
 		{
 			// Per la ripresa campione parti con l'idrovolante già nel quadro.
@@ -317,30 +328,35 @@ void UVoxStudioPreview::CheckCinema()
 		}
 		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 		Lens->bUsePawnControlRotation=false;
+		bHouseLights=true;
 		Step();
 		break;
 	case 161:
 	{
+		if (CinemaFade>0.f) { return; }
 		struct FView { const TCHAR* File; FVector From; FVector To; float FOV; };
 		static const FView Views[]={
-			{TEXT("platea"),{4570,0,-292},{2400,0,-438},84},
+			{TEXT("platea"),{4620,0,-288},{2400,0,-395},88},
 			{TEXT("ingresso"),{5196,-345,-198},{3110,89,-430},88},
 			{TEXT("schermo"),{3614,-184,-510},{2390,0,-421},81},
 			{TEXT("palco"),{2716,121,-660},{4800,0,-337},93},
 			{TEXT("balconata"),{4840,906,-192},{2980,-316,-472},86},
 			{TEXT("poltrone"),{3850,-6,-510},{4160,384,-460},68},
 			{TEXT("popcorn"),{4588,53,-337},{4676,130,-366},40},
-			{TEXT("applique"),{3766,653,-275},{3840,1011,-224},60},
+			{TEXT("applique"),{3692,480,-337},{3840,1011,-302},55},
 			{TEXT("volta"),{3430,136,-540},{4118,0,-52},102},
 			{TEXT("passatoia"),{3790,0,-542},{4190,10,-565},83},
 			{TEXT("retro"),{4467,-74,-315},{5220,0,-177},72},
-			{TEXT("sipario"),{2844,480,-572},{2420,701,-502},63},
+			{TEXT("sipario"),{2954,385,-587},{2438,638,-523},58},
 			{TEXT("fila"),{4670,103,-323},{4528,211,-390},63},
-			{TEXT("intarsio"),{3320,675,-261},{3218,1011,-224},59},
+			{TEXT("diffusione"),{3300,471,-333},{3526,1011,-346},61},
+			{TEXT("sospensione"),{4353,105,-413},{3964,0,-104},62},
+			{TEXT("uscita"),{2803,608,-662},{2626,987,-702},66},
+			{TEXT("cassa"),{3194,733,-610},{2968,976,-647},47},
 			{TEXT("laterale"),{4968,795,-236},{2400,0,-448},75}
 		};
 		const int32 N = CinemaFrame/44;
-		if (N>=int32(UE_ARRAY_COUNT(Views))) { SetFirstPerson(true); Step(); break; }
+		if (N>=int32(UE_ARRAY_COUNT(Views))) { bHouseLights=false; SetFirstPerson(true); Step(); break; }
 		const auto& Shot=Views[N];
 		Lens->SetWorldLocationAndRotation(CinemaOrigin+Shot.From,(Shot.To-Shot.From).Rotation());
 		Lens->SetFieldOfView(Shot.FOV);
@@ -363,6 +379,7 @@ void UVoxStudioPreview::CheckCinema()
 		break;
 	}
 	case 162:
+		if (CinemaFade<1.f) { return; }
 		Player->GetCharacterMovement()->StopMovementImmediately();
 		Player->SetActorLocation(CinemaOrigin+FVector(4450,0,-406),false,nullptr,ETeleportType::TeleportPhysics);
 		PC->SetControlRotation(FRotator(-25,58,0));
@@ -394,7 +411,7 @@ void UVoxStudioPreview::CheckCinema()
 		{
 			if (!PC->GetControlRotation().Equals(BeforeFilm,.05) || PC->IsMoveInputIgnored())
 			{ Fail(TEXT("ritorno dalla proiezione")); return; }
-			if (bMovie) { FinishCheck(true,TEXT("cinema, 133 fotogrammi della transizione")); return; }
+			if (bMovie) { FinishCheck(true,TEXT("cinema, 212 fotogrammi delle luci e 133 del focus")); return; }
 			if (PropFrame!=1) { Fail(TEXT("comando di focus")); return; }
 			Photo(TEXT("ritorno"));
 			Tap(EKeys::F); Step();
@@ -411,17 +428,28 @@ void UVoxStudioPreview::CheckCinema()
 	{
 		const FVector P=Player->GetActorLocation()-CinemaOrigin;
 		if (CheckSeconds>21 || P.Z < -780)
-		{ Key(EKeys::W,false); Fail(TEXT("percorrenza corsia")); return; }
+		{ Key(EKeys::W,false); Key(EKeys::LeftShift,false); Fail(TEXT("percorrenza corsia")); return; }
 		if (Phase==166 && P.X<2800 && P.Z< -700)
 		{
 			UE_LOG(LogVoxShow,Display,TEXT("cinema: in ribalta %s"),*P.ToString());
 			PC->SetControlRotation(FRotator(14,0,0));
-			Step();
+			Phase=167;
+			CheckSeconds=0;
 		}
 		else if (Phase==167 && P.X>5100 && P.Z> -303)
 		{
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: risalita %d in %.2f s, %s"),CinemaFrame+1,CheckSeconds,*P.ToString());
+			if (CinemaFrame++==0)
+			{
+				Key(EKeys::LeftShift,true);
+				PC->SetControlRotation(FRotator(-10,180,0));
+				Phase=166;
+				CheckSeconds=0;
+				break;
+			}
+			Key(EKeys::LeftShift,false);
 			Key(EKeys::W,false);
-			Tap(EKeys::L);
+			Tap(EKeys::I);
 			Step();
 		}
 		break;
@@ -431,7 +459,7 @@ void UVoxStudioPreview::CheckCinema()
 		{
 			if (!bHouseLights || CinemaFade>.01f) { Fail(TEXT("accensione sala")); return; }
 			PC->SetControlRotation(FRotator(-6,146,0));
-			Tap(EKeys::L);
+			Tap(EKeys::I);
 			Tap(EKeys::G);
 			Step();
 		}
@@ -445,12 +473,49 @@ void UVoxStudioPreview::CheckCinema()
 		else if (CheckSeconds>2.) { Fail(TEXT("inizio focus in piedi")); }
 		break;
 	case 170:
-		if (CheckSeconds>2.2f)
+		if (CheckSeconds>2.85f)
 		{
 			if (bWatching || FocusTime>0.f || PC->IsMoveInputIgnored() || bHouseLights || CinemaFade<.99f ||
 				!PC->GetControlRotation().Equals(FRotator(-6,146,0),.1f))
 			{ Fail(TEXT("inversione del focus in piedi o luci")); return; }
-			FinishCheck(true,TEXT("cinema, film continuo, poltrona, platea nei due sensi, luci e inversione del focus"));
+			Tap(EKeys::P);
+			Step();
+		}
+		break;
+	case 171:
+		if (CheckSeconds>2.f)
+		{
+			if (!bCinemaPaused || CinemaFade>0.f || Ignition>0.f || FilmPlayer->IsPlaying())
+			{ Fail(TEXT("pausa e accensione")); return; }
+			Photo(TEXT("pausa"));
+			bShowControls=true;
+			Tap(EKeys::P);
+			Step();
+		}
+		break;
+	case 172:
+		if (CheckSeconds>3.7f)
+		{
+			if (bCinemaPaused || CinemaFade<1.f || Ignition<1.f || !FilmPlayer->IsPlaying())
+			{ Fail(TEXT("ripartenza nel buio")); return; }
+			if (Overlay->GetRenderOpacity()>0.f) { Fail(TEXT("guida sopra il film")); return; }
+			Tap(EKeys::H);
+			Step();
+		}
+		break;
+	case 173:
+		if (CheckSeconds>.2f)
+		{
+			if (!bCinemaGuide || Overlay->GetRenderOpacity()!=1.f) { Fail(TEXT("richiamo guida in sala")); return; }
+			Tap(EKeys::H);
+			Step();
+		}
+		break;
+	case 174:
+		if (CheckSeconds>.2f)
+		{
+			if (bCinemaGuide || Overlay->GetRenderOpacity()>0.f) { Fail(TEXT("chiusura guida in sala")); return; }
+			FinishCheck(true,TEXT("cinema, proiezione, poltrona, platea nei due sensi, luci, focus, pausa, ripresa e guida"));
 		}
 		break;
 	}

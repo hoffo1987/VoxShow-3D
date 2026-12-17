@@ -1,9 +1,16 @@
-"""Aggiornamento mirato per chi ha già le finiture del 031. Non reimporta le texture."""
+"""Aggiornamento mirato del cinema per chi ha già le finiture del 031."""
+import sys
+from pathlib import Path
 
 import unreal as ue
 
 
 try:
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0,str(here))
+    from materiali import cinema_finishes
+    cinema_finishes(here.parent / "Saved" / "Modelli" / "fbx")
+    ue.log("cinema: velluto, damasco e telo pronti")
     for name in ("M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno"):
         material = ue.load_asset("/Game/VoxShow/Materiali/" + name)
         if not isinstance(material, ue.Material):

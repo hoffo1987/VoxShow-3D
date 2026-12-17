@@ -316,20 +316,21 @@ di salvare la foto del corridoio, del foyer, del ristoro, della Stanza 2 e del
 cinema, il controllo misura 180 fotogrammi in tempo reale a 1080p. Per la
 vista 6 della Stanza 1 usa `-Verifica -SoloMicrofono`.
 
-### Prova locale del Cinema Aurora
+### Prova locale della sala cinema
 
 Apri `Prova-Cinema.cmd` oppure `Prova-Cinema-Leggera.cmd` per partire in platea.
 Per provare un doppiaggio già esportato, trascina un MP4 locale H.264 con
 audio AAC sul lanciatore. In alternativa usa `-VideoCinema "C:\Percorso\Film.mp4"`.
 Il quadro conserva le proporzioni originali. Nel profilo di prova il film si
 ripete. Entrando dalla casa il lettore cerca `Saved/Cinema/StellaSette.mp4`.
-Se il file manca resta sul telo la scena del porto.
+Se il file manca resta visibile il telo a riposo e la sala rimane illuminata.
 
 - **WASD** per camminare, **Maiusc** per accelerare. Avvicinati a un posto libero e guarda la poltrona.
 - **F** per sederti o alzarti. Da seduto puoi anche alzarti con **Spazio** o muovendoti.
 - **G** per passare al film a tutto schermo e tornare alla stessa visuale. Funziona anche in piedi.
-- **L** accende e attenua le luci della platea. Quando inizia il film si abbassano gradualmente.
-- **H** nasconde la guida. **R** fuori dalla visione a tutto schermo riporta allo studio.
+- **P** dalla platea mette in pausa e rialza le luci. Premi di nuovo per riprendere la proiezione.
+- **I** alza o abbassa le luci senza interrompere il film. Quando la proiezione sta per iniziare, il lampadario si spegne per primo. Le luci laterali calano per ultime. Il colore del riflesso sulla platea segue quello dello schermo.
+- La guida scompare durante la proiezione. **H** la richiama o la nasconde. **R** fuori dalla visione a tutto schermo riporta allo studio.
 
 La prima apertura diretta senza MP4 genera un corto locale di venti secondi
 con Windows PowerShell, una o due voci italiane di Windows, Python con Pillow
@@ -339,18 +340,20 @@ La demo usa soltanto l'audio già presente nel file. Microfono, invio di dati,
 sincronizzazione fra giocatori e salvataggio delle take restano fuori dalla prova.
 
 Per aggiornare una copia del 031 con i materiali già pronti, blocca con Git LFS
-ciascuno degli otto file omonimi sotto `Content/VoxShow/Modelli/Stanze/` con
-estensione `.uasset`. Servono inoltre i quattro blocchi per `M_VoxSuperficie`,
-`M_VoxSatinato`, `M_VoxLegno` e `M_VoxPanno` in `Content/VoxShow/Materiali/`.
-Il primo comando di editor abilita le istanze su questi materiali preesistenti.
-Sulle nuove copie lo fa direttamente `materiali.py` durante la generazione.
+ciascuno dei tredici file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
+con estensione `.uasset`. Blocca anche gli asset in `Content/VoxShow/Materiali/`
+per `M_VoxSuperficie`, `M_VoxSatinato`, `M_VoxLegno`, `M_VoxPanno`, `M_VoxTelaCinema`,
+`M_VoxVelluto`, `M_VoxDamasco` e le sei texture `T_Velluto_*` e `T_Damasco_*`
+con suffissi `Tinta`, `Rilievo` e `Ruvido`. Il comando Python richiede NumPy.
+Su una copia nuova la generazione completa include già queste finiture.
 Rilascia i tuoi blocchi dopo l'importazione anche in caso di errore.
 
 ```powershell
 . .\Tools\comune.ps1
+python -B -c "from pathlib import Path; import sys; sys.path.insert(0,'Modelli'); import finiture; finiture.cinema(Path('Saved/Modelli/fbx'))"
 $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 & (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$script" -unattended -nullrhi -nosplash -nosound -NoP4
-.\Tools\modelli.ps1 -Modello SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_Sipario,SM_Rosone,SM_Ventaglio,SM_ArcoSala,SM_Notturno -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala -RiusaMateriali
 .\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
 .\Tools\demo.ps1 -Verifica -Cinema
 .\Tools\demo.ps1 -Verifica -Cinema -Leggera
@@ -358,7 +361,7 @@ $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 ```
 
 Le prove salvano in `Saved/Foto/Cinema` o `CinemaLeggera` e usano il video
-senza uscita audio. La ripresa del focus usa il passo fisso per la camera.
+senza uscita audio. Le riprese delle luci e del focus usano il passo fisso per la camera.
 Le misure della platea e della vista dal palco usano 180 fotogrammi in tempo reale.
 
 ### Controllare i giocatori

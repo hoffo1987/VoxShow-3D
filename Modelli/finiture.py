@@ -148,7 +148,31 @@ def _satin(folder):
     _save_finish(folder, "T_Studio_Satinato", colour, relief, .025, rough)
 
 
+def cinema(folder):
+    """Velluto spazzolato e tessuto a spina di pesce. Ogni mappa si richiude sui quattro bordi."""
+    n = 1024
+    rng = np.random.default_rng(4708)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+    fibres = rng.standard_normal((n,n), dtype="f")
+    streak = _noise(rng,n,8,90)
+    slant = .011*_noise(rng,n,7,9)
+    nap = _noise(rng,n,13,35)+.55*_noise(rng,n,42,49)
+    warp = np.sin(np.pi*2*(251*x+slant*7))*np.cos(np.pi*2*183*y)
+    tone = .77+.023*streak+.052*nap+.092*fibres+.037*warp
+    _save_finish(folder,"T_Velluto",np.clip(tone,.32,1.),.24*fibres+.09*warp+.11*nap,.18,
+                 19*nap+21*fibres-9*streak)
+    # Armatura a saia spezzata. Una zona di inversione stretta fra le coste
+    # evita discontinuità nella normale quando la mappa si ripete.
+    direction = np.abs((x*32)%1-.5)
+    relief = .5+.5*np.cos(2*np.pi*(y*62+direction*2.0)+.16*streak)
+    weft = np.sin(2*np.pi*144*(x+y))*np.sin(2*np.pi*212*(x-y))
+    _save_finish(folder,"T_Damasco",np.clip(.59+.115*relief+.047*weft+.06*fibres,.18,1.),
+                 relief*.43+.15*weft+.18*fibres,.16,18*fibres-54*relief)
+
+
 def generate(folder):
+    cinema(folder)
     _oak(folder)
     _cloth(folder)
     _satin(folder)

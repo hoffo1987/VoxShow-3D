@@ -6,6 +6,14 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Engine/PointLight.h"
+#include "Components/RectLightComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "RHIGPUReadback.h"
+#include "RHICommandList.h"
+#include "TextureResource.h"
+#include "RenderingThread.h"
 #include "EngineUtils.h"
 #include "FileMediaSource.h"
 #include "Game/VoxCharacter.h"
@@ -40,12 +48,25 @@ void UVoxStudioPreview::StartCinema()
 			CinemaScreen = CastChecked<UStaticMeshComponent>(C);
 			CinemaOrigin = CinemaScreen->GetComponentLocation()-VoxAuditorium::Screen;
 			StudioExposure = Lens->PostProcessSettings.AutoExposureBias;
+			StandbyScreen = Cast<UMaterialInstanceDynamic>(CinemaScreen->GetMaterial(0));
+			for (FName Name : {TEXT("HouseDiffuser"),TEXT("HouseCove"),TEXT("HouseSconce"),
+				TEXT("HouseStep"),TEXT("HouseOptic"),TEXT("HouseExit")})
+			{
+				auto* Surface=FindObjectFast<UMaterialInstanceDynamic>(*It,Name);
+				if (Surface) { LightSurfaces.Add(Name,Surface); }
+			}
+			for (auto* Item : It->GetComponentsByTag(UTextRenderComponent::StaticClass(), TEXT("CinemaLabel")))
+			{
+				CinemaLabels.Add(CastChecked<UTextRenderComponent>(Item));
+			}
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: %d circuiti luminosi"),LightSurfaces.Num());
 			for (auto* Component : It->GetComponentsByTag(ULightComponent::StaticClass(), TEXT("CinemaLight")))
 			{
 				auto* Source = CastChecked<ULightComponent>(Component);
 				Downstairs.Add(Source);
 				Source->SetVisibility(false);
-				if (!Source->ComponentHasTag(TEXT("CinemaBounce"))) { CinemaLights.Add(Source,Source->Intensity); }
+				if (Source->ComponentHasTag(TEXT("CinemaBounce"))) { ProjectionLight=CastChecked<URectLightComponent>(Source); }
+				else { CinemaLights.Add(Source,Source->Intensity); }
 			}
 			return;
 		}
@@ -104,6 +125,165 @@ void UVoxStudioPreview::SitInCinema()
 	SeatYaw = Rotation.Yaw;
 }
 
+// Il render thread legge una miniatura lineare di 32 x 18. La coda conserva
+// il campione fino alla fine della copia, anche se il livello viene chiuso.
+struct FVoxProjectionSample
+{
+	FRHIGPUTextureReadback Copy{FName(TEXT("VoxProjection"))};
+	FLinearColor Mean=FLinearColor::Black;
+	TAtomic<bool> bReady{false};
+	bool bPending=false; // solo sul render thread
+};
+
+void UVoxStudioPreview::ReadFilmLight(float Delta)
+{
+	if (!FilmMaterial || !ProjectionLight.IsValid()) { return; }
+	if (!ScreenMeter)
+	{
+		ScreenMeter=UKismetRenderingLibrary::CreateRenderTarget2D(this,32,18,RTF_RGBA8);
+		if (!ScreenMeter) { return; }
+	}
+	MeterInterval-=Delta;
+	if (FilmSample && FilmSample->bReady.Load())
+	{
+		MeterColor=FilmSample->Mean;
+		if (++MeterCount==3 || MeterCount%80==0)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: campione %d, RGB %.3f %.3f %.3f"),
+				MeterCount,MeterColor.R,MeterColor.G,MeterColor.B);
+		}
+		FilmSample.Reset();
+	}
+	if (!FilmSample && MeterInterval<=0)
+	{
+		MeterInterval=.125f;
+		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this,ScreenMeter,FilmMaterial);
+		auto* Target=ScreenMeter->GameThread_GetRenderTargetResource();
+		FilmSample=MakeShared<FVoxProjectionSample,ESPMode::ThreadSafe>();
+		ENQUEUE_RENDER_COMMAND(VoxStartProjectionMeter)([Target,Sample=FilmSample](FRHICommandListImmediate& List)
+		{
+			Sample->Copy.EnqueueCopy(List,Target->GetRenderTargetTexture().GetReference());
+			Sample->bPending=true;
+		});
+	}
+	else if (FilmSample)
+	{
+		ENQUEUE_RENDER_COMMAND(VoxReadProjectionMeter)([Sample=FilmSample](FRHICommandListImmediate&)
+		{
+			if (!Sample->bPending || !Sample->Copy.IsReady()) { return; }
+			int32 Stride=0;
+			const FColor* Data=static_cast<const FColor*>(Sample->Copy.Lock(Stride));
+			FLinearColor Total(0,0,0,0);
+			if (Data)
+			{
+				for (int32 Y=0;Y<18;++Y)
+				{
+					for (int32 X=0;X<32;++X)
+					{
+						const FColor C=Data[Y*Stride+X];
+						Total+=FLinearColor(C.R,C.G,C.B,0);
+					}
+				}
+				Sample->Copy.Unlock();
+			}
+			Sample->Mean=Total/(255.f*32*18);
+			Sample->Mean.A=1.f;
+			Sample->bPending=false;
+			Sample->bReady.Store(true);
+		});
+	}
+}
+
+void UVoxStudioPreview::SetCinemaLighting(float Delta,bool bInside)
+{
+	// Prima si spegne la luce diffusa, poi la gola, per ultime le applique.
+	// I modula la sala a film in corso. P mette in pausa e rialza le luci.
+	if (!bInside && CinemaFade==0 && LastLightFade==0 && Ignition==0) { return; }
+	const bool bReady=bInside && FilmPlayer && FilmPlayer->IsReady() && !bCinemaPaused
+		&& FilmPlayer->GetNumTracks(EMediaPlayerTrack::Video)>0;
+	if (bReady) { LampDelay=FMath::Max(0.f,LampDelay-Delta); }
+	const bool bStart=bReady && LampDelay<=0.f;
+	const float Target=bStart && !bHouseLights ? 1.f : 0.f;
+	CinemaFade=FMath::FInterpConstantTo(CinemaFade,Target,Delta,Target>0 ? .43f : .65f);
+	if (bStart && !bProjectorRunning && (CinemaFade>=.965f || bHouseLights))
+	{
+		bProjectorRunning=FilmPlayer->Play();
+		if (bProjectorRunning)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: partenza al livello di oscuramento %.3f"),CinemaFade);
+		}
+	}
+	const bool bSignal=bInside && bProjectorRunning && FilmMaterial && FilmPlayer->IsPlaying();
+	const float Old=Ignition;
+	Ignition=FMath::FInterpConstantTo(Old,bSignal?1.f:0.f,Delta,2.4f);
+	const bool bChanged=LastLightFade!=CinemaFade;
+	if (bChanged)
+	{
+		const float House=1.f-FMath::SmoothStep(.0f,.65f,CinemaFade);
+		const float Cove=1.f-FMath::SmoothStep(.12f,.79f,CinemaFade);
+		const float Sides=1.f-FMath::SmoothStep(.29f,.98f,CinemaFade);
+		const float Low=1.f-FMath::SmoothStep(.22f,.93f,CinemaFade);
+		for (const auto& Lamp : CinemaLights)
+		{
+			if (auto* Light=Lamp.Key.Get())
+			{
+				const bool bWall=Light->ComponentHasTag(TEXT("CinemaSide"));
+				Light->SetIntensity(Lamp.Value*(bWall ? .048f+.952f*Sides : House));
+			}
+		}
+		auto Dim=[&](FName Name,float Glow)
+		{
+			if (auto* Mat=LightSurfaces.FindRef(Name).Get()) { Mat->SetScalarParameterValue(TEXT("Glow"),Glow); }
+		};
+		Dim(TEXT("HouseDiffuser"),1.78f*House);
+		Dim(TEXT("HouseCove"),1.14f*Cove);
+		Dim(TEXT("HouseSconce"),.108f+2.28f*Sides);
+		Dim(TEXT("HouseStep"),.063f+.71f*Low);
+		Dim(TEXT("HouseExit"),.067f+.43f*Low);
+		if (StandbyScreen) { StandbyScreen->SetScalarParameterValue(TEXT("Glow"),.52f*Low); }
+		if (LastLightFade<0 || (LastLightFade<.72f)!=(CinemaFade<.72f))
+		{
+			for (auto& Label : CinemaLabels)
+			{
+				if (Label.IsValid()) { Label->SetTextRenderColor(CinemaFade<.72f?FColor(226,219,201):FColor(31,32,34)); }
+			}
+		}
+		// Esposizione fissa durante il film, per non schiarire la stanza nei neri.
+		const float Dark=FMath::SmoothStep(.1f,1.f,CinemaFade);
+		auto& PP=Lens->PostProcessSettings;
+		PP.AutoExposureBias=StudioExposure-.14f*Dark;
+		PP.LocalExposureShadowContrastScale=.84f+.16f*Dark;
+		PP.LocalExposureHighlightContrastScale=.76f+.24f*Dark;
+		PP.BloomIntensity=.27f-.13f*Dark;
+		LastLightFade=CinemaFade;
+	}
+	if (bChanged || Ignition!=Old)
+	{
+		if (auto* Mat=LightSurfaces.FindRef(TEXT("HouseOptic")).Get())
+		{
+			Mat->SetScalarParameterValue(TEXT("Glow"),.003f+1.01f*Ignition);
+		}
+		if (FilmMaterial)
+		{
+			FilmMaterial->SetScalarParameterValue(TEXT("Lamp"),Ignition*3.1f);
+			if (Ignition!=Old && (Ignition==0.f || Old==0.f) && CinemaScreen.IsValid())
+			{
+				CinemaScreen->SetMaterial(0,Ignition==0.f ? StandbyScreen.Get() : FilmMaterial.Get());
+			}
+		}
+	}
+	if (bSignal) { ReadFilmLight(Delta); }
+	if (auto* Lamp=ProjectionLight.Get())
+	{
+		ScreenColor=FMath::Lerp(ScreenColor,MeterColor,FMath::Min(1.f,Delta*7.5f));
+		const float Peak=FMath::Max3(ScreenColor.R,ScreenColor.G,ScreenColor.B);
+		FLinearColor Tint=ScreenColor/FMath::Max(.001f,Peak);
+		Tint.A=1;
+		Lamp->SetLightColor(Tint,false);
+		Lamp->SetIntensity(Ignition*FMath::Min(1.f,Peak*2.35f)*1460.f);
+	}
+}
+
 bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 {
 	const bool bInside=InCinema();
@@ -118,6 +298,10 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 	if (bInside!=bAtCinema)
 	{
 		bAtCinema=bInside;
+		LampDelay=2.3f;
+		bHouseLights=false;
+		bCinemaPaused=false;
+		bProjectorRunning=false;
 		if (bInside && !FilmPlayer)
 		{
 			FString File;
@@ -125,13 +309,13 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 			{
 				File=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Cinema/StellaSette.mp4"));
 			}
-			auto* Base = LoadObject<UMaterialInterface>(nullptr,TEXT("/MediaPlate/M_MediaPlate_Opaque.M_MediaPlate_Opaque"));
+			auto* Base = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/VoxShow/Materiali/M_VoxTelaCinema.M_VoxTelaCinema"));
 			if (FPaths::FileExists(File) && Base)
 			{
 				FilmPlayer=NewObject<UMediaPlayer>(this);
 				FilmPlayer->SetDesiredPlayerName(TEXT("ElectraProtron"));
 				FilmPlayer->NativeAudioOut=false;
-				FilmPlayer->PlayOnOpen=true;
+				FilmPlayer->PlayOnOpen=false;
 				FilmPlayer->SetLooping(true);
 				FilmTexture=NewObject<UMediaTexture>(this);
 				FilmTexture->NewStyleOutput=true;
@@ -156,28 +340,27 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 			}
 			else { UE_LOG(LogVoxShow,Warning,TEXT("cinema: film assente, resta il fotogramma")); }
 		}
-		else if (FilmPlayer)
-		{
-			if (bInside) { FilmPlayer->Play(); }
-			else { FilmPlayer->Pause(); }
-		}
+		else if (FilmPlayer && !bInside) { FilmPlayer->Pause(); }
 	}
-	if (!bMenu && bInside && FocusTime==0 && PC->WasInputKeyJustPressed(EKeys::L))
+	if (!bMenu && bInside && FocusTime==0 && PC->WasInputKeyJustPressed(EKeys::I) && FilmPlayer && FilmPlayer->IsPlaying())
 	{
 		bHouseLights=!bHouseLights;
 	}
-	// Lampade sulla platea e riflesso del film sono indipendenti.
-	const float Fade = FMath::FInterpConstantTo(CinemaFade,bInside && FilmMaterial && !bHouseLights ? 1.f : 0.f,Delta,.55f);
-	if (CinemaFade!=Fade)
+	if (!bMenu && bInside && FocusTime==0 && FilmPlayer && FilmMaterial && PC->WasInputKeyJustPressed(EKeys::P))
 	{
-		CinemaFade=Fade;
-		const float Amount=FMath::SmoothStep(0.f,1.f,Fade);
-		for (const auto& Lamp : CinemaLights)
+		if (bCinemaPaused)
 		{
-			if (auto* Light=Lamp.Key.Get()) { Light->SetIntensity(Lamp.Value*FMath::Lerp(1.f,.24f,Amount)); }
+			bCinemaPaused=false;
+			LampDelay=.2f;
 		}
-		Lens->PostProcessSettings.AutoExposureBias=StudioExposure+Amount*.63f;
+		else if (FilmPlayer->Pause())
+		{
+			bCinemaPaused=true;
+			bProjectorRunning=false;
+			bHouseLights=false;
+		}
 	}
+	SetCinemaLighting(Delta,bInside);
 	if (!FilmPlayer || !CinemaScreen.IsValid()) { return false; }
 	if (bInside && !FilmMaterial && FilmPlayer->IsPlaying() && FilmTexture->GetWidth()>1)
 	{
@@ -187,8 +370,9 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 		const double Width = FMath::Min(VoxAuditorium::Width,630.*Aspect);
 		CinemaScreen->SetRelativeScale3D(FVector(Width/100.,Width/Aspect/100.,1));
 		FilmMaterial=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,
-			TEXT("/MediaPlate/M_MediaPlate_Opaque.M_MediaPlate_Opaque")),this);
+			TEXT("/Game/VoxShow/Materiali/M_VoxTelaCinema.M_VoxTelaCinema")),this);
 		FilmMaterial->SetTextureParameterValue(TEXT("MediaTexture"),FilmTexture);
+		FilmMaterial->SetScalarParameterValue(TEXT("Lamp"),0.f);
 		CinemaScreen->SetMaterial(0,FilmMaterial);
 		UE_LOG(LogVoxShow,Display,TEXT("cinema: video %dx%d audio=%d"),Size.X,Size.Y,FilmPlayer->GetNumTracks(EMediaPlayerTrack::Audio));
 		// Il film è sopra alla sfocatura di Slate. Entrambe le viste leggono la stessa texture.
@@ -202,7 +386,7 @@ bool UVoxStudioPreview::UpdateCinema(float Delta,bool bMenu)
 	}
 	if (!FilmLayer) { return false; }
 	if (bMenu) { FilmLayer->SetVisibility(EVisibility::Collapsed); return bWatching || FocusTime>0; }
-	if (bInside && PC->WasInputKeyJustPressed(EKeys::G) && !Hands.IsHolding())
+	if (bInside && !bCinemaPaused && PC->WasInputKeyJustPressed(EKeys::G) && !Hands.IsHolding())
 	{
 		if (FocusTime==0)
 		{
@@ -255,6 +439,7 @@ void UVoxStudioPreview::CloseCinema()
 	}
 	if (FilmSound) { FilmSound->Stop(); }
 	if (FilmPlayer) { FilmPlayer->Close(); }
+	FilmSample.Reset();
 	FilmLayer.Reset();
 	FilmImage.Reset();
 	FilmBrush.Reset();

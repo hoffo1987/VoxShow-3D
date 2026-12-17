@@ -13,7 +13,7 @@ public class VoxShow : ModuleRules
 		// (compito 004): Resonance Audio come spazializzatore e riverbero, e le impostazioni dei plugin audio.
 		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystemUtils", "EngineSettings", "Slate",
 			"SlateCore", "ResonanceAudio", "AudioExtensions", "CoreOnline", "PhysicsCore", "ProceduralMeshComponent",
-			"AnimationCore" });
+			"AnimationCore", "RenderCore", "RHI" });
 
 		// Lo schermo della scena (compito 009): il lettore video di Unreal e il suono calcolato da noi. AudioMixer serve
 		// anche alla voce spaziale.

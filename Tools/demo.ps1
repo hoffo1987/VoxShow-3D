@@ -53,14 +53,19 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_Seduta.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Proiettore.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Poltrona.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Notturno.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_PannelloSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_AppliqueSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Fauteuil.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Popcorn.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Corsia.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Sipario.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_TendaSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Rosone.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Ventaglio.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_ArcoSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_PortaleSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_CieloSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_PortaSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_LanternaSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_MascheraSala.uasset'
+        'Content\VoxShow\Modelli\Stanze\SM_DiffusoreSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Rullo.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Morsetto.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Bilanciere.uasset'
@@ -217,9 +222,9 @@ try {
         }
         if ($Cinema) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\CinemaLeggera' } else { 'Foto\Cinema' })
-            if ($FilmCinema) { $viste = 0..132 | ForEach-Object { 'focus-{0:D3}' -f $_ } }
+            if ($FilmCinema) { $viste = @(0..211 | ForEach-Object { 'luci-{0:D3}' -f $_ }) + @(0..132 | ForEach-Object { 'focus-{0:D3}' -f $_ }) }
             else {
-                $viste = 'platea','ingresso','schermo','palco','balconata','poltrone','popcorn','applique','volta','passatoia','retro','sipario','fila','intarsio','laterale','seduto','sfocatura','film','ritorno'
+                $viste = 'platea','ingresso','schermo','palco','balconata','poltrone','popcorn','applique','volta','passatoia','retro','sipario','fila','diffusione','sospensione','uscita','cassa','accesa','transizione','buio','pausa','laterale','seduto','sfocatura','film','ritorno'
                 $misure = Select-String -Path $log -Pattern '(platea|palco): 180 campioni,'
                 if ($misure.Count -ne 2) { throw "Misure della platea incomplete. Vedi $log" }
                 $misure | ForEach-Object { Write-Output ($_.Line -replace '^.*Display: ', '') }
@@ -265,7 +270,7 @@ try {
         Write-Output ($esito.Line -replace '^.*?sala:', 'sala:')
         exit 0
     } else {
-        if ($Cinema) { Write-Output 'Cinema Aurora. G per il film a tutto schermo e per tornare. F per sederti. H per la guida.' }
+        if ($Cinema) { Write-Output 'Sala cinema. G per il film a tutto schermo e per tornare. F per sederti, P per la pausa, I per le luci e H per la guida.' }
         else { Write-Output 'Apertura della Stanza 1 in Unreal. Il caricamento può richiedere un paio di minuti.' }
         Write-Output 'Lascia aperta questa finestra. Si chiude appena la sala è pronta.'
         $avvio = [DateTime]::UtcNow

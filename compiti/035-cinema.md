@@ -11,6 +11,8 @@ Ricostruire sotto la cabina una grande sala cinematografica percorribile e prova
 - [x] Platea in pendenza, file e corsie percorribili, palco, soffitto e arredi esclusivi del cinema.
 - [x] Passaggio reversibile al film, con sfocatura progressiva della sala e continuità del video.
 - [x] Verificare il percorso, la proiezione, i particolari e i tempi nei due profili.
+- [x] Progettare soffitto, pareti e arredi autonomi rispetto allo studio.
+- [x] Oscurare la sala prima del film e rialzare le luci in pausa.
 
 ## Contratti usati
 
@@ -31,39 +33,50 @@ Rifacimento su richiesta dell’utente. Prototipo locale.
 Da `Prova-Cinema.cmd` o `Prova-Cinema-Leggera.cmd` si parte al centro della platea.
 Per vedere un proprio MP4 locale basta trascinarlo sul lanciatore. Con **F** vicino
 a una poltrona libera si prende posto. **G** alterna la sala e il film anche in piedi.
-**L** alza e abbassa le luci. **H** nasconde la guida. Nell'altra direzione si può
-raggiungere la cabina dal gioco con `Prova-Sala.cmd` e scendere le scale.
+**P** mette in pausa e riprende la proiezione dalla sala. **I** alza e abbassa le
+luci senza interrompere il film. La guida si spegne con le luci e **H** la richiama. Con `Prova-Sala.cmd`
+si raggiunge la platea a piedi attraverso la cabina.
 
 ## Scelte di scena
 
-Ho preso come riferimenti visivi il boccascena del Grand Rex nelle
-[foto di Time Out](https://www.timeout.com/film/the-50-most-beautiful-cinemas-in-the-world),
-le fasce luminose e i profili dei palchi del
-[Royal Tuschinski](https://www.pathe.nl/en/info/discover-the-royal-theatre-tuschinski)
-e i particolari delle sedute di
-[Everyman Birmingham](https://www.everymancinema.com/venue-private-hire/x0vhe-everyman-birmingham-mailbox/).
-I modelli e il disegno dei motivi sono originali.
-
-La vecchia sala era larga 7 m, con due file da quattro e un telo da 4,32 m.
-La nuova platea occupa circa 29,7 × 20,8 m sotto casa. Quattordici file di
-venti poltrone, tre scale, un dislivello di 4,76 m dal fondo alla ribalta,
-schermo da 11,20 × 6,30 m. Gli otto nuovi modelli di Blender sono in
-`Modelli/Stanze/`. L'allestimento è in `VoxAuditorium.cpp`, agganciato al
+L'utente ha chiesto un cinema neutro con arredi propri e la stessa cura dello studio.
+La platea occupa circa 29,7 × 20,8 m sotto casa. Quattordici file di venti
+poltrone, tre scale, un dislivello di 4,76 m dal fondo alla ribalta e uno
+schermo da 11,20 × 6,30 m. L'allestimento è in `VoxAuditorium.cpp`, agganciato al
 volume della cabina. Il tag `VoxCinemaSchermo` conserva la direzione verso
 il pubblico e la larghezza in metri in scala X. Nessuna scrittura sulla mappa.
 
-- Ho sostituito la scacchiera grigia della prima prova abilitando le istanze
-  sui quattro materiali di base. La verifica intercetta l'avviso del motore
-  sul materiale predefinito. In alto risultano 56 mesh Nanite su 56.
-- Ho rialzato l'arco per far leggere i festoni e alternato i ventagli con
-  l'intarsio del faro. La fodera delle quinte è una superficie ondulata continua.
-  File, schienali, lampade di cortesia e biglietto si vedono da vicino nelle foto.
-- Per ridurre il costo ho separato le luci dei due piani e rivisto le ombre
-  del rimbalzo della proiezione e delle plafoniere. A parità di vista centrale
-  prima di queste modifiche la mediana GPU era 17,27 ms in alto e 17,53 ms in
-  leggero. Le misure sono indicative, il carico del PC condiviso varia.
+I tredici modelli in `Modelli/Stanze/` sono generati in Blender e importati da
+FBX. Nella verifica finale in Blender MCP ogni modello ha una mappa UV e da
+tre a sette materiali. Le prove in Unreal hanno guidato le correzioni agli
+ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
 
-## Proiezione e limiti
+| Zona | Modelli | Dettagli |
+|---|---|---|
+| Soffitto | `SM_CieloSala`, `SM_Rosone` | Sei campate a sezione curva con gole e faretti. Una sospensione centrale a due anelli con vetro, giunti e tiranti. |
+| Pareti | `SM_PannelloSala`, `SM_AppliqueSala`, `SM_DiffusoreSala` | Quattro vele imbottite per campata, canaline incassate e fascia traforata. Diffusori con sospensioni e griglia incrociata. |
+| Proiezione | `SM_TendaSala`, `SM_PortaleSala`, `SM_MascheraSala` | Teli su binari, orli piombati, pieghe con trama continua e cornice nera attorno al film. |
+| Platea | `SM_Fauteuil`, `SM_Popcorn`, `SM_Corsia` | Guscio ventilato, poggiatesta, cerniere, portabicchiere, numero sul retro e impunture. Biglietti, secchielli e segnapasso schermati. |
+| Fondo e uscite | `SM_LanternaSala`, `SM_PortaSala` | Ghiera ottica, lamelle di ventilazione, doppia porta con maniglioni, cerniere e chiudiporta. |
+
+`Modelli/finiture.py` genera per il velluto e il tessuto a spina di pesce
+le mappe di tinta, normale e ruvidità. I posti e la passatoia sono istanziati.
+In alto Unreal carica 61 modelli Nanite su 61. La prova controlla anche gli
+avvisi sui materiali incompatibili con Nanite e con le istanze.
+
+## Luce e proiezione
+
+La sala si apre illuminata con il telo chiaro. Quando il lettore è pronto,
+la prova attende 2,3 s. Nei successivi 2,3 s si spengono in sequenza luce
+generale, sospensione e gole. La luce laterale scende al 4,8% della potenza
+iniziale. Le superfici emissive e i numeri dei posti si attenuano insieme
+alle sorgenti. Il lettore parte oltre il 96% della transizione automatica.
+Se si mette in pausa o si lascia la sala, le luci risalgono.
+
+Una luce rettangolare è allineata al telo. Per darle colore e intensità il
+motore campiona il materiale video su una superficie di 32 × 18 pixel fino a
+otto volte al secondo. La lettura dalla GPU è asincrona. Il campione viene
+smussato nel tempo per evitare scatti fra un fotogramma e l'altro.
 
 `VoxCinemaPreview.cpp` apre in locale un solo lettore Electra. Il piano 3D e
 il fotogramma sovrapposto in Slate leggono la stessa texture. Il focus
@@ -73,66 +86,78 @@ con la capsula ferma nel punto di accesso. Quattro posti con popcorn sono
 riservati alla scenografia. Le porte laterali e la finestra del proiettore
 sono scenografiche. La scala di accesso è percorribile.
 
-Il corto originale *Stella sette* è rigenerabile con `Tools/film_cinema.ps1`
-e `Tools/film_cinema.py`. Verificati 480 fotogrammi H.264, traccia AAC stereo
+Il corto originale *Stella sette* si rigenera con `Tools/film_cinema.ps1`
+e `Tools/film_cinema.py`. Contiene 480 fotogrammi H.264, traccia AAC stereo
 di 20 secondi e quattro battute sintetiche italiane. Le prove senza finestra
-riconoscono la traccia e disattivano l'uscita audio. Nelle clip della galleria
-la traccia del corto è stata rimontata sul tempo indicato dal lettore.
+riconoscono la traccia e disattivano l'uscita audio. Le riprese delle prove
+sono mute. Il corto originale con audio è accessibile dalla galleria.
 L'ascolto dentro la partita non è stato verificato. Nessun accesso al
 microfono, trasporto di rete, aggancio a una take o modifica alla serata
-condivisa. La richiesta successiva sui due corridoi è descritta nel brief
-locale separato, fuori da questa modifica.
+condivisa.
 
 ## Verifiche della platea
 
-Con `-Verifica -Cinema` e la variante leggera ho controllato la seduta,
+Con `-Verifica -Cinema` e la variante leggera la prova controlla la seduta,
 l'avanzamento del video durante il focus, il ritorno alla stessa inquadratura,
-il percorso della corsia fino alla ribalta e ritorno, le luci e l'inversione
-a metà del focus in piedi. Diciannove foto per profilo. Con
-`-Verifica -FilmCinema` ho acquisito altri 133 fotogrammi per profilo a
-passo fisso di 30 fps. Galleria locale in `Saved/Foto/Cinema.html`.
+la percorrenza della corsia fino alla ribalta e ritorno, le luci, la pausa,
+la ripresa e l'inversione del focus in piedi. Controlla che la guida si spenga
+al buio e risponda ad **H**. Ho spostato le luci da **L** a **I** perché **L**
+azionava anche la chiave delle porte. Ventisei immagini per profilo.
 
-i5-14400F, RX 9060 XT, 16 GB. Mediana / p95 in millisecondi, 180 fotogrammi
+Con `-Verifica -FilmCinema` la ripresa inizia dall'ingresso con le luci accese.
+Per ogni profilo vengono catturati 212 fotogrammi della transizione luminosa e
+133 del focus a passo fisso di 30 fps. Galleria locale in `Saved/Foto/Cinema.html`.
+I video delle luci in galleria partono dal fotogramma 10, appena si stabilizza
+la ricostruzione temporale. Le clip escludono la guida.
+
+Nelle viste `accesa`, `transizione` e `buio` la camera è immobile. Sui PNG a
+1920 × 1080 ho escluso il rettangolo del telo con un margine (da x 680 a
+1239, da y 345 a 744). La media dei valori 0,2126 R + 0,7152 G + 0,0722 B
+sul resto dell'immagine, in scala 0–255, passa da 43,83 a 7,58 a 0,97 in
+alta qualità e da 35,88 a 3,88 a 0,57 in leggera. È una misura del contrasto
+dei fotogrammi del corto di prova. Il contributo del telo varia con il film.
+
+i5-14400F, RX 9060 XT, 16 GB. Mediana e p95 in millisecondi, 180 fotogrammi
 in tempo reale per vista a 1920 × 1080 prima della scrittura del PNG.
-Limite di 60 fps per il cinema. La vista 6 del microfono è senza limite.
+Limite di 60 fps, sala illuminata con video in riproduzione.
 In leggero la risoluzione interna è all'80%.
 
 | Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Platea | 1,84 / 2,14 | 15,87 / 17,30 | 13,91 / 15,25 | 16,67 / 16,74 |
-| Alto | Palco | 1,91 / 2,32 | 16,47 / 18,21 | 14,01 / 15,22 | 16,67 / 17,14 |
-| Leggero | Platea | 1,63 / 2,12 | 3,84 / 5,06 | 5,08 / 5,23 | 16,67 / 16,68 |
-| Leggero | Palco | 1,70 / 2,38 | 3,46 / 5,61 | 7,05 / 8,10 | 16,67 / 16,70 |
-| Alto | Studio 01, vista 6 | 1,84 / 2,16 | 16,46 / 17,77 | 15,13 / 15,35 | 16,45 / 17,77 |
-| Leggero | Studio 01, vista 6 | 1,77 / 2,16 | 10,36 / 11,19 | 9,24 / 9,47 | 10,36 / 11,12 |
-
-La mediana dell’intervallo sul microfono nel 031 era di 16,89 ms in alto e
-11,01 ms in leggero. Le differenze comprendono le correzioni del 034 ai costi
-delle luci e della geometria di riserva. Non è possibile attribuirle al solo cinema.
+| Alto | Platea | 1,65 / 1,86 | 6,63 / 8,24 | 14,31 / 14,72 | 16,67 / 16,68 |
+| Alto | Palco | 1,63 / 1,80 | 16,68 / 17,51 | 15,22 / 15,58 | 16,67 / 16,67 |
+| Leggero | Platea | 1,56 / 1,68 | 3,95 / 5,24 | 6,45 / 6,69 | 16,67 / 16,68 |
+| Leggero | Palco | 1,59 / 1,96 | 3,43 / 5,79 | 6,87 / 9,10 | 16,67 / 16,68 |
 
 ## Ripetibilità e integrazione
 
-Il ramo è allineato al 034 in `main`, commit `e8273a3`. Compilati editor e gioco
-in Development. Su questa copia è stato aggiornato anche il personaggio dal
-sorgente del 017, con `modelli.import_one`, conservando le clip e i materiali.
-Verificate le 36 forme. Superati i 51 test VoxShow, i 64 controlli della
-pianta e le 3 prove di `Tools/prova_modelli.py`. Restano le 14 righe
-«Condition failed» prima dell'avvio dei test, già segnalate nel 014.
+La base include il 034, commit `e8273a3`. Il personaggio della copia locale è
+quello del 017, con le 36 forme verificate prima di questa revisione. Nella
+versione precedente erano state provate anche le due visite complete della
+Stanza 1 e le viste sul microfono. I controlli di questa revisione riguardano
+il cinema e il cammino attraverso la casa.
 
-Nell’ultima prova prima di riallineare il ramo sono riuscite anche le due visite
-complete della Stanza 1 con 53 foto per profilo e le riprese del focus.
-Dopo l’allineamento ho ripetuto i controlli in platea e sul microfono, compresi
-mira e voce simulata, in entrambe le rese.
+Il piano di collisione per i passi del personaggio nel vano scala rimane
+continuo. Per camera e oggetti restano i venti gradini da 24 cm di pedata.
+La separazione ha risolto l'arresto riscontrato in risalita con la capsula di
+34 cm di raggio. Anche nella corsia centrale ho riscontrato un arresto intermittente
+alla risalita nel profilo leggero. Le tre corsie hanno ora, solo per il
+personaggio, un piano che passa per i centri delle 28 pedate. Il bordo di
+ciascun gradino può differire dalla superficie di appoggio di 8,5 cm. La prova
+percorre la corsia centrale nelle due direzioni per due giri consecutivi,
+senza riposizionare il personaggio. In entrambi i profili la prima risalita
+ha richiesto 14,93 s camminando e la seconda 6,75 s correndo.
 
-Nel percorso della casa la prima risalita dopo l'allineamento si è fermata
-a Y −206,53 cm, Z −237,31 cm. Sulla scala le pedate da 24 cm sono più corte
-del raggio di 34 cm della capsula. Ora un piano continuo segue la pendenza
-solo per il personaggio. Per oggetti e camera restano i venti gradini.
-Dopo la correzione, `-Verifica -ControllaCasa` ha controllato gli 11 varchi
-e completato due volte consecutive discesa, ingresso in platea e risalita
-senza riposizionare la capsula fra i due giri. Tempi di risalita di 3,57 e
-3,58 s in alto, 3,57 e 3,57 s in leggero. Le viste dalla platea in questa
-prova hanno una mediana dell'intervallo di 16,67 ms in entrambi i profili.
+Con `-Verifica -ControllaCasa` sono stati controllati gli 11 varchi e due
+giri della scala fra cabina e platea in entrambi i profili. La risalita
+della scala ha richiesto 3,57 e 3,58 s in alto, 3,57 e 3,56 s in leggero.
+
+Compilati editor e gioco in Development. Superati i 51 test di VoxShow,
+i 64 controlli della pianta e le 3 prove di `Tools/prova_modelli.py`. Il
+registro di avvio del comando di test riporta ancora le 14 righe «Condition
+failed» già descritte nel 014. Il rapporto finale contiene 51 esiti positivi,
+zero errori e zero prove saltate. I comandi per ripetere le verifiche sono
+nel README.
 
 ### Raccordo con la [prova dei corridoi](https://github.com/hoffo1987/VoxShow-3D/pull/33)
 

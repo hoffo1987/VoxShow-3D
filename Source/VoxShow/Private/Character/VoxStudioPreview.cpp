@@ -17,6 +17,7 @@
 #include "HAL/FileManager.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "MediaPlayer.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWave.h"
 #include "Styling/CoreStyle.h"
@@ -509,9 +510,22 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	Room.UpdatePanel(DeltaSeconds,bSpeaking ? Mouth->GetOpening() : 0.f);
 	if (bOnCouch) { Lens->SetWorldLocation(Origin + FVector(208,304,121.-Room.SeatDrop())); }
 	const bool bMenu = PC->IsMenuOpen();
-	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
 	const bool bFocus = UpdateCinema(DeltaSeconds,bMenu);
-	Overlay->SetVisibility(bMenu || bFocus || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
+	// La guida segue la dissolvenza delle luci. H la può richiamare al buio.
+	const bool bDimGuide = bAtCinema && CinemaFade>.5f && !Hands.IsHolding();
+	if (!bDimGuide) { bCinemaGuide=false; }
+	if (!bMenu && !bFocus && PC->WasInputKeyJustPressed(EKeys::H))
+	{
+		if (bDimGuide)
+		{
+			bCinemaGuide=!bCinemaGuide;
+			bShowControls=true;
+		}
+		else { bShowControls=!bShowControls; }
+	}
+	const float GuideAlpha = bDimGuide && !bCinemaGuide ? 1.f-FMath::SmoothStep(.5f,.95f,CinemaFade) : 1.f;
+	Overlay->SetRenderOpacity(GuideAlpha);
+	Overlay->SetVisibility(bMenu || bFocus || !bShowControls || GuideAlpha==0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 	if (bMenu)
 	{
 		ReleaseGrip();
@@ -619,9 +633,11 @@ void UVoxStudioPreview::UpdateOverlay()
 	if (InCinema() && !Hands.IsHolding())
 	{
 		FVector SeatLocation;
-		Status->SetText(FText::FromString(TEXT("CINEMA AURORA     ·     Proiezione di prova")));
+		Status->SetText(FText::FromString(TEXT("SALA CINEMA")));
 		FString Message = bCinemaSeat ? TEXT("F    Alzati       ") : CinemaChair(SeatLocation) ? TEXT("F    Siediti       ") : TEXT("");
-		Message += FilmPlayer && FilmMaterial ? TEXT("G    Tutto schermo / ritorno       L    Luci       H    Guida") : TEXT("Proiezione in attesa       H    Guida");
+		if (bCinemaPaused) { Message += TEXT("P    Riprendi       H    Guida"); }
+		else if (FilmPlayer && !FilmPlayer->HasError()) { Message += TEXT("G    Tutto schermo / ritorno       P    Pausa       I    Luci       H    Guida"); }
+		else { Message += TEXT("Proiezione in attesa       H    Guida"); }
 		Prompt->SetText(FText::FromString(Message));
 		AimPoint->SetVisibility(EVisibility::Collapsed);
 		return;
@@ -782,7 +798,7 @@ void UVoxStudioPreview::CheckDemo()
 	TraceShade();
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
+	if (Now - StartedAt > (Phase >= 160 || bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;

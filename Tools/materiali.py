@@ -182,7 +182,7 @@ def master(name, maps=None, tiling=False):
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
     if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
         base.set_editor_property("used_with_nanite", True)
-    if name in {"M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno"}:
+    if name in {"M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco"}:
         base.set_editor_property("used_with_instanced_static_meshes", True)
 
     def expr(cls, x, y, **props):
@@ -271,10 +271,10 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
-        if name in {"M_VoxPanno", "M_VoxFodera"}:
+        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
-            gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=.54)
+            gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=1.42 if name == "M_VoxVelluto" else .54)
             add = expr(ue.MaterialExpressionAdd, -10, -580, const_b=1.)
             if not (LIB.connect_material_expressions(rim, "", gain, "A") and
                     LIB.connect_material_expressions(gain, "", add, "A")):
@@ -424,11 +424,41 @@ def pop_screen():
     save(base)
 
 
+def cinema_finishes(folder):
+    for name in ("Velluto","Damasco"):
+        maps = [texture(folder,f"T_{name}_{key}",key=="Rilievo")
+                for key in ("Tinta","Rilievo","Ruvido")]
+        master("M_Vox"+name, maps, tiling=True)
+    cinema_screen()
+
+
+def cinema_screen():
+    # Il telo a riposo riceve le luci della sala. In proiezione il lettore
+    # sostituisce il campione di tessuto con il fotogramma del video.
+    base = get_or_create("M_VoxTelaCinema",ue.Material,ue.MaterialFactoryNew())
+    LIB.delete_all_material_expressions(base)
+    base.set_editor_property("shading_model",ue.MaterialShadingModel.MSM_UNLIT)
+    sample = LIB.create_material_expression(base,ue.MaterialExpressionTextureSampleParameter2D,-620,-250)
+    sample.set_editor_property("parameter_name","MediaTexture")
+    sample.set_editor_property("texture",ue.load_asset(ROOT+"/T_Velluto_Tinta"))
+    sample.set_editor_property("sampler_type",ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    level = LIB.create_material_expression(base,ue.MaterialExpressionScalarParameter,-600,80)
+    level.set_editor_property("parameter_name","Lamp")
+    level.set_editor_property("default_value",1.)
+    signal = LIB.create_material_expression(base,ue.MaterialExpressionMultiply,-230,-140)
+    if not (LIB.connect_material_expressions(sample,"RGB",signal,"A") and
+            LIB.connect_material_expressions(level,"",signal,"B") and
+            LIB.connect_material_property(signal,"",ue.MaterialProperty.MP_EMISSIVE_COLOR)):
+        raise RuntimeError("collegamento del telo del cinema")
+    save(base)
+
+
 def prepare(items, folder=None):
     plain = master("M_VoxSuperficie")
     folder = Path(folder) if folder is not None else Path(items[0]["fbx"]).parent
     master("M_VoxVetro")
     master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
+    cinema_finishes(folder)
     master("M_VoxRegia", (texture(folder, "T_Studio_Regia", False),))
     master("M_VoxStampa", (texture(folder, "T_Studio_Stampa", False),))
     finishes = {}

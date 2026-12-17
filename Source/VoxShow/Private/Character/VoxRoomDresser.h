@@ -44,7 +44,9 @@ struct FVoxRoomDresser
 			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
 			TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
 			TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
-			TEXT("SM_Notturno"), TEXT("SM_Fauteuil"), TEXT("SM_Popcorn"), TEXT("SM_Corsia"), TEXT("SM_Sipario"), TEXT("SM_Rosone"), TEXT("SM_Ventaglio"), TEXT("SM_ArcoSala"),
+			TEXT("SM_PannelloSala"), TEXT("SM_AppliqueSala"), TEXT("SM_Fauteuil"), TEXT("SM_Popcorn"), TEXT("SM_Corsia"),
+			TEXT("SM_TendaSala"), TEXT("SM_Rosone"), TEXT("SM_PortaleSala"), TEXT("SM_CieloSala"),
+			TEXT("SM_PortaSala"), TEXT("SM_LanternaSala"), TEXT("SM_MascheraSala"), TEXT("SM_DiffusoreSala"),
 			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
 			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube"), TEXT("Plane") })
 		{
@@ -100,9 +102,9 @@ struct FVoxRoomDresser
 		return true;
 	}
 
-	UMaterialInstanceDynamic* Finish(FLinearColor Color, float Glow = 0.f, float Roughness = .82f) const
+	UMaterialInstanceDynamic* Finish(FLinearColor Color, float Glow = 0.f, float Roughness = .82f, FName Name = NAME_None) const
 	{
-		auto* Mat = UMaterialInstanceDynamic::Create(Surface, Stage);
+		auto* Mat = UMaterialInstanceDynamic::Create(Surface, Stage, Name);
 		Mat->SetVectorParameterValue(TEXT("Tint"), Color);
 		Mat->SetScalarParameterValue(TEXT("Glow"), Glow);
 		Mat->SetScalarParameterValue(TEXT("Roughness"), Roughness);

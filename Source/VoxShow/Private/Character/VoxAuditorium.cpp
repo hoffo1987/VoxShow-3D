@@ -1,5 +1,6 @@
 #include "VoxAuditorium.h"
 #include "VoxRoomDresser.h"
+#include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Math/RotationMatrix.h"
 
@@ -9,45 +10,70 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 	const FVector Delta = Booth - PlanBooth;
 	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 	TGuardValue<bool> TagCinema(Set.bCinemaLighting,true);
-	const FLinearColor Honey(1.f,.50f,.20f), Sky(.32f,.57f,1.f);
-	auto* Gold = Set.Grain(Set.Satin,{.74f,.398f,.139f},1,1);
-	Gold->SetScalarParameterValue(TEXT("Metallic"),.55f);
-	Gold->SetScalarParameterValue(TEXT("Roughness"),.34f);
-	auto* Walnut = Set.Grain(Set.Timber,{.18f,.058f,.024f},1,1);
-	auto* Plum = Set.Grain(Set.Wool,{.34f,.018f,.033f},1,1);
-	auto* Red = Set.Grain(Set.Wool,{.49f,.031f,.046f},1,1);
-	auto* Blue = Set.Grain(Set.Wool,{.025f,.075f,.096f},1,1);
-	auto* Carpet = Set.Grain(Set.Wool,{.059f,.025f,.046f},5,19);
-	auto* Runner = Set.Grain(Set.Wool,{.185f,.026f,.047f},1,1);
-	auto* Cord = Set.Finish({.68f,.27f,.072f},.12f);
-	auto* Night = Set.Finish({.009f,.019f,.04f});
-	auto* Ink = Set.Finish({.006f,.009f,.016f});
-	auto* Milk = Set.Finish({1.f,.603f,.293f},1.66f);
-	auto* Amber = Set.Finish({1.f,.399f,.091f},1.42f);
-	auto* Ice = Set.Finish({.36f,.69f,1.f},4.f);
-	auto* Teal = Set.Finish({.035f,.31f,.218f},.62f);
+	const FLinearColor Honey(1.f,.68f,.44f), Sky(.53f,.68f,1.f);
+	auto Load = [](const TCHAR* Name)
+	{
+		return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/VoxShow/Materiali/%s.%s"),Name,Name));
+	};
+	auto* Velour = Load(TEXT("M_VoxVelluto"));
+	auto* Weave = Load(TEXT("M_VoxDamasco"));
+	auto* ScreenBase = Load(TEXT("M_VoxTelaCinema"));
+	if (!Velour || !Weave || !ScreenBase) { return false; }
+	auto* Steel = Set.Grain(Set.Satin,{.145f,.156f,.164f},2,2);
+	Steel->SetScalarParameterValue(TEXT("Metallic"),.68f);
+	Steel->SetScalarParameterValue(TEXT("Roughness"),.42f);
+	auto* Walnut = Set.Grain(Set.Timber,{.095f,.042f,.024f},1,1);
+	auto* Oak = Set.Grain(Set.Timber,{.215f,.094f,.052f},1,1);
+	auto* Drape = Set.Grain(Velour,{.036f,.042f,.057f},.61f,.61f);
+	auto* Seat = Set.Grain(Velour,{.173f,.035f,.023f},.63f,.63f);
+	auto* Felt = Set.Grain(Set.Wool,{.032f,.046f,.059f},1,1);
+	auto* Inset = Set.Grain(Weave,{.086f,.112f,.135f},.21f,.21f);
+	auto* Indigo = Set.Grain(Set.Wool,{.051f,.069f,.089f},1,1);
+	auto* Carpet = Set.Grain(Weave,{.026f,.034f,.045f},2,9);
+	auto* Runner = Set.Grain(Weave,{.024f,.041f,.066f},.16f,.16f);
+	for (auto* Cloth : {Drape,Seat,Inset,Carpet,Runner}) { Cloth->SetScalarParameterValue(TEXT("Roughness"),.92f); }
+	auto* Binding = Set.Grain(Set.Wool,{.078f,.092f,.135f},.72f,.72f);
+	auto* Canopy = Set.Grain(Set.Wool,{.076f,.093f,.118f},.48f,.48f);
+	auto* Seam = Set.Grain(Set.Wool,{.28f,.071f,.043f},1,1);
+	auto* Rubber = Set.Finish({.015f,.019f,.021f},0,.53f);
+	auto* Night = Set.Finish({.024f,.03f,.043f});
+	auto* Ink = Set.Finish({.005f,.006f,.009f});
+	auto* Milk = Set.Finish({1.f,.80f,.58f},2.1f,.55f,TEXT("HouseDiffuser"));
+	auto* Indirect = Set.Finish({.58f,.63f,1.f},.68f,.65f,TEXT("HouseCove"));
+	auto* SideLamp = Set.Finish({1.f,.59f,.315f},2.f,.62f,TEXT("HouseSconce"));
+	auto* Guide = Set.Finish({1.f,.57f,.30f},.83f,.68f,TEXT("HouseStep"));
+	auto* Ice = Set.Finish({.65f,.80f,1.f},.03f,.4f,TEXT("HouseOptic"));
+	auto* Teal = Set.Finish({.018f,.155f,.083f},.5f,.7f,TEXT("HouseExit"));
+	// Telo a riposo color perla, senza immagini o marchi.
+	auto* Standby = Set.Finish({.34f,.351f,.366f},.52f,.96f);
 	auto Box = [&](FVector P,FVector Size,UMaterialInterface* Material,bool Solid=false)
 	{
 		return Set.Block(Delta+P,Size,Material,Solid);
 	};
-	auto Floor = [&](double X,double Y,double Z,double L,double W,UMaterialInterface* Mat)
+	auto Floor = [&](double X,double Y,double Z,double L,double W,UMaterialInterface* Mat,bool bStair=false)
 	{
-		Box({X,Y,Z-12},{L,W,24},Mat,true)->CanCharacterStepUpOn = ECB_Yes;
+		auto* Part = Box({X,Y,Z-12},{L,W,24},Mat,true);
+		Part->CanCharacterStepUpOn = ECB_Yes;
+		if (bStair) { Part->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore); }
 	};
 	auto Label = [&](const FString& Caption,FVector P,double Angle,double Height,double Max)
 	{
 		auto* T = Set.Label(*Caption,Delta+P,Angle,Height,Max);
-		T->SetTextRenderColor(FColor(255,215,146));
+		T->SetTextRenderColor(FColor(226,219,201));
+		T->ComponentTags.Add(TEXT("CinemaLabel"));
 		T->SetCullDistance(Height<9 ? 840 : 2600);
 		return T;
 	};
 	auto Finish = [&](UStaticMeshComponent* Item, UMaterialInterface* Cloth)
 	{
 		Item->SetMaterialByName(TEXT("MI_Petrolio"),Cloth);
-		Item->SetMaterialByName(TEXT("MI_Parete"),Blue);
+		Item->SetMaterialByName(TEXT("MI_Parete"),Felt);
 		Item->SetMaterialByName(TEXT("MI_Noce"),Walnut);
-		Item->SetMaterialByName(TEXT("MI_Ottone"),Gold);
-		Item->SetMaterialByName(TEXT("MI_Ocra"),Cord);
+		Item->SetMaterialByName(TEXT("MI_Legno"),Oak);
+		Item->SetMaterialByName(TEXT("MI_Ottone"),Steel);
+		Item->SetMaterialByName(TEXT("MI_Ocra"),Seam);
+		Item->SetMaterialByName(TEXT("MI_Tela"),Ink);
+		Item->SetMaterialByName(TEXT("MI_Metallo"),Rubber);
 		Item->SetMaterialByName(TEXT("MI_Opale"),Milk);
 	};
 	auto Detail = [&](FName Model,FVector P,float Yaw,UMaterialInterface* Fabric)
@@ -75,23 +101,41 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 		Finish(Batch,Fabric);
 		return Batch;
 	};
-	auto* Chairs = Group(TEXT("SM_Fauteuil"),true,Red);
+	auto* Chairs = Group(TEXT("SM_Fauteuil"),true,Seat);
 	auto* Treads = Group(TEXT("SM_Corsia"),false,Runner);
-	auto* Dots = Group(TEXT("Cylinder"),false,Milk);
-	Dots->SetMaterial(0,Milk);
-	Dots->SetCastShadow(false);
-	auto Dot = [&](FVector P,double R)
-	{
-		Dots->AddInstance(FTransform(FRotator::ZeroRotator,P,FVector(R*.02,R*.02,.023)));
-	};
+	Treads->SetMaterialByName(TEXT("MI_Opale"),Guide);
+	Treads->SetMaterialByName(TEXT("MI_Ocra"),Binding);
 	// Involucro sotto la casa e raccordo alla scala del proiettore.
 	Box({2270,0,-434},{40,2120,850},Ink,true);
 	Box({3775,0,-12},{2970,2080,10},Night,true);
 	Floor(2596.5,0,-836,613,2080,Carpet);
 	Floor(5167.5,0,-360,217,2080,Carpet);
-	Box({5266,-696,-186},{20,688,348},Blue,true);
-	Box({5266,402,-186},{20,1284,348},Blue,true);
+	Box({5266,-696,-186},{20,688,348},Felt,true);
+	Box({5266,402,-186},{20,1284,348},Felt,true);
 	Box({5266,-296,-55},{20,112,92},Walnut,true);
+	// La capsula può incastrarsi tra spigoli durante la risalita. Come per la scala
+	// della cabina, per il solo passo raccordiamo i centri delle pedate. La camera
+	// e gli oggetti continuano a incontrare il singolo gradino.
+	auto Walkway = [&](FVector A,FVector B,double HalfWidth)
+	{
+		auto* Ramp=NewObject<UBoxComponent>(Set.Stage,NAME_None,RF_Transient);
+		Ramp->SetupAttachment(Set.Stage->GetRootComponent());
+		Ramp->SetCanEverAffectNavigation(false);
+		Ramp->SetGenerateOverlapEvents(false);
+		const FRotator Slope=(B-A).Rotation();
+		Ramp->InitBoxExtent(FVector((B-A).Size()*.5,HalfWidth,8));
+		Ramp->SetRelativeLocationAndRotation(Delta+(A+B)*.5-Slope.RotateVector(FVector(0,0,8)),Slope);
+		Ramp->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Ramp->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Ramp->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+		Ramp->CanCharacterStepUpOn=ECB_Yes;
+		Ramp->RegisterComponent();
+	};
+	for (double Y : {-951.,0.,951.})
+	{
+		Walkway({2903.-Pitch*.25,Y,-836},{5059.-Pitch*.25,Y,-360},Y==0 ? 88 : 89);
+	}
+	Walkway({5059.-Pitch*.25,0,-360},{5059.,0,-360},1040);
 	// Gradoni. Ogni fila poggia su una pedana unica. Tre scale con due alzate da 17 cm.
 	for (int32 Row=0;Row<Rows;++Row)
 	{
@@ -101,22 +145,22 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 		{
 			Floor(X,475*S,Z,Pitch,774,Carpet);
 			Box({X-77.,475*S,Z-20},{2,774,39},Walnut);
-			Box({X-77.7,475*S,Z-2.5},{1,774,2},Gold);
+			Box({X-77.7,475*S,Z-2.5},{1,774,2},Steel);
 			for (int32 Step=0;Step<2;++Step)
 			{
 				const double SX=X-38.5+77*Step, H=Z-17.+17*Step;
-				Floor(SX,951*S,H,77,178,Carpet);
-				Box({SX-37,951*S,H+.15},{1.4,177,.32},Gold);
-				Box({SX-37,891*S,H+.4},{1.6,32,.4},Milk);
+				Floor(SX,951*S,H,77,178,Carpet,true);
+				Box({SX-37,951*S,H+.15},{1.4,177,.32},Steel);
+				Box({SX-37,891*S,H+.4},{1.6,32,.4},Guide);
 				if (S<0) { continue; }
-				Floor(SX,0,H,77,176,Carpet);
+				Floor(SX,0,H,77,176,Carpet,true);
 				Treads->AddInstance(FTransform(FRotator(0,90,0),FVector(SX,0,H+.14)));
 			}
 			const FString Letter = FString::Chr(TCHAR('A'+Row));
 			Box({X,90*S,Z+21},{30,5,39},Walnut);
-			Box({X,87*S,Z+28},{25,2,20},Gold);
+			Box({X,87*S,Z+28},{25,2,20},Steel);
 			Box({X,85.8*S,Z+28},{22,1,17},Ink);
-			Box({X,85.8*S,Z+9},{19,3,3},Milk);
+			Box({X,85.8*S,Z+9},{19,3,3},Guide);
 			Label(Letter,{X,85*S,Z+28},-90*S,13,16);
 		}
 		for (int32 N=0;N<Seats;++N)
@@ -127,224 +171,132 @@ bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth)
 			Number->SetRelativeRotation(FRotator(-10,0,0));
 			if (HasSnack(Row,N))
 			{
-				Detail(TEXT("SM_Popcorn"),At+FVector(-8,0,49.68),N%2 ? 72 : 98,Red)->SetRelativeRotation(FRotator(2.4,N%2 ? 72 : 98,-3.6));
+				Detail(TEXT("SM_Popcorn"),At+FVector(-8,0,49.68),N%2 ? 72 : 98,Seat)->SetRelativeRotation(FRotator(2.4,N%2 ? 72 : 98,-3.6));
 			}
 		}
 	}
 	Chairs->RegisterComponent();
 	Treads->RegisterComponent();
-	// Boccascena con ribalta curva, bordi di ottone e un unico piano video.
+	// Pedana leggermente arcuata in due alzate, con battuta antiscivolo.
 	Box({2325,0,-431},{65,1830,782},Ink,true);
-	for (int32 Band=0;Band<4;++Band)
+	for (int32 Band=0;Band<3;++Band)
 	{
-		const double H=-830+Band*12.;
+		const double H=-828+Band*16.;
 		auto* Edge=Set.Prop(TEXT("Cylinder"),Delta+FVector(2352,0,H),0,true,
-			FVector(5.3-Band*.48,18.3-Band*.36,.12),Walnut);
+			FVector(5.3-Band*.58,18.3-Band*.6,.16),Walnut);
 		Edge->CanCharacterStepUpOn=ECB_Yes;
-		Set.Prop(TEXT("Cylinder"),Delta+FVector(2352,0,H+5),0,false,
-			FVector(5.32-Band*.48,18.32-Band*.36,.017),Band==2 ? Amber : Gold);
+		Set.Prop(TEXT("Cylinder"),Delta+FVector(2352,0,H+7),0,false,
+			FVector(5.32-Band*.58,18.32-Band*.6,.026),Band==2 ? Carpet : Rubber);
 	}
-	for (int32 N=-14;N<=14;++N)
-	{
-		const double A=N*.076;
-		Dot({2352+185*cos(A),810*sin(A),-786},4.2);
-	}
-	// Fodera più scura dietro la quinta. Si vede tra la piega e il mascherino del telo.
-	auto* Lining=NewObject<UProceduralMeshComponent>(Set.Stage,NAME_None,RF_Transient);
-	Lining->SetupAttachment(Set.Stage->GetRootComponent());
-	Lining->SetRelativeLocation(Delta);
-	Lining->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Lining->SetCanEverAffectNavigation(false);
-	Lining->SetMaterial(0,Runner);
-	TArray<FVector> Fabric, Normals;
-	TArray<FVector2D> UV;
-	TArray<int32> Faces;
-	for (double Edge : {-819.,571.})
-	{
-		for (int32 J=0;J<=160;++J)
-		{
-			const double U=J/160., A=22.*UE_DOUBLE_PI*U;
-			const double X=2393.+7.*FMath::Sin(A);
-			const int32 N=Fabric.Num();
-			for (int32 K=0;K<2;++K)
-			{
-				Fabric.Emplace(X,Edge+248.*U,-788.+705.*K);
-				Normals.Add(FVector(1,-1.95*FMath::Cos(A),0).GetSafeNormal());
-				UV.Emplace(U*10.4,K*29.4);
-			}
-			if (J>0) { Faces.Append({N-2,N-1,N,N,N-1,N+1}); }
-		}
-	}
-	Lining->CreateMeshSection(0,Fabric,Faces,Normals,UV,{},{},false);
-	Lining->RegisterComponent();
-	Detail(TEXT("SM_Sipario"),{2404,0,-788},-90,Plum)->SetRelativeScale3D(FVector(1,1,.985));
-	Detail(TEXT("SM_ArcoSala"),{2488,0,-788},-90,Plum)->SetRelativeScale3D(FVector(1,1,1.055));
-	auto* Film = Set.Prop(TEXT("Plane"),Delta+Screen,0,false,{Width/100.,6.3,1},Set.Film);
+	auto* Curtain=Detail(TEXT("SM_TendaSala"),{2404,0,-788},-90,Drape);
+	Curtain->SetRelativeScale3D(FVector(1,1,.985));
+	auto* Portal=Detail(TEXT("SM_PortaleSala"),{2488,0,-788},-90,Felt);
+	Portal->SetRelativeScale3D(FVector(1,1,1.055));
+	Portal->SetMaterialByName(TEXT("MI_Opale"),Indirect);
+	Detail(TEXT("SM_MascheraSala"),Screen,-90,Drape);
+	auto* Film = Set.Prop(TEXT("Plane"),Delta+Screen,0,false,{Width/100.,6.3,1},Standby);
 	Film->SetRelativeRotation(FRotationMatrix::MakeFromXY(FVector(0,-1,0),FVector(0,0,-1)).Rotator());
-	// Mascherino per formati diversi dal 16:9.
-	Box(Screen-FVector(2,0,0),{1,1120,630},Ink);
 	Film->ComponentTags.Add(TEXT("VoxDemoCinema"));
+	Box(Screen-FVector(2,0,0),{1,1120,630},Ink);
 	for (double S : {-1.,1.})
 	{
-		Box(Screen+FVector(-1,S*566,0),{3,12,655},Ink);
-		Box(Screen+FVector(-1,0,S*321),{3,1120,12},Ink);
-		Box(Screen+FVector(2,S*575,0),{2,3,657},Gold);
-		Box(Screen+FVector(2,0,S*328),{2,1153,3},Gold);
-		Set.Softbox(Delta+FVector(2641,630*S,-410),Delta+FVector(2420,718*S,-450),Honey,684,558,147,435);
+		Set.Softbox(Delta+FVector(2690,634*S,-310),Delta+FVector(2420,718*S,-450),Honey,538,499,117,470);
 	}
-	Set.Softbox(Delta+Screen+FVector(15,0,0),Delta+FVector(3960,0,-620),Sky,3100,2240,1050,558,false)
-		->ComponentTags.Add(TEXT("CinemaBounce"));
-	// Otto campate su ciascun fianco. La fascia bassa accompagna la pendenza.
+	// L'unica luce di proiezione viene dal rettangolo del telo. Il suo colore
+	// viene campionato dal fotogramma, senza leggere il buffer della camera.
+	auto* Spill = Set.Softbox(Delta+Screen+FVector(21,0,0),Delta+FVector(3960,0,-557),Sky,0,2860,1090,585,!bLight);
+	Spill->ComponentTags.Add(TEXT("CinemaBounce"));
+	Spill->SetSpecularScale(.29f);
+	// Le campate seguono il dislivello della platea fino alla gola perimetrale.
 	for (double S : {-1.,1.})
 	{
 		Box({3775,1050*S,-431},{2970,20,828},Night,true);
+		const double Facing=S>0 ? 180 : 0;
 		for (int32 J=0;J<8;++J)
 		{
 			const double X=2910.+J*308.;
 			const double Z=-836.+J*68.;
-			const double Top = -98.;
-			const double H=Top-Z;
-			Box({X,1037*S,Z+H*.5},{305,10,H},Blue);
-			Box({X,1027*S,Z+63},{307,22,126},Walnut);
-			for (double V : {24.,109.,124.})
+			const double H=-83.-Z;
+			Box({X,1037*S,Z+H*.5},{305,10,H},Felt);
+			const double Skirt=FMath::Clamp(.12*H,32.,79.);
+			Box({X,1018*S,Z+Skirt*.5},{304,26,Skirt},Walnut);
+			Box({X,1004*S,Z+Skirt-3},{304,7,5},Steel);
+			Box({X,1006*S,Z+8},{304,9,16},Rubber);
+			const bool bPanel = J%2==0;
+			const double Base=Z+Skirt;
+			const double Span=H-Skirt;
+			auto* Treatment=Detail(bPanel ? TEXT("SM_PannelloSala") : TEXT("SM_AppliqueSala"),{X,1023*S,Base},Facing,Inset);
+			Treatment->SetRelativeScale3D(FVector(S,1,Span/405.));
+			Treatment->SetMaterialByName(TEXT("MI_Opale"),SideLamp);
+			Treatment->SetMaterialByName(TEXT("MI_Parete"),Indigo);
+			auto* Wash=Set.Light(Delta+FVector(X+S*(bPanel?86.:-24.),(bPanel?906.:923.)*S,Base+Span*.60),
+				bPanel ? FLinearColor(.73f,.79f,1.f) : Honey,bPanel ? 243 : 398,494);
+			if (!bPanel) { Wash->ComponentTags.Add(TEXT("CinemaSide")); }
+			if (J==0 || J==2 || J==4 || J==6)
 			{
-				Box({X,1015*S,Z+V},{308,6,3},V==24 ? Amber : Gold);
-			}
-			for (int32 K=-5;K<=5;++K)
-			{
-				Box({X+K*26.,1016*S,Z+69},{3,6,76},Gold);
-			}
-			const double B = Top-248.;
-			const bool bInlay = J==1 || J==5;
-			Detail(bInlay ? TEXT("SM_Notturno") : TEXT("SM_Ventaglio"),{X,1023*S,B},S>0 ? 180 : 0,Blue);
-			Set.Light(Delta+FVector(X,916*S,B+111),bInlay ? Sky : Honey,bInlay ? 397 : 482,403);
-			if (J<6 && B>Z+128)
-			{
-				const double Height=B-Z-128;
-				for (int32 Rib=-10;Rib<=10;++Rib)
-				{
-					Box({X+Rib*13.,1027*S,Z+128+Height*.5},{8,10,Height},Rib%5 ? Ink : Walnut);
-				}
-			}
-			if (J==0 || J==2 || J==4)
-			{
-				// Diffusori surround con tela, profili ed apertura inferiore.
-				const double Height=Z+199;
-				Box({X,1007*S,Height},{64,52,84},Ink);
-				Box({X,978*S,Height+6},{60,8,66},Blue);
-				for (double Rim : {-1.,1.})
-				{
-					Box({X+Rim*30.5,974*S,Height},{1.6,3,78},Gold);
-				}
-				Box({X,977*S,Height-31},{40,6,2},Walnut);
-				Box({X,973*S,Height-23},{7,1,1.4},Gold);
+				const double Stand=FMath::Min(205.,H*.54);
+				Detail(TEXT("SM_DiffusoreSala"),{X+58,973*S,Z+Stand},Facing,Ink);
+				Set.Light(Delta+FVector(X-27,832*S,Z+Stand+29),{.83f,.86f,1.f},205,441);
 			}
 			const double Pillar=X-154.;
-			Box({Pillar,1013*S,Z+H*.5},{29,53,H+128},Walnut);
-			for (int32 D=-1;D<=1;++D)
-			{
-				Box({Pillar+D*9.,985*S,Z+H*.5},{3,5,H+83},D ? Gold : Amber);
-			}
+			Box({Pillar,1015*S,Z+H*.5},{12,43,H+111},Rubber);
+			Box({Pillar,993*S,Z+H*.5},{5,5,H+83},Steel);
 			if (J%2==0)
 			{
-				Set.Softbox(Delta+FVector(Pillar,873*S,Z+187),Delta+FVector(X,610*S,Z+42),Honey,325,639,140,104);
+				Set.Softbox(Delta+FVector(Pillar,873*S,Z+187),Delta+FVector(X,610*S,Z+42),Honey,269,626,142,120);
 			}
 		}
-		// Battenti a oblò negli angoli vicini alla ribalta.
-		Box({2626,1021*S,-705},{225,32,262},Walnut);
-		for (double D : {-1.,1.})
-		{
-			const double X=2626+D*49;
-			Box({X,999*S,-721},{95,14,230},Blue);
-			Box({X,989*S,-724},{87,7,5},Gold);
-			Box({X,989*S,-818},{88,6,30},Gold);
-			for (int32 K=0;K<2;++K)
-			{
-				auto* Window = Set.Prop(TEXT("Cylinder"),Delta+FVector(X,(988-4*K)*S,-668),0,false,
-					FVector(.42-.08*K,.42-.08*K,.06),K ? Night : Gold);
-				Window->SetRelativeRotation(FRotator(0,0,90));
-			}
-		}
-		Box({2626,995*S,-579},{113,14,28},Teal);
-		Label(TEXT("USCITA"),{2626,986*S,-579},-S*90,21,94);
-		Set.Light(Delta+FVector(2655,911*S,-688),Honey,226,373);
-		// Gola perimetrale e vele di legno ai lati della volta.
-		for (int32 J=0;J<4;++J)
-		{
-			const double Y=(1007.-J*49)*S, Z=-82.+16*J;
-			Box({3800,Y,Z},{2920,61,32},Walnut);
-			Box({3800,Y-32*S,Z-9},{2920,4,3},Gold);
-			Box({3800,Y-32*S,Z+11},{2920,5,5},J==0 ? Milk : Amber);
-		}
-	}
-	// Plafoniere e cielo stellato. Le stelle sono raggruppate e non proiettano ombre.
-	FRandomStream Stars(772);
-	for (int32 I=0;I<510;++I)
-	{
-		Dot({Stars.FRandRange(2560,5210),Stars.FRandRange(-832,832),-20},Stars.FRandRange(.63f,2.1f));
+		Detail(TEXT("SM_PortaSala"),{2626,1022*S,-836},Facing,Inset);
+		Box({2626,991*S,-580},{112,6,26},Teal);
+		Label(TEXT("USCITA"),{2626,987*S,-580},-S*90,19,88);
+		Set.Light(Delta+FVector(2655,911*S,-688),Honey,177,359);
+		// Battuta in legno sotto la gola perimetrale, con luce rientrata.
+		Box({3810,947*S,-52},{2880,192,69},Rubber);
+		Box({3810,959*S,-84},{2880,86,13},Felt);
+		Box({3810,914*S,-49},{2879,8,66},Rubber);
+		Box({3810,911*S,-83},{2878,5,5},Indirect);
+		Box({3810,911*S,-91},{2880,21,9},Steel);
 	}
 	for (int32 K=0;K<3;++K)
 	{
 		const double X = 3010.+K*839.;
-		Detail(TEXT("SM_Rosone"),{X,0,-18},0,Blue);
-		Set.Softbox(Delta+FVector(X,0,-102),Delta+FVector(X,0,-730),{1.f,.68f,.44f},K==2?1320:2510,1070,352,352,!bLight || K==1);
+		auto* Shell=Detail(TEXT("SM_CieloSala"),{X,0,-18},0,Canopy);
+		Shell->SetMaterialByName(TEXT("MI_Opale"),Indirect);
+		if (K==1)
+		{
+			// Il bordo dell'anello resta sopra la linea dall'ultima fila al bordo alto dello schermo.
+			auto* Pendant=Detail(TEXT("SM_Rosone"),{X+115,0,-18},0,Felt);
+			Pendant->SetRelativeScale3D(FVector(.79,.79,.79));
+		}
+		// Luce indiretta sull'intradosso, spenta durante la proiezione.
+		Set.Softbox(Delta+FVector(X,0,-205),Delta+FVector(X,0,-24),{.89f,.83f,.78f},
+			K==1?610:455,872,652,579);
+		Set.Softbox(Delta+FVector(X,0,-193),Delta+FVector(X,0,-730),{1.f,.799f,.622f},
+			K==2?906:1825,1050,390,185,!bLight || K==1);
 		for (double S : {-1.,1.})
 		{
-			Set.Light(Delta+FVector(X,682*S,-156),{.27f,.46f,1.f},432,612);
-			Box({X,786*S,-23},{831,5,10},Gold);
-			for (int32 J=0;J<3;++J)
-			{
-				const double Y=(280+156*J)*S;
-				Box({X,Y,-22},{678,3,7},Gold);
-				for (double Side : {-1.,1.})
-				{
-					Dot({X+Side*347,Y,-27},5);
-				}
-			}
-		}
-		Box({X+412,0,-28},{29,1714,22},Walnut);
-		Box({X+412,0,-40},{7,1711,3},Amber);
-	}
-	// Fondale della sala, finestrelle da proiezione e indicazioni per il ritorno.
-	Box({5251,0,-135},{24,417,132},Walnut);
-	for (int32 J=-1;J<=1;++J)
-	{
-		const double Y=J*129.;
-		Box({5237,Y,-131},{14,115,86},Gold);
-		Box({5228,Y,-131},{8,109,80},Ink);
-		for (int32 I=0;I<3;++I)
-		{
-			auto* Port = Set.Prop(TEXT("Cylinder"),Delta+FVector(5221-I*5,Y,-131),0,false,
-				FVector(.58-.14*I,.58-.14*I,.08),I==0 ? Gold : (I==2 && !J ? Ice : Ink));
-			Port->SetRelativeRotation(FRotator(90,0,0));
+			Set.Light(Delta+FVector(X,656*S,-152),{.58f,.68f,1.f},243,603);
 		}
 	}
-	Set.Light(Delta+FVector(5165,0,-136),Sky,235,431);
-	// Riempimento posteriore, soprattutto per le spalliere nel profilo senza rimbalzi.
-	Set.Softbox(Delta+FVector(5184,0,-172),Delta+FVector(4371,0,-399),Honey,bLight ? 990 : 623,1170,619,91);
-	for (double S : {-1.,1.})
-	{
-		Box({5242,0,-135+S*71},{26,451,6},Gold);
-		Box({5234,0,-135+S*76},{12,450,3},Amber);
-		Box({5242,S*213,-135},{24,8,135},Gold);
-	}
-	for (int32 N=0;N<6;++N)
-	{
-		Box({5245,0,-273.-N*8.},{20,344,4},Walnut);
-	}
-	Label(TEXT("C I N E M A     A U R O R A"),{5236,0,-236},180,24,369);
-	Box({5252,-296,-87},{12,160,40},Teal);
-	Label(TEXT("CABINA"),{5244,-296,-86},180,22,123);
+	// Vetri della cabina, schermi oscuranti, obiettivo e passaggio di ritorno.
+	auto* BoothFront=Detail(TEXT("SM_LanternaSala"),{5250,0,-135},90,Inset);
+	BoothFront->SetMaterialByName(TEXT("MI_Opale"),Ice);
+	Set.Light(Delta+FVector(5165,0,-136),Sky,143,431);
+	Set.Softbox(Delta+FVector(5184,0,-172),Delta+FVector(4371,0,-399),Honey,bLight ? 635 : 467,1170,619,91);
+	Box({5252,-296,-87},{12,152,36},Rubber);
+	Label(TEXT("CABINA"),{5244,-296,-86},180,20,120);
 	for (double S : {-1.,1.})
 	{
 		for (double Y : {549.,862.})
 		{
-			Detail(TEXT("SM_Ventaglio"),{5245,Y*S,-323},90,Blue);
-			Set.Light(Delta+FVector(5167,Y*S,-198),Honey,303,395);
+			auto* Return=Detail(Y<600 ? TEXT("SM_AppliqueSala") : TEXT("SM_PannelloSala"),{5245,Y*S,-323},90,Inset);
+			Return->SetRelativeScale3D(FVector(S,1,.59));
+			Return->SetMaterialByName(TEXT("MI_Opale"),SideLamp);
+			Return->SetMaterialByName(TEXT("MI_Parete"),Indigo);
+			Set.Light(Delta+FVector(5120,Y*S,-198),Honey,232,395);
 		}
 	}
 	Set.Light(Delta+FVector(5110,-298,-201),Honey,141,314);
-	Dots->RegisterComponent();
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
 	auto* Anchor = World->SpawnActor<AActor>(Params);

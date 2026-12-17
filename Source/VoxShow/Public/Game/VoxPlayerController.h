@@ -9,6 +9,7 @@
 class STextBlock;
 class SWidget;
 class UInputAction;
+class UVoxDubbing;
 class UInputMappingContext;
 struct FInputActionValue;
 
@@ -72,6 +73,8 @@ private:
 	void UseKey();
 	void StartTalk();
 	void StopTalk();
+	/** I tasti della stanza di doppiaggio (compito 025): valgono solo nella propria stanza, durante il doppiaggio. */
+	void DubKey(void (UVoxDubbing::*Key)());
 	void CreateInputActions();
 	void HideHint();
 	AVoxDoor* FindDoorInReach() const;
@@ -99,6 +102,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> TalkAction;
+
+	/** R, O, P, Invio, frecce, Backspace: il registratore della stanza (UVoxDubbing). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInputAction>> DubActions;
 
 	TSharedPtr<SWidget> Menu;
 	TSharedPtr<SWidget> Hint;

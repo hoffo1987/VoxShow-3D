@@ -39,6 +39,8 @@ protected:
 
 private:
 	double ServerNow() const;
+	/** Se nella mappa c'è una stanza con questo id e di tipo dubbing (compito 025). */
+	bool IsDubbingRoom(FName RoomId) const;
 	void PushEvening();
 	void OnTakeArrived(APlayerState* Player, const FVoxTakeArrived& Take);
 

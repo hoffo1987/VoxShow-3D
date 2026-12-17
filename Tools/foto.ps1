@@ -12,11 +12,16 @@
 #                                                                          e quanto si sono aperte le bocche
 #   ... -ConSuono                                                          con l'audio (di solito è spento): la bocca si muove anche in silenzio
 #   ... -Gruppo -Risoluzione 1920x1080 -SenzaBuild                         sette giocatori visibili, tempi in foto.log
+#   ... -Stanza                                                            la stanza di doppiaggio com'è per chi doppia
+#                                                                          (compito 025, Vox.ProvaStanza foto): al
+#                                                                          microfono, dall'ingresso, la porta, mentre
+#                                                                          registra e con la take pronta, con i messaggi
+#                                                                          a schermo, in Saved\Foto\Stanza\
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
-    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$SenzaBuild)
+    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$Stanza, [switch]$SenzaBuild)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -27,7 +32,11 @@ if ($Gruppo) {
     }
     $Modello = 'SK_Persona'
 }
-if (-not $Modello -and -not $Livello) {
+if ($Stanza -and ($Modello -or $Livello -or $Gruppo)) {
+    Write-Output 'foto: -Stanza fa le sue foto. Non specificare anche un modello, un livello o -Gruppo.'
+    exit 2
+}
+if (-not $Modello -and -not $Livello -and -not $Stanza) {
     Write-Output 'foto: quale modello? -Modello SM_Leggio (i nomi sono quelli degli script in Modelli\), oppure -Livello <mappa>'
     exit 2
 }
@@ -47,7 +56,16 @@ $exe = Join-Path (Get-VoxEngine) 'Engine\Binaries\Win64\UnrealEditor.exe'  # con
 $log = Join-Path $Logs 'foto.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 $cultura = [Globalization.CultureInfo]::InvariantCulture
-if ($Livello) {
+$extra = ''
+if ($Stanza) {
+    # Da soli, ma come host della serata: il pack di prova si scrive in una cartella a parte, l'orologio della scena è
+    # la scheda audio (suono acceso, a volume zero).
+    $packStanza = Join-Path $Saved 'Temp\foto-stanza'
+    $mappa = '/Game/VoxShow/Mappa/L_Casa'
+    $comando = 'au.LinearGainScalarForFinalOutut 0, Vox.Ospita, Vox.ProvaStanza foto esci'
+    $extra = " -VoxLan `"-VoxPacks=$packStanza`""
+    $ConSuono = $true
+} elseif ($Livello) {
     $mappa = $Livello
     $comando = "Vox.Scatto $($Attesa.ToString($cultura)) esci"
 } else {
@@ -59,7 +77,7 @@ if ($lato.Count -ne 2) { Write-Output "foto: la risoluzione si scrive come 1600x
 # -nosteam: le foto si fanno da soli; -nosound: di solito non serve sentire niente.
 # Il livello di prova usa la voce originale anche senza uscita audio.
 $suono = if ($ConSuono) { '' } else { ' -nosound' }
-$riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono `"-abslog=$log`" `"-ExecCmds=$comando`""
+$riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono$extra `"-abslog=$log`" `"-ExecCmds=$comando`""
 $inizio = Get-Date
 $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
 # Larga: la prima volta che un materiale nuovo si vede, i suoi shader si compilano (il gioco li aspetta).

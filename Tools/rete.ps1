@@ -33,6 +33,11 @@
 #      stesso sui due (stesso PC, stesso orologio), la scena non deve allontanarsi dall'orologio dell'host; l'ospite
 #      esce e rientra al punto giusto; senza il collegamento dei file il rullo aspetta e arriva appena c'è; l'host
 #      rivede da capo e ferma.
+#  10. Il doppiaggio nella stanza (compito 025, Vox.ProvaStanza): un host e un ospite con il suono acceso ma muto e un
+#      pack con un video vero. L'host dà il via e porta l'ospite al microfono della stanza 2: l'ospite la prende, e
+#      l'host non la può prendere. L'ospite, col microfono finto, registra la prima battuta, riascolta l'originale e la
+#      sua take, la rifà e la manda con Invio; registra la seconda, la scarta, la rifà e finisce. All'host deve
+#      arrivare la take rifatta, e l'ospite deve risultare finito con due take.
 #   Con -ConSteam, e Steam aperto, anche: l'host apre una lobby privata di Steam e ascolta sul relay di Valve.
 #   Con -Pacchetto la stessa prova usa il gioco cucinato di Tools\pacchetto.ps1 invece dell'editor: è il controllo da
 #   fare prima di dare lo zip agli amici.
@@ -47,11 +52,12 @@
 #   ... -SoloSerata                                                       solo la 7 (due istanze)
 #   ... -SoloScena                                                        solo la 8 (due istanze)
 #   ... -SoloCinema                                                       solo la 9 (due istanze)
+#   ... -SoloStanza                                                       solo la 10 (due istanze)
 #   ... -ConVideo                                                         nella 9 l'host ha la scheda video (una finestra
 #                                                                         piccola): si misura anche il video a tempo
 # Registri in Saved\Logs\rete-*.log, rapporto in Saved\rete-report.txt. Codice di uscita 0 se va tutto bene.
 
-param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$ConVideo, [int]$Attesa = 180)
+param([switch]$SenzaBuild, [switch]$ConSteam, [switch]$Pacchetto, [switch]$SoloVoce, [switch]$SoloTake, [switch]$SoloSerata, [switch]$SoloScena, [switch]$SoloCinema, [switch]$SoloStanza, [switch]$ConVideo, [int]$Attesa = 180)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -80,7 +86,7 @@ if (-not $SenzaBuild) {
     }
 }
 $ram = Get-VoxRamLibera
-$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema | Where-Object { $_ }).Count
+$solo1 = @($SoloVoce, $SoloTake, $SoloSerata, $SoloScena, $SoloCinema, $SoloStanza | Where-Object { $_ }).Count
 $dueSole = $solo1 -gt 0
 $ramServe = if ($dueSole) { 3 } else { 4 }
 if ($ram -lt $ramServe) {
@@ -412,6 +418,52 @@ try {
         $orologi = @(Select-String -Path $ospiteK.Log -Pattern 'orologio: l''host è ([+-]?[\d.]+) ms' -Encoding UTF8 | ForEach-Object { [double]::Parse($_.Matches[0].Groups[1].Value, $cultura) })
         $orologioOk = if ($orologi.Count -gt 0 -and @($orologi | Where-Object { [math]::Abs($_) -ge 40 }).Count -eq 0) { "l'ospite stima l'orologio dell'host (ms): $($orologi -join ', ')" }
         $null = Test-Passo "cinema: l'ospite conosce l'orologio dell'host (meno di 40 ms)" $orologioOk $ospiteK.Log
+    }
+    Stop-VoxIstanze
+    }
+
+    # 10. Il doppiaggio nella stanza: la stanza, la take, il riascolto, il rifacimento, lo scarto, l'invio, «ho finito».
+    if (-not $dueSole -or $SoloStanza) {
+    $provaStanza = Join-Path $Saved 'Temp\stanza-prova'
+    Remove-Item $provaStanza -Recurse -Force -ErrorAction SilentlyContinue
+    $packStanza = Join-Path $provaStanza 'pack'
+    $takeHostD = Join-Path $provaStanza 'take-host'
+    $takeOspiteD = Join-Path $provaStanza 'take-ospite'
+    $mutoD = 'au.LinearGainScalarForFinalOutut 0'
+    $hostD = Start-VoxIstanza 'stanza-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeHostD`" `"-ExecCmds=$mutoD, Vox.Ospita, Vox.ProvaStanza host`"" -ConSuono
+    $prontoD = Wait-VoxRiga $hostD 'stanza-prova: (host: pack pronto|FALLITO)'
+    $prontoD = if ($prontoD -match 'pack pronto') { $prontoD }
+    $apertaD = if ($prontoD) { Wait-VoxRiga $hostD 'rete: serata aperta' 60 }
+    if (Test-Passo "stanza: l'host scrive il pack e apre la serata" $(if ($apertaD) { $prontoD }) $hostD.Log) {
+        $ospiteD = Start-VoxIstanza 'stanza-ospite' "-nosteam -VoxLan `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeOspiteD`" `"-ExecCmds=$mutoD, Vox.Entra 127.0.0.1, Vox.ProvaStanza esci`"" -ConSuono
+        $fineD = Wait-VoxRiga $ospiteD 'stanza-prova: (FATTO|FALLITO)' ($Attesa * 2)
+        $null = Test-Passo "stanza: la prova dell'ospite arriva in fondo" ($(if ($fineD -match 'FATTO') { $fineD })) $ospiteD.Log
+        $fineHD = Wait-VoxRiga $hostD 'stanza-prova: (FATTO|FALLITO)' 30
+        $null = Test-Passo "stanza: e quella dell'host" ($(if ($fineHD -match 'FATTO') { $fineHD })) $hostD.Log
+        $passiD = @(
+            @($hostD, 'serata: .+ prende la stanza stanza_2', "l'ospite prende la stanza in cui entra"),
+            @($hostD, 'stanza-prova: host: la targhetta dice «.+ / .+»', 'la targhetta della porta dice di chi è'),
+            @($hostD, 'serata: no a .+: la stanza stanza_2 è di ', "l'host non può prendere la stanza dell'ospite"),
+            @($ospiteD, 'stanza: scena pronta in .+: 2 mie battute mute, 2 originali letti', "l'ospite prepara la scena senza le sue battute"),
+            @($ospiteD, 'stanza: lo schermo della stanza stanza_2 è acceso', 'lo schermo della sua stanza si accende'),
+            @($ospiteD, 'stanza: take di 01_Uno pronta', 'la take si registra al microfono'),
+            @($ospiteD, "stanza: riascolto l'originale della battuta 01_Uno", "O fa sentire l'originale"),
+            @($ospiteD, 'stanza: riascolto la mia take della battuta 01_Uno', 'P fa sentire la take'),
+            @($ospiteD, 'stanza: scartata la take nuova di 03_Uno', 'Backspace scarta'),
+            @($ospiteD, 'stanza: ho finito', 'Invio all''ultima battuta: «ho finito»'),
+            @($hostD, 'serata: .+ ha finito: 2 take su 2 battute', "l'host lo vede finito con le take già arrivate")
+        )
+        foreach ($passo in $passiD) {
+            $trovata = Wait-VoxRiga $passo[0] $passo[1] 5
+            $null = Test-Passo "stanza: $($passo[2])" $trovata $passo[0].Log
+        }
+        $mandataD = Wait-VoxRiga $ospiteD 'stanza-prova: ospite: mandata la take rifatta di 01_Uno: impronta (\w+) \(la prima era (\w+)\)' 5
+        $arrivataD = Wait-VoxRiga $hostD 'stanza-prova: host: ho la take di 01_Uno: impronta (\w+)' 5
+        $rifattaD = if ($mandataD -match 'impronta (\w+) \(la prima era (\w+)\)') { $Matches[1] }
+        $primaD = if ($mandataD -match 'la prima era (\w+)') { $Matches[1] }
+        $tenutaD = if ($arrivataD -match 'impronta (\w+)') { $Matches[1] }
+        $giustaD = if ($rifattaD -and $tenutaD -eq $rifattaD -and $primaD -ne $rifattaD) { "l'host ha la take rifatta: $tenutaD" }
+        $null = Test-Passo "stanza: all'host arriva la take rifatta, non la prima" $giustaD $hostD.Log
     }
     Stop-VoxIstanze
     }

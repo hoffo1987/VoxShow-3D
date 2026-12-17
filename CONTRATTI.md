@@ -455,3 +455,44 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
     `Vox.Rivedi`, `Vox.Ferma`. La prova è `Vox.ProvaCinema host` o `Vox.ProvaCinema [esci]`, con `-VoxPacks=` e
     `-VoxTakeDir=` e il suono acceso (muto con `au.LinearGainScalarForFinalOutut 0`); la lancia
     `Tools/rete.ps1 -SoloCinema`.
+- **Doppiaggio nella stanza** (compito 025).
+  - Come il doppiaggio di VoxShow 2D 0.9.6 (`dubbing.js`: `recStart`, `recStop`, `playOriginal`, `playMine`, `goNext`,
+    `goPrev`, `dropTake`; i tasti R, O, P, Invio, frecce, Backspace), ma nella stanza: ognuno ha la sua stanza di
+    doppiaggio, con uno schermo, un'asta col microfono e un cartello.
+  - La stanza: `FVoxEveningPlayer::Room` (id della stanza, vuoto se nessuna) e `FVoxEveningView::RoomOwner(stanza)`
+    (chi ce l'ha ed è presente). La chiede `EVoxEveningAsk::Stanza` (A = id, vuoto per lasciarla) e la decide l'host
+    con `FVoxEvening::TakeRoom`: una stanza a testa; la stanza di chi c'è non si prende («la stanza … è di …»); chi è
+    uscito la tiene finché un altro non la prende. L'host accetta solo le `AVoxRoom` con `Kind` `dubbing`. Chi entra
+    in una stanza libera la prende da sé (`UVoxDubbing`, al massimo una richiesta ogni 2 s); la targhetta della porta
+    dice l'etichetta e sotto il nome, accorciato oltre 14 lettere (`AVoxDoor::ShowPlate`, «Stanza 2\nNome»).
+  - La postazione è `AVoxDubStation` (`Scene/VoxDubStation.h`), con `RoomId`: lo schermo (`GetScreenTransform`, largo
+    `ScreenWidth`, 300 cm), la capsula del microfono (`GetCapsule`), il posto di chi doppia (`GetDubberSpot`), la
+    distanza da cui il microfono si usa (`MicReach`, 150 cm, `IsAtMic`) e il cartello (`SetSign`). Il cartello è un
+    `FVoxDubSign` in quattro parti: `Title` (battuta e personaggio), `Body` (la frase e il tempo), `State` (lo stato
+    della take nel colore `StateColor`, con gli avvisi) e `Keys` (solo i tasti che servono adesso); la postazione
+    semplice lo dispone su un pannello scuro accanto allo schermo, un modello vero lo può mostrare come vuole. Le
+    stanze senza
+    una postazione nella mappa ne hanno una semplice messa dal gioco contro la parete lontana dalla porta (`PlaceIn`);
+    l'asta e lo schermo veri di Astra estendono `AVoxDubStation`, con `RoomId` e le funzioni virtuali. Con `-VoxDemo`
+    il gioco non ne mette.
+  - Il registratore è `FVoxDubDesk` (`Game/VoxDubDesk.h`), senza mondo: le battute di questo PC in ordine, quella
+    corrente, lo stato della take di ognuna (`EVoxDubTake`: nessuna, registro, elaboro, da inviare, invio, inviata,
+    invio fallito), «ho finito». Una take rifatta che non si fa lascia quella di prima; Backspace scarta solo una take
+    nuova (torna quella all'host, se c'era); le frecce e Invio aspettano la fine della take; Invio manda la take da
+    inviare o fallita e va avanti, all'ultima battuta dice «ho finito»; tornare indietro o registrare lo ritira.
+  - Il doppiaggio su ogni PC è `UVoxDubbing` (sottosistema del mondo): in Doppiaggio, e in Montaggio finché non si ha
+    finito, prepara la scena della stanza con `FVoxScene::PrepareNow` senza le battute di questo PC (gli originali
+    li legge a parte, per O), accende lo schermo sulla postazione della sua stanza e mostra ogni battuta da
+    `FVoxScene::PreRoll` prima. R registra con `FVoxTakeRecording` dal microfono (o da `FakeVoice`) solo a meno di
+    `MicReach` dalla capsula; O e P suonano la scena con l'originale o la take, fino a `FVoxScene::PlayTail` dopo la
+    battuta; Invio manda con `UVoxTakeMail::Send`. Lo stato dell'invio viene da `UVoxTakeMail` (con l'impronta), e una
+    take già all'host da prima (`AVoxPlayerState::FindTake`) conta come inviata. «Ho finito» va all'host con
+    `UVoxEveningClient::RequestDone` (che aspetta le take in viaggio), il ritiro con `RequestNotDone`. In Montaggio la
+    registrazione si ferma e le take da inviare partono da sole.
+  - I tasti (`AVoxPlayerController`, azioni `Registra`, `Originale`, `TuaTake`, `Invia`, `BattutaPrima`,
+    `BattutaDopo`, `Scarta`) valgono solo nella propria stanza, a menu chiuso.
+  - Righe del registro: `stanza:` e `stanza-prova:`. Comandi: `Vox.Stanza <id>|lascio`,
+    `Vox.Doppia registra|originale|mia|invio|indietro|avanti|scarta`. La prova è `Vox.ProvaStanza host` o
+    `Vox.ProvaStanza [esci]`, con `-VoxPacks=` e `-VoxTakeDir=` e il suono acceso ma muto; la lancia
+    `Tools/rete.ps1 -SoloStanza`. `Vox.ProvaStanza foto [esci]` fa cinque foto della stanza in `Saved/Foto/Stanza`
+    (al microfono, dall'ingresso, la porta, mentre registra, con la take pronta); la lancia `Tools/foto.ps1 -Stanza`.

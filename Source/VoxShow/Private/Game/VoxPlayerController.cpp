@@ -5,6 +5,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Game/VoxDubbing.h"
 #include "Game/VoxGameMode.h"
 #include "GameFramework/Character.h"
 #include "InputAction.h"
@@ -81,6 +82,18 @@ void AVoxPlayerController::CreateInputActions()
 	Mapping->MapKey(InteractAction, EKeys::E);
 	Mapping->MapKey(KeyAction, EKeys::L);
 	Mapping->MapKey(TalkAction, EKeys::T);
+
+	// Il registratore della stanza di doppiaggio, come in VoxShow 2D (Spazio e T restano salto e push-to-talk).
+	const TPair<const TCHAR*, FKey> DubKeys[] = {
+		{ TEXT("Registra"), EKeys::R }, { TEXT("Originale"), EKeys::O }, { TEXT("TuaTake"), EKeys::P }, { TEXT("Invia"), EKeys::Enter },
+		{ TEXT("BattutaPrima"), EKeys::Left }, { TEXT("BattutaDopo"), EKeys::Right }, { TEXT("Scarta"), EKeys::BackSpace } };
+	DubActions.Reset();
+	for (const TPair<const TCHAR*, FKey>& DubKey : DubKeys)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this, DubKey.Key);
+		Mapping->MapKey(Action, DubKey.Value);
+		DubActions.Add(Action);
+	}
 }
 
 void AVoxPlayerController::SetupInputComponent()
@@ -101,6 +114,22 @@ void AVoxPlayerController::SetupInputComponent()
 		Input->BindAction(KeyAction, ETriggerEvent::Started, this, &ThisClass::UseKey);
 		Input->BindAction(TalkAction, ETriggerEvent::Started, this, &ThisClass::StartTalk);
 		Input->BindAction(TalkAction, ETriggerEvent::Completed, this, &ThisClass::StopTalk);
+		// Nello stesso ordine di DubActions.
+		void (UVoxDubbing::*const Keys[])() = { &UVoxDubbing::Record, &UVoxDubbing::PlayOriginal, &UVoxDubbing::PlayMine,
+			&UVoxDubbing::Enter, &UVoxDubbing::Prev, &UVoxDubbing::Next, &UVoxDubbing::Drop };
+		for (int32 Index = 0; Index < DubActions.Num() && Index < UE_ARRAY_COUNT(Keys); ++Index)
+		{
+			Input->BindAction(DubActions[Index], ETriggerEvent::Started, this, &ThisClass::DubKey, Keys[Index]);
+		}
+	}
+}
+
+void AVoxPlayerController::DubKey(void (UVoxDubbing::*Key)())
+{
+	UVoxDubbing* Dubbing = UVoxDubbing::Get(this);
+	if (Dubbing && !bMenuOpen && Dubbing->IsActive())
+	{
+		(Dubbing->*Key)();
 	}
 }
 

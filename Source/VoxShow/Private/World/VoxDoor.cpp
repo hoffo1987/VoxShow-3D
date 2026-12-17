@@ -63,6 +63,19 @@ void AVoxDoor::OnConstruction(const FTransform& Transform)
 	Layout();
 }
 
+void AVoxDoor::ShowPlate(const FString& Text)
+{
+	if (Plate && Plate->Text.ToString() != Text)
+	{
+		Plate->SetText(FText::FromString(Text));
+	}
+}
+
+FString AVoxDoor::GetPlateText() const
+{
+	return Plate ? Plate->Text.ToString() : FString();
+}
+
 void AVoxDoor::Layout()
 {
 	// Cardine a sinistra guardando la stanza dal corridoio (Y negativa), maniglia a destra: come SM_Porta di Astra.

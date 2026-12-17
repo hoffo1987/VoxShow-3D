@@ -92,6 +92,15 @@ FString FVoxEveningView::NameOf(const FString& Key) const
 	return Player ? Player->Name : Key;
 }
 
+const FVoxEveningPlayer* FVoxEveningView::RoomOwner(const FString& Room) const
+{
+	if (Room.IsEmpty())
+	{
+		return nullptr;
+	}
+	return Players.FindByPredicate([&Room](const FVoxEveningPlayer& Player) { return Player.bHere && Player.Room == Room; });
+}
+
 void FVoxDoneIntent::Request(const FString& InEvening, int32 InRound)
 {
 	if (bWant && Evening == InEvening && Round == InRound)
@@ -710,6 +719,37 @@ FString FVoxEvening::StopShow(const FString& By)
 	ClearShow();
 	++State.ShowPlay;
 	Say(TEXT("l'host ha fermato la proiezione"));
+	Changed();
+	return FString();
+}
+
+FString FVoxEvening::TakeRoom(const FString& By, const FString& Room)
+{
+	FVoxEveningPlayer* Player = Find(By);
+	if (!Player)
+	{
+		return TEXT("non sei nella serata");
+	}
+	if (Player->Room == Room)
+	{
+		return FString();
+	}
+	if (const FVoxEveningPlayer* Owner = State.RoomOwner(Room))
+	{
+		return FString::Printf(TEXT("la stanza %s è di %s"), *Room, *Owner->Name);
+	}
+	for (FVoxEveningPlayer& Other : State.Players)
+	{
+		if (!Room.IsEmpty() && Other.Key != By && Other.Room == Room)
+		{
+			// Chi è uscito la perde: al rientro ne prende un'altra.
+			Say(FString::Printf(TEXT("%s non c'è: la sua stanza %s passa a %s"), *Other.Name, *Room, *Player->Name));
+			Other.Room.Reset();
+		}
+	}
+	Say(Room.IsEmpty() ? FString::Printf(TEXT("%s lascia la stanza %s"), *Player->Name, *Player->Room)
+		: FString::Printf(TEXT("%s prende la stanza %s"), *Player->Name, *Room));
+	Player->Room = Room;
 	Changed();
 	return FString();
 }

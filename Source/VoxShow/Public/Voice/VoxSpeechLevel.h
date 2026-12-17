@@ -42,22 +42,50 @@ private:
 };
 
 /**
- * Il passaggio dal mixer (scrive, un blocco alla volta) al gioco (legge, una volta per fotogramma), senza lock: il
- * gioco riceve il blocco più forte arrivato dall'ultima lettura, e sa se ne è arrivato almeno uno.
+ * Il passaggio dal mixer (scrive, un blocco alla volta) al gioco (legge, una volta per fotogramma), senza lock. Ogni
+ * blocco porta il momento in cui il mixer l'ha misurato: il gioco riceve il più forte tra quelli arrivati dall'ultima
+ * lettura e misurati nell'ultimo decimo di secondo, e il momento del più recente. Così, se il gioco resta fermo per un
+ * po' (si blocca, non c'è chi ascolta, si guarda da spettatore), quando riprende un blocco vecchio non torna buono e
+ * un picco di prima non copre la voce di adesso (revisione di Astra della #31).
  */
 class VOXSHOW_API FVoxSpeechCell
 {
 public:
-	/** Dal mixer: il valore efficace di un blocco nuovo. */
-	void Push(float Level);
+	/** Quanto vale un blocco dopo che il mixer l'ha misurato: come MouthLevelHold della bocca (compito 011). */
+	static constexpr double FreshSeconds = 0.1;
+	/**
+	 * I blocchi tenuti per il gioco: 320 ms, più del decimo di secondo anche con due sorgenti della stessa voce insieme.
+	 * Quelli più vecchi si riscrivono: sarebbero comunque scaduti.
+	 */
+	static constexpr uint32 Capacity = 32;
 
-	/** Dal gioco, da un solo lettore: il blocco più forte arrivato dall'ultima volta; falso se non ne è arrivato nessuno. */
-	bool Take(float& OutLevel);
+	/**
+	 * Dal mixer, anche da più thread insieme (il mixer fa le sorgenti in parallelo): il valore efficace di un blocco
+	 * nuovo e quando è stato misurato, in secondi di FPlatformTime::Seconds.
+	 */
+	void Push(float Level, double Time);
+
+	/**
+	 * Dal gioco, da un solo lettore, adesso (Now, stesso orologio di Push): il blocco più forte tra quelli arrivati
+	 * dall'ultima lettura e misurati da non più di FreshSeconds, e in OutTime quando è stato misurato il più recente di
+	 * questi. Falso se non ce n'è nessuno: i blocchi scaduti si scartano lo stesso.
+	 */
+	bool Take(double Now, float& OutLevel, double& OutTime);
 
 private:
-	/** In alto quanti blocchi sono arrivati in tutto, in basso i bit del più forte non ancora letto. */
-	std::atomic<uint64> State{0};
-	uint32 Taken = 0;
+	/** Un blocco. Seq è il suo numero più uno quando è scritto, zero mentre si scrive: chi legge vede se è intero. */
+	struct FSlot
+	{
+		std::atomic<uint64> Seq{0};
+		std::atomic<float> Level{0.f};
+		std::atomic<double> Time{0.0};
+	};
+
+	FSlot Slots[Capacity];
+	/** Quanti blocchi il mixer ha preso in tutto, anche se uno lo sta ancora scrivendo. */
+	std::atomic<uint64> Next{0};
+	/** Il primo blocco che il gioco non ha ancora letto. */
+	uint64 Taken = 0;
 };
 
 /** Dove il misuratore di una voce scrive. */

@@ -1,6 +1,6 @@
 # 032 Il livello della voce per la bocca degli altri giocatori
 
-Di: Claude · Stato: consegnato, da rivedere · Tappa: M1
+Di: Claude · Stato: consegnato, rivisto da Astra e corretto · Tappa: M1
 Brief: «I personaggi» (la bocca si muove con la voce); revisione di Claude della PR #13 (compito 011), punto 1
 
 ## Cosa
@@ -17,8 +17,9 @@ Qui il livello si misura sul PC di chi ascolta, sulla voce già decodificata, ne
 3. la misura è quella della bocca di Astra (`FVoxMouthTrack`, compito 007): valore efficace a blocchi di 10 ms,
    ampiezza lineare da 0 a 1. Così `UVoxMouthComponent::SetLevel` la prende com'è;
 4. il gioco la legge con `UVoxVoiceSubsystem::GetSpeechLevel(PlayerState, Livello)`: il blocco più forte arrivato
-   dall'ultimo fotogramma. È già a tempo con quello che si sente, quindi niente ritardo del buffer da aggiungere. Se da
-   un decimo di secondo non arriva voce, la funzione dice falso.
+   dall'ultimo fotogramma, tra quelli misurati nell'ultimo decimo di secondo (dopo la revisione di Astra). È già a
+   tempo con quello che si sente, quindi niente ritardo del buffer da aggiungere. Se da un decimo di secondo non arriva
+   voce, la funzione dice falso.
 
 Chi non riceve la voce (porta chiusa, ON AIR: l'host non la manda) non ha un livello, e la bocca resta chiusa, come
 oggi. Anche una voce a volume zero non dà livello: senza suono il misuratore non sa quanto è forte.
@@ -32,6 +33,8 @@ Fuori:
 - [x] La misura a blocchi di 10 ms dà il valore efficace del segnale prima del volume, anche con il volume che cambia
       dentro un buffer e con i blocchi a cavallo di due buffer, con un test automatico.
 - [x] Il passaggio dal mixer al gioco non perde il blocco più forte e non ne inventa, con un test automatico.
+- [x] Dopo una pausa del gioco un blocco vecchio non torna buono, e un picco di prima della pausa non copre la voce
+      di adesso (revisione di Astra), con un test automatico.
 - [x] Su una voce a sillabe (4 al secondo) il livello scende di almeno 15 dB tra una sillaba e l'altra entro 30 ms,
       con un test automatico.
 - [x] Nella prova del suono (`Tools/voce.ps1`), con la voce finta che passa dalla strada della voce in rete:
@@ -100,3 +103,42 @@ nelle PR #29 e #30. Provato sul PC dell'utente il 16 dicembre 2026, con Unreal a
   bocca si chiude da sola dopo `MouthLevelHold`.
 - La prova vera tra due PC con il microfono, nella prossima serata con un amico: la bocca dell'altro si muove con le
   sillabe, anche a volume basso, e si ferma a porta chiusa.
+
+## Risposte alla revisione di Astra
+
+La revisione è in [`011-personaggio-in-gioco.md`](011-personaggio-in-gioco.md#revisione-di-astra-della-31), su `main`
+dal 034. Risposte del 17 dicembre 2026.
+
+1. **«`ReadSpeech` data il picco quando lo legge»: dopo 200 ms senza letture il gioco lo prendeva come nuovo e la bocca
+   si poteva riaprire a voce finita.** Vero, corretto. Ora ogni blocco porta il momento in cui il mixer l'ha misurato
+   (`FPlatformTime::Seconds` in `FVoxSpeechLevel::ProcessAudio`), e il decimo di secondo conta da lì:
+   - `FVoxSpeechCell::Take(Adesso, Livello, Momento)` scarta i blocchi misurati più di `FreshSeconds` (0,1 s, come
+     `MouthLevelHold`) prima di adesso;
+   - `ReadSpeech` salva il momento della misura del blocco più recente, non quello della lettura, e `GetSpeechLevel`
+     conta da lì.
+   Test in `VoxShow.Voce.Livello.Passaggio`: un blocco solo letto 200 ms dopo è scaduto, e non torna buono alla
+   lettura dopo; letto 99 ms dopo vale ancora, 101 ms dopo no.
+2. **«Anche il picco precedente alla pausa deve scadere se nel frattempo è arrivato un blocco più debole.»** Vero,
+   corretto. La cella non tiene più un solo picco: tiene gli ultimi 32 blocchi (320 ms) con il loro momento. Il gioco
+   prende il più forte tra quelli arrivati dall'ultima lettura e misurati nell'ultimo decimo di secondo. Test:
+   - un picco a 0,9, poi 200 ms di voce più piana mentre il gioco è fermo: si legge il blocco più forte degli ultimi
+     100 ms, non il picco;
+   - un picco, 150 ms senza blocchi, poi un blocco debole: si legge il blocco debole;
+   - un secondo intero senza leggere (100 blocchi, più di quelli tenuti): il più forte dell'ultimo decimo di secondo.
+3. **Perché il tempo e non il numero dei blocchi.** Contare i blocchi arrivati (oltre 10 dall'ultima lettura si dà
+   l'ultimo) risolve il punto 2 solo se la voce continua ad arrivare. Non risolve il punto 1, dove arriva un blocco solo.
+   Con il momento della misura si risolvono tutti e due.
+4. **Più thread che scrivono.** Il mixer di UE 5.9 fa ogni sorgente in un suo task, in parallelo
+   (`FMixerSourceManager::GenerateSourceAudio`). Due sorgenti della stessa voce, quella che finisce e quella che
+   riparte, possono scrivere nella stessa cella insieme. Ogni blocco prende il suo posto con un contatore atomico, e un
+   numero per posto dice a chi legge se il blocco è intero. Il test lo prova con due thread che scrivono e uno che legge.
+   Niente lock: il thread dell'audio non aspetta mai.
+5. **La prova del suono** contava una lettura nuova quando cambiava il momento salvato. Ora quel momento è quello della
+   misura, e due letture possono avere lo stesso: conta le letture (`FVoxRemoteVoice::SpeechReads`).
+6. Il contratto «Voce» dice che il decimo di secondo conta dalla misura (`FVoxSpeechCell::FreshSeconds`).
+
+**Prove del 17 dicembre**, sul `main` del 034:
+- `Tools/test.ps1`: 55 su 55 (`VoxShow.Voce.Livello.Passaggio` con i casi nuovi);
+- `Tools/voce.ps1`: 10 su 10; per la bocca picco -15,6 dB da vicino e -15,9 dB dalla porta aperta, con
+  almeno 18 letture per caso; a porta chiusa, chiusa a chiave e ON AIR nessuna lettura;
+- `Tools/rete.ps1 -SoloVoce`: 12 su 12.

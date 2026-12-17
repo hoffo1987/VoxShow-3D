@@ -405,9 +405,9 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 	// segue anche quando non si registra, perché uno arrivato prima non conti dopo.
 	if (const FVoxRemoteVoice* Probe = Voice.Voices.FindByPredicate([](const FVoxRemoteVoice& Candidate) { return Candidate.bFixedMouth; }))
 	{
-		if (Probe->SpeechTime >= 0.0 && Probe->SpeechTime != LastSpeechTime)
+		if (Probe->SpeechReads != LastSpeechReads)
 		{
-			LastSpeechTime = Probe->SpeechTime;
+			LastSpeechReads = Probe->SpeechReads;
 			if (bRecording && !Case.bTransition)
 			{
 				Case.Speech.Add(Probe->SpeechLevel);

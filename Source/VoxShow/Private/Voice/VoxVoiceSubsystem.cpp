@@ -47,9 +47,8 @@ namespace
 	constexpr float HeardLevel = 0.01f;
 	constexpr double SilenceBeforeOnset = 0.6;
 	constexpr int32 KeptLatencies = 10;
-	// Il livello per la bocca vale un decimo di secondo, come in UVoxMouthComponent; la prima volta che passa i -50 dB
-	// lo scrive il registro.
-	constexpr double SpeechFreshSeconds = 0.1;
+	// Il livello per la bocca vale un decimo di secondo da quando il mixer l'ha misurato (FVoxSpeechCell::FreshSeconds,
+	// come in UVoxMouthComponent); la prima volta che passa i -50 dB lo scrive il registro.
 	constexpr float SpeechLogLevel = 0.003f;
 	constexpr int32 KnockSampleRate = 48000;
 
@@ -151,7 +150,7 @@ namespace
 
 	bool IsFresh(const FVoxRemoteVoice& Voice)
 	{
-		return Voice.SpeechTime >= 0.0 && FPlatformTime::Seconds() - Voice.SpeechTime <= SpeechFreshSeconds;
+		return Voice.SpeechTime >= 0.0 && FPlatformTime::Seconds() - Voice.SpeechTime <= FVoxSpeechCell::FreshSeconds;
 	}
 
 	UVoxVoiceSubsystem* VoiceOf(UWorld* World)
@@ -899,12 +898,15 @@ void UVoxVoiceSubsystem::AddSpeechMeter(FVoxRemoteVoice& Voice)
 void UVoxVoiceSubsystem::ReadSpeech(FVoxRemoteVoice& Voice)
 {
 	float Level = 0.f;
-	if (!Voice.SpeechCell || !Voice.SpeechCell->Take(Level))
+	double Measured = 0.0;
+	if (!Voice.SpeechCell || !Voice.SpeechCell->Take(FPlatformTime::Seconds(), Level, Measured))
 	{
 		return;
 	}
 	Voice.SpeechLevel = Level;
-	Voice.SpeechTime = FPlatformTime::Seconds();
+	// Quando il mixer l'ha misurato, non quando il gioco lo legge: dopo una pausa del gioco non torna buono.
+	Voice.SpeechTime = Measured;
+	++Voice.SpeechReads;
 	if (!Voice.bSpeechLogged && Level >= SpeechLogLevel)
 	{
 		Voice.bSpeechLogged = true;

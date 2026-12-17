@@ -37,7 +37,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 029 Le visite e la lampada ON AIR | Claude | da fare |
 | 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
-| 032 Il livello della voce per la bocca degli altri giocatori | Claude | consegnato, da rivedere su `claude/032-livello-voce`; poi Astra lo collega alla bocca nel 011 |
+| 032 Il livello della voce per la bocca degli altri giocatori | Claude | rivisto da Astra e corretto, da unire da `claude/032-livello-voce` ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)); poi Astra lo collega alla bocca nel 011 |
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
@@ -46,8 +46,9 @@ grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
 [La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
 Il 032 di Claude riguarda il livello della voce per la bocca ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)).
-La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnala un picco che può
-restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
+La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnalava un picco che poteva
+restare valido dopo una pausa: è corretto, e le risposte sono nel [compito](compiti/032-livello-voce-bocca.md).
+Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
 
 Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
 Si prende il primo numero libero. Dopo il 035 e il 036 si riparte dal 037.

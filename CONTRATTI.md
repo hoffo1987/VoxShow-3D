@@ -196,8 +196,11 @@ Lo aggiorna Claude; Astra propone le modifiche in un compito. Definitivo per car
   - La bocca degli altri giocatori (compito 032): `UVoxVoiceSubsystem::GetSpeechLevel(PlayerState, Livello)` dice
     quanto forte parla adesso un altro giocatore. È il valore efficace della sua voce già decodificata, a blocchi di
     10 ms come `FVoxMouthTrack`, in ampiezza lineare, senza il volume con cui la sente questo PC: si passa così com'è a
-    `UVoxMouthComponent::SetLevel` a ogni fotogramma, senza ritardo del buffer. Falso se da un decimo di secondo non
-    arriva voce (anche porta chiusa, ON AIR, volume a zero). Lo misura `FVoxSpeechLevel`, un effetto nella catena
+    `UVoxMouthComponent::SetLevel` a ogni fotogramma, senza ritardo del buffer. È il blocco più forte tra quelli
+    arrivati dall'ultimo fotogramma e misurati nell'ultimo decimo di secondo: il tempo conta da quando il mixer misura
+    il blocco, non da quando il gioco lo legge, così dopo una pausa del gioco un blocco vecchio non torna buono
+    (`FVoxSpeechCell::FreshSeconds`). Falso se da un decimo di secondo non arriva voce (anche porta chiusa, ON AIR,
+    volume a zero). Lo misura `FVoxSpeechLevel`, un effetto nella catena
     della voce (`FVoiceSettings::SourceEffectChain`): chi cambia la catena della voce lo lascia per primo. Prende il posto
     di `GetAmplitudeOfRemoteTalker`, che si chiude in 1,1 s: `AVoxCharacter` lo usa finché Astra non lo collega nel 011
     (vedi «Personaggi»). La prima volta che passa i -50 dB il registro scrive `voce: <nome>, la bocca segue la voce

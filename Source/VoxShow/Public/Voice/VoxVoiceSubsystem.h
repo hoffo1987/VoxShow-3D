@@ -58,9 +58,13 @@ struct FVoxRemoteVoice
 	UPROPERTY()
 	TObjectPtr<USoundEffectSourcePresetChain> SpeechChain;
 	TSharedPtr<FVoxSpeechCell, ESPMode::ThreadSafe> SpeechCell;
-	/** L'ultimo livello letto (valore efficace, 0..1) e quando (FPlatformTime::Seconds); negativo se mai. */
+	/**
+	 * L'ultimo livello letto (valore efficace, 0..1) e quando il mixer ha misurato il blocco più recente di quella
+	 * lettura (FPlatformTime::Seconds); negativo se mai. SpeechReads conta le letture.
+	 */
 	float SpeechLevel = 0.f;
 	double SpeechTime = -1.0;
+	int32 SpeechReads = 0;
 	bool bSpeechLogged = false;
 };
 

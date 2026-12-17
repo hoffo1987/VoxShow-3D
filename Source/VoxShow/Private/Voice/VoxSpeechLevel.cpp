@@ -2,23 +2,6 @@
 
 #include "Sound/SoundEffectSource.h"
 
-namespace
-{
-	uint32 BitsOf(float Value)
-	{
-		uint32 Bits;
-		FMemory::Memcpy(&Bits, &Value, sizeof(Bits));
-		return Bits;
-	}
-
-	float FloatOf(uint32 Bits)
-	{
-		float Value;
-		FMemory::Memcpy(&Value, &Bits, sizeof(Value));
-		return Value;
-	}
-}
-
 void FVoxSpeechMeter::Init(float SampleRate, int32 Channels)
 {
 	// Come FVoxMouthFollower::Envelope: il blocco si arrotonda ai campioni interi e conta tutti i canali.
@@ -60,41 +43,64 @@ void FVoxSpeechMeter::Process(TConstArrayView<float> Samples, float StartGain, f
 	}
 }
 
-void FVoxSpeechCell::Push(float Level)
+static_assert(std::atomic<float>::is_always_lock_free && std::atomic<double>::is_always_lock_free
+	&& std::atomic<uint64>::is_always_lock_free, "il thread dell'audio non deve mai aspettare");
+
+void FVoxSpeechCell::Push(float Level, double Time)
 {
 	const float Clean = FMath::IsFinite(Level) ? FMath::Max(Level, 0.f) : 0.f;
-	uint64 Old = State.load(std::memory_order_relaxed);
-	for (;;)
-	{
-		const uint32 Count = static_cast<uint32>(Old >> 32) + 1;
-		const float Peak = FMath::Max(FloatOf(static_cast<uint32>(Old)), Clean);
-		const uint64 New = (static_cast<uint64>(Count) << 32) | BitsOf(Peak);
-		if (State.compare_exchange_weak(Old, New, std::memory_order_release, std::memory_order_relaxed))
-		{
-			return;
-		}
-	}
+	// Ogni scrittore prende il suo posto: due sorgenti della stessa voce non si pestano.
+	const uint64 Index = Next.fetch_add(1, std::memory_order_relaxed);
+	FSlot& Slot = Slots[Index % Capacity];
+	// Prima si segna che il posto si sta scrivendo, poi i dati, poi il numero: chi legge a metà se ne accorge.
+	Slot.Seq.store(0, std::memory_order_relaxed);
+	std::atomic_thread_fence(std::memory_order_release);
+	Slot.Level.store(Clean, std::memory_order_relaxed);
+	Slot.Time.store(Time, std::memory_order_relaxed);
+	Slot.Seq.store(Index + 1, std::memory_order_release);
 }
 
-bool FVoxSpeechCell::Take(float& OutLevel)
+bool FVoxSpeechCell::Take(double Now, float& OutLevel, double& OutTime)
 {
-	uint64 Old = State.load(std::memory_order_acquire);
-	for (;;)
+	const uint64 End = Next.load(std::memory_order_acquire);
+	// Quelli più indietro di Capacity sono già stati riscritti.
+	uint64 Index = FMath::Max(Taken, End > Capacity ? End - Capacity : uint64(0));
+	bool bFound = false;
+	float Peak = 0.f;
+	double Newest = 0.0;
+	for (; Index < End; ++Index)
 	{
-		const uint32 Count = static_cast<uint32>(Old >> 32);
-		if (Count == Taken)
+		FSlot& Slot = Slots[Index % Capacity];
+		const uint64 Seq = Slot.Seq.load(std::memory_order_acquire);
+		if (Seq != Index + 1)
 		{
-			return false;
+			if (Seq < Index + 1)
+			{
+				// Il mixer lo sta ancora scrivendo: lui e quelli dopo si leggono la prossima volta.
+				break;
+			}
+			// Già riscritto da uno più nuovo: era vecchio.
+			continue;
 		}
-		// Il conto resta, il più forte torna a zero: il prossimo blocco riparte da sé.
-		const uint64 New = static_cast<uint64>(Count) << 32;
-		if (State.compare_exchange_weak(Old, New, std::memory_order_acq_rel, std::memory_order_acquire))
+		const float Level = Slot.Level.load(std::memory_order_relaxed);
+		const double Time = Slot.Time.load(std::memory_order_relaxed);
+		std::atomic_thread_fence(std::memory_order_acquire);
+		if (Slot.Seq.load(std::memory_order_relaxed) != Seq || Now - Time > FreshSeconds)
 		{
-			Taken = Count;
-			OutLevel = FloatOf(static_cast<uint32>(Old));
-			return true;
+			// Riscritto mentre lo leggevo, oppure scaduto: il gioco è rimasto fermo più di un decimo di secondo.
+			continue;
 		}
+		Peak = bFound ? FMath::Max(Peak, Level) : Level;
+		Newest = bFound ? FMath::Max(Newest, Time) : Time;
+		bFound = true;
 	}
+	Taken = Index;
+	if (bFound)
+	{
+		OutLevel = Peak;
+		OutTime = Newest;
+	}
+	return bFound;
 }
 
 void FVoxSpeechLevel::Init(const FSoundEffectSourceInitData& InInitData)
@@ -123,7 +129,9 @@ void FVoxSpeechLevel::ProcessAudio(const FSoundEffectSourceInputData& InData, fl
 	LastGain = EndGain;
 	if (FVoxSpeechCell* Target = Cell.Get())
 	{
-		Meter.Process(MakeArrayView(Input, InData.NumSamples), StartGain, EndGain, [Target](float Level) { Target->Push(Level); });
+		// I blocchi chiusi in questo buffer sono misurati adesso: è da qui che il gioco conta il decimo di secondo.
+		const double Now = FPlatformTime::Seconds();
+		Meter.Process(MakeArrayView(Input, InData.NumSamples), StartGain, EndGain, [Target, Now](float Level) { Target->Push(Level, Now); });
 	}
 }
 

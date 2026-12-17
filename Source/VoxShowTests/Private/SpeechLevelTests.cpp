@@ -150,55 +150,126 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxSpeechCellTest, "VoxShow.Voce.Livello.Passa
 
 bool FVoxSpeechCellTest::RunTest(const FString& Parameters)
 {
-	FVoxSpeechCell Cell;
-	float Level = -1.f;
-	TestFalse(TEXT("all'inizio non c'è niente"), Cell.Take(Level));
-	Cell.Push(.1f);
-	Cell.Push(.4f);
-	Cell.Push(.2f);
-	TestTrue(TEXT("tre blocchi: si legge"), Cell.Take(Level));
-	TestEqual(TEXT("il più forte dei tre"), Level, .4f);
-	TestFalse(TEXT("letto una volta, non c'è altro"), Cell.Take(Level));
-	Cell.Push(.05f);
-	TestTrue(TEXT("un blocco nuovo"), Cell.Take(Level));
-	TestEqual(TEXT("il più forte riparte da zero dopo la lettura"), Level, .05f);
-	Cell.Push(0.f);
-	TestTrue(TEXT("anche il silenzio è un blocco"), Cell.Take(Level) && Level == 0.f);
-	Cell.Push(-1.f);
-	Cell.Push(std::numeric_limits<float>::quiet_NaN());
-	TestTrue(TEXT("valori senza senso valgono zero"), Cell.Take(Level) && Level == 0.f);
+	constexpr double Fresh = FVoxSpeechCell::FreshSeconds;
 
-	// Il mixer scrive su un altro thread mentre il gioco legge: nessun blocco forte va perso, nessuno inventato.
+	// Di tutti i giorni: il gioco legge a ogni fotogramma, i blocchi arrivano a 10 ms l'uno dall'altro.
+	{
+		FVoxSpeechCell Cell;
+		float Level = -1.f;
+		double Time = -1.0;
+		TestFalse(TEXT("all'inizio non c'è niente"), Cell.Take(0.0, Level, Time));
+		Cell.Push(.1f, 1.00);
+		Cell.Push(.4f, 1.01);
+		Cell.Push(.2f, 1.02);
+		TestTrue(TEXT("tre blocchi: si legge"), Cell.Take(1.03, Level, Time));
+		TestEqual(TEXT("il più forte dei tre"), Level, .4f);
+		TestEqual(TEXT("e quando è stato misurato il più recente"), Time, 1.02);
+		TestFalse(TEXT("letto una volta, non c'è altro"), Cell.Take(1.04, Level, Time));
+		Cell.Push(.05f, 1.05);
+		TestTrue(TEXT("un blocco nuovo"), Cell.Take(1.06, Level, Time));
+		TestEqual(TEXT("il più forte riparte da zero dopo la lettura"), Level, .05f);
+		Cell.Push(0.f, 1.07);
+		TestTrue(TEXT("anche il silenzio è un blocco"), Cell.Take(1.08, Level, Time) && Level == 0.f);
+		Cell.Push(-1.f, 1.09);
+		Cell.Push(std::numeric_limits<float>::quiet_NaN(), 1.09);
+		TestTrue(TEXT("valori senza senso valgono zero"), Cell.Take(1.10, Level, Time) && Level == 0.f);
+	}
+
+	// La revisione di Astra della #31: il gioco resta fermo per un po' (si blocca, nessuno ascolta, spettatore).
+	{
+		FVoxSpeechCell Cell;
+		float Level = -1.f;
+		double Time = -1.0;
+		// Un blocco solo e poi più niente: la voce è finita. Letto 200 ms dopo, non deve riaprire la bocca.
+		Cell.Push(.8f, 2.0);
+		TestFalse(TEXT("letto 200 ms dopo la misura, un blocco è scaduto"), Cell.Take(2.2, Level, Time));
+		TestFalse(TEXT("e non torna buono alla lettura dopo"), Cell.Take(2.21, Level, Time));
+		// Appena prima del decimo di secondo vale ancora, appena dopo no.
+		Cell.Push(.3f, 3.0);
+		TestTrue(TEXT("letto 99 ms dopo la misura, vale ancora"), Cell.Take(3.0 + Fresh - .001, Level, Time) && Level == .3f);
+		Cell.Push(.3f, 4.0);
+		TestFalse(TEXT("letto 101 ms dopo, no"), Cell.Take(4.0 + Fresh + .001, Level, Time));
+	}
+	{
+		// Un picco, poi la voce va avanti più piano mentre il gioco è fermo per 200 ms: alla ripresa conta solo
+		// l'ultimo decimo di secondo, e il picco di prima non copre la voce di adesso.
+		FVoxSpeechCell Cell;
+		float Level = -1.f;
+		double Time = -1.0;
+		Cell.Push(.9f, 5.0);
+		auto Fading = [](int32 Index) { return static_cast<float>(.2 - .005 * Index); };
+		for (int32 Index = 1; Index <= 20; ++Index)
+		{
+			Cell.Push(Fading(Index), 5.0 + .01 * Index);
+		}
+		// Letto a 5,205: valgono i blocchi da 5,11 in poi, e il più forte di questi è il primo.
+		TestTrue(TEXT("dopo 200 ms fermo il gioco legge la voce di adesso"), Cell.Take(5.205, Level, Time));
+		TestEqual(TEXT("il picco di prima della pausa è scaduto"), Level, Fading(11));
+		TestEqual(TEXT("il momento è quello dell'ultimo blocco"), Time, 5.2, 1e-9);
+	}
+	{
+		// Un picco, 150 ms senza blocchi, poi un blocco debole: il picco non lo copre.
+		FVoxSpeechCell Cell;
+		float Level = -1.f;
+		double Time = -1.0;
+		Cell.Push(.9f, 6.0);
+		Cell.Push(.05f, 6.15);
+		TestTrue(TEXT("dopo un buco nella voce si legge il blocco nuovo"), Cell.Take(6.16, Level, Time));
+		TestEqual(TEXT("non il picco di prima del buco"), Level, .05f);
+	}
+	{
+		// Un secondo intero senza leggere (100 blocchi, più di quelli tenuti): i più vecchi si riscrivono e si legge
+		// il più forte dell'ultimo decimo di secondo.
+		FVoxSpeechCell Cell;
+		float Level = -1.f;
+		double Time = -1.0;
+		for (int32 Index = 0; Index < 100; ++Index)
+		{
+			Cell.Push(Index == 10 ? 1.f : (Index == 95 ? .7f : .2f), 7.0 + .01 * Index);
+		}
+		TestTrue(TEXT("dopo un secondo senza leggere"), Cell.Take(7.995, Level, Time));
+		TestEqual(TEXT("il più forte dell'ultimo decimo di secondo, non quello di prima"), Level, .7f);
+		TestFalse(TEXT("e poi non c'è altro"), Cell.Take(8.0, Level, Time));
+	}
+
+	// Il mixer scrive da due thread (due sorgenti della stessa voce, fatte in parallelo) mentre il gioco legge: solo
+	// valori scritti dal mixer, e il blocco forte alla fine di ogni gruppo lo vede almeno una lettura.
 	constexpr int32 Batches = 2000;
 	constexpr int32 PerBatch = 50;
+	constexpr int32 Mixers = 2;
 	FVoxSpeechCell Shared;
-	std::atomic<bool> bDone{false};
-	TFuture<void> Mixer = Async(EAsyncExecution::Thread, [&Shared, &bDone]()
+	std::atomic<int32> Done{0};
+	TArray<TFuture<void>> Threads;
+	for (int32 Writer = 0; Writer < Mixers; ++Writer)
 	{
-		for (int32 Batch = 0; Batch < Batches; ++Batch)
+		Threads.Add(Async(EAsyncExecution::Thread, [&Shared, &Done]()
 		{
-			for (int32 Index = 0; Index < PerBatch; ++Index)
+			for (int32 Batch = 0; Batch < Batches; ++Batch)
 			{
-				// In ogni gruppo un solo blocco a 1; gli altri sotto 0,5.
-				Shared.Push(Index == PerBatch / 2 ? 1.f : .5f * Index / PerBatch);
+				for (int32 Index = 0; Index < PerBatch; ++Index)
+				{
+					// In ogni gruppo un solo blocco a 1, l'ultimo; gli altri sotto 0,5. Tutti appena misurati.
+					Shared.Push(Index == PerBatch - 1 ? 1.f : .5f * Index / PerBatch, 0.0);
+				}
 			}
-		}
-		bDone = true;
-	});
+			++Done;
+		}));
+	}
 	int32 Ones = 0;
 	int32 Reads = 0;
 	float Highest = 0.f;
 	bool bClean = true;
 	for (;;)
 	{
-		const bool bFinished = bDone.load();
+		const bool bFinished = Done.load() == Mixers;
 		float Read = 0.f;
-		while (Shared.Take(Read))
+		double Measured = 0.0;
+		while (Shared.Take(0.0, Read, Measured))
 		{
 			++Reads;
 			Ones += Read == 1.f ? 1 : 0;
 			Highest = FMath::Max(Highest, Read);
-			bClean &= Read == 1.f || (Read >= 0.f && Read < .5f);
+			bClean &= Measured == 0.0 && (Read == 1.f || (Read >= 0.f && Read < .5f));
 		}
 		if (bFinished)
 		{
@@ -206,11 +277,17 @@ bool FVoxSpeechCellTest::RunTest(const FString& Parameters)
 		}
 		FPlatformProcess::Yield();
 	}
-	Mixer.Wait();
+	for (TFuture<void>& Thread : Threads)
+	{
+		Thread.Wait();
+	}
 	TestTrue(FString::Printf(TEXT("letture fatte durante la scrittura (%d)"), Reads), Reads > 0);
 	TestTrue(TEXT("solo valori scritti dal mixer"), bClean && Highest == 1.f);
-	TestTrue(FString::Printf(TEXT("ogni lettura dopo un blocco forte lo vede (%d letture con 1, al massimo %d)"), Ones, Batches),
-		Ones > 0 && Ones <= Batches);
+	TestTrue(FString::Printf(TEXT("i blocchi forti si vedono (%d letture con 1, al massimo %d)"), Ones, Mixers * Batches),
+		Ones > 0 && Ones <= Mixers * Batches);
+	float Rest = 0.f;
+	double RestTime = 0.0;
+	TestFalse(TEXT("finito di scrivere, non resta niente"), Shared.Take(0.0, Rest, RestTime));
 	return true;
 }
 
@@ -297,6 +374,7 @@ bool FVoxSpeechEffectTest::RunTest(const FString& Parameters)
 	float Previous = Volumes[0];
 	bool bPassThrough = true;
 	float Read = 0.f;
+	double Measured = 0.0;
 	TArray<float> Reads;
 	for (int32 Piece = 0; Piece < Volumes.Num(); ++Piece)
 	{
@@ -315,7 +393,8 @@ bool FVoxSpeechEffectTest::RunTest(const FString& Parameters)
 		Effect->ProcessAudio(Data, Out.GetData());
 		bPassThrough &= Out == In;
 		Previous = Volumes[Piece];
-		if (Cell->Take(Read))
+		// L'effetto segna i blocchi con l'orologio di adesso: letti subito, valgono.
+		if (Cell->Take(FPlatformTime::Seconds(), Read, Measured))
 		{
 			Reads.Add(Read);
 		}

@@ -96,8 +96,8 @@ private:
 	bool bDone = false;
 	bool bPanning = false;
 	bool bDiagnosed = false;
-	/** Quando il gioco ha letto l'ultimo livello per la bocca, e quello che dovrebbe leggere dal segnale mandato. */
-	double LastSpeechTime = -1.0;
+	/** Quante letture del livello per la bocca ha fatto il gioco fin qui, e quello che dovrebbe leggere dal segnale mandato. */
+	int32 LastSpeechReads = 0;
 	double ExpectedPeakDb = -200.0;
 	double ExpectedSwingDb = 0.0;
 	TSharedPtr<float, ESPMode::ThreadSafe> SynthLevel = MakeShared<float, ESPMode::ThreadSafe>(0.f);

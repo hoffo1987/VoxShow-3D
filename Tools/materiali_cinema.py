@@ -8,10 +8,15 @@ import unreal as ue
 try:
     here = Path(__file__).resolve().parent
     sys.path.insert(0,str(here))
-    from materiali import cinema_finishes
+    from materiali import cinema_finishes, booth_finishes
     surfaces_only = "--rivestimenti" in sys.argv
-    cinema_finishes(here.parent / "Saved" / "Modelli" / "fbx", surfaces_only)
-    shared = () if surfaces_only else ("M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno")
+    booth_only = "--cabina" in sys.argv
+    folder = here.parent / "Saved" / "Modelli" / "fbx"
+    if booth_only:
+        booth_finishes(folder)
+    else:
+        cinema_finishes(folder, surfaces_only)
+    shared = () if surfaces_only or booth_only else ("M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno")
     for name in shared:
         material = ue.load_asset("/Game/VoxShow/Materiali/" + name)
         if not isinstance(material, ue.Material):

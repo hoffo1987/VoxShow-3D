@@ -12,8 +12,7 @@ fabric, liner, ivory = "MI_Petrolio","MI_Parete","MI_Avorio"
 
 
 def clock(m):
-    # Movimento scenografico dietro a doppia ghiera, indici da cinque minuti
-    # applicati sul quadrante. I due assi hanno profondità diverse.
+    # Il perno accoglie le tre lancette mobili disposte in VoxBooth.
     x,y,z = -292.1,154,183
     def disc(mat,d,r,h):
         m.rod(mat,(x+d,y,z),(x+d+h,y,z),r,84)
@@ -29,11 +28,13 @@ def clock(m):
         r = 24.9-length*.5
         m.box(ivory if major else steel,(x+1.53,y-r*sin(a),z+r*cos(a)),
               (.34,1.31 if major else .4,length),rotation=(6*i,0,0))
-    for angle,width,length,mat,d in ((-131,2.33,15.2,ivory,1.94),(79,1.39,22.58,ivory,2.31),
-                                     (202,.57,24.3,brass,2.74)):
-        a = angle*tau/360
-        r = (length-4)*.5
-        m.box(mat,(x+d,y-r*sin(a),z+r*cos(a)),(.31,width,length+4),rotation=(angle,0,0))
+    for r in (16.9,17.42,25.56):
+        m.collar(steel,(x+1.41,y,z),(1,0,0),r,r-.17,.13,96)
+    for j in range(8):
+        a=(j+.5)*tau/8
+        u,v=y+28.54*sin(a),z+28.54*cos(a)
+        m.rod(steel,(x+1.9,u,v),(x+2.67,u,v),.77,14)
+        m.rod(black,(x+2.5,u,v),(x+2.76,u,v),.37,6)
     disc(iron,1.22,2.22,1.96)
     disc(brass,3.,1.4,.51)
 
@@ -68,6 +69,26 @@ def build(name):
     for s in (-1,1):
         face(steel,42*s,265,1.3,53,-288.74,1.13,.53,.26)
     clock(m)
+    # Terminale di servizio accanto alla porta. Colonne di interruttori
+    # con levette protette e sportellino del portafusibili.
+    face(walnut,228,151,61.92,84,-293.65,7,5.63,1.4)
+    face(iron,228,151,58.8,81,-289.65,3,4.71,.89)
+    face(fabric,228,151,55.7,78,-287.93,2.13,3.98,.63)
+    for z in (138,161):
+        face(black,228,z,49,17,-286.2,2.33,1.73,.91)
+        for i in range(-3,4):
+            y=228+i*6.53
+            face(ivory,y,z,5.95,14.4,-284.83,2.32,.93,.34)
+            face(iron,y,z,4.11,7.84,-283.4,1.04,.8,.44)
+            m.box(brass if i==-2 else steel,(-282.2,y,z+1.27),
+                  (2.31,4.36,3.19),.66,.35,3,(0,24,0))
+    for i in range(4):
+        face(black,228,114+i*2.39,43,.96,-286.74,.65,.41,.21)
+    face(black,228,179,47,10.66,-286.1,1.69,1.06,.39)
+    for s in (-1,1):
+        m.rod(iron,(-294,228+s*13,191),(-294,228+s*13,276),1.83,14)
+        for z in (199,229,264):
+            m.collar(steel,(-294,228+s*13,z),(0,0,1),2.28,1.67,2.68,16)
     # Due nicchie cieche scanalate sulle testate del locale. Le listellature
     # terminano prima della finestra del vano scala. Dietro l'archivio
     # restano a vista anche la fascia superiore e il taglio d'ombra.
@@ -96,7 +117,7 @@ def build(name):
         face(black,98+10*k,125,8.1,13,-290.1,1.78,.78,.53)
         m.box(ivory,(-288.85,98+10*k,125),(2.02,6.66,10.43),.57,.33,2,(0,9*k,0))
     m.collision((-299.,185,148),(1,186,245))
-    return m.finish(name,55000)
+    return m.finish(name,68000)
 
 
 if __name__ == "__main__":

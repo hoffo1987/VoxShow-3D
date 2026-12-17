@@ -6,6 +6,8 @@ import unreal as ue
 ROOT = "/Game/VoxShow/Materiali"
 LIB = ue.MaterialEditingLibrary
 ASSETS = ue.EditorAssetLibrary
+BOOTH_FINISHES = ("PannoCabina", "FrassinoCabina", "BinarioCabina", "VinileCabina",
+                  "LinoleumCabina", "FibraCabina", "LaccaCabina")
 # Colore lineare, ruvidità, metallicità, emissione. I parametri sono modificabili per istanza.
 SURFACES = {
     "MI_Foglia": ((0.082, 0.37, 0.147), 0.46, 0, 0),
@@ -182,7 +184,8 @@ def master(name, maps=None, tiling=False):
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
     if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
         base.set_editor_property("used_with_nanite", True)
-    if name in {"M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco",
+    if name in {"M_Vox"+key for key in BOOTH_FINISHES} or name in {
+                "M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco",
                 "M_VoxMoquetteCinema", "M_VoxFonoCinema", "M_VoxNoceCinema", "M_VoxSmaltoCinema"}:
         base.set_editor_property("used_with_instanced_static_meshes", True)
 
@@ -259,7 +262,7 @@ def master(name, maps=None, tiling=False):
             if not LIB.connect_material_expressions(scale, "", mask, ""):
                 raise RuntimeError(f"manca la scala di {name}")
             product = multiply(coord, mask, -175, -1070)
-            if name in {"M_VoxLegno", "M_VoxNoceCinema", "M_VoxMoquetteCinema"}:
+            if name in {"M_VoxLegno", "M_VoxNoceCinema", "M_VoxMoquetteCinema", "M_VoxFrassinoCabina"}:
                 shift = expr(ue.MaterialExpressionVectorParameter, -1540, -465, parameter_name="OffsetUV",
                              default_value=ue.LinearColor(0., 0., 0., 0.))
                 offset = expr(ue.MaterialExpressionComponentMask, -1280, -465, r=True, g=True, b=False, a=False)
@@ -272,7 +275,7 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
-        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco", "M_VoxMoquetteCinema"}:
+        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco", "M_VoxMoquetteCinema", "M_VoxPannoCabina"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
             gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=1.42 if name == "M_VoxVelluto" else .54)
@@ -425,6 +428,13 @@ def pop_screen():
     save(base)
 
 
+def booth_finishes(folder):
+    for name in BOOTH_FINISHES:
+        maps = [texture(folder, f"T_{name}_{key}", key=="Rilievo")
+                for key in ("Tinta", "Rilievo", "Ruvido")]
+        master("M_Vox"+name, maps, tiling=True)
+
+
 def cinema_finishes(folder, surfaces_only=False):
     fabrics = () if surfaces_only else ("Velluto","Damasco")
     for name in fabrics+("MoquetteCinema","FonoCinema","NoceCinema","SmaltoCinema"):
@@ -432,6 +442,7 @@ def cinema_finishes(folder, surfaces_only=False):
                 for key in ("Tinta","Rilievo","Ruvido")]
         master("M_Vox"+name, maps, tiling=True)
     if not surfaces_only:
+        booth_finishes(folder)
         cinema_screen()
 
 

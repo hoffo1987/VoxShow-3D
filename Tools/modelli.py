@@ -55,7 +55,7 @@ CINEMA_MODELS = (
     "SM_TendaSala", "SM_Ribalta", "SM_Fauteuil", "SM_Popcorn", "SM_Corsia", "SM_FilaSala", "SM_FronteFila",
     "SM_PortaSala", "SM_LanternaSala", "SM_MascheraSala", "SM_PassatoiaSala", "SM_ScalaCabina", "SM_VanoScala",
     "SM_Proiettore", "SM_Rullo", "SM_BancoCabina", "SM_ArchivioCabina", "SM_SoffittoCabina", "SM_ConsolleCabina",
-    "SM_ParquetCabina", "SM_BoiserieCabina", "SM_FoderaCabina",
+    "SM_ParquetCabina", "SM_BoiserieCabina", "SM_FoderaCabina", "SM_PareteBanco",
 )
 
 
@@ -68,6 +68,7 @@ def use_explicit_tangents(name, fraction):
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    "SM_PareteBanco": 1,
     "SM_ParquetCabina": 1, "SM_BoiserieCabina": 1, "SM_PassatoiaSala": 1, "SM_FoderaCabina": 1,
     "SM_Ribalta": 1,
     "SM_ScalaCabina": 1, "SM_VanoScala": 1, "SM_ConsolleCabina": 2, "SM_BancoCabina": 51,
@@ -88,11 +89,11 @@ STUDIO_UCX = {
 # Obiettivi per istanza nel percorso senza Nanite. Sono triangoli della riserva,
 # calcolati sulla sorgente Blender senza le collisioni UCX, mai sul LOD già ridotto.
 FALLBACK_BUDGET = {
-    "SM_ParquetCabina": 16000, "SM_BoiserieCabina": 28000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 16500,
+    "SM_ParquetCabina": 36000, "SM_BoiserieCabina": 41000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 17080,
     "SM_Ribalta": 24000, "SM_DiffusoreSala": 24400,
-    "SM_ScalaCabina": 92000, "SM_VanoScala": 39600, "SM_ConsolleCabina": 38000,
-    "SM_BancoCabina": 105500, "SM_ArchivioCabina": 45600, "SM_SoffittoCabina": 25500,
-    "SM_Rullo": 13500, "SM_Proiettore": 82500,
+    "SM_ScalaCabina": 98700, "SM_VanoScala": 73500, "SM_ConsolleCabina": 103500,
+    "SM_BancoCabina": 179800, "SM_ArchivioCabina": 124300, "SM_SoffittoCabina": 86700,
+    "SM_Rullo": 24500, "SM_Proiettore": 171058, "SM_PareteBanco": 62300,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
     "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,

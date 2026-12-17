@@ -107,8 +107,38 @@ def build(name):
             m.rod(black,(x,y,.68),(x,y,.77),.65,6)
         for k in range(-3,4):
             m.box(iron,(-13+sx*58.3+k*.86,-10,.585),(.49,52,.16),.21,.04)
+    # Stuoia tecnica sagomata davanti al mobile della regia. I rilievi più
+    # corti alle estremità descrivono una capsula con doppia bordatura.
+    for mat,w,d,r,top in ((black,82,147,19,.51),(iron,80,145,18,.59),
+                          (brass,77.7,142.7,16.9,.63),("MI_Petrolio",76.9,141.9,16.5,.69)):
+        m.box(mat,(-179,-174,top-.24),(w,d,.48),r,.12,8)
+    for i in range(-19,20):
+        x=1.81*i
+        h=121-2*(13-sqrt(169-max(0,abs(x)-22)**2))
+        m.box(black,(-179+x,-174,.705),(.76,h,.28),.36,.1,2)
+    # Botole del multipolare e dell'alimentazione. Coperchio appoggiato
+    # nella cornice e tacca incassata con viti di fermo.
+    for x,y in ((-86,74),(84,-59)):
+        for mat,w,d,r,h in ((iron,32.4,22,3.8,.33),(steel,31.42,21.02,3.31,.41),
+                            (black,29.52,19.12,2.44,.45),(iron,28.96,18.56,2.14,.49)):
+            m.box(mat,(x,y,h-.12),(w,d,.24),r,.082,5)
+        for i in range(-4,5):
+            m.box(steel,(x+i*2.35,y+2,.502),(.46,9.21,.12),.217,.04)
+        m.box(black,(x,y-6,.509),(12.3,3.46,.23),1.44,.067)
+        m.box(steel,(x,y-6.88,.59),(9.3,.91,.24),.32,.081)
+        for dx in (-12,12):
+            for dy in (-6.89,6.89):
+                m.rod(steel,(x+dx,y+dy,.38),(x+dx,y+dy,.557),.87,14)
+                m.rod(black,(x+dx,y+dy,.48),(x+dx,y+dy,.575),.45,6)
+    # Fascia dei controlli di registro sulla piastra. Non modifica
+    # l'altezza del basamento né la posizione dei perni.
+    for s in (-1,1):
+        for i in range(-18,19):
+            w=2.31 if i%6==0 else .96
+            m.box(brass if i%6==0 else steel,(-13+i*1.63,-10+s*(50.43-w*.5),.603),
+                  (.22,w,.073),.083,.022)
     m.collision((-70,0,-.3),(425,675,.4))
-    obj = m.finish(name,45000)
+    obj = m.finish(name,58000)
     mesh = obj.data
     uv = mesh.uv_layers.active.data
     for index,(a,b,du,dv) in cuts.items():

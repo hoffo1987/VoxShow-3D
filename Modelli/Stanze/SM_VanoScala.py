@@ -146,12 +146,21 @@ def build(name):
                             (97.5,18.62,16.3,black)):
         m.collar(mat,(x,0,139),(1,0,0),r,inside,2.4,64)
     m.rod("MI_Smalto",(97.8,0,139),(100.5,0,139),16.7,64)
+    # Paraluce multistrato e serraggio del rinvio a specchio.
+    for i in range(4):
+        x=96.73-i*.84
+        m.collar(black,(x,0,139),(1,0,0),17.81-i*.22,16.05-i*.22,1.09,56)
+    for i in range(8):
+        a=i*math.pi/4
+        y,z=20.04*math.cos(a),139+20.04*math.sin(a)
+        m.rod(silver,(99.43,y,z),(98.47,y,z),.89,12)
+        m.rod(black,(98.57,y,z),(98.37,y,z),.44,6)
     for s in (-1,1):
         part(silver,119,27.87*s,139,24,31,1.4,2,.52,front)
         for j in range(-3,4):
             part(black,119,28.6*s,139+3*j,18,1.57,.82,.6,.23,front)
     m.collision((298,0,-12),(3,695,601))
-    return m.finish(name, 89000)
+    return m.finish(name, 99000)
 
 
 if __name__ == "__main__":

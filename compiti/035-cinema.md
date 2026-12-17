@@ -52,10 +52,10 @@ schermo da 11,20 × 6,30 m. L'allestimento è in `VoxAuditorium.cpp`, agganciato
 volume della cabina. Il tag `VoxCinemaSchermo` conserva la direzione verso
 il pubblico e la larghezza in metri in scala X. Nessuna scrittura sulla mappa.
 
-I 17 modelli della sala e gli 11 della scala e della cabina in
+I 17 modelli della sala e i 12 della scala e della cabina in
 `Modelli/Stanze/` sono generati in Blender e importati da FBX.
-Contando una sola volta ogni modello, i sorgenti hanno 1.478.802 triangoli,
-le riserve del profilo leggero 989.632. L'importazione riconosce 93 volumi
+Contando una sola volta ogni modello, i sorgenti hanno 1.892.992 triangoli,
+le riserve del profilo leggero 1.510.054. L'importazione riconosce 94 volumi
 di collisione UCX. La scena decide quali attivare.
 Le prove in Unreal hanno guidato le correzioni agli
 ingombri dei cuscini, al rivestimento della scala e alla quota del lampadario.
@@ -82,13 +82,13 @@ Ogni campione ha tre mappe da 2048 × 2048. La moquette ha asole a passo
 sfalsato, un verso del pelo e piccole variazioni di tinta. Le corsie e le
 pedane conservano la scala del campione da 72 cm. Nella fibra pressata
 il fondo dei fori è più scuro del bordo e la luce rivela le file sfalsate.
-Il noce ha pori che seguono la curvatura della vena. Lo smalto del corpo
-macchina ha una grana più fine del metallo spazzolato delle ghiere.
+Il noce ha pori che seguono la curvatura della vena. In cabina il corpo
+macchina ha una lacca più fine del metallo spazzolato delle ghiere.
 
-Sulle 18 mappe dei sei rivestimenti ho confrontato la differenza assoluta
+Sulle 39 mappe dei tredici rivestimenti ho confrontato la differenza assoluta
 media fra i due bordi con quella fra righe o colonne successive. Per entrambi
 gli assi il valore della giunzione rimane sotto il massimo interno. Sulle
-sei mappe di rilievo la lunghezza delle normali decodificate è compresa
+tredici mappe di rilievo la lunghezza delle normali decodificate è compresa
 fra 0,993 e 1,007, arrotondata al millesimo.
 
 Le sei campate hanno costole curve, gole arretrate, giunzioni fra pannelli
@@ -157,11 +157,12 @@ le doghe di legno seguono la pendenza fino al parapetto.
 Il parquet `SM_ParquetCabina` comprende la posa a spina, tagli delle doghe
 lungo i bordi, le soglie e la piastra sotto il proiettore. Le UV di ogni
 listello sono allineate alla fibra. `SM_BoiserieCabina` riveste l'ingresso
-e le testate e comprende prese, interruttori e un orologio scenografico.
+e le testate e comprende prese e un quadro con due file di interruttori.
+Le tre lancette dell'orologio seguono l'ora locale del PC.
 `SM_FoderaCabina` è agganciata all'anta esistente della cabina e ruota
 con essa. La collisione e la serratura restano quelle di `AVoxDoor`.
 
-La macchina `SM_Proiettore` ha 137.774 triangoli e 12 volumi di collisione.
+La macchina `SM_Proiettore` ha 171.058 triangoli e 12 volumi di collisione.
 In coordinate locali della cabina, in centimetri, è a (−6, 10, 0) con
 rotazione −90° attorno a Z. I centri delle bobine da 46 cm sono a
 (−8, −33, 188) e (−2, −33, 64). L'origine di `SM_Rullo` sta sul bordo
@@ -173,11 +174,39 @@ con raggi fissi di 18 e 13 cm e inerzia in partenza e in arresto.
 La croce di Malta, il pressore, il percorso della pellicola perforata
 e il rinvio fra obiettivo e lanterna sono elementi scenografici.
 
-`SM_BancoCabina` comprende il riavvolgitore, una giuntatrice, uno sgabello,
-una lampada snodata e il piano luminoso. `SM_ArchivioCabina` conserva le
-copie in scatole e raccoglitori. `SM_ConsolleCabina` ospita il monitor,
-con un piano 16:9 che adatta le proporzioni al video. Le sospensioni
-e le prese d'aria sono in `SM_SoffittoCabina`. La prova resta locale.
+### Banco di montaggio e controllo sala
+
+`SM_BancoCabina` ha due cassettiere con portacartellini, maniglie tornite,
+piedini e angolari. Il riavvolgitore porta un tratto di pellicola perforata.
+Sul banco ci sono giuntatrice, visore a prisma, piano luminoso, lampada
+snodata, forbici, scheda, matite e sfridi. La seduta è rivestita in vinile.
+`SM_PareteBanco` raccoglie tre supporti per i nastri, ganci per le forbici,
+sette punzoni, un campione di controllo e due cartelle con clip metalliche. Una barra schermata
+illumina il piano. `SM_ArchivioCabina` conserva le copie in scatole con
+chiusure a leva e in raccoglitori mantenuti verticali dai fermalibri.
+
+`SM_ConsolleCabina` ospita il monitor con un piano 16:9 che adatta le
+proporzioni al video. I due strumenti a indice e le spie rispondono alla
+luminosità dei due bordi del fotogramma, con salita più rapida del ritorno
+a riposo. Il riflesso sui cursori prende il colore medio dello stesso
+campione. I dieci cursori, le manopole e i venti tasti sono scenografici.
+La prova del monitor e delle bobine si avvia e si arresta con **P**.
+
+I sette materiali della cabina hanno ciascuno tre mappe da 2048 × 2048.
+Al frassino del parquet si affiancano il panno delle pareti, la fibra
+del soffitto, il vinile, la lacca, il metallo spazzolato e il linoleum
+da taglio. `SM_SoffittoCabina` comprende le sospensioni, le canaline
+e le tre bocche di ripresa a vortice sopra la lanterna. Il pavimento
+include botole, tappetino nervato e tacche di registro sul basamento.
+La luce di servizio della pianta cadeva sotto una delle bocchette e ne
+bruciava il centro. Nella demo cede il posto a una sorgente rettangolare
+più bassa, rivolta verso il pavimento. La mappa su disco resta invariata.
+
+Nel controllo di montaggio in Blender il mobile della regia entrava nello
+zoccolo. Spostando l'origine da (−263, 174, 0) a (−257, 174, 0) cm ho
+verificato le dieci coppie fra banco, rastrelliera, boiserie, consolle e
+archivio senza più sovrapposizioni di triangoli fra i cinque modelli.
+La prova resta locale.
 L'aggancio del rullo in rete sarà parte dei compiti 024 e 028.
 
 ## Luce e proiezione
@@ -228,7 +257,15 @@ scocca, bracciolo, poggiatesta, numero, rivestimento, targhe e segnapasso.
 Confronta il centro di ogni bobina con la posizione iniziale del perno
 (tolleranza di 0,1 mm), verifica l'angolo in base alla lunghezza di
 pellicola trascinata a ogni fotogramma della ripresa, controlla il
-montaggio del rivestimento sull'anta e salva 25 viste.
+montaggio del rivestimento sull'anta, la lettura del video, il ritorno a zero
+dei due strumenti e salva 40 viste. `-Verifica -FilmBanco` segue il banco,
+gli strumenti, il monitor e la macchina per 375 fotogrammi a 30 fps.
+Sulla copia Astra, `Saved/Foto/Cabina-035-Officina/` contiene i quaranta
+JPEG, `Foto-cabina.zip` e la ripresa nelle due versioni `Banco-e-regia.mp4`
+(1280 × 720) e `Officina-HD.mp4` (1920 × 1080), entrambe senza audio.
+Nel filmato al fotogramma 150 le letture normalizzate dei due strumenti
+sono 0,376 e 0,471. Il riflesso sulla consolle raggiunge 12,01 lm in
+quell'istante e si spegne all'arresto.
 `-Verifica -FilmCabina` riprende la salita e il movimento della macchina
 per 375 fotogrammi a 30 fps. Il collaudo del cammino usa separatamente
 `-ControllaCasa` e la capsula del personaggio.
@@ -251,14 +288,15 @@ dei fotogrammi del corto di prova. Il contributo del telo varia con il film.
 i5-14400F, RX 9060 XT, 16 GB. Mediana e p95 in millisecondi, 180 fotogrammi
 in tempo reale per vista a 1920 × 1080 prima della scrittura del PNG.
 Limite di 60 fps, sala illuminata con video in riproduzione.
-In leggero la risoluzione interna è all'80%.
+In leggero la risoluzione interna è all'80%. Misure della nuova cabina
+prima della regolazione della distanza di disegno nel corridoio.
 
 | Profilo | Vista | Gioco | Rendering | GPU | Intervallo |
 |---|---|---:|---:|---:|---:|
-| Alto | Platea | 1,89 / 2,19 | 7,74 / 9,40 | 15,11 / 15,81 | 16,67 / 16,69 |
-| Alto | Palco | 2,41 / 3,10 | 16,84 / 17,98 | 15,71 / 16,46 | 16,69 / 17,71 |
-| Leggero | Platea | 1,96 / 2,63 | 4,88 / 7,05 | 12,55 / 13,33 | 16,67 / 16,70 |
-| Leggero | Palco | 2,01 / 2,49 | 16,92 / 17,99 | 15,93 / 16,70 | 16,75 / 17,91 |
+| Alto | Platea | 1,76 / 1,90 | 7,02 / 8,32 | 15,08 / 15,93 | 16,67 / 16,67 |
+| Alto | Palco | 2,22 / 2,85 | 16,97 / 18,09 | 15,80 / 16,60 | 16,77 / 17,77 |
+| Leggero | Platea | 1,77 / 2,20 | 4,52 / 6,26 | 12,34 / 12,58 | 16,67 / 16,68 |
+| Leggero | Palco | 2,37 / 3,08 | 17,57 / 18,72 | 16,47 / 17,00 | 17,56 / 18,76 |
 
 ## Ripetibilità e integrazione
 
@@ -282,11 +320,16 @@ ha richiesto 14,93 s camminando e la seconda 6,75 s correndo.
 
 Con `-Verifica -ControllaCasa` ho verificato gli 11 varchi e due giri
 della nuova scala fra cabina e platea in entrambi i profili. Le quattro
-risalite hanno richiesto fra 3,57 e 3,58 s. La ripresa a passo fisso della
+risalite hanno richiesto 3,57 s ciascuna. La ripresa a passo fisso della
 scala è stata eseguita nel profilo alto, con un percorso di camera separato.
-Nella vista del corridoio di `L_Casa`, esterna al cinema, il profilo leggero
-mostra un intervallo mediano di 20,84 ms contro 16,67 ms in alto. Per la sola
-vista della proiezione della stessa prova si misurano 16,67 ms in entrambi.
+Nella vista lunga del corridoio di `L_Casa` il profilo leggero disegnava
+anche il banco e la regia dietro gli stipiti. La mediana su 180 fotogrammi
+era salita da 20,84 a 22,25 ms. In leggero si escludono gli arredi laterali
+oltre 21,6 m e si attenuano le due sorgenti del banco fino a 21,5 m. La
+macchina in asse con la porta resta visibile. Ripetendo il percorso la
+mediana è di 20,27 ms contro 16,67 ms in alto. Per il corridoio lo scarto
+medio assoluto sui canali RGB fra gli scatti prima e dopo è 0,37 su 255.
+Nella vista della proiezione si misurano 16,67 ms in entrambi i profili.
 
 Compilati editor e gioco in Development. Superati i 51 test di VoxShow,
 i 64 controlli della pianta e le 4 prove di `Tools/prova_modelli.py`. Il
@@ -302,15 +345,19 @@ binormali nulle. In UE 5.9 il generatore della riserva ridotta inizializza
 gli assi X e Y a zero e richiama `CalcTangents` solo se le tangenti sono
 implicite. Per queste sole mesh del cinema `Tools/modelli.py` usa il calcolo
 implicito di Nanite e il ricalcolo MikkTSpace sulla riserva. La fodera
-dell'anta conserva la geometria integrale e le tangenti esplicite.
+dell'anta e il proiettore conservano geometria integrale e tangenti esplicite.
 
 Per eliminare gli 89 valori residui ho regolato separatamente il numero di
 triangoli di otto riserve, suddiviso le fasce dello zoccolo e separato
 le normali dei bordi delle perforazioni della pellicola sul banco.
+Con i nuovi modelli della cabina il primo controllo ha trovato altri sei
+punti difettosi. Le soglie per il banco, l'archivio e la parete degli strumenti
+sono ora di 179.800, 124.300 e 62.300 triangoli. Per il proiettore le tre
+riduzioni successive hanno lasciato un difetto, risolto a geometria piena.
 Durante l'importazione Unreal può ancora segnalare normali e binormali
 quasi nulle mentre ricostruisce le mesh. La prova in un secondo processo
-legge i dati salvati con Geometry Script. Su 1.436.030 normali dei sorgenti
-e 1.139.154 elementi per ciascuno dei tre assi delle riserve il conteggio
+legge i dati salvati con Geometry Script. Su 1.965.515 normali dei sorgenti
+e 1.783.183 elementi per ciascuno dei tre assi delle riserve il conteggio
 dei vettori non finiti o quasi nulli è zero alla tolleranza 0,0001.
 La prova controlla anche le opzioni Nanite e istanze dei materiali, lo
 spazio colore e la compressione delle texture.

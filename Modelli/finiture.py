@@ -211,9 +211,97 @@ def cinema_surfaces(folder):
                  .142*paint+.032*wool,.021,13*coat+17*paint+4*wool)
 
 
+def booth(folder):
+    """Campioni periodici della sola cabina. Tutti i passi sono cicli per campione."""
+    n = 2048
+    rng = np.random.default_rng(350035)
+    x = np.arange(n, dtype="f")[None, :] / n
+    y = x.T
+    tau = 2*np.pi
+
+    def field(rows, columns, flow=None):
+        return _noise(rng, n, rows, columns, flow)
+
+    def save(name, value, height, warmth, rough):
+        _save_finish(folder, "T_"+name+"Cabina", np.clip(value,.04,1), height, warmth, rough)
+
+    # La porosità aperta del frassino segue l'accrescimento, anche lungo
+    # il ventaglio. I listelli del parquet ruotano le loro UV con la fibra.
+    dust = rng.standard_normal((n,n), dtype="f")
+    f = y+.024*field(4,3)+.0045*field(18,9)+.0008*field(61,14)
+    curl = 47*f+.38*field(21,5,f)+.026*field(334,37,f)
+    ring = (.5+.5*np.cos(tau*curl))**7
+    pore = np.clip(field(1087,158,f)-.5,0,1)*(.13+.87*ring)
+    grain = field(815,53,f)
+    tone = field(45,4,f)
+    save("Frassino", .81+.067*tone+.044*grain-.14*ring-.36*pore+.028*field(11,7),
+         .054*grain-.385*pore-.121*ring+.028*dust,.121,13*grain+76*pore-12*tone+4*dust)
+    del f, curl, ring, pore, grain, tone
+
+    # Panno a coste. Ordito e trama si scambiano il rilievo a ogni incrocio.
+    u = x*278+.053*field(23,88)
+    v = y*244+.048*field(167,27)
+    a,b = np.cos(tau*u),np.cos(tau*v)
+    twist = np.cos(np.pi*u)*np.cos(np.pi*v)
+    thread = .28*(a+b)+.24*twist+.19*(a-b)*twist
+    clump = field(201,86)
+    save("Panno", .724+.19*thread+.045*clump+.032*dust,
+         thread+.063*dust+.034*clump,.025,16*dust-26*thread+9*clump)
+    del u,v,a,b,twist,thread,clump
+
+    # Pannelli del soffitto in fibre di legno mineralizzate.
+    strand = field(1067,124)+.57*field(113,1080)
+    holes = ((71*x+.031*field(53,92)) % 1-.5)**2+((65*y) % 1-.5)**2
+    dimples = np.exp(-105*holes)
+    fleck = np.clip(field(788,956)-1.21,0,1)
+    save("Fibra", .742+.047*strand+.023*dust+.041*field(54,73)-.42*dimples-.19*fleck,
+         .15*strand+.078*dust-1.6*dimples-.29*fleck,.04,13*strand+24*fleck+31*dimples)
+    del strand,holes,dimples,fleck
+
+    # Piastra spazzolata. I segni di utensile si interrompono lungo il profilo.
+    brush = field(1720,9)+.47*field(901,81)
+    hair = np.clip(field(1953,6)-1.56,0,1)
+    cast = field(41,5)
+    save("Binario",.823+.054*brush-.095*hair+.012*cast+.027*dust,
+         .102*brush-.08*hair+.04*dust,.005,25*brush+9*dust+31*hair-6*cast)
+    del brush,hair,cast
+
+    # Grana del vinile stampato. Creste compresse e pelle fra i solchi.
+    skin = field(284,238)+.58*field(465,393)
+    crease = np.exp(-np.square(2.87*skin))
+    save("Vinile",.764-.161*crease+.031*dust+.032*field(16,23),
+         -.352*crease+.054*dust+.062*skin,.032,39*crease+9*dust-11*skin)
+    del skin,crease
+
+    # Linoleum da taglio con inclusioni di sughero e tracce superficiali.
+    cork = field(815,724)+.44*field(1012,1085)
+    vein = np.tanh(.57*field(58,26)+.33*field(236,120))
+    score = np.zeros_like(dust)
+    for i in range(23):
+        u,v = rng.uniform(.14,.86,2)
+        a = rng.uniform(-1.6,1.6)
+        half = rng.uniform(.016,.117)
+        ix,iy = int(u*n),int(v*n)
+        s = np.s_[iy-250:iy+251,ix-250:ix+251]
+        dy,dx = np.ogrid[-250:251,-250:251]
+        cross = dx*np.sin(a)-dy*np.cos(a)
+        along = (dx*np.cos(a)+dy*np.sin(a))/(half*n)
+        score[s] += np.exp(-cross**2*1.54)*np.clip(1-along**2,0,1)
+    save("Linoleum",.734+.057*cork+.029*dust+.063*vein+.132*score,
+         .095*cork+.041*dust-.234*score,.032,11*dust+13*cork-19*score+11*vein)
+    del cork,vein,score
+
+    # Laccatura satinata delle carenature con buccia fine e fondo steso.
+    base = field(31,11)+.34*field(137,84)
+    enamel = field(643,582)+.39*field(1151,983)
+    save("Lacca",.907+.016*base+.017*enamel+.011*dust,
+         .09*enamel+.022*dust+.023*base,.014,14*enamel+9*base+4*dust)
+
+
 def cinema(folder):
     """Velluto spazzolato e tessuto a spina di pesce. Ogni mappa si richiude sui quattro bordi."""
     cinema_surfaces(folder)
+    booth(folder)
     n = 2048
     rng = np.random.default_rng(4708)
     x = np.arange(n, dtype="f")[None, :] / n

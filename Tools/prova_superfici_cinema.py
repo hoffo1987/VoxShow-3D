@@ -9,6 +9,7 @@ import unreal as ue
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from modelli import CINEMA_MODELS
+from materiali import BOOTH_FINISHES
 
 
 def inspect_vectors(values):
@@ -60,7 +61,8 @@ def verify_finishes():
     settings = (("Tinta", compression.TC_DEFAULT, True),
                 ("Rilievo", compression.TC_NORMALMAP, False),
                 ("Ruvido", compression.TC_MASKS, False))
-    for finish in ("Velluto", "Damasco", "MoquetteCinema", "FonoCinema", "NoceCinema", "SmaltoCinema"):
+    finishes = ("Velluto", "Damasco", "MoquetteCinema", "FonoCinema", "NoceCinema", "SmaltoCinema") + BOOTH_FINISHES
+    for finish in finishes:
         material = ue.load_asset(root + "M_Vox" + finish)
         if not isinstance(material, ue.Material):
             raise RuntimeError(f"Manca il materiale M_Vox{finish}")
@@ -76,6 +78,7 @@ def verify_finishes():
                 raise RuntimeError(f"Compressione o spazio colore errati per {name}")
             if suffix == "Rilievo" and texture.get_editor_property("flip_green_channel"):
                 raise RuntimeError(f"Canale verde invertito per {name}")
+    return len(finishes)
 
 
 def verify():
@@ -92,8 +95,8 @@ def verify():
                        for values in levels.values() for entry in values.values())]
     if failures:
         raise RuntimeError("Controllare le basi tangenti in " + ", ".join(failures))
-    verify_finishes()
-    ue.log(f"superfici cinema: OK, {len(report)} modelli, 6 materiali, 18 texture")
+    count = verify_finishes()
+    ue.log(f"superfici cinema: OK, {len(report)} modelli, {count} materiali, {count*3} texture")
 
 
 try:

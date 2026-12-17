@@ -38,6 +38,13 @@ def build(name):
             # Doppio cordoncino verticale decentrato verso il montante fisso.
             for k in (-1,1):
                 piece(walnut,center-width*.32+k*1.52,z,1.103,.94,height-9,.31,.4,.14)
+            # Traverse imbottite, separate dal risvolto in passamaneria.
+            for k in (-1,0,1):
+                piece(felt,center+width*.079,z+(height-13)*k/3,1.38,
+                      width*.58,(height-13)/3-1.11,1.04,3.6,.491)
+                piece(iron,center+width*.079,z+(height-13)*(k+.5)/3,1.151,
+                      width*.49,.29,.12,.13,.046)
+            piece(brass,center-width*.32,z,1.209,.36,height-12,.22,.17,.086)
             for dx in (-1,1):
                 for dz in (-1,1):
                     stud(center+dx*(width/2-5.64),z+dz*(height/2-5.64),1.08)
@@ -54,7 +61,7 @@ def build(name):
             piece(walnut,w-10,z,.54,2.4,height-1.51,.25,.68,.08)
             piece(brass,w-10,z,.687,.56,height-3.41,.117,.23,.041)
     m.collision((w/2,-depth/2,110),(75,1,190))
-    return m.finish(name,24000)
+    return m.finish(name,26000)
 
 
 if __name__ == "__main__":

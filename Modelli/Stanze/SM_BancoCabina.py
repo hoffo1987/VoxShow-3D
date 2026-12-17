@@ -23,25 +23,60 @@ def bolt(m, point, normal, radius=.46):
 
 
 def drawer(m, x, z, width, height, finish):
-    m.box(finish, (x, -30.21, z), (width, height, 2.5), 1.53, .65, 3, front)
+    # Il filetto posteriore resta nell'ombra della fuga. Il bordo riportato
+    # gira sul frontale senza assottigliare gli angoli dell'impiallacciatura.
     h = z+height*.14
     w = min(9.4, width*.23)
-    m.box(iron, (x, -31.43, h), (2*w+4, 4.8, .35), 1.08, .11, 3, front)
+    m.box(iron,(x,-29.97,z),(width,height,1.94),1.86,.52,4,front)
+    m.box(finish,(x,-30.83,z),(width-.61,height-.64,1.36),1.65,.56,4,front)
+    m.box(black,(x,-31.49,h),(2*w+6.85,6.17,.54),2.64,.18,4,front)
+    m.box(iron,(x,-31.76,h),(2*w+5.73,5.04,.46),2.21,.17,4,front)
+    # Impugnatura tornita e due spalle a gomito. L'anima filettata finisce
+    # nella bussola e lascia libera la luce fra legno e piastra.
     for s in (-1, 1):
-        m.rod(brass, (x+s*w, -31.48, h), (x+s*w, -34.66, h), .91, 14)
-    m.rod(brass, (x-w-1.42, -34.28, h), (x+w+1.42, -34.28, h), 1.02, 16)
-    m.rod(walnut, (x-w+1.4, -34.28, h), (x+w-1.4, -34.28, h), 1.07, 18)
+        m.tube(brass, [(x+s*w, y, h, r) for y,r in
+                ((-31.84,1.86),(-32.17,1.86),(-32.48,1.58),(-32.74,1.04),
+                 (-34.16,.96),(-34.44,.86))],18)
+        m.rod(iron,(x+s*w,-32.51,h),(x+s*w,-32.79,h),1.21,18)
+        m.rod(brass,(x+s*(w-1.81),-34.28,h),(x+s*(w+1.25),-34.28,h),1.09,16)
+        m.rod(iron,(x+s*(w-1.44),-34.28,h),(x+s*(w-1.07),-34.28,h),1.14,16)
+        bolt(m,(x+s*(w+1.24),-34.28,h),(s,0,0),.61)
+    m.tube(walnut if width>50 else oak,[(x+dx,-34.28,h,r) for dx,r in
+           ((-w+1.65,.94),(-w+2.04,1.12),(-w+2.74,1.13),(-3.2,.96),
+            (3.2,.96),(w-2.74,1.13),(w-2.04,1.12),(w-1.65,.94))],20)
     m.collision((x, -33.38, h), (2*w+2.84, 3.94, 2.14))
-    # Portacartellino con un indice stampato a gruppi di righe.
-    if width > 50:
-        u = x-width*.353
-        m.box(brass, (u, -31.58, z), (11.8, 4.1, .52), .56, .19, 3, front)
-        m.box(paper, (u, -31.86, z), (10.51, 2.97, .09), rotation=front)
-        for j, line in enumerate((5.27, 8.53, 6.46)):
-            m.box(iron, (u-4.42+line/2, -31.93, z+.6-.61*j), (line, .052, .134))
-        m.rod(iron, (x+width*.414, -31.35, z), (x+width*.414, -31.88, z), 1.32, 16)
-        m.rod(alloy, (x+width*.414, -31.86, z), (x+width*.414, -31.97, z), .98, 16)
-        m.box(black, (x+width*.414, -32, z), (.32, .09, 1.27))
+    if width>50:
+        # Cartellino sfilabile. Il testo in sala ha una superficie utile
+        # di 15,0 × 3,6 cm al centro della carta, affacciata verso −Y.
+        u=x-25
+        m.box(iron,(u,-31.54,z),(20.8,6.47,.54),1.08,.22,3,front)
+        m.box(brass,(u,-31.92,z),(20.06,5.97,.64),.91,.24,3,front)
+        m.box(paper,(u,-32.26,z),(17.12,4.35,.27),.42,.09,3,front)
+        for s in (-1,1):
+            bolt(m,(u+s*9.16,-32.23,z),out,.5)
+        v=x+31.67
+        m.rod(iron,(v,-31.42,z),(v,-31.92,z),2.15,24)
+        m.tube(alloy,[(v,y,z,r) for y,r in
+               ((-31.87,1.84),(-32.21,1.81),(-32.45,1.52))],24)
+        m.rod(brass,(v,-32.37,z),(v,-32.58,z),1.11,18)
+        m.box(black,(v,-32.59,z),(.46,1.54,.18),.21,0,2,front)
+        m.rod(black,(v,-32.52,z+.36),(v,-32.73,z+.36),.41,12)
+        # Nervatura della lamiera piegata all'estremità della corsa.
+        for dz in (-1.12,1.12):
+            m.box(iron,(x+22,-31.53,z+dz),(10.67,1.01,.36),.46,.13,2,front)
+    else:
+        # Ante del vano ventilato. Ogni aletta copre la propria asola
+        # e fa ombra sul fondo nero in posizione di riposo.
+        m.box(iron,(x,-31.56,z-5.67),(27.8,9.82,.64),1.26,.24,3,front)
+        m.box(black,(x,-31.95,z-5.67),(26.42,8.48,.46),.92,.17,3,front)
+        for i in range(4):
+            m.box(enamel,(x,-32.73,z-8.38+1.96*i),(25.91,1.58,.74),
+                  .65,.25,2,(124,0,0))
+        for dz in (-11.6,11.6):
+            dx = x+16.68*(1 if x>119 else -1)
+            m.box(iron,(dx,-31.62,z+dz),(3.45,6.44,.86),.85,.29,2,front)
+            m.rod(brass,(dx,-32.18,z+dz-2.47),(dx,-32.18,z+dz+2.47),.81,14)
+            m.rod(black,(dx,-32.18,z+dz-.31),(dx,-32.18,z+dz+.31),.89,14)
 
 
 def bench(m):
@@ -378,7 +413,9 @@ def splicer(m):
 def tools(m):
     # Tappetino autorigenerante, reticolo da due centimetri e riga con arresto.
     m.box(iron, (102, -7, 90.13), (114, 51, .26), 2.44, .1, 4)
-    m.box(enamel, (102, -7, 90.29), (113.48, 50.48, .17), 2.31, .06, 3)
+    # Il tappetino ha una propria superficie. In sala riceve il linoleum
+    # da taglio, mentre le carenature delle macchine conservano la lacca.
+    m.box("MI_Camoscio", (102, -7, 90.29), (113.48, 50.48, .17), 2.31, .06, 3)
     for i in range(24):
         m.box(iron, (108+2*i, -11, 90.391), (.069, 36, .033))
     for i in range(19):
@@ -442,24 +479,39 @@ def records(m):
         m.collar(iron, (x, y, 95.21), up, r, r-.24, .24, 48)
     m.box(paper, (x, y, 95.28), (14, 8, .14), .41, .05)
     m.box(red, (x-5.67, y, 95.38), (1.51, 7.77, .077))
-    for j, w in enumerate((9, 8.6, 6.42, 7.23, 3.6)):
-        m.box(iron, (x-4.17+w/2, y+2.57-j*1.19, 95.38), (w, .21, .075))
+    for h in (1.07,-1.17):
+        m.box(iron, (x+.86,y+h,95.38), (10.91,.087,.075))
+    # Serratura della latta e cerniera posteriore.
+    for s in (-1,1):
+        v=y+s*12.23
+        m.box(iron,(x,v,92.63),(5.38,.98,3.98),.47,.17,3)
+        m.rod(alloy,(x-2.84,v+s*.54,94.08),(x+2.84,v+s*.54,94.08),.44,16)
+        for dx in (-1.84,1.84):
+            bolt(m,(x+dx,v+s*.47,91.46),(0,s,0),.37)
+    m.box(brass,(x,y-13.11,92.77),(2.42,.78,2.44),.37,.19,3)
     m.collision((x, y, 92.74), (24.65, 24.65, 5.48))
     # Scheda di lavorazione a righe, fermaglio a molla e matita appoggiata al lato.
     m.box(oak, (-88, -21.35, 90.44), (32, 21.8, .88), 1.46, .31, 4)
     m.box(paper, (-88, -21.35, 91.07), (30.4, 20.25, .48), .33, .13)
-    for i in range(10):
-        m.box(iron, (-88, -29.8+i*1.53, 91.32), (27, .046, .036))
+    m.box(enamel,(-88,-16.71,91.33),(27,3.33,.092),.27,.04,2)
     for i in range(6):
-        w = 3.9+1.86*cos(2*i)
-        m.box(iron, (-99+w*.5, -28.98+i*1.53, 91.34), (w, .16, .051))
-        m.box(enamel, (-87, -28.98+i*1.53, 91.34), (6.6, .19, .05))
-    m.box(iron, (-89.4, -22.91, 91.36), (.12, 13.81, .052))
+        m.box(iron,(-88,-29.97+i*2.29,91.32),(27,.067,.042))
+    for x in (-100.64,-93.39,-85.91,-75.52):
+        m.box(iron,(x,-24.25,91.32),(.069,11.38,.042))
+    for x in (-101.96,-74.18):
+        for j in (-1,0,1):
+            m.rod(walnut,(x,-22.6+j*6.28,91.28),(x,-22.6+j*6.28,91.33),.32,14)
+    for j in range(3):
+        m.box((iron,enamel,brass)[j],(-72.3,-17-j*4.85,91.02),(2.52,4.39,.2),.34,.07,3)
     m.collision((-88, -21.35, 90.66), (32, 21.8, 1.32))
     m.box(alloy, (-88, -12.98, 91.56), (13, 3.6, .53), .57, .16)
     m.rod(iron, (-93.2, -12.39, 91.9), (-82.8, -12.39, 91.9), .44, 14)
     m.rod(enamel, (-69, -29, 90.55), (-67, -13.1, 90.55), .51, 6)
     m.tube(oak, [(-67, -13.1, 90.55, .51), (-66.78, -11.2, 90.55, .14)], 6)
+    m.rod(black,(-66.78,-11.2,90.55),(-66.69,-10.51,90.55),.138,8)
+    for r in (0,.23,.47):
+        m.rod(alloy,(-69+.126*r,-29+r,90.55),(-68.98+.126*r,-28.83+r,90.55),.529,12)
+    m.rod(brass,(-69.13,-30,90.55),(-69,-29,90.55),.5,12)
 
 
 def stool(m):
@@ -602,6 +654,380 @@ def finishing(m):
                   (21,-48.42,48.08,1.75),(21.72,-48.66,47.91,1.37)],18)
 
 
+def woodwork(m):
+    # Paraspigoli della cassa, piedino regolabile e appoggio in gomma.
+    for sign in (-1,1):
+        cx=119*sign
+        for dx in (-39.21,39.21):
+            x=cx+dx
+            m.box(iron,(x,-30.85,44.66),(1.34,.73,71.12),.34,.26,3)
+            for z in (12.68,76.32):
+                bolt(m,(x,-31.18,z),out,.53)
+        m.box(iron,(cx,-26.91,3.98),(76.3,1.05,4.87),.43,.22)
+        m.box(alloy,(cx,-27.46,4.16),(71.65,.43,1.86),.17,.12)
+        # Angolari del ripiano su entrambe le testate. La battuta segue
+        # la venatura lunga, i ribattini sono su piani diversi dal filetto.
+        m.box(iron,(sign*161.21,1.86,43.32),(1.01,53.42,65.2),.48,.29)
+        m.box(oak,(sign*161.81,1.86,43.32),(.72,50.67,62.2),.31,.21)
+        for y in (-20.7,24.3):
+            for z in (15.8,70.7):
+                bolt(m,(sign*162.17,y,z),(sign,0,0),.81)
+        for y in (-21.86,21.86):
+            # Staffe a squadra avvitate nel traverso, visibili sotto il piano.
+            m.box(iron,(sign*75.57,y,73),(3.4,6.6,15.46),1.2,.53)
+            m.box(iron,(sign*69.21,y,79.67),(14.66,6.72,2.52),1.8,.74)
+            m.rod(alloy,(sign*74.73,y,66.63),(sign*63.18,y,79.16),1.16,14)
+            bolt(m,(sign*73.9,y,75.2),(-sign,0,0),.79)
+    for x in (-67.4,67.4):
+        m.rod(iron,(x-2.29,16.5,18),(x+2.29,16.5,18),2.71,20)
+    # La pedana è calzata sulla traversa esistente e non scende a terra.
+    for x in (-36,36):
+        m.rod(black,(x-21,16.5,18),(x+21,16.5,18),2.63,26)
+        for i in range(10):
+            a=tau*i/10
+            y,z=16.5+2.67*cos(a),18+2.67*sin(a)
+            m.rod(iron,(x-20.6,y,z),(x+20.6,y,z),.17,7)
+        for d in (-21,21):
+            m.rod(brass,(x+d-.61,16.5,18),(x+d+.61,16.5,18),2.94,24)
+    # Profilo ripiegato della mensola portacarte sotto l'alzata.
+    m.box(walnut,(0,1.73,78.2),(91.91,54,5.63),2.88,.84,3)
+    m.box(black,(0,-25.23,78.2),(90.84,4.82,.81),1.39,.33,3,front)
+    m.box(oak,(0,-26.07,78.24),(89.46,3.88,1.36),1.28,.39,3,front)
+    m.box(iron,(0,-26.78,78.14),(28.26,2.63,.69),1.19,.25,3,front)
+    m.box(brass,(0,-27.73,77.82),(25,1.98,.83),.73,.26,3)
+    for x in (-34,34):
+        bolt(m,(x,-26.72,78.2),out,.58)
+
+
+def backrest(m):
+    # Schienalino curvo. Le sezioni seguono un arco ribassato e perdono
+    # altezza alle estremità. I montanti restano fuori dal bordo del sedile.
+    def datum(x):
+        return -65.32+6.85*(x/19)**2,77.33-2.43*(x/19)**2
+    def shell(slot, offset, depth, half, radius, length):
+        rings=[]
+        for i in range(35):
+            t=sin((i-17)*pi/34)
+            x=t*length
+            cy,cz=datum(x)
+            h=half-.91*t*t
+            corner=max(abs(x)-length+3.46,0)
+            h-=3.46-(3.46**2-corner**2)**.5
+            taper=max(0,(abs(t)-.928)/.072)
+            d=depth*(1-.35*taper)
+            r=radius*(1-.48*taper)
+            ring=[]
+            for j,(sy,sz) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+                for a in range(4):
+                    angle=(j+a/3)*pi/2
+                    ring.append((x,cy+offset+sy*(d-r)+r*cos(angle),
+                                 cz+sz*(h-r)+r*sin(angle)))
+            rings.append(ring)
+        m.loft(slot,rings)
+    shell(walnut,0,1.04,7.08,.83,19.5)
+    shell(black,1.09,.55,6.63,.42,19.15)
+    shell("MI_Ocra",2.32,1.24,6.37,1.09,18.86)
+    for sign in (-1,1):
+        x=sign*11.74
+        y,z=datum(x)
+        # Bande piegate fissate al multistrato con contropiastre sagomate.
+        m.rod(iron,(x,-52,55.92),(x,-60.26,55.92),1.41,16)
+        m.tube(alloy,[(x,b,h,r) for b,h,r in (
+            (-58.85,55.92,1.31),(-62.43,55.92,1.28),(-64.39,56.35,1.26),
+            (-65.63,57.86,1.27),(-65.94,60.17,1.27),(-65.94,69.82,1.27),
+            (-65.68,71.87,1.28),(-64.38,74.18,1.34))],18)
+        m.rod(iron,(x,-65.94,63.74),(x,-65.94,68.54),1.58,18)
+        m.rod(brass,(x,-65.94,67.82),(x,-65.94,68.61),1.64,18)
+        m.box(iron,(x,y-1.11,z),(4.52,10.22,1.58),1.82,.61,4,(90,0,sign*23))
+        m.rod(alloy,(x,y-.88,z-1.72),(x,y-2.83,z-1.72),1.61,18)
+        bolt(m,(x,y-2.79,z-1.72),out,.84)
+        bolt(m,(x,y-1.87,z+3.14),out,.56)
+    # Profilo di battuta, piatto portante e collarino dell'ammortizzatore.
+    m.collar(black,(0,-42,2),up,26.45,25.61,1.61,48)
+    m.collar(brass,(0,-42,2.82),up,24.23,23.41,.63,48)
+    m.collar(black,(0,-42,21.62),up,20.86,19.57,2.3,48)
+    m.collar(alloy,(0,-42,53.72),up,5.41,4.73,1.47,32)
+    for i in range(6):
+        a=i*tau/6
+        m.rod(brass,(4.58*cos(a),-42+4.58*sin(a),23.31),
+              (4.58*cos(a),-42+4.58*sin(a),28.36),.37,9)
+    for i in range(8):
+        a=i*tau/8
+        bolt(m,(16.86*cos(a),-42+16.86*sin(a),55.43),(0,0,-1),.64)
+
+
+def viewer(m):
+    # Visore a prisma per la messa in quadro. Il piede poggia interamente
+    # sul tappetino, a destra della giuntatrice e dietro lo sfrido di film.
+    x=121
+    m.box(black,(x,12.76,90.88),(31.12,10.43,1.08),2.13,.42,4)
+    m.box(enamel,(x,13.61,93.62),(31.72,13.81,5.24),2.37,1.06,5)
+    m.box(alloy,(x,13.61,96.19),(31.45,13.51,.83),2.26,.31,5)
+    m.box(iron,(x,16.15,101.41),(24.14,9.43,10.31),1.72,.56,4)
+    # Piste di trascinamento, sportello e due volani di avanzamento manuale.
+    for sign in (-1,1):
+        a=x+sign*11.31
+        m.box(iron,(a,11.02,98.33),(6.75,7.99,3.8),1.03,.51,3)
+        m.rod(brass,(a,7.21,98.22),(a,5.91,98.22),2.16,22)
+        m.rod(iron,(a,6.12,98.22),(a,2.77,98.22),2.86,32)
+        m.rod(alloy,(a,2.88,98.22),(a,2.31,98.22),2.64,28)
+        m.rod(enamel,(a,2.42,98.22),(a,2.11,98.22),2.22,26)
+        for j in range(18):
+            angle=tau*j/18
+            u,z=a+2.86*cos(angle),98.22+2.86*sin(angle)
+            m.rod(black,(u,5.68,z),(u,3.1,z),.14,7)
+        bolt(m,(a,2.17,98.22),out,.88)
+        m.rod(iron,(a+1.57,2.15,98.22),(a+1.57,1.1,98.22),.55,14)
+    m.box(black,(x,10.6,98.12),(14.43,3.76,3.57),1.43,.57,4,front)
+    m.box(alloy,(x,8.88,98.26),(13.75,2.41,.63),.82,.21,4,front)
+    m.box(black,(x,8.49,98.26),(11.52,.83,.44),.39,.14,3,front)
+    for u in (-8.26,8.26):
+        bolt(m,(x+u,6.72,93.68),out,.62)
+    for u,slot in ((-3.1,screen),(0,paint),(3.1,red)):
+        m.rod(iron,(x+u,6.88,93.71),(x+u,6.17,93.71),1.11,18)
+        m.rod(slot,(x+u,6.28,93.71),(x+u,5.82,93.71),.81,18)
+
+    # Cassa in lamiera smaltata e collare d'ispezione del prisma.
+    m.box(paint,(x,16.13,107.82),(32.46,12.55,8.18),2.48,1.11,4)
+    m.box(enamel,(x,15.19,123.17),(35.64,28.28,15.23),4.57,2.07,5,front)
+    m.box(iron,(x,9.72,107.22),(30.16,5.16,1.26),1.01,.44,4,front)
+    m.box(brass,(x,9.07,107.22),(24.41,4.35,.61),.74,.22,4,front)
+    m.box(black,(x,8.74,107.22),(23.73,3.79,.32),.58,.13,3,front)
+    for u in (-13.61,13.61):
+        bolt(m,(x+u,9.13,107.22),out,.68)
+    for i in range(-6,7):
+        m.box(iron,(x+2.14*i,15.43,137.27),(1.17,7.16,.54),.56,.19,3)
+    # Paraluce a sezione variabile con apertura reale. Le ali sono più
+    # corte sotto il vetro per mantenere l'accesso alla finestra del film.
+    def ring(d,w,h,r,tilt):
+        profile=[]
+        for i,(sx,sz) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+            for j in range(6):
+                a=tau*(i+j/5)/4
+                dx=sx*(w/2-r)+r*cos(a)
+                dz=sz*(h/2-r)+r*sin(a)
+                profile.append((x+dx,d-tilt*dz,123.18+dz))
+        return profile
+    profile=[(9.4,32.4,24.8,3.7,0),(7.13,32.4,24.8,3.7,0),
+             (6.28,31.76,24.16,3.54,0),(5.73,30.68,23.08,3.09,0),
+             (1.3,30.68,23.08,2.98,.25),(.48,30.29,22.69,2.79,.25),
+             (.41,29.03,21.43,2.23,.25),(.94,28.48,20.88,2,.25),
+             (6.21,26.67,19.09,1.84,0),(8.44,26.67,19.09,1.84,0)]
+    base=len(m.faces)
+    m.loft(iron,[ring(*p) for p in profile],closed=True)
+    for j in range(24):
+        m.surface[base+2*24+j]=alloy,True
+        for row in (6,7,8):
+            m.surface[base+row*24+j]=black,True
+    m.box(glass,(x,7.24,123.18),(27.36,20.07,1.12),2.26,.51,5,front)
+    # Vetro di riferimento serigrafato. Rettangoli di sicurezza, crocino
+    # centrale, tacche di registro e cunei di risoluzione ai quattro angoli.
+    c=123.18
+    m.collar(screen,(x,6.64,c),(0,1,0),4.71,4.49,.18,48)
+    m.collar(paper,(x,6.65,c),(0,1,0),2.06,1.88,.18,32)
+    for sign in (-1,1):
+        m.box(paper,(x+sign*3.48,6.61,c),(5.6,.24,.13))
+        m.box(paper,(x,6.61,c+sign*3.48),(.13,.24,5.6))
+        for other in (-1,1):
+            m.box(screen,(x+sign*9.41,6.66,c+7.61*other),(4.16,.18,.19))
+            m.box(screen,(x+sign*11.4,6.66,c+6.21*other),(.18,.18,2.66))
+            for j in range(5):
+                m.box(paper,(x+sign*(7.31+.53*j),6.64,c+other*4.29),
+                      (.28,.22,3.61-j*.42))
+        for i in range(9):
+            m.box(paper,(x+sign*12.23,6.64,c+(i-4)*1.13),(.67,.19,.23))
+    # Spina con collarino e cavo al punto di alimentazione vicino.
+    for a,r in ((90.35,1.69),(108.35,1.37)):
+        m.rod(iron,(a,26.06,98.68),(a,22.42,98.68),r,16)
+        m.rod(black,(a,22.54,98.68),(a,20.21,98.68),r*.69,14)
+    m.tube(black,[(u,v,h,.51) for u,v,h in
+            ((90.35,21,98.68),(90.35,17,98.68),(91.41,13.73,97.72),
+             (94.21,11.86,96.22),(98.46,11.91,94.21),(103.62,13,93.51),
+             (106.69,13,93.51))],12)
+    m.rod(alloy,(104.11,13,93.51),(106.11,13,93.51),1.09,18)
+    m.tube(black,[(u,v,h,.48) for u,v,h in
+            ((108.35,21,98.68),(108.35,19.2,98.68),(109.45,18.48,99.81),
+             (111.98,18.44,100.08))],12)
+
+
+def tensiometer(m):
+    # Dinamometro fra i portabobina. La traversa prende appoggio dietro
+    # i rinvii senza chiudere l'accesso al nastro teso a quota variabile.
+    x,z=-97,121.52
+    m.box(iron,(x,17.92,95.23),(18.93,8.52,2.77),1.69,.67,4)
+    for sign in (-1,1):
+        a=x+sign*7.52
+        bolt(m,(a,17.92,96.56),up,.78)
+        m.rod(alloy,(x+sign*5.34,17.91,96.22),(x+sign*5.34,17.91,108.7),1.26,20)
+        m.rod(black,(x+sign*5.34,17.91,96.52),(x+sign*5.34,17.91,99.13),1.58,20)
+        m.rod(brass,(x+sign*5.34,17.91,99.06),(x+sign*5.34,17.91,99.87),1.37,20)
+        m.rod(iron,(x+sign*5.34,17.91,105.5),(x+sign*5.34,17.91,110.65),1.63,20)
+    m.box(enamel,(x,15.52,119.82),(19.18,25.24,10.43),4.21,1.51,5,front)
+    m.box(iron,(x,10.01,109.8),(15.37,3.54,2.61),.83,.41,4,front)
+    for sign in (-1,1):
+        bolt(m,(x+sign*6.92,8.75,109.8),out,.41)
+    m.rod(black,(x,10.59,z),(x,9.23,z),8.94,48)
+    m.collar(alloy,(x,8.43,z),out,8.63,7.77,1.82,48)
+    m.collar(brass,(x,7.47,z),out,8.35,7.91,.37,48)
+    m.collar(iron,(x,8.46,z),out,7.93,7.31,1.67,48)
+    m.rod(paper,(x,9.31,z),(x,8.57,z),7.51,48)
+    def dial(r,a,d):
+        return x+r*cos(a),d,z+r*sin(a)
+    for j in range(31):
+        a=tau*(.6-j*.7/30)
+        slot=iron if j<25 else red
+        length=1.16 if j%5==0 else .69
+        m.rod(slot,dial(6.88,a,8.54),dial(6.88-length,a,8.54),
+              .144 if j%5==0 else .091,8)
+        if j%5==0:
+            m.rod(slot,dial(5.04,a,8.59),dial(5.04,a,8.39),.26,10)
+    m.rod(iron,(x,8.64,z),(x,7.67,z),1.07,24)
+    m.rod(brass,(x,7.77,z),(x,7.44,z),.73,20)
+    m.tube(black,[(*dial(r,1.958,8.09),w) for r,w in
+                  ((-2.31,.27),(-1.86,.41),(-1.21,.19),(.99,.23),(6.49,.117))],9)
+    m.rod(red,dial(3.21,1.958,8.02),dial(6.11,1.958,8.02),.135,8)
+    m.box(iron,(x,8.56,z-3.41),(6.76,1.86,.41),.69,.17,3,front)
+    for i in range(4):
+        m.box(enamel,(x+1.48*(i-1.5),8.29,z-3.41),(1.24,1.47,.24),.22,.09,2,front)
+        m.box(paper,(x+1.48*(i-1.5),8.13,z-3.41),(.31,.91,.17))
+    # Il registro del punto zero è protetto da una coppetta in bachelite.
+    m.rod(iron,(x,15.42,132.13),(x,15.42,133.7),3.49,26)
+    m.rod(brass,(x,15.42,133.64),(x,15.42,134.37),2.59,24)
+    m.rod(black,(x,15.42,134.24),(x,15.42,136.41),2.82,26)
+    for j in range(16):
+        a=tau*j/16
+        u,v=x+2.78*cos(a),15.42+2.78*sin(a)
+        m.rod(iron,(u,v,134.56),(u,v,136.06),.17,8)
+    bolt(m,(x,15.42,136.41),up,.74)
+    # Foderi del freno e tirante obliquo di trasmissione al comparatore.
+    m.rod(iron,(x,17.97,98.33),(x,17.97,107.36),.59,14)
+    m.tube(brass,[(x+1.24*cos(a),17.97+1.24*sin(a),97.12+.071*a,.167)
+                  for i in range(176) for a in (i*tau/10,)],7)
+    for sign in (-1,1):
+        p=x+sign*6.0
+        m.rod(alloy,(p,12.37,102.17),(x+sign*3.84,16.22,106.98),.43,12)
+        m.rod(iron,(p,12.21,100.96),(p,13.43,100.96),1.87,18)
+        bolt(m,(p,13.38,100.96),(0,1,0),.88)
+
+
+def shears(m):
+    # Forbici da negativo con due occhielli sagomati e lame a bisello.
+    # Sono appoggiate tra la scheda di lavorazione e il visore retroilluminato.
+    x,y=-46.85,-23.32
+    for sign in (-1,1):
+        a=-.21+sign*.16
+        z=90.57+sign*.142
+        def at(u,v,d):
+            return x+u*cos(a)-v*sin(a),y+u*sin(a)+v*cos(a),z+d
+        blade=[(-9.83,.53,.74),(-7.31,.61,.8),(-4.38,.26,.56),
+               (-2.32,0,.68),(-1.02,0,1.12),(0,0,1.36),
+               (1.16,-.44,.85),(6.11,-.36,.63),(10.47,-.22,.42),(12.48,-.08,.14)]
+        rings=[]
+        for u,off,w in blade:
+            ring=[at(u,sign*off+w*k,h) for k,h in
+                  ((-.96,-.124),(.59,-.124),(1,-.027),(.55,.126),(-.91,.126),(-1,.03))]
+            rings.append(ring)
+        m.loft(alloy,rings,False)
+        # Occhielli ellittici d'acciaio con guaina sfilabile.
+        for mat,rx,ry,r,depth in ((iron,3.79,2.41,.4,.32),
+                                   (enamel,3.49,2.11,.38,.42)):
+            sections=[]
+            for j in range(32):
+                phi=tau*j/32
+                sections.append([at(-10.49+(rx+b*r)*cos(phi),-sign*1.41+(ry+b*r)*sin(phi),k*depth)
+                                 for b,k in ((1,0),(.72,-.72),(0,-1),(-.79,-.67),
+                                             (-1,0),(-.76,.76),(0,1),(.72,.72))])
+            m.loft(mat,sections,closed=True)
+    m.rod(iron,(x,y,90.13),(x,y,90.89),.87,18)
+    m.rod(brass,(x,y,90.83),(x,y,91.08),.67,18)
+    m.box(black,(x,y,91.07),(.21,.98,.14),.09,0,2,(0,0,-33))
+
+    # Pennello da pulizia e soffietto in gomma. Il beccuccio è rivolto
+    # verso lo sfrido, con le setole lontane dall'emulsione.
+    path=[(34.84,1.05),(35.61,1.82),(36.97,2.06),(44.57,1.46),(51.33,.81)]
+    m.tube(oak,[(u,-26.44,92.06,r) for u,r in path],18)
+    m.tube(brass,[(u,-26.44,91.97,r) for u,r in
+                  ((48.9,1.03),(49.18,1.28),(52.6,1.28),(53.15,1.21))],20)
+    for i in range(14):
+        a=tau*i/14
+        u,v=cos(a),sin(a)
+        m.tube(walnut if i%4 else iron,[(52.93,-26.44+.76*u,91.97+.76*v,.27),
+               (55.18,-26.44+1.13*u,91.89+1.08*v,.35),
+               (58.21+.53*sin(3*a),-26.44+1.46*u,91.87+1.22*v,.32)],8)
+    m.tube(black,[(u,-27.09,93.61,r) for u,r in
+                  ((72,1.43),(72.3,1.84),(73.34,2.66),(75.63,3.11),(78.91,3.14),
+                   (81.44,2.77),(83.28,1.86),(83.98,1.34))],24)
+    m.rod(brass,(83.71,-27.09,93.61),(85.46,-27.09,93.61),1.52,18)
+    m.tube(iron,[(85.3,-27.09,93.61,1.18),(90.03,-27.09,93.61,.62),
+                 (95.82,-27.09,93.61,.43)],14)
+    for j in range(4):
+        m.collar(iron,(74.56+1.71*j,-27.09,93.61),right,
+                 3.21 if j in (1,2) else 3.03,2.64,.52,24)
+
+
+def fittings(m):
+    # Portalampada con collarino ventilato, interruttore a bilanciere e
+    # compensatore del braccio. Il montante lascia libera la molla a vista.
+    x,y=8,-5
+    m.collar(black,(x,y,144.51),up,5.27,4.14,.79,32)
+    for i in range(16):
+        a=tau*i/16
+        u,v=cos(a),sin(a)
+        m.rod(iron,(x+4.46*u,y+4.46*v,144.67),(x+6.85*u,y+6.85*v,142.91),.22,8)
+    for z,r in ((136.61,13.43),(139.54,11.38)):
+        m.collar(iron,(x,y,z),up,r+.19,r-.34,.38,48)
+    m.box(iron,(34,9.37,92.1),(5.84,3.54,1.71),1.23,.56,4)
+    m.box(enamel,(34,9.37,93.04),(4.83,2.38,1.21),.88,.41,3,(0,11,0))
+    m.box(red,(32.74,9.37,93.88),(.58,1.38,.22),.21,0,2,(0,11,0))
+    for j in range(12):
+        a=j*tau/12
+        if sin(a)<-.58 or sin(a)>.58:
+            continue
+        bolt(m,(34+6.38*cos(a),15+6.38*sin(a),92.01),up,.48)
+    for u,v,h in ((34,15,101),(50,15,140),(8,-5,151)):
+        m.collar(alloy,(u,v-3.13,h),out,3.21,2.65,.42,26)
+        m.collar(black,(u,v-3.86,h),out,2.31,1.58,.27,20)
+    # Protezione del film. Nelle gole sono leggibili i singoli giri
+    # dal lato interno della guancia di carico.
+    for cx,r in ((-130,17.48),(-64,8.48)):
+        m.collar(alloy,(cx,2.63,118.64),out,21.78,21.42,.51,56)
+        for k in range(6):
+            a=(-.24 if cx< -100 else .24)+tau*k/6
+            u,v=cx+12.79*cos(a),118.64+12.79*sin(a)
+            m.collar(iron,(u,2.51,v),out,5.62,5.39,.24,30)
+        for b in range(3 if cx< -100 else 1):
+            q=r-1.11-b*2.67
+            m.collar(iron,(cx,3.53,118.64),out,q,q-.13,.19,48)
+    # Frizione della manovella, ghiera assiale e due fermi del basamento.
+    for h in (-4.17,-13.27):
+        m.collar(brass,(-54.56,h,109.23),out,1.95 if h>-5 else 2.26,1.61,.58,22)
+    for cx in (-150,-44):
+        m.box(iron,(cx,-1.62,94.08),(10.05,5.54,.56),1.06,.22,3)
+        m.box(black,(cx,-1.62,94.46),(8.64,4.19,.56),1.18,.21,3)
+        for sign in (-1,1):
+            u=cx+sign*2.01
+            m.rod(alloy,(u,-1.62,94.67),(u,-1.62,95.24),1.64,18)
+            m.rod(enamel if sign<0 else iron,(u,-1.62,95.18),(u,-1.62,95.76),1.36,18)
+            m.box(paper if sign<0 else red,(u,-1.62,95.78),(1.19,.42,.18),.18,0,2)
+    # Lente sopra il portanegativi e guida del coltello di taglio.
+    for u in (76.39,87.61):
+        m.collar(brass,(u,-.8,97.31),right,1.58,.91,1.68,22)
+        m.rod(iron,(u,-.31,94.18),(u,-.31,96.27),1.14,16)
+    m.collar(paint,(44,-15,92.17),up,4.61,3.89,.36,28)
+    for j in range(3):
+        a=tau*j/3
+        u,v=44+3.26*cos(a),-15+3.26*sin(a)
+        m.rod(brass,(u,v,95.76),(u,v,96.46),.71,12)
+    # Piccola cerniera a molla sul portablocco.
+    for u in (-92.61,-83.39):
+        m.tube(brass,[(u+.057*a,-12.39+.61*cos(a),91.9+.61*sin(a),.12)
+                     for j in range(33) for a in (j*tau/8,)],7)
+        m.box(iron,(u+.68,-13.38,91.97),(1.86,1.61,.47),.44,.18,2)
+    m.tube(iron,[(-91.94,-13.43,92.13,.19),(-91.71,-15.08,91.91,.19),
+                 (-90.92,-15.66,91.71,.19),(-84.22,-15.66,91.71,.19),
+                 (-83.18,-15.09,91.91,.19),(-82.64,-13.43,92.13,.19)],9)
+
+
 def build(name):
     m = Model()
     stool(m)
@@ -613,7 +1039,13 @@ def build(name):
     tools(m)
     records(m)
     finishing(m)
-    return m.finish(name, 119000)
+    woodwork(m)
+    backrest(m)
+    fittings(m)
+    tensiometer(m)
+    shears(m)
+    viewer(m)
+    return m.finish(name, 205000)
 
 
 if __name__ == "__main__":

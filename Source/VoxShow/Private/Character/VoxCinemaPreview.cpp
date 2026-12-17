@@ -56,8 +56,15 @@ void UVoxStudioPreview::StartCinema()
 				return Parts.Num()==1 ? Cast<UStaticMeshComponent>(Parts[0]) : nullptr;
 			};
 			BoothReturn=Part(TEXT("BoothReturn"));
+			const auto Spill=It->GetComponentsByTag(URectLightComponent::StaticClass(),TEXT("BoothSpill"));
+			if (Spill.Num()==1) { BoothSpill=CastChecked<URectLightComponent>(Spill[0]); }
+			ClockHands[0]=FindObjectFast<USceneComponent>(*It,TEXT("BoothHour"));
+			ClockHands[1]=FindObjectFast<USceneComponent>(*It,TEXT("BoothMinute"));
+			ClockHands[2]=FindObjectFast<USceneComponent>(*It,TEXT("BoothSecond"));
 			for (int32 I=0;I<2;++I)
 			{
+				Needles[I]=FindObjectFast<USceneComponent>(*It,I ? TEXT("BoothRight") : TEXT("BoothLeft"));
+				Pilots[I]=FindObjectFast<UMaterialInstanceDynamic>(*It,I ? TEXT("PilotRight") : TEXT("PilotLeft"));
 				Reels[I]=Part(I ? TEXT("BoothTakeup") : TEXT("BoothFeed"));
 				if (Reels[I].IsValid())
 				{
@@ -160,7 +167,8 @@ struct FVoxProjectionSample
 
 void UVoxStudioPreview::ReadFilmLight(float Delta)
 {
-	if (!FilmMaterial || !ProjectionLight.IsValid()) { return; }
+	auto* Source=bBenchPreview ? FeedMaterial.Get() : FilmMaterial.Get();
+	if (!Source || (!bBenchPreview && !ProjectionLight.IsValid())) { return; }
 	if (!ScreenMeter)
 	{
 		ScreenMeter=UKismetRenderingLibrary::CreateRenderTarget2D(this,32,18,RTF_RGBA8);
@@ -181,7 +189,7 @@ void UVoxStudioPreview::ReadFilmLight(float Delta)
 	if (!FilmSample && MeterInterval<=0)
 	{
 		MeterInterval=.125f;
-		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this,ScreenMeter,FilmMaterial);
+		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this,ScreenMeter,Source);
 		auto* Target=ScreenMeter->GameThread_GetRenderTargetResource();
 		FilmSample=MakeShared<FVoxProjectionSample,ESPMode::ThreadSafe>();
 		ENQUEUE_RENDER_COMMAND(VoxStartProjectionMeter)([Target,Sample=FilmSample](FRHICommandListImmediate& List)
@@ -332,6 +340,20 @@ bool UVoxStudioPreview::InBooth() const
 
 void UVoxStudioPreview::RunBooth(float Delta)
 {
+	if (InBooth())
+	{
+		const FDateTime Now=FDateTime::Now();
+		const int32 Time=(Now.GetHour()*60+Now.GetMinute())*60+Now.GetSecond();
+		if (Time!=ClockSecond)
+		{
+			ClockSecond=Time;
+			const double Angles[]={(Time%43200)/120.,(Time%3600)*.1,(Time%60)*6.};
+			for (int32 I=0;I<3;++I)
+			{
+				if (ClockHands[I].IsValid()) { ClockHands[I]->SetRelativeRotation(FRotator(0,0,-Angles[I])); }
+			}
+		}
+	}
 	const bool bRunning=(bBenchPreview || bProjectorRunning) && FilmPlayer && FilmPlayer->IsPlaying();
 	if (!bRunning && MotorSpeed==0.f) { return; }
 	if (bBenchPreview && bRunning && !FeedMaterial && BoothReturn.IsValid() && FilmTexture && FilmTexture->GetWidth()>1)
@@ -356,6 +378,27 @@ void UVoxStudioPreview::RunBooth(float Delta)
 	if (FeedMaterial && bBenchPreview && Old!=MotorSpeed)
 	{
 		FeedMaterial->SetScalarParameterValue(TEXT("Lamp"),1.92f*MotorSpeed);
+	}
+	// Usiamo la stessa lettura asincrona delle luci in platea. Sulla
+	// consolle i due quadranti leggono i terzi esterni del ritorno video.
+	if (bBenchPreview && bRunning) { ReadFilmLight(Delta); }
+	if (auto* Spill=BoothSpill.Get(); Spill && (bBenchPreview || ReturnColor.GetMax()>0.f))
+	{
+		const bool bLit=bBenchPreview && bRunning && FeedMaterial;
+		ReturnColor=bLit ? FMath::Lerp(ReturnColor,MeterColor,1.f-FMath::Exp(-6.5f*Delta)) : FLinearColor::Black;
+		const float Peak=FMath::Max3(ReturnColor.R,ReturnColor.G,ReturnColor.B);
+		FLinearColor Tint=ReturnColor/FMath::Max(.001f,Peak);
+		Tint.A=1.f;
+		Spill->SetLightColor(Tint,false);
+		Spill->SetIntensity(38.f*Peak*MotorSpeed);
+	}
+	for (int32 I=0;I<2;++I)
+	{
+		const float Luma=FMath::Clamp(WingSample[I].GetLuminance(),0.f,1.f);
+		const float Target=FMath::Sqrt(Luma)*MotorSpeed;
+		VideoLevel[I]=MotorSpeed>0 ? FMath::FInterpTo(VideoLevel[I],Target,Delta,Target>VideoLevel[I]?12.f:6.f) : 0.f;
+		if (Needles[I].IsValid()) { Needles[I]->SetRelativeRotation(FRotator(0,0,54.-108.*VideoLevel[I])); }
+		if (Pilots[I].IsValid()) { Pilots[I]->SetScalarParameterValue(TEXT("Glow"),.06f+1.91f*VideoLevel[I]); }
 	}
 	// Passo simulato da 19 mm a 24 fotogrammi/s, su due raggi diversi.
 	// L'origine della bobina è al bordo inferiore. Il perno resta fisso.

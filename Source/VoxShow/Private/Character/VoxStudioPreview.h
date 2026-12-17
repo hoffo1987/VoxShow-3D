@@ -75,6 +75,13 @@ private:
 	TWeakObjectPtr<UStaticMeshComponent> Reels[2];
 	FVector Hubs[2];
 	TWeakObjectPtr<UStaticMeshComponent> BoothReturn;
+	TWeakObjectPtr<class URectLightComponent> BoothSpill;
+	FLinearColor ReturnColor = FLinearColor::Black;
+	TWeakObjectPtr<USceneComponent> ClockHands[3];
+	int32 ClockSecond = -1;
+	TWeakObjectPtr<USceneComponent> Needles[2];
+	TWeakObjectPtr<class UMaterialInstanceDynamic> Pilots[2];
+	float VideoLevel[2] = {};
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> FeedMaterial;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> BoothLens;
 	TSharedPtr<struct FVoxProjectionSample,ESPMode::ThreadSafe> FilmSample;

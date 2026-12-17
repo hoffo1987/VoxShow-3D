@@ -13,10 +13,31 @@ front, side = (90,0,0), (90,0,90)
 
 
 def screw(m, center, axis, r=.57, slot=satin):
-    def at(t):
-        return tuple(v+t*r*d for v,d in zip(center,axis))
-    m.tube(slot, [(*at(-.23),r),(*at(.16),r),(*at(.32),.82*r)],10)
-    m.rod(black,at(.25),at(.39),.45*r,6)
+    # Impronta incassata con smusso. Il bordo esterno è tornito, la sede
+    # ha sei fianchi piani e il fondo è più basso della testa.
+    from mathutils import Vector
+    w=Vector(axis)
+    u=Vector((0,0,1)) if w.z==0 else Vector((1,0,0))
+    v=w.cross(u)
+    rings=[]
+    for i,(d,q) in enumerate(((-.23,.99),(.12,1),(.38,.87),(.39,.52),
+                              (.22,.42),(.04,.42))):
+        c=Vector(center)+w*(d*r)
+        ring=[c+(u*cos(a)+v*sin(a))*(q*r) for a in (j*tau/12 for j in range(12))]
+        if i>=3:
+            for j in range(1,12,2):
+                ring[j]=(ring[j-1]+ring[(j+1)%12])*.5
+        rings.append(ring)
+    base=len(m.faces)
+    m.loft(slot,rings)
+    for i in range(24,60):
+        m.surface[base+i]=slot if i<36 else black,False
+    cap=m.faces.pop()
+    m.surface.pop()
+    c=len(m.vertices)
+    m.vertices.append(Vector(center)+w*(.04*r))
+    for j,k in zip(cap,cap[1:]+cap[:1]):
+        m.face((c,j,k),black)
 
 
 def cable(m, points, radius, slot=black):
@@ -153,9 +174,11 @@ def optics(m):
         base = len(m.faces)
         m.loft(iron,[[(10+r*cos(j*tau/n),-d,139+r*sin(j*tau/n)) for j in range(n)]
                      for d,r,_ in path],closed=closed)
-        for i,(_,_,mat) in enumerate(path if closed else path[:-1]):
+        for i,(d,r,mat) in enumerate(path if closed else path[:-1]):
+            # Una spalla piana sulla canna richiede uno spigolo netto, mentre
+            # la lente mantiene la normale continua su tutta la curvatura.
             for j in range(n):
-                m.surface[base+i*n+j] = mat, True
+                m.surface[base+i*n+j] = mat, not closed or d!=path[(i+1)%len(path)][0]
         if not closed:
             m.surface[-1] = path[-1][2], True
     lens([(51,18.42,iron),(52.58,18.96,iron),(53.54,18.92,satin),
@@ -195,7 +218,11 @@ def optics(m):
                 q = base+(rise*k if j%3 else 0)
                 ring.append((10+q*cos(a),-d-y,139+q*sin(a)))
             rings.append(ring)
+        start=len(m.faces)
         m.loft(iron,rings,closed=True)
+        for k in (5,7):
+            for j in range(n*3):
+                m.surface[start+k*n*3+j]=iron,False
     for j in range(52):
         a = j*tau/52
         x,z = 10+12.96*cos(a),139+12.96*sin(a)
@@ -703,6 +730,142 @@ def detailing(m):
             m.box(white,(x,76.859,139.76),(.74,.04,.32))
 
 
+def locks(m):
+    # Leva di arresto del fuoco sulla ghiera fissa, con vite imperdibile,
+    # gola di presa e impugnatura godronata. Corpo radiale fuori asse.
+    a=tau/13
+    def at(r,d=66.19,t=0):
+        return 10+r*cos(a)-t*sin(a),-d,139+r*sin(a)+t*cos(a)
+    for x,y,r,mat,n in ((14.41,15.91,.79,brass,18),(15.83,17.41,.63,satin,16),
+                         (17.31,17.96,1.52,brass,20),(17.92,20.56,1.69,iron,32),
+                         (20.48,20.82,1.42,satin,24)):
+        m.rod(mat,at(x),at(y),r,n)
+    for j in range(18):
+        t=tau*j/18
+        d,u=66.19+1.68*cos(t),1.68*sin(t)
+        m.rod(iron,at(18.14,d,u),at(20.31,d,u),.15,7)
+    m.tube(black,[(*at(20.76),.67),(*at(20.94),.67)],6,smooth=False)
+    # Scala di lettura della distanza sul paraluce. Le tacche seguono
+    # la conicità del paraluce e terminano prima delle due gole.
+    for i in range(-13,24):
+        t=i*tau/84
+        def tick(d):
+            r=14.85+.074*(d-84)
+            return 10+r*cos(t),-d,139+r*sin(t)
+        m.rod(brass if i%6==0 else satin,tick(85.61),tick(87.98 if i%6==0 else 86.65),.115,7)
+    # Squadre del pattino. Una coppia di ganasce e due registri in
+    # ottone assicurano il barilotto alle guide di messa a fuoco.
+    for sign in (-1,1):
+        m.rod(iron,(10+sign*5,-81.9,120.9),(10+sign*9,-81.9,128.22),1.18,16)
+        m.box(satin,(10+sign*8.46,-81.9,127.71),(3.41,3.8,2.1),
+              1,.68,3,(0,-sign*36,0))
+        m.rod(brass,(10+sign*8.46,-83.66,127.71),(10+sign*8.46,-84.43,127.71),.91,16)
+        screw(m,(10+sign*8.46,-84.39,127.71),(0,-1,0),.67,iron)
+    for z in (125.67,144.69):
+        m.tube(brass,[(-17,-55.94,z+h,r) for h,r in
+                      ((-.65,1.42),(-.39,1.72),(.39,1.72),(.65,1.42))],24)
+
+    # Indicatore di fase e corona di protezione dei cuscinetti. Restano
+    # sul lato operatore dei rulli, senza entrare nel canale del film.
+    axis=(1,0,0)
+    for j,(y,z,q) in enumerate(guides[1:-1],1):
+        r=abs(q)-.044
+        m.collar(satin,(45.79,y,z),axis,.556*r,.471*r,.18,28)
+        if j in (1,6,7):
+            m.collar(brass,(45.73,y,z),axis,.817*r,.741*r,.22,28)
+            for k in range(6):
+                a=tau*(k+.5)/6
+                dy,dz=.651*r*cos(a),.651*r*sin(a)
+                m.rod(black,(45.69,y+dy,z+dz),(45.87,y+dy,z+dz),.094*r,10)
+        for k in range(8):
+            a=tau*k/8
+            dy,dz=.442*r*cos(a),.442*r*sin(a)
+            m.rod(brass,(46.11,y+dy,z+dz),(46.41,y+dy,z+dz),.062*r,7)
+    # Due mollette sulla chiusura del pressore, con scanalature sul
+    # chiavistello e sedi ribassate ai lati della finestra luminosa.
+    for d in (-1,1):
+        m.box(iron,(48.92,-38.81,139+d*2.35),(3.91,.44,.28),.19,.11,2,side)
+        m.rod(satin,(48.24,-30+d*2.91,135.95),(48.24,-30+d*2.91,142.05),.29,12)
+        for dz in (-2.62,2.62):
+            m.rod(brass,(48.24,-30+d*2.91,139+dz-.32),(48.24,-30+d*2.91,139+dz+.32),.47,14)
+    for j in range(4):
+        m.box(satin,(50.77,-27.98+.66*j,139),(.24,.98,.15),.103,0,2,side)
+
+    # Anello di protezione del motore e ingrassatore del cuscinetto.
+    m.collar(black,(38.02,31,130),axis,13.62,13,.63,48)
+    m.collar(brass,(38.36,31,130),axis,13.52,13.18,.19,48)
+    m.collar(iron,(41.04,31,130),axis,8.94,8.53,.39,48)
+    m.tube(satin,[(42.16,31,130,1.59),(42.7,31,130,1.59),(42.94,31,130,1.27)],24)
+    m.rod(brass,(42.89,31,130),(43.48,31,130),.93,6)
+    m.rod(black,(43.39,31,130),(43.59,31,130),.58,16)
+    for j in range(8):
+        a=tau*j/8
+        m.rod(iron,(35.01,31+14.76*cos(a),130+14.76*sin(a)),
+              (36.67,31+14.76*cos(a),130+14.76*sin(a)),1.44,18)
+        screw(m,(36.63,31+14.76*cos(a),130+14.76*sin(a)),axis,.83)
+    for z in (123,129,135,141):
+        m.tube(iron,[(x,60,z,r) for x,r in ((37.46,1.14),(38.34,1.37),(39.11,.96))],16)
+        m.collar(satin,(38.31,60,z),axis,1.44,1.24,.39,18)
+
+
+def fittings(m):
+    # Sportelli del basamento. Le cerniere sono composte da due alette,
+    # tre nocche, perno e viti. Una maniglia ribaltata copre la serratura.
+    for sign in (-1,1):
+        for z in (36.2,62.4):
+            m.box(black,(sign*27.4,30.74,z),(7.12,11.44,2.4),1.52,.47,3,side)
+            m.rod(satin,(sign*28.91,30.74,z-5.31),(sign*28.91,30.74,z+5.31),.83,16)
+            for k in (-1,0,1):
+                u=z+k*3.23
+                m.rod(iron,(sign*28.91,30.74,u-1.42),(sign*28.91,30.74,u+1.42),1.24,18)
+                m.rod(brass,(sign*28.91,30.74,u+1.39),(sign*28.91,30.74,u+1.62),1.16,18)
+                y=28.64 if k==0 else 32.84
+                m.box(iron,(sign*28.74,y,u),(3.36,2.84,.87),.6,.27,2,side)
+                screw(m,(sign*29.12,y,u),(sign,0,0),.61)
+        m.box(black,(sign*27.83,8,68.71),(19.68,6.12,1.14),2.72,.47,3,side)
+        for y in (.63,15.37):
+            m.rod(satin,(sign*28.26,y,68.71),(sign*30.88,y,68.71),1.9,18)
+            m.rod(brass,(sign*30.31,y,68.71),(sign*31.49,y,68.71),1.72,18)
+            screw(m,(sign*31.46,y,68.71),(sign,0,0),.77,iron)
+        m.box(wood,(sign*30.24,8,68.71),(13.16,2.93,2.61),1.37,.96,4,side)
+        m.box(iron,(sign*28.41,8,28.96),(29.36,1.19,1.54),.54,.41,3,side)
+
+    # Telaio di ritegno del vetrino d'ispezione, con ghiera brunita
+    # e quattro bulloni corti per accedere al gruppo otturatore.
+    m.collar(black,(-37.48,-26,143),(1,0,0),8.83,7.53,.61,52)
+    m.collar(brass,(-37.79,-26,143),(1,0,0),8.46,8.09,.21,52)
+    for j in range(4):
+        a=tau*(j+.5)/4
+        screw(m,(-37.31,-26+9.23*cos(a),143+9.23*sin(a)),(-1,0,0),.51,iron)
+    for z in (122.22,144.76):
+        for dz in (0,5.75):
+            m.collar(satin,(-34.69,-8.92,z+dz),(0,0,1),1.49,1.24,.43,18)
+
+    # Due passacavi a soffietto sagomati sul tratto reale di uscita,
+    # uno per la linea di controllo e uno per l'alimentazione.
+    for i,x in enumerate((.39,11.94)):
+        u=8.44 if i else -7.18
+        path=[(u,56.72,66,1.31)]
+        for j in range(6):
+            y=57.56+.86*j
+            z=66-.079*(y-57)
+            r=1.69-.061*j
+            path.extend([(u,y,z,r-.19),(u,y+.26,z-.021,r),(u,y+.55,z-.042,r)])
+        path.append((u,62.81,65.53,1.18))
+        m.tube(black,path,16)
+        m.collar(satin,(u,57.47,66),(0,1,0),1.88,1.46,.57,20)
+        for sign in (-1,1):
+            for dz in (-3.81,3.81):
+                screw(m,(u+sign*4.04,49.19,66+dz),(0,1,0),.56)
+
+    # Sedi esagonali degli innesti e due molle di aggancio sui terminali.
+    for x in (-16.66,-8.97,.39,11.94):
+        for sign in (-1,1):
+            screw(m,(x,76.16,118.88+sign*3.63),(0,1,0),.43)
+    for x in (-16.66,-8.97):
+        m.collar(brass,(x,77.78,118.88),(0,1,0),1.67,1.42,.27,22)
+
+
 def build(name):
     m = Model()
     plinth(m)
@@ -715,6 +878,8 @@ def build(name):
     service(m)
     intermittent(m)
     detailing(m)
+    locks(m)
+    fittings(m)
     # Ingombri solidi distinti. I dischi delle bobine restano ai rispettivi asset.
     for center, size in [
         ((0,7,6),(78,100,12)), ((0,8,48),(54,74,73)),
@@ -724,7 +889,7 @@ def build(name):
         ((10,-67.4,119),(17,34,9)), ((40,-19,131),(17,48,68)),
         ((31.64,2,176),(10.1,21,41)), ((31.64,-4,76),(10.1,21,41))]:
         m.collision(center,size)
-    return m.finish(name,145000)
+    return m.finish(name,180000)
 
 
 if __name__ == "__main__":

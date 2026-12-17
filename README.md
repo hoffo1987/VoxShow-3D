@@ -325,6 +325,9 @@ il varco **CABINA**, gira a destra e sali i venti gradini. Al piano superiore
 gira di nuovo a destra. Con **P** puoi provare in silenzio il trascinamento della
 pellicola e il video di ritorno sulla consolle. Premi ancora **P** per
 fermare la macchina. Anche uscendo dal locale la prova si arresta.
+I due strumenti sotto il monitor seguono la luminosità rispettivamente
+a sinistra e a destra dell'immagine. I tasti e i cursori sono scenografici.
+L'orologio a fianco del quadro elettrico segna l'ora locale del computer.
 La visione in platea conserva la sua sequenza di oscuramento.
 Per provare un doppiaggio già esportato, trascina un MP4 locale H.264 con
 audio AAC sul lanciatore. In alternativa usa `-VideoCinema "C:\Percorso\Film.mp4"`.
@@ -347,11 +350,13 @@ La demo usa soltanto l'audio già presente nel file. Microfono, invio di dati,
 sincronizzazione fra giocatori e salvataggio delle take restano fuori dalla prova.
 
 Per aggiornare una copia del 031 con i materiali già pronti, blocca con Git LFS
-ciascuno dei 28 file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
+ciascuno dei 29 file elencati con `-Modello` sotto `Content/VoxShow/Modelli/Stanze/`
 con estensione `.uasset`. Blocca anche gli asset in `Content/VoxShow/Materiali/`
 per `M_VoxSuperficie`, `M_VoxSatinato`, `M_VoxLegno`, `M_VoxPanno`, `M_VoxTelaCinema`,
 `M_VoxVelluto`, `M_VoxDamasco`, `M_VoxMoquetteCinema`, `M_VoxFonoCinema`,
-`M_VoxNoceCinema`, `M_VoxSmaltoCinema` e le 18 texture dei sei rivestimenti.
+`M_VoxNoceCinema`, `M_VoxSmaltoCinema`, `M_VoxFrassinoCabina`, `M_VoxPannoCabina`,
+`M_VoxFibraCabina`, `M_VoxBinarioCabina`, `M_VoxVinileCabina`, `M_VoxLinoleumCabina`,
+`M_VoxLaccaCabina` e le 39 texture dei tredici rivestimenti.
 Per ogni materiale dei rivestimenti sostituisci il prefisso `M_Vox` con `T_`
 e aggiungi i suffissi `_Tinta`, `_Rilievo` e `_Ruvido`. Il comando Python richiede NumPy.
 Su una copia nuova la generazione completa include già queste finiture.
@@ -364,7 +369,7 @@ $script = (Resolve-Path .\Tools\materiali_cinema.py).Path
 & (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$script" -unattended -nullrhi -nosplash -nosound -NoP4
 .\Tools\modelli.ps1 -Modello SM_PannelloSala,SM_AppliqueSala,SM_Fauteuil,SM_Popcorn,SM_Corsia,SM_FilaSala,SM_FronteFila,SM_TendaSala,SM_Rosone,SM_PortaleSala,SM_CieloSala,SM_PortaSala,SM_LanternaSala,SM_MascheraSala,SM_DiffusoreSala,SM_Ribalta -RiusaMateriali
 .\Tools\modelli.ps1 -Modello SM_ScalaCabina,SM_VanoScala,SM_Proiettore,SM_Rullo,SM_BancoCabina,SM_ArchivioCabina,SM_SoffittoCabina,SM_ConsolleCabina -RiusaMateriali
-.\Tools\modelli.ps1 -Modello SM_ParquetCabina,SM_BoiserieCabina,SM_FoderaCabina,SM_PassatoiaSala -RiusaMateriali
+.\Tools\modelli.ps1 -Modello SM_ParquetCabina,SM_BoiserieCabina,SM_FoderaCabina,SM_PareteBanco,SM_PassatoiaSala -RiusaMateriali
 .\Tools\build.ps1 -SenzaMappa -SenzaModelli -AzioniParallele 3
 $check = (Resolve-Path .\Tools\prova_superfici_cinema.py).Path
 & (Get-VoxEditorCmd) $Uproject "-ExecutePythonScript=$check" -unattended -nullrhi -nosplash -nosound -NoP4
@@ -375,12 +380,13 @@ $check = (Resolve-Path .\Tools\prova_superfici_cinema.py).Path
 .\Tools\demo.ps1 -Verifica -Cabina
 .\Tools\demo.ps1 -Verifica -Cabina -Leggera
 .\Tools\demo.ps1 -Verifica -FilmCabina
+.\Tools\demo.ps1 -Verifica -FilmBanco
 .\Tools\demo.ps1 -Verifica -ControllaCasa
 .\Tools\demo.ps1 -Verifica -ControllaCasa -Leggera
 ```
 
-Il controllo delle superfici verifica le impostazioni dei sei materiali e delle
-18 texture importate. Ricarica i 28 modelli in sola lettura e salva in
+Il controllo delle superfici verifica le impostazioni dei tredici materiali e delle
+39 texture importate. Ricarica i 29 modelli in sola lettura e salva in
 `Saved/superfici-cinema.json` il conteggio delle normali del sorgente e delle
 normali, tangenti e binormali della geometria di riserva.
 Le prove salvano in `Saved/Foto/Cinema`, `CinemaLeggera`, `Cabina` o `CabinaLeggera` e usano il video
@@ -395,10 +401,15 @@ per i frontali delle file e le scale. Fra le 48 viste per profilo ci sono anche
 `intradosso.png`, `quinta.png`, `gradinata.png`, `traversa.png` e
 `ripresa-aria.png` per volta, pannelli fonoassorbenti e pavimentazione.
 
-La verifica della cabina salva 25 viste in `Saved/Foto/Cabina` o
+La verifica della cabina salva 40 viste in `Saved/Foto/Cabina` o
 `CabinaLeggera`. Per il parquet e la salita guarda `pavimento.png`,
 `parete-scala.png` e `alzata.png`. Per la cabina guarda anche `binari.png`,
-`orologio.png`, `ingranaggi.png` e `plancia.png`.
+`orologio.png`, `ingranaggi.png`, `aspirazione.png` e `pedana.png`.
+Per il banco guarda `strumenti.png`, `tavolo.png`, `visore.png`, `documenti.png`
+e `cassetti.png`. Per la consolle guarda `quadranti.png`, `mixer.png` e `tastiera.png`.
+La ripresa `-FilmBanco` produce i fotogrammi da `banco-000.png` a `banco-374.png`.
+Per codificarla usa il comando della salita qui sotto con `banco-%03d.png`
+come sequenza d'ingresso e `Banco.mp4` come nome del video.
 La ripresa `-FilmCabina` genera 375 fotogrammi a 30 fps.
 Per vedere il movimento continuo salendo e le bobine in funzione puoi
 codificarlo con `ffmpeg -framerate 30 -i Saved/Foto/Cabina/visita-%03d.png -frames:v 375 -c:v libx264 -pix_fmt yuv420p -movflags +faststart Saved/Foto/VisitaCabina.mp4`.

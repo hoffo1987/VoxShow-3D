@@ -36,6 +36,13 @@ struct FVoxRoomDresser
 	UMaterialInterface* CinemaFibre = nullptr;
 	UMaterialInterface* CinemaWood = nullptr;
 	UMaterialInterface* CinemaPaint = nullptr;
+	UMaterialInterface* BoothPaint = nullptr;
+	UMaterialInterface* BoothCloth = nullptr;
+	UMaterialInterface* BoothMetal = nullptr;
+	UMaterialInterface* BoothVinyl = nullptr;
+	UMaterialInterface* BoothWood = nullptr;
+	UMaterialInterface* BoothFibre = nullptr;
+	UMaterialInterface* BoothLinoleum = nullptr;
 
 	bool Prepare(UWorld* World, const FVector& Origin)
 	{
@@ -52,7 +59,7 @@ struct FVoxRoomDresser
 			TEXT("SM_TendaSala"), TEXT("SM_Rosone"), TEXT("SM_PortaleSala"), TEXT("SM_CieloSala"),
 			TEXT("SM_PortaSala"), TEXT("SM_LanternaSala"), TEXT("SM_MascheraSala"), TEXT("SM_DiffusoreSala"), TEXT("SM_Ribalta"),
 			TEXT("SM_Poltrona"), TEXT("SM_Proiettore"), TEXT("SM_Rullo"),
-			TEXT("SM_ScalaCabina"), TEXT("SM_VanoScala"), TEXT("SM_BancoCabina"),
+			TEXT("SM_ScalaCabina"), TEXT("SM_VanoScala"), TEXT("SM_BancoCabina"), TEXT("SM_PareteBanco"),
 			TEXT("SM_SoffittoCabina"), TEXT("SM_ArchivioCabina"), TEXT("SM_ConsolleCabina"),
 			TEXT("SM_ParquetCabina"), TEXT("SM_BoiserieCabina"), TEXT("SM_FoderaCabina"), TEXT("SM_PassatoiaSala"),
 			TEXT("SM_Stampe"), TEXT("SM_Asta"), TEXT("SM_Pannello"), TEXT("Cylinder"), TEXT("Cube"), TEXT("Plane") })
@@ -95,7 +102,15 @@ struct FVoxRoomDresser
 		CinemaFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFonoCinema.M_VoxFonoCinema"));
 		CinemaWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxNoceCinema.M_VoxNoceCinema"));
 		CinemaPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSmaltoCinema.M_VoxSmaltoCinema"));
-		if (!CinemaCarpet || !CinemaFibre || !CinemaWood || !CinemaPaint)
+		BoothPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLaccaCabina.M_VoxLaccaCabina"));
+		BoothCloth = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxPannoCabina.M_VoxPannoCabina"));
+		BoothMetal = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxBinarioCabina.M_VoxBinarioCabina"));
+		BoothVinyl = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxVinileCabina.M_VoxVinileCabina"));
+		BoothWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFrassinoCabina.M_VoxFrassinoCabina"));
+		BoothFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFibraCabina.M_VoxFibraCabina"));
+		BoothLinoleum = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxLinoleumCabina.M_VoxLinoleumCabina"));
+		if (!CinemaCarpet || !CinemaFibre || !CinemaWood || !CinemaPaint ||
+			!BoothPaint || !BoothCloth || !BoothMetal || !BoothVinyl || !BoothWood || !BoothFibre || !BoothLinoleum)
 		{
 			UE_LOG(LogVoxShow, Error, TEXT("demo: mancano i rivestimenti del cinema, rigenerare le finiture"));
 			return false;

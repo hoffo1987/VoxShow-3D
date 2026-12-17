@@ -268,6 +268,12 @@ def build(name):
     for s in sides:
         skirt(m,s)
         rail(m,s)
+        # Battuta a pettine all'incontro del tappeto con la soglia alta.
+        for j in range(6):
+            x=axis+s*(7+9*j)
+            m.box(satin,(x,-238.65,-8.86),(6.57,.93,6.58),.41,.2,2)
+            for dx in (-1.6,0,1.6):
+                m.box(iron,(x+dx,-238.23,-8.86),(.52,.39,4.53),.18,.083,2)
     # Le collisioni di gioco sono il piano inclinato e le singole scatole
     # invisibili. Il piccolo UCX resta nel volume della prima pedata.
     m.collision((228,-228,-21),(132,18,4))

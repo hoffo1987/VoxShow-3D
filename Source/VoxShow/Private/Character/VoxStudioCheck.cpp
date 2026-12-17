@@ -4,6 +4,8 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 #include "World/VoxDoor.h"
 #include "ChartCreation.h"
@@ -609,8 +611,16 @@ void UVoxStudioPreview::CheckProps()
 	{
 	case 154:
 	{
-		if (!BoothReturn.IsValid() || !Reels[0].IsValid() || !Reels[1].IsValid() || !BoothLens)
+		if (!BoothReturn.IsValid() || !BoothSpill.IsValid() || !Reels[0].IsValid() || !Reels[1].IsValid() || !BoothLens)
 		{ Fail(TEXT("gruppi del proiettore")); return; }
+		for (auto& Pointer : ClockHands)
+		{
+			if (!Pointer.IsValid()) { Fail(TEXT("lancette dell'orologio")); return; }
+		}
+		for (int32 I=0;I<2;++I)
+		{
+			if (!Needles[I].IsValid() || !Pilots[I].IsValid()) { Fail(TEXT("strumenti della consolle")); return; }
+		}
 		bool bAttached=false;
 		for (TActorIterator<AVoxDoor> It(GetWorld()); It; ++It)
 		{
@@ -640,7 +650,7 @@ void UVoxStudioPreview::CheckProps()
 		break;
 	case 156:
 	{
-		if (!bBenchPreview || !FeedMaterial || MotorSpeed<1.f)
+		if (!bBenchPreview || !FeedMaterial || MotorSpeed<1.f || MeterCount<1)
 		{
 			if (CheckSeconds>18.f) { Fail(TEXT("ritorno video in cabina")); }
 			return;
@@ -648,6 +658,9 @@ void UVoxStudioPreview::CheckProps()
 		for (int32 I=0;I<2;++I)
 		{
 			const auto Transform=Reels[I]->GetComponentTransform();
+			const double Roll=Needles[I]->GetRelativeRotation().Roll;
+			if (!FMath::IsNearlyEqual(Roll,54.-108.*VideoLevel[I],.01) || FMath::Abs(Roll)>54.01)
+			{ Fail(TEXT("indice fuori dalla scala del controllo video")); return; }
 			if (!Transform.TransformPosition(FVector(0,0,23)).Equals(Hubs[I],.01))
 			{ Fail(TEXT("centro della bobina fuori asse")); return; }
 			const FQuat Turn(FVector::RightVector,FilmTravel/(I ? 13. : 18.));
@@ -660,6 +673,12 @@ void UVoxStudioPreview::CheckProps()
 			}
 		}
 		const bool bMovie=FParse::Param(FCommandLine::Get(),TEXT("VoxFilmCabina"));
+		if (PropFrame%180==0)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cabina: livelli video %.3f %.3f, riflesso %.2f lm"),
+				VideoLevel[0],VideoLevel[1],BoothSpill->Intensity);
+		}
+		const bool bBenchFilm=bMovie && FParse::Param(FCommandLine::Get(),TEXT("VoxFilmBanco"));
 		const bool bLight=FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
 			(bLight?TEXT("Foto/CabinaLeggera"):TEXT("Foto/Cabina")));
@@ -692,6 +711,21 @@ void UVoxStudioPreview::CheckProps()
 			{TEXT("alzata"),{223,-171,-201},{208,-86,-234},72},
 			{TEXT("ingranaggi"),{21,-97,143},{-12,-28,148},49},
 			{TEXT("plancia"),{-158,128,134},{-239,172,102},61},
+			{TEXT("strumenti"),{-92,-132,154},{-69,-323,185},90},
+			{TEXT("tavolo"),{-55,-167,202},{-63,-303,97},92},
+			{TEXT("visore"),{90,-235,141},{50,-306,108},60},
+			{TEXT("quadranti"),{-190,174,124},{-269,174,117},69},
+			{TEXT("mixer"),{-186,204,154},{-246,194,99},61},
+			{TEXT("tastiera"),{-177,123,136},{-244,136,97},50},
+			{TEXT("mobile"),{-93,117,131},{-267,174,115},80},
+			{TEXT("volta-cabina"),{-159,33,160},{-48,-15,300},97},
+			{TEXT("aspirazione"),{-91,-80,207},{-62,0,296},86},
+			{TEXT("interruttori"),{-159,-164,175},{-290,-189,164},79},
+			{TEXT("pedana"),{-88,73,111},{-164,146,11},78},
+			{TEXT("documenti"),{-148,-232,157},{-147,-281,91},60},
+			{TEXT("raccoglitori"),{-136,169,160},{-153,309,151},72},
+			{TEXT("cassetti"),{-147,-152,81},{-210,-278,59},65},
+			{TEXT("pannelli"),{-5,-213,178},{31,-326,188},61},
 		};
 		const FIntPoint Size=FilmPlayer->GetVideoTrackDimensions(INDEX_NONE,INDEX_NONE);
 		const FVector Display=BoothReturn->GetRelativeScale3D();
@@ -711,7 +745,22 @@ void UVoxStudioPreview::CheckProps()
 			// dei pianerottoli. Due stacchi mostrano il trascinamento e il ritorno.
 			const int32 F=PropFrame-30;
 			const auto Ease=[&](int32 A,int32 B){ return FMath::SmoothStep(double(A),double(B),double(F)); };
-			if (F<246)
+			if (bBenchFilm)
+			{
+				auto Dolly=[&](int32 A,int32 B,FVector Eye,FVector End,FVector Aim,FVector Final,float Fov)
+				{
+					const double T=Ease(A,B);
+					V.From=FMath::Lerp(Eye,End,T);
+					V.To=FMath::Lerp(Aim,Final,T);
+					V.Fov=Fov;
+				};
+				if (F<81) { Dolly(0,81,{-147,-75,143},{-62,-133,167},{-73,-305,133},{-66,-307,151},90); }
+				else if (F<165) { Dolly(81,165,{-120,-210,151},{7,-220,150},{-149,-311,103},{20,-305,105},68); }
+				else if (F<235) { Dolly(165,235,{-186,206,151},{-182,137,123},{-248,189,102},{-269,171,122},64); }
+				else if (F<297) { Dolly(235,297,{-88,92,118},{-84,141,166},{-223,168,62},{-273,174,154},73); }
+				else { Dolly(297,375,{-188,-133,161},{-97,-148,142},{-44,0,243},{-8,-22,145},82); }
+			}
+			else if (F<246)
 			{
 				const double X=FMath::Lerp(-93.,225.,Ease(0,60))-286.*Ease(192,249);
 				const double Y=-296.+567.*Ease(42,206)-127.*Ease(217,253);
@@ -740,7 +789,8 @@ void UVoxStudioPreview::CheckProps()
 		const bool bSave=bMovie ? PropFrame>=30 : PropFrame%38==37;
 		if (bSave)
 		{
-			PendingPhoto=Folder/(bMovie ? FString::Printf(TEXT("visita-%03d.png"),PropFrame-30) : FString(V.File)+TEXT(".png"));
+			const TCHAR* Prefix=bBenchFilm ? TEXT("banco") : TEXT("visita");
+			PendingPhoto=Folder/(bMovie ? FString::Printf(TEXT("%s-%03d.png"),Prefix,PropFrame-30) : FString(V.File)+TEXT(".png"));
 			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
 		}
 		++PropFrame;
@@ -749,9 +799,14 @@ void UVoxStudioPreview::CheckProps()
 	case 157:
 		if (CheckSeconds>.94f)
 		{
-			if (bBenchPreview || MotorSpeed>0.f || FilmTravel<30. || FilmPlayer->IsPlaying())
+			if (bBenchPreview || MotorSpeed>0.f || FilmTravel<30. || FilmPlayer->IsPlaying() || BoothSpill->Intensity>0.f)
 			{ Fail(TEXT("arresto motore in cabina")); return; }
-			FinishCheck(true,TEXT("cabina, ritorno video e due bobine in asse, avvio e arresto"));
+			for (int32 I=0;I<2;++I)
+			{
+				if (!FMath::IsNearlyEqual(Needles[I]->GetRelativeRotation().Roll,54.,.01))
+				{ Fail(TEXT("ritorno a zero degli strumenti")); return; }
+			}
+			FinishCheck(true,TEXT("cabina, strumenti, ritorno video e due bobine in asse, avvio e arresto"));
 		}
 		break;
 	case 147:

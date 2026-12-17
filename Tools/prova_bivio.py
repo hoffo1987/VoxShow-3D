@@ -135,6 +135,29 @@ class TestFork(unittest.TestCase):
 
 
 class TestStone(unittest.TestCase):
+    def test_surface_maps(self):
+        import finiture_ingresso as finish
+        import numpy as np
+        labels = []
+        for label, color, normal, rough in finish.maps(256):
+            labels.append(label)
+            for layer in (color, normal, rough):
+                self.assertEqual(layer.shape, (256,256,3))
+                self.assertEqual(layer.dtype,np.uint8)
+                self.assertGreater(layer[:,:,0].std(),1.)
+            self.assertTrue(np.array_equal(rough[:,:,0],rough[:,:,2]))
+            xyz = (normal.astype(np.float32)-128)/127
+            self.assertTrue((xyz[:,:,2] > 0).all())
+            self.assertLess(float(np.max(np.abs(np.linalg.norm(xyz,axis=2)-1))),.008)
+        self.assertEqual(labels,["Radica","Brunito","Opalina","Saia"])
+
+    def test_surface_seed(self):
+        import finiture_ingresso as finish
+        def hashes():
+            return [[zlib.crc32(layer.tobytes()) for layer in channels]
+                    for _, *channels in finish.maps(64)]
+        self.assertEqual(hashes(),hashes())
+
     def test_texture_set(self):
         size = 96
         with TemporaryDirectory() as output:

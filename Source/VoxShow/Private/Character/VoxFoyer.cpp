@@ -2,21 +2,37 @@
 
 // Coordinate in cm rispetto al piede del setto.
 // I due corridoi e la regia mantengono le proprie finiture.
-void DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal, UMaterialInterface* Stone)
+bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal, UMaterialInterface* Stone)
 {
+	auto FinishMap = [](const TCHAR* Family)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/VoxShow/Materiali/M_VoxFoyer%s.M_VoxFoyer%s"), Family, Family);
+		return LoadObject<UMaterialInterface>(nullptr,*Path);
+	};
+	auto* Wood = FinishMap(TEXT("Radica"));
+	auto* Alloy = FinishMap(TEXT("Brunito"));
+	auto* Diffuser = FinishMap(TEXT("Opalina"));
+	auto* Twill = FinishMap(TEXT("Saia"));
+	if (!Wood || !Alloy || !Diffuser || !Twill) { return false; }
 	const double Back = Entry+250.;
 	const double Mid = (Back+Portal-10.)*.5;
 	const double Length = Portal-10.-Back;
 	const FLinearColor Day(1.f,.827f,.65f), Warm(1.f,.55f,.267f);
 	auto* Felt = Set.Grain(Set.Wool,{.042f,.086f,.11f},1,1);
-	auto* Velvet = Set.Grain(Set.Wool,{.46f,.099f,.041f},1,1);
-	auto* Gold = Set.Grain(Set.Wool,{.64f,.30f,.067f},3,3);
+	auto* Velvet = Set.Grain(Twill,{.56f,.114f,.049f},1.5f,1.5f);
+	Velvet->SetScalarParameterValue(TEXT("Roughness"),.83f);
+	auto* Gold = Set.Grain(Twill,{.76f,.37f,.089f},6.25f,6.25f);
+	Gold->SetScalarParameterValue(TEXT("Roughness"),.79f);
 	auto* Accent = Set.Grain(Set.Wool,{.023f,.126f,.13f},1,1);
-	auto* Oak = Set.Grain(Set.Timber,{.28f,.111f,.048f},1.24f,1.4f);
-	auto* Walnut = Set.Grain(Set.Timber,{.155f,.062f,.031f},1.1f,1.32f);
-	auto* Brass = Set.Grain(Set.Satin,{.59f,.301f,.086f},2.4f,2.4f);
-	Brass->SetScalarParameterValue(TEXT("Roughness"),.36f);
-	Brass->SetScalarParameterValue(TEXT("Metallic"),.63f);
+	auto* Oak = Set.Grain(Wood,{.442f,.218f,.107f},.91f,2.22f);
+	auto* Walnut = Set.Grain(Wood,{.264f,.117f,.057f},.91f,2.22f);
+	Walnut->SetScalarParameterValue(TEXT("Roughness"),.375f);
+	auto* Brass = Set.Grain(Alloy,{.81f,.476f,.17f},3.12f,3.12f);
+	Brass->SetScalarParameterValue(TEXT("Roughness"),.33f);
+	Brass->SetScalarParameterValue(TEXT("Metallic"),.72f);
+	auto* Bronze = Set.Grain(Alloy,{.145f,.086f,.056f},2.65f,2.65f);
+	Bronze->SetScalarParameterValue(TEXT("Roughness"),.39f);
+	Bronze->SetScalarParameterValue(TEXT("Metallic"),.74f);
 	auto* Chalk = Set.Finish({.88f,.773f,.584f},.39f,.39f);
 	auto* Amber = Set.Finish({.88f,.338f,.033f},.65f,.4f);
 	auto* Red = Set.Finish({.80f,.031f,.012f},.85f,.28f);
@@ -128,6 +144,9 @@ void DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	auto* Sofa = Item(TEXT("SM_Salotto"),{-677,-265,0},0,true);
 	Slot(Sofa,TEXT("MI_Ocra"),Velvet);
 	Slot(Sofa,TEXT("MI_Tela"),Gold);
+	auto* Pillow = Set.Grain(Twill,{.028f,.16f,.164f},1.5f,1.5f);
+	Pillow->SetScalarParameterValue(TEXT("Roughness"),.82f);
+	Slot(Sofa,TEXT("MI_Petrolio"),Pillow);
 	Item(TEXT("SM_TavoloLettura"),{-642,-171,0},-12,true);
 	Item(TEXT("SM_Felce"),{-499,-261,0},-35,true);
 	// Il lago visto dallo studio diventa un trittico in legno intarsiato.
@@ -162,21 +181,27 @@ void DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	auto* Frame = Item(TEXT("SM_Portone"),{Pivot,0,0},-90);
 	// La lastra cannettata è opalina. A luce radente si devono ancora
 	// distinguere le coste dal fermavetro e dai traversi in ottone.
-	auto* Glass = Set.Finish({.137f,.272f,.288f},.24f,.225f);
-	Glass->SetScalarParameterValue(TEXT("Metallic"),.15f);
+	auto* Glass = Set.Grain(Diffuser,{.183f,.36f,.371f},1,1);
+	Glass->SetScalarParameterValue(TEXT("Roughness"),.224f);
+	Glass->SetScalarParameterValue(TEXT("Glow"),.31f);
+	Glass->SetScalarParameterValue(TEXT("Specular"),.51f);
 	Slot(Frame,TEXT("MI_Opale"),Glass);
 	Slot(Frame,TEXT("MI_Schermo"),Black);
+	Slot(Frame,TEXT("MI_Metallo"),Bronze);
+	Slot(Frame,TEXT("MI_Miele"),Edge);
 	Logo({Pivot+7.61,0,260},-90,.664);
 	for (int32 I=0; I<2; ++I)
 	{
 		const double S = I ? -1. : 1.;
-		auto* Leaf = Item(TEXT("SM_AntaIngresso"),{Pivot,S*102.18,0},-90,true,{S,1,1});
+		// Distanza dal piano mediano al perno delle boccole, in cm.
+		auto* Leaf = Item(TEXT("SM_AntaIngresso"),{Pivot-6.1,S*102.18,0},-90,true,{S,1,1});
 		Slot(Leaf,TEXT("MI_Opale"),Glass);
+		Slot(Leaf,TEXT("MI_Schermo"),Black);
+		Slot(Leaf,TEXT("MI_Metallo"),Bronze);
 		Set.Entrance[I] = Leaf;
 		Box({Back+7.9,S*233,161},{2.4,5.3,159},Walnut);
 		Box({Back+9.7,S*233,161},{2.3,2.4,144},Edge);
 	}
-	Box({Back+3,0,.05},{15.,205,.1},Brass);
 	Set.Softbox(O+FVector(Back+139,0,256),O+FVector(Back,0,139),Day,244,354,274,96);
 
 	// Vestibolo chiuso, con parete di vetro diffusore e pedana scanalata.
@@ -185,13 +210,23 @@ void DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	Box({Back-21,0,265},{3,421,86},Walnut);
 	Box({Back-23,0,226},{1.4,421,2.4},Brass);
 	Box({Back-23,0,233},{1.4,421,1.3},Edge);
-	Box({Entry+1,0,153},{2,395,267},Walnut);
-	auto* Sky = Set.Finish({.256f,.357f,.495f},.8f,.42f);
-	for (int32 I=-3; I<=3; ++I)
+	// La lastra piombata è retroilluminata, con una tinta diversa per
+	// ogni famiglia di tessere. Il sole resta visibile dietro alle ante.
+	auto* Dawn = Item(TEXT("SM_Bussola"),{Entry+.1,0,0},-90);
+	auto Pane = [&](FName Name,FLinearColor Hue,float Power)
 	{
-		Box({Entry+2.6,54.*I,156},{2,51,249},Sky);
-		Box({Entry+4,54.*I,117},{2,54,4},Walnut);
-	}
+		Slot(Dawn,Name,Set.Finish(Hue,Power,.3f));
+	};
+	Pane(TEXT("MI_Metallo"),{.013f,.021f,.028f},0);
+	Pane(TEXT("MI_Schermo"),{.017f,.044f,.094f},.24f);
+	Pane(TEXT("MI_Petrolio"),{.018f,.154f,.181f},.4f);
+	Pane(TEXT("MI_Smalto"),{.047f,.394f,.425f},.54f);
+	Pane(TEXT("MI_Parete"),{.18f,.44f,.61f},.65f);
+	Pane(TEXT("MI_Argilla"),{.63f,.114f,.064f},.51f);
+	Pane(TEXT("MI_Miele"),{1.f,.335f,.072f},.76f);
+	Pane(TEXT("MI_Ocra"),{.99f,.625f,.135f},.98f);
+	Pane(TEXT("MI_Avorio"),{.99f,.814f,.495f},1.01f);
+	Pane(TEXT("MI_Opale"),{1.f,.825f,.432f},2.05f);
 	for (double S : {-1.,1.})
 	{
 		Box({Back-21,S*157,111},{3,106,222},Walnut);
@@ -203,5 +238,6 @@ void DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	{
 		Box({Entry+126+6.*I,0,.29},{2.5,238,.18},Felt);
 	}
-	Set.Softbox(O+FVector(Entry+115,0,285),O+FVector(Entry+115,0,0),Day,445,321,163,165);
+	Set.Softbox(O+FVector(Entry+115,0,285),O+FVector(Entry+115,0,0),Day,287,321,163,165);
+	return true;
 }

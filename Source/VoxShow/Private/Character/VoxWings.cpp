@@ -12,7 +12,8 @@ bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& 
 		TEXT("SM_VoxShow"),TEXT("SM_Portone"),TEXT("SM_AntaIngresso"),TEXT("SM_BancoIngresso"),
 		TEXT("SM_LampadaIngresso"),TEXT("SM_Salotto"),TEXT("SM_TavoloLettura"),TEXT("SM_Imbotte"),
 		TEXT("SM_Seminato"),TEXT("SM_Accordo"),TEXT("SM_NuvolaIngresso"),
-		TEXT("SM_Quinte"),TEXT("SM_Solchi"),TEXT("SM_Felce"),TEXT("SM_Ficus"),TEXT("SM_Tramonto"),TEXT("SM_Partitura")})
+		TEXT("SM_Quinte"),TEXT("SM_Solchi"),TEXT("SM_Felce"),TEXT("SM_Ficus"),TEXT("SM_Tramonto"),TEXT("SM_Partitura"),
+		TEXT("SM_Bussola")})
 	{
 		const FString Path = FString::Printf(TEXT("/Game/VoxShow/Modelli/Ingresso/%s.%s"),Name,Name);
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr,*Path);
@@ -76,7 +77,7 @@ bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& 
 	};
 	const FLinearColor Day(1.f,.846f,.689f);
 	const FLinearColor Amber(1.f,.654f,.403f);
-	DressVoxFoyer(Set,O,Entry,Portal,Stone);
+	if (!DressVoxFoyer(Set,O,Entry,Portal,Stone)) { return false; }
 	for (double S : {-1.,1.})
 	{
 		Panel(Portal+11.4,S*(Outer+267)/2,6,2.8,Outer-267,12,Cove);

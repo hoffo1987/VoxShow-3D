@@ -605,7 +605,7 @@ void FVoxDemoRoom::UpdateEntrance(const FVector& Position, float Delta)
 	const bool bOpen = Local.X < 0. || (Local.X<Reach && FMath::Abs(Local.Y)<149.);
 	const float To = bOpen ? 1.f : 0.f;
 	if (EntranceTravel==To) { return; }
-	EntranceTravel=FMath::FInterpConstantTo(EntranceTravel,To,Delta,bOpen ? 2.45f : 1.32f);
+	EntranceTravel=FMath::FInterpConstantTo(EntranceTravel,To,Delta,bOpen ? 1.68f : 1.06f);
 	const float Angle=90.f*FMath::SmoothStep(0.f,1.f,EntranceTravel);
 	for (int32 I=0; I<2; ++I)
 	{

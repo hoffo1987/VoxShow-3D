@@ -9,6 +9,10 @@ param([switch]$Bivio)
 # Con un editor aperto la mappa si salverebbe da due parti: si ferma (codice 2). Nell'editor aperto si usa
 # File > Execute Python Script > Tools/genera_mappa.py.
 Stop-VoxSeEditorAperto 'mappa'
+if ($Bivio) {
+    & python -B "$PSScriptRoot\finiture_ingresso.py"
+    if ($LASTEXITCODE) { throw 'Finiture del foyer non generate. Controlla NumPy nel Python di sistema.' }
+}
 
 $nome = if ($Bivio) { 'genera_bivio' } else { 'genera_mappa' }
 $script = (Join-Path $PSScriptRoot "$nome.py") -replace '\\', '/'

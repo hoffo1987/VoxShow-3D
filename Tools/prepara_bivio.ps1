@@ -5,7 +5,7 @@ param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello)
 $models = 'SM_Caffe','SM_Pellicola','SM_Plafone',
     'SM_VoxShow','SM_Portone','SM_AntaIngresso','SM_Salotto','SM_TavoloLettura',
     'SM_BancoIngresso','SM_LampadaIngresso','SM_Imbotte','SM_NuvolaIngresso','SM_Accordo','SM_Seminato',
-    'SM_Quinte','SM_Solchi','SM_Felce','SM_Ficus','SM_Tramonto','SM_Partitura'
+    'SM_Quinte','SM_Solchi','SM_Felce','SM_Ficus','SM_Tramonto','SM_Partitura','SM_Bussola'
 if ($SoloMappa -and ($SoloArredi -or $Modello)) { throw 'Usa -SoloMappa da solo.' }
 if ($Modello) {
     foreach ($name in $Modello) { if ($models -notcontains $name) { throw "Modello sconosciuto $name" } }
@@ -14,6 +14,12 @@ if ($Modello) {
 $assets = @('Content/VoxShow/Mappa/L_Bivio.umap',
     'Content/VoxShow/Materiali/M_VoxGraniglia.uasset','Content/VoxShow/Materiali/T_Graniglia_Tinta.uasset',
     'Content/VoxShow/Materiali/T_Graniglia_Ruvido.uasset','Content/VoxShow/Materiali/T_Graniglia_Rilievo.uasset')
+foreach ($surface in 'Radica','Brunito','Opalina','Saia') {
+    $assets += "Content/VoxShow/Materiali/M_VoxFoyer$surface.uasset"
+    foreach ($map in 'Tinta','Rilievo','Ruvido') {
+        $assets += "Content/VoxShow/Materiali/T_Foyer${surface}_$map.uasset"
+    }
+}
 if ($SoloArredi) { $assets = @() }
 if (!$SoloMappa) {
     $assets += $models | ForEach-Object { "Content/VoxShow/Modelli/Ingresso/$_.uasset" }

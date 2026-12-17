@@ -75,11 +75,17 @@ try {
     if ($Bivio) {
         foreach ($pezzo in 'Caffe','Pellicola','Plafone','Accordo','VoxShow','BancoIngresso','LampadaIngresso',
             'Salotto','TavoloLettura','Imbotte','Seminato','NuvolaIngresso','AntaIngresso','Portone',
-            'Quinte','Solchi','Felce','Ficus','Tramonto','Partitura') {
+            'Quinte','Solchi','Felce','Ficus','Tramonto','Partitura','Bussola') {
             $necessari += "Content\VoxShow\Modelli\Ingresso\SM_$pezzo.uasset"
         }
         $necessari += 'Content\VoxShow\Materiali\M_VoxGraniglia.uasset','Content\VoxShow\Materiali\T_Graniglia_Tinta.uasset',
             'Content\VoxShow\Materiali\T_Graniglia_Ruvido.uasset','Content\VoxShow\Materiali\T_Graniglia_Rilievo.uasset'
+        foreach ($surface in 'Radica','Brunito','Opalina','Saia') {
+            $necessari += "Content\VoxShow\Materiali\M_VoxFoyer$surface.uasset"
+            foreach ($map in 'Tinta','Rilievo','Ruvido') {
+                $necessari += "Content\VoxShow\Materiali\T_Foyer${surface}_$map.uasset"
+            }
+        }
     }
     foreach ($file in $necessari) {
         if (-not (Test-Path -LiteralPath (Join-Path $Progetto $file) -PathType Leaf)) {
@@ -217,7 +223,8 @@ try {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\IngressoLeggera' } else { 'Foto\Ingresso' })
             $viste = 'partenza','bivio','tazza','bobina','panca','ritorno','terza-persona','ingresso','portone','maniglia',
                 'marchio','lacca','banco','registro','tavolo','soffitto','seminato','scaglie','soglia','atrio',
-                'lago','disco','felce','ficus','note','rientro'
+                'lago','disco','felce','ficus','note','rientro','battenti','ventaglio','rosetta','cerniera',
+                'medaglione','battuta','interno','vetrata','tessere','trama','interruttore','retro','porcellana'
             foreach ($vista in 'bivio','ingresso','portone','banco','soglia') {
                 $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }

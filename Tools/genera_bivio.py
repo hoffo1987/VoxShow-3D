@@ -125,6 +125,10 @@ def terrazzo():
     maps = tuple(materiali.texture(folder, "T_Graniglia_"+k, k=="Rilievo")
                  for k in ("Tinta","Rilievo","Ruvido"))
     materiali.master("M_VoxGraniglia", maps, tiling=True)
+    for finish in ("Radica", "Brunito", "Opalina", "Saia"):
+        maps = tuple(materiali.texture(folder, f"T_Foyer{finish}_{k}", k=="Rilievo")
+                     for k in ("Tinta","Rilievo","Ruvido"))
+        materiali.master(f"M_VoxFoyer{finish}", maps, tiling=True)
 
 
 def main():

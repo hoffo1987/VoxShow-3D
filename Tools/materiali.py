@@ -269,7 +269,10 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
-        if name in {"M_VoxPanno", "M_VoxFodera"}:
+        if name == "M_VoxFoyerOpalina":
+            emission = expr(ue.MaterialExpressionScalarParameter, -35, -505, parameter_name="Glow", default_value=0.)
+            link(multiply(albedo, emission, -395, 180), prop.MP_EMISSIVE_COLOR)
+        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxFoyerSaia"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
             gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=.54)

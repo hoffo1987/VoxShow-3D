@@ -88,7 +88,63 @@ e collisioni indipendenti. La posizione iniziale e le aperture verso gli studi r
 I controlli dell'ingresso includono le collisioni a portone chiuso e il percorso del
 personaggio oltre la soglia e di nuovo verso gli studi.
 
-### Verifiche dell'ingresso rinnovato
+### Secondo passaggio su portone e arredi
+
+L'anta ha una luce passante con un solo vetro opalino cannettato. Montanti,
+traversi, fermavetri e filetti seguono le stesse curve. I maniglioni sono torniti
+su entrambi i lati. I tre cardini hanno la parte centrale solidale all'anta e le
+boccole fissate al telaio. L'origine è arretrata di 61 mm rispetto al piano
+mediano dell'anta. La battuta è rifilata in funzione del raggio di apertura.
+Oltre la soglia scanalata si vede l'alba sul canale, un mosaico di vetri piombati.
+
+La verifica in `Modelli/Ingresso/controllo_portone.py` confronta l'anta con
+il telaio tramite gli alberi di volumi di Blender a ogni grado da 0° a 90°.
+Controlla anche il semispazio dell'anta speculare, la muratura, il traverso e
+la soglia. Il minimo misurato fra i battenti è 2,43 mm. Sotto restano 2,88 mm
+e in testa 4,50 mm. La verifica riguarda i campioni angolari del modello 3D.
+
+Il banco ha ante e cassetti sul lato interno, un registro rilegato e una lampada
+con ghiera graduata. Il divano ha imbottiture sagomate, filetti, ricami e raccordi
+nuovi. Il tavolino è intarsiato e gli oggetti poggiano sul piano a 47,5 cm.
+Le quattro finiture dedicate al foyer sono il noce, l'ottone spazzolato, l'opalina
+e la saia. `Tools/finiture_ingresso.py` genera per ciascuna colore, normale tangente
+e rugosità a 1024 × 1024. Si aggiungono alle tre mappe del seminato.
+
+### Verifiche del secondo passaggio
+
+- Ho rigenerato in Blender il portone, il battente, la vetrata, il banco, la
+  lampada, il salotto e il tavolino. Ho corretto la triangolazione della sommità
+  dei cuscini prima di ripetere l'importazione. I 18 modelli del rinnovo contano
+  396.476 triangoli prima delle istanze. Il file di lavoro comprende anche i due
+  simboli di direzione, cinque camere e il movimento dei battenti.
+- Compilati editor e gioco Development. Superate le verifiche Python della pianta
+  (64), dell'importatore (3) e del bivio (9), inclusi i controlli sulle normali
+  e sulla riproducibilità delle texture. In Unreal sono passati tutti i 51 test
+  in 52 secondi. Rimangono nel registro i 14 «Condition failed» all'avvio già
+  presenti nel 034 e i due avvisi delle prove di interruzione e riapertura video.
+- In entrambe le configurazioni il personaggio entra nel vestibolo fino a X −1291,
+  torna nel foyer a X −784 e verifica la richiusura. Confermati i 12 varchi, gli
+  otto vetri e lo spazio per il passaggio affiancato di due personaggi.
+  Salvate 39 immagini per profilo a 1920 × 1080. Nel profilo leggero il soffitto
+  e gli angoli dietro le piante sono più scuri.
+- Registrata una nuova visita a 1920 × 1080 in `Saved/Ingresso.mp4`, senza audio.
+  I 422 fotogrammi a 24 fps coprono 17,58 secondi. Le immagini mostrano la
+  rotazione delle ante, il canale nella vetrata, il rientro verso gli arredi,
+  il marchio in rilievo e il portone richiuso.
+
+Tempi GPU in millisecondi, mediana e 95° percentile su 180 campioni validi
+per vista, in locale con un giocatore. Con il limite di 60 fotogrammi al secondo
+l'intervallo mediano è di 16,67 ms e il 95° percentile di 16,68 ms in tutte le viste.
+
+| Vista | GPU alto | GPU leggero |
+|---|---:|---:|
+| Bivio | 11,21 / 11,41 | 5,78 / 7,75 |
+| Ingresso | 13,22 / 13,57 | 6,66 / 6,73 |
+| Portone | 14,29 / 14,53 | 5,89 / 6,00 |
+| Banco | 12,86 / 13,25 | 6,39 / 6,45 |
+| Soglia | 13,35 / 13,64 | 8,27 / 8,61 |
+
+### Verifiche del primo rinnovo
 
 - In Blender MCP ho costruito e triangolato in memoria le 17 mesh senza modificare
   la scena già aperta. Nessun bordo aperto, triangolo degenere o lato condiviso con
@@ -206,7 +262,8 @@ gli altri sette giocatori, la rete e la proiezione sincronizzata.
 
 ### Avvio
 
-Su una copia con i contenuti della casa già generati come nel 034, a Unreal chiuso, da PowerShell
+Su una copia con i contenuti della casa già generati come nel 034, a Unreal chiuso, da PowerShell.
+Per le nuove finiture occorre NumPy nel Python di sistema. Verificato con Python 3.12 e NumPy 2.5.3.
 
 ```powershell
 python -B Tools/prova_pianta.py
@@ -217,16 +274,18 @@ python -B Tools/prova_bivio.py
 .\Prova-Corridoi.cmd
 ```
 
-Il preparatore acquisisce e rilascia i 25 blocchi LFS per i 20 modelli di `Modelli/Ingresso`,
-il materiale della graniglia, le tre texture e la mappa. Con `-SoloMappa` ricrea solo
-gli ultimi cinque file. Con `-SoloArredi` e `-Modello` si possono rigenerare singoli pezzi.
+Il preparatore acquisisce e rilascia i 42 blocchi LFS per 21 modelli di `Modelli/Ingresso`,
+5 materiali, 15 texture e la mappa. Con `-SoloMappa` ricrea solo gli ultimi 21 file.
+Con `-SoloArredi` e `-Modello` si possono rigenerare singoli pezzi.
 Il generatore combina due moduli del 031, legge le misure da `Data/pianta.json`
 e tiene `L_Casa` e la partita in rete separate. `Prova-Sala.cmd` mantiene l'avvio del 031.
 
 Per vedere insieme i modelli in Blender, dalla radice del progetto esegui
 `blender -b --factory-startup --python-exit-code 1 --python Modelli/Ingresso/raccolta.py`.
-La raccolta in scala si trova in `Saved/Ingresso-VoxShow.blend`. La procedura si ferma
-se il file esiste già. Luci e materiali definitivi sono applicati in Unreal.
+La raccolta in scala si trova in `Saved/Ingresso-VoxShow-02.blend`. La procedura si ferma
+se il file esiste già. Il portone è animato dal fotogramma 1 al 96 a 24 fps. Le camere
+di dettaglio inquadrano anche il cardine e la vetrata. Luci e materiali definitivi
+sono applicati in Unreal.
 
 `Prova-Corridoi.cmd -Leggera` disattiva Lumen e Nanite. Si cammina con WASD, si guarda
 con il mouse e si corre con Maiusc. V cambia la vista, R riporta all'ingresso, H nasconde

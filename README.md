@@ -290,8 +290,9 @@ carico dalla parte del tavolino, poi lascia cadere il libro.
 
 Con la base del 034 pronta, segui [i passaggi di preparazione del 036](compiti/036-corridoi.md#avvio).
 Apri **[Prova-Corridoi.cmd](Prova-Corridoi.cmd)** oppure esegui `Prova-Corridoi.cmd -Leggera`.
-Alla partenza girati per vedere il portone. Le due ante si aprono avvicinandoti e si
-richiudono al rientro dal vestibolo. Oltre il salotto e il banco, segui la tazza a
+Alla partenza girati per vedere il portone. Avvicinati per aprire i battenti e osservare
+la vetrata del vestibolo. Le ante si richiudono al rientro nel foyer.
+Oltre il salotto e il banco, segui la tazza a
 sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta agli studi 05–08
 e alla scala del cinema. **R** riporta alla partenza e **V** cambia la vista. Negli studi
 **E** aziona la porta e **L** la chiave dall'interno. La mappa della partita resta quella di prima.

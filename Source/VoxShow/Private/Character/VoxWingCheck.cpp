@@ -232,6 +232,19 @@ struct FVoxWingCheck
 			Shot(TEXT("ficus"),{-825,62,132},{-962,244,110});
 			Shot(TEXT("note"),{-794,147,160},{-838,308,176});
 			Shot(TEXT("rientro"),{-139,-395,162},{-404,-414,157});
+			Shot(TEXT("battenti"),{-966,-56,147},{-1134,-49,151});
+			Shot(TEXT("ventaglio"),{-1071,-15,163},{-1133,-55,180});
+			Shot(TEXT("rosetta"),{-1083,49,139},{-1127,10,151});
+			Shot(TEXT("cerniera"),{-1179,-68,122},{-1140,-102,111});
+			Shot(TEXT("medaglione"),{-1089,101,125},{-1131,138,111});
+			Shot(TEXT("battuta"),{-1055,-57,58},{-1139,-13,15});
+			Shot(TEXT("interno"),{-1343,0,139},{-1141,0,136});
+			Shot(TEXT("vetrata"),{-1168,0,164},{-1389,0,156});
+			Shot(TEXT("tessere"),{-1301,41,166},{-1384,-7,154});
+			Shot(TEXT("trama"),{-730,-181,93},{-744,-265,65});
+			Shot(TEXT("interruttore"),{-559,155,140},{-594,199,113});
+			Shot(TEXT("retro"),{-765,291,142},{-673,215,78});
+			Shot(TEXT("porcellana"),{-611,-134,94},{-643,-170,49});
 			return;
 		}
 		for (int32 I=0; I<2; ++I)
@@ -488,7 +501,7 @@ void UVoxStudioPreview::CheckWings()
 	{
 		if (CheckSeconds < .7f) { return; }
 		Run.MakeRoute();
-		if (Run.bReel) { PC->SetControlRotation(FRotator(0,180,0)); }
+		if (Run.bReel) { PC->SetControlRotation(FRotator(7,180,0)); }
 		Change(157);
 		return;
 	}
@@ -564,7 +577,11 @@ void UVoxStudioPreview::CheckWings()
 	const double Distance = Delta.Size();
 	const float Dt = GetWorld()->GetDeltaSeconds();
 	const bool bTurn = !Run.Side && !Run.bFilm && Run.Index==0 && CheckSeconds>=(Run.bReel ? 3.f : 1.65f);
-	const auto Look = bTurn ? FRotator::ZeroRotator : Step.Look;
+	auto Look = bTurn ? FRotator::ZeroRotator : Step.Look;
+	if (Run.bReel && !bTurn && Run.Index==0)
+	{
+		Look.Pitch = 7.*FMath::SmoothStep(110.,330.,Distance);
+	}
 	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Look,Dt,Run.bReel ? 2.85f : Run.bFilm ? 3.2f : 7.f));
 	if (CheckSeconds > 8.f || Here.Z<75. || Here.Z>114.)
 	{

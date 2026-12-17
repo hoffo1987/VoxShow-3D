@@ -6,6 +6,7 @@ condivisi della sala e le finiture dinamiche si controllano direttamente in Unre
 from pathlib import Path
 import math
 import runpy
+import sys
 
 import bpy
 from mathutils import Vector
@@ -15,7 +16,8 @@ def assemble():
     if not bpy.app.background or bpy.data.filepath or bpy.data.is_dirty:
         raise RuntimeError("Usare un processo separato con -b --factory-startup")
     here = Path(__file__).resolve().parent
-    target = here.parents[1] / "Saved" / "Ingresso-VoxShow.blend"
+    sys.path.insert(0,str(here))
+    target = here.parents[1] / "Saved" / "Ingresso-VoxShow-02.blend"
     if target.exists():
         raise FileExistsError(target)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -41,9 +43,22 @@ def assemble():
                 part.hide_set(True)
         return obj
 
-    put("Portone",-1135.45,0,0,-90)
-    put("AntaIngresso",-1135.45,102.18,0,-90)
-    put("AntaIngresso",-1135.45,-102.18,0,-90,mirror=True)
+    frame = put("Portone",-1135.45,0,0,-90)
+    put("Bussola",-1389.9,0,0,-90)
+    from SM_Portone import HALF, HINGE
+    verify = runpy.run_path(str(here/"controllo_portone.py"))["validate_objects"]
+    scene.render.fps = 24
+    scene.frame_start,scene.frame_end = 1,96
+    for sign in (1,-1):
+        door = put("AntaIngresso",-1135.45-HINGE,sign*HALF,0,-90,mirror=sign<0)
+        if sign>0:
+            print("Gioco del portone", verify(frame,door))
+        # Stesse due fasi di movimento e stessi perni della scena Unreal.
+        for i in range(1,97):
+            t = max(0.,min(1.,(i-18)*1.68/24,1.-(i-58)*1.06/24))
+            door.rotation_euler.z = math.radians(90+sign*90*t*t*(3-2*t))
+            door.keyframe_insert(data_path="rotation_euler",index=2,frame=i)
+    scene.frame_set(1)
     put("VoxShow",-1127.84,0,260,-90,.664)
     put("VoxShow",-2.2,0,165,90,1.03)
     put("Caffe",-2.19,-169,166,90,.571)
@@ -91,9 +106,12 @@ def assemble():
     shell.box("MI_Tela",(-418,0,293),(20,520,54))
     shell.box("MI_Tela",(10,0,160),(20,520,320))
     shell.box("MI_Tela",(-1150,0,271),(20,208,98))
+    for sign in (-1,1):
+        shell.box("MI_Tela",(-1275,216*sign,160),(230,10,320))
     shell.box("MI_Metallo",(-705,0,325),(1390,1280,10))
     shell.box("MI_Ceramica",(-784,0,-5),(712,620,10))
     shell.box("MI_Noce",(-214,0,-5),(428,1280,10))
+    shell.box("MI_Noce",(-1265,0,-5),(250,422,10))
     decor = shell.finish("Fondali",500)
     for group in list(decor.users_collection):
         group.objects.unlink(decor)
@@ -111,6 +129,8 @@ def assemble():
 
     scene.camera = camera("Partenza",(-9.35,0,1.62),(0,0,1.62))
     camera("Portone",(-7.75,0,1.6),(-11.4,0,1.52))
+    camera("Bussola",(-11.64,0,1.62),(-13.89,0,1.56))
+    camera("Cerniera",(-11.79,.68,1.22),(-11.4,1.02,1.11))
     camera("Salotto",(-8.86,-.21,1.45),(-6.63,2.22,1))
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1080

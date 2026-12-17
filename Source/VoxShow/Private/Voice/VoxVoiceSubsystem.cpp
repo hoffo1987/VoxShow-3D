@@ -440,7 +440,8 @@ void UVoxVoiceSubsystem::ApplyToAttached(USceneComponent* Anchor, float Gain, fl
 		{
 			continue;
 		}
-		if (!FMath::IsNearlyEqual(Audio->VolumeMultiplier, Gain, 0.002f))
+		// La tolleranza fra aggiornamenti non deve lasciare una voce residua a fine dissolvenza.
+		if ((Gain == 0.f && Audio->VolumeMultiplier != 0.f) || !FMath::IsNearlyEqual(Audio->VolumeMultiplier, Gain, 0.002f))
 		{
 			Audio->SetVolumeMultiplier(Gain);
 		}
@@ -645,7 +646,8 @@ void UVoxVoiceSubsystem::UpdateVoice(FVoxRemoteVoice& Voice, const FVoxEar& List
 		const float GainAlpha = 1.f - FMath::Exp(-DeltaTime / GainSmoothing);
 		const float PlaceAlpha = 1.f - FMath::Exp(-DeltaTime / PlaceSmoothing);
 		Voice.Gain = FMath::Lerp(Voice.Gain, TargetGain, GainAlpha);
-		if (Hearing.bBlocked && Voice.Gain < 0.005f)
+		// Anche una via aperta, come quella fra le due ali, può superare la distanza udibile.
+		if (TargetGain == 0.f && Voice.Gain < 0.005f)
 		{
 			Voice.Gain = 0.f;
 		}

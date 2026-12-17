@@ -17,7 +17,7 @@ class AVoxStudioProp : public AActor
 
 public:
 	AVoxStudioProp();
-	bool Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose);
+	bool Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose, bool bSimulate);
 	virtual void Tick(float DeltaSeconds) override;
 	bool FitCover();
 	void StepHeadband(double DeltaSeconds, bool bHeld, float Charging);

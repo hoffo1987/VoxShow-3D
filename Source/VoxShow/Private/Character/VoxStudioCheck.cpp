@@ -828,7 +828,8 @@ void UVoxStudioPreview::CheckProps()
 		int32 Thresholds = 0;
 		for (TActorIterator<AVoxDoor> It(GetWorld()); It; ++It)
 		{
-			if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
+			// Nel confronto senza arredi la scala non è ancora montata.
+			if (!It->ActorHasTag(TEXT("VoxGenerato")) || It->SpaceB==TEXT("cinema")) { continue; }
 			const FVector Crossing = It->GetActorForwardVector()*95.;
 			const FVector At = It->GetActorLocation()+FVector(0,0,92);
 			FHitResult Hit;
@@ -841,7 +842,7 @@ void UVoxStudioPreview::CheckProps()
 			++Thresholds;
 		}
 		UE_LOG(LogVoxShow,Display,TEXT("casa: %d varchi attraversabili"),Thresholds);
-		if (Thresholds != 11) { Fail(TEXT("numero di passaggi nella casa")); return; }
+		if (Thresholds != 12) { Fail(TEXT("numero di passaggi nella casa")); return; }
 		bShowControls = false;
 		PropFrame = 0;
 		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
@@ -851,24 +852,24 @@ void UVoxStudioPreview::CheckProps()
 	}
 	case 148:
 	{
-		// Inquadrature in coordinate di pianta. La cabina è il limite del 030.
+		// Inquadrature del confronto senza arredi al piano terra.
 		struct FHouseView { const TCHAR* File; FVector From; FVector To; };
 		static const FHouseView Views[] = {
-			{TEXT("corridoio"), {493,0,162}, {1935,0,169}},
-			{TEXT("targa"), {474,-37,160}, {509,-180,163}},
-			{TEXT("ingresso"), {2400,88,162}, {2400,668,142}},
-			{TEXT("foyer"), {2150,340,162}, {2450,724,146}},
-			{TEXT("accoglienza"), {2412,492,162}, {2390,765,123}},
-			{TEXT("ristoro"), {-105,-40,162}, {-570,155,105}},
-			{TEXT("ristoro-tavolo"), {-496,-94,162}, {-565,-264,90}},
-			{TEXT("stanza-2"), {1256,-312,162}, {1549,-540,131}},
-			{TEXT("stanza-3"), {3544,-312,162}, {3251,-540,131}},
-			{TEXT("stanza-4"), {3956,-312,162}, {4249,-540,131}},
-			{TEXT("stanza-5"), {844,312,162}, {551,540,131}},
-			{TEXT("stanza-6"), {1256,312,162}, {1549,540,131}},
-			{TEXT("stanza-7"), {3544,312,162}, {3251,540,131}},
-			{TEXT("stanza-8"), {3956,312,162}, {4249,540,131}},
-			{TEXT("cabina"), {4894,130,162}, {5203,-60,127}},
+			{TEXT("corridoio"), {690,-448,162}, {2650,-460,138}},
+			{TEXT("targa"), {474,-497,160}, {509,-640,163}},
+			{TEXT("ingresso"), {-802,0,157}, {-1140,0,153}},
+			{TEXT("foyer"), {-935,0,162}, {-10,0,148}},
+			{TEXT("accoglienza"), {-808,12,162}, {-652,197,122}},
+			{TEXT("ristoro"), {3820,-460,162}, {4208,-313,114}},
+			{TEXT("ristoro-tavolo"), {4046,-554,162}, {3977,-724,90}},
+			{TEXT("stanza-2"), {1256,-772,162}, {1549,-1000,131}},
+			{TEXT("stanza-3"), {2444,-772,162}, {2151,-1000,131}},
+			{TEXT("stanza-4"), {3056,-772,162}, {3349,-1000,131}},
+			{TEXT("stanza-5"), {644,772,162}, {351,1000,131}},
+			{TEXT("stanza-6"), {1256,772,162}, {1549,1000,131}},
+			{TEXT("stanza-7"), {2444,772,162}, {2151,1000,131}},
+			{TEXT("stanza-8"), {3056,772,162}, {3349,1000,131}},
+			{TEXT("cabina"), {3794,590,162}, {4103,400,127}},
 			{TEXT("rampa"), {5341,295,159}, {5344,-89,-117}},
 			{TEXT("platea"), {5080,-617,-185}, {2750,125,-447}},
 			{TEXT("proiezione"), {4394,0,-344}, {2400,0,-450}},
@@ -1758,7 +1759,7 @@ void UVoxStudioPreview::CheckProps()
 			{{343,201,41},{366,209,29.3},39,TEXT("53-innesti.png")}
 		};
 		FView Shot = Views[Phase-120];
-		if (Phase == 126 && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")))
+		if (Phase == 126)
 		{
 			Shot.Eye = FVector(-585,0,162)-Origin;
 			Shot.Target = FVector(0,0,168)-Origin;

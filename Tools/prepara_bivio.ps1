@@ -1,5 +1,5 @@
 ﻿# Richiede la base del 031 già pronta. Non rigenera la mappa condivisa né le finiture dello studio.
-param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello, [switch]$SoloFinitureAli, [switch]$SoloFinitureRistoro, [switch]$SoloLivello)
+param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello, [switch]$SoloFinitureAli, [switch]$SoloFinitureRistoro, [switch]$SoloLivello, [switch]$SeMancanoFiniture)
 
 . "$PSScriptRoot\comune.ps1"
 # Con tutte le finiture già presenti aggiorna soltanto volumi, porte e partenza.
@@ -47,12 +47,14 @@ if (!$SoloFinitureAli) {
         }
     }
 }
+if ($SoloLivello -or $SeMancanoFiniture) {
+    $missing = @($assets | Where-Object { $_.EndsWith('.uasset') -and !(Test-Path -LiteralPath (Join-Path $Progetto $_)) })
+    if ($SeMancanoFiniture) {
+        if (!$SoloMappa -or $SoloLivello) { throw 'Usa -SeMancanoFiniture con -SoloMappa.' }
+        if (!$missing.Count) { exit 0 }
+    } elseif ($missing.Count) { throw "Manca $($missing[0]). Esegui prima prepara_bivio.ps1 -SoloMappa." }
+}
 if ($SoloLivello) {
-    foreach ($asset in $assets) {
-        if ($asset.EndsWith('.uasset') -and !(Test-Path -LiteralPath (Join-Path $Progetto $asset))) {
-            throw "Manca $asset. Esegui prima prepara_bivio.ps1 -SoloMappa."
-        }
-    }
     $assets = @('Content/VoxShow/Mappa/L_Bivio.umap')
 }
 if ($SoloArredi) { $assets = @() }

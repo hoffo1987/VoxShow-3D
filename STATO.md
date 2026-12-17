@@ -28,7 +28,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 021 Il rullo e il cinema: le take a tutti e la proiezione insieme | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#25](https://github.com/hoffo1987/VoxShow-3D/pull/25)); il cinema nella mappa e il proiettore sono di Astra, su Steam tra due PC si prova con la prossima serata con un amico |
 | 022 Cuffie | Astra | in `main` con la [#26](https://github.com/hoffo1987/VoxShow-3D/pull/26). C collega le cuffie al rack o all'asta. Verificati sgancio, flessione dell'archetto, lancio e appoggio di taglio nei due profili. |
 | 023 Luci dello studio | Astra | in `main` con la [#27](https://github.com/hoffo1987/VoxShow-3D/pull/27). Stabilizzato il passaggio dalla regia alla lettura. Verificati due profili, tre atmosfere e due posizioni della tenda. |
-| 024 La casa della prima serata: i luoghi, il cinema e gli oggetti dei sistemi | Astra | da fare, integrazione di rete distinta dagli arredi della prova locale |
+| [024 La casa della prima serata](compiti/024-casa-prima-serata.md) | Astra | Integrazione della pianta a due ali in `L_Casa` per host e ospiti. Decisione 25. Portone e spie ON AIR replicati, proiezione in platea. |
 | 024 Arredi della sala | Astra | in `main` con la [#28](https://github.com/hoffo1987/VoxShow-3D/pull/28). Otto modelli, dieci viste di dettaglio. Giro completo nei due profili con 19 oggetti mobili. |
 | 025 Il doppiaggio nella stanza: registra, riascolta, rifai, invia | Claude | da fare, il prossimo di Claude |
 | 026 Il computer della stanza: scena, cast, via e timer | Claude | da fare |

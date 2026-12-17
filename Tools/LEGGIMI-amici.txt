@@ -7,19 +7,22 @@ il gioco di prova che Valve dà a chi sviluppa. Quindi sulla tua lista amici ris
 
 Per entrare nella serata di un amico
 1. Apri Steam.
-2. Apri VoxShow.exe, in questa cartella. Vedi un corridoio e un menu.
+2. Apri VoxShow.exe, in questa cartella. Vedi il foyer e il menu.
 3. Chi ospita ti manda un invito da Steam. Accettalo dalla chat di Steam, o dall'overlay di Steam dentro il gioco
    (Maiusc+Tab).
    Prima apri VoxShow, poi accetti. Se accetti a gioco chiuso, Steam prova ad aprire Spacewar: chiudilo, apri
    VoxShow e accetta di nuovo.
-4. Ti ritrovi nel corridoio con gli altri, con il tuo nome di Steam sopra la testa.
+4. Ti ritrovi nel foyer con gli altri. Host e ospiti devono avere la stessa versione del gioco.
 
 Per ospitare
 1. Apri Steam, poi VoxShow.exe.
 2. Premi «Ospita una serata», poi «Invita amici» e scegli chi invitare nella finestra di Steam.
    Si entra solo su invito. Al massimo si è in 8, tu compreso.
 
-Comandi: W A S D per camminare, il mouse per guardare, spazio per saltare, Esc per il menu.
+Usa W A S D per camminare, il mouse per guardare, spazio per saltare ed Esc per il menu.
+Premi E vicino a una porta e L per girare la chiave dall'interno. Il portone si apre avvicinandosi.
+Dal foyer segui la tazza a sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta agli
+studi 05–08 e alla cabina del proiettore. Scendi la scala in cabina per entrare in platea.
 
 Se qualcosa non va
 - Se Windows chiede il permesso di rete per VoxShow, rispondi di sì.

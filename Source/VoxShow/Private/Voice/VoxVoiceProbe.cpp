@@ -6,7 +6,6 @@
 #include "Sound/SoundAttenuation.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "Game/VoxPlayerState.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
@@ -23,7 +22,6 @@
 #include "Voice/VoxVoiceSubsystem.h"
 #include "VoxShow.h"
 #include "World/VoxDoor.h"
-#include "World/VoxRoom.h"
 
 /** Quello che esce dal mixer principale, mentre la prova lo chiede. */
 class FVoxCapture : public ISubmixBufferListener
@@ -163,20 +161,19 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 	}
 
 	Voice.BuildGraph();
-	const AVoxRoom* Room = nullptr;
-	for (TActorIterator<AVoxRoom> It(World); It && !Room; ++It)
+	const FVoxAcoustics& Graph = Voice.GetAcoustics();
+	const FVoxSpace* Room = Graph.FindSpace(TEXT("stanza_1"));
+	const FVoxSpace* Lobby = Graph.FindSpace(TEXT("foyer"));
+	const FVoxSpace* LeftWing = Graph.FindSpace(TEXT("corridoio_sx"));
+	const FVoxSpace* RightWing = Graph.FindSpace(TEXT("corridoio_dx"));
+	AVoxDoor* StudioDoor = Voice.FindDoor(TEXT("stanza_1"));
+	if (!Room || !Lobby || !LeftWing || !RightWing || !StudioDoor || !StudioDoor->HasLeaf() ||
+		StudioDoor->SpaceA != LeftWing->Id || StudioDoor->SpaceB != Room->Id)
 	{
-		if (It->Kind == TEXT("dubbing") && !Voice.DoorsOf(It->RoomId).IsEmpty())
-		{
-			Room = *It;
-		}
-	}
-	if (!Room)
-	{
-		OutProblem = TEXT("nella mappa non ci sono stanze di doppiaggio con la porta: rifai la mappa con Tools/genera_mappa.ps1");
+		OutProblem = TEXT("mancano le due ali, il foyer o lo studio 01 nella mappa della partita");
 		return false;
 	}
-	Door = Voice.DoorsOf(Room->RoomId)[0];
+	Door = StudioDoor;
 	DoorWas = Door->GetState();
 	APlayerController* PC = GEngine->GetFirstLocalPlayerController(World);
 	Listener = PC ? PC->GetPlayerState<AVoxPlayerState>() : nullptr;
@@ -187,10 +184,15 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 	}
 
 	// Chi ascolta sta in mezzo alla stanza e guarda lungo X: la sinistra è la Y negativa.
-	const FVector Center = Room->GetSpaceBounds().GetCenter();
-	const FVector Ear(Center.X, Center.Y, EarHeight);
+	const FVector Center = Room->Bounds.GetCenter();
+	const FVector Ear(Center.X, Center.Y, Room->Bounds.Min.Z + EarHeight);
 	const FVector Corridor = Door->GetOpeningCenter() - Door->GetIntoRoom() * CorridorDistance;
-	const FVector CorridorMouth(Corridor.X, Corridor.Y, EarHeight - 12.f);
+	const FVector CorridorMouth(Corridor.X, Corridor.Y, Ear.Z - 12.);
+	if (Graph.SpaceAt(CorridorMouth) != LeftWing->Id)
+	{
+		OutProblem = TEXT("la sorgente davanti allo studio 01 è fuori dall'ala sinistra");
+		return false;
+	}
 	auto Add = [this](const TCHAR* Name, const FVector& InEar, const FVector& Mouth, EVoxDoorState State, bool bOnAir, bool bSilent)
 	{
 		FCase& Case = Cases.AddDefaulted_GetRef();
@@ -210,6 +212,15 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 	Add(TEXT("porta chiusa"), Ear, CorridorMouth, EVoxDoorState::Closed, false, true);
 	Add(TEXT("chiusa a chiave"), Ear, CorridorMouth, EVoxDoorState::Locked, false, true);
 	Add(TEXT("ON AIR"), Ear, Ear + FVector(0.f, -SideDistance, -12.f), EVoxDoorState::Open, true, true);
+	// La stessa strada della prova in rete. Dalla porta si passa prima per l'ala sinistra.
+	const FVector StudioMouth = Door->GetActorLocation() + Door->GetIntoRoom() * 143. + FVector(0, 0, EarHeight - 12.f);
+	Add(TEXT("studio dal foyer"), Lobby->Bounds.GetCenter(), StudioMouth, EVoxDoorState::Open, false, false);
+	// Le ali distano solo 9,2 m in linea d'aria, ma la voce deve aggirare il setto passando dal foyer.
+	Add(TEXT("tra le ali"), LeftWing->Bounds.GetCenter(), RightWing->Bounds.GetCenter() - FVector(0, 0, 12),
+		EVoxDoorState::Open, false, true);
+	// Il riverbero del foyer precedente si estingue anche quando il canale è già muto.
+	// Misuriamo il canale dopo 1 s e l'uscita di Resonance dopo un altro secondo.
+	Cases.Last().RoomTail = 1.0;
 
 	VoiceRate = UVOIPStatics::GetVoiceSampleRate();
 	Signal = MakeSignal(VoiceRate);
@@ -247,7 +258,7 @@ bool FVoxVoiceProbe::Setup(FString& OutProblem)
 
 	Capture = MakeShared<FVoxCapture, ESPMode::ThreadSafe>();
 	Device->RegisterSubmixBufferListener(Capture.ToSharedRef(), Device->GetMainSubmixObject());
-	VoiceReport(FString::Printf(TEXT("stanza %s, porta %s, %d casi"), *Room->RoomId.ToString(), *Door->DoorId.ToString(), Cases.Num()));
+	VoiceReport(FString::Printf(TEXT("stanza %s, porta %s, %d casi"), *Room->Id.ToString(), *Door->DoorId.ToString(), Cases.Num()));
 	Current = 0;
 	BeginCase();
 	return true;
@@ -343,7 +354,19 @@ bool FVoxVoiceProbe::Tick(float DeltaTime)
 		Fail(FString::Printf(TEXT("l'audio non va avanti (%s): il dispositivo non suona"), *Case.Name));
 		return true;
 	}
-	const double Settle = Case.bTransition ? 0.0 : Case.bSilent ? SilentSettleSeconds : SettleSeconds;
+	if (Case.bSilent && !Case.bTransition && !Case.bMixerChecked && Elapsed >= SilentSettleSeconds)
+	{
+		const UAudioComponent* Audio = Synth->GetAudioComponent();
+		if (!Audio || Audio->VolumeMultiplier != 0.f)
+		{
+			Fail(FString::Printf(TEXT("canale non azzerato dopo un secondo in %s, volume %.6f"),
+				*Case.Name,Audio ? Audio->VolumeMultiplier : -1.f));
+			return true;
+		}
+		VoiceReport(FString::Printf(TEXT("canale a zero dopo un secondo in %s"),*Case.Name));
+		Case.bMixerChecked = true;
+	}
+	const double Settle = Case.bTransition ? 0.0 : Case.bSilent ? SilentSettleSeconds + Case.RoomTail : SettleSeconds;
 	const double Length = Case.bTransition ? TransitionSeconds : RecordSeconds;
 	if (Case.bTransition && QuietFrame < 0 && Voice.IsQuietForTake())
 	{

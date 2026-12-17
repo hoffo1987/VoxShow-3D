@@ -7,6 +7,7 @@ namespace VoxAuditorium
 	inline const FVector PlanBooth(5120,0,0);
 	inline const FVector Screen(2400,0,-448);
 	constexpr double Width = 1120.;
+	constexpr double ScreenHeight = 630.;
 	constexpr int32 Rows = 14;
 	constexpr int32 Seats = 20;
 	constexpr double Pitch = 154.;

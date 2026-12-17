@@ -8,6 +8,7 @@
 #include "VoxScreen.generated.h"
 
 class UFileMediaSource;
+class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UMediaPlayer;
 class UMediaTexture;
@@ -28,6 +29,10 @@ public:
 
 	/** Larghezza del quadro in centimetri; l'altezza segue il video (16:9 finché non si sa). */
 	void SetWidth(float Centimeters);
+
+	/** Un solo piano per il telo a riposo e il film, sempre entro il boccascena. */
+	void SetCinemaCanvas(float WidthCm, float HeightCm, UMaterialInterface* Standby, UMaterialInterface* Projection);
+	bool IsOnCanvas() const { return bOnCanvas; }
 
 	/** Apre il video (MP4) e mostra il quadro a ShowAt, fermo. Il suono si dà a parte con SetMix. */
 	void OpenVideo(const FString& Mp4, double ShowAt = 0.0);
@@ -90,6 +95,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Material;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> StandbyMaterial;
+
+	float CanvasHeight = 0.f;
+	bool bOnCanvas = false;
 	float Width = 320.f;
 	float Aspect = 16.f / 9.f;
 	double HalfFrame = 0.0;
@@ -105,5 +115,6 @@ private:
 	FVoxDriftMeter Meter;
 
 	void ApplySize();
+	void ShowOnCanvas(bool bShow);
 	void SeekVideo(double Seconds);
 };

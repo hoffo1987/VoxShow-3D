@@ -1,4 +1,4 @@
-﻿# Genera la mappa grezza senza finestra. Per il 036 usare prepara_bivio.ps1, che gestisce i blocchi.
+﻿# Genera la mappa di gioco senza finestra. Per la visita usare prepara_bivio.ps1, che gestisce i blocchi.
 # Uso:  powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1
 # Serve il progetto già compilato (Tools\build.ps1 lo fa e poi chiama questo script se la mappa è vecchia).
 
@@ -6,8 +6,7 @@ param([switch]$Bivio, [switch]$SoloFinitureAli, [switch]$SoloFinitureRistoro, [s
 
 . "$PSScriptRoot\comune.ps1"
 
-# Con un editor aperto la mappa si salverebbe da due parti: si ferma (codice 2). Nell'editor aperto si usa
-# File > Execute Python Script > Tools/genera_mappa.py.
+# Con un editor già aperto la mappa si salverebbe da due parti. Riprovare dopo averlo chiuso.
 Stop-VoxSeEditorAperto 'mappa'
 if ($SoloFinitureRistoro -and (!$Bivio -or $SoloFinitureAli)) { throw 'Usa -SoloFinitureRistoro con -Bivio.' }
 if ($SoloFinitureAli -and !$Bivio) { throw 'Le ali richiedono -Bivio.' }
@@ -45,7 +44,19 @@ Remove-Item $log -ErrorAction SilentlyContinue
 $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script --esci`" `"-abslog=$log`" " +
         '-unattended -nullrhi -nosplash -nosound -NoP4'
 $inizio = Get-Date
-$codice = Invoke-VoxComando $riga (Join-Path $Logs "$nome-console.log")
+$blocco = $null
+try {
+    if (!$Bivio) {
+        $blocco = git -C $Progetto lfs lock Content/VoxShow/Mappa/L_Casa.umap --json | ConvertFrom-Json
+        if ($LASTEXITCODE -or !$blocco.id) { throw 'L_Casa non disponibile, impossibile ottenere il blocco LFS.' }
+    }
+    $codice = Invoke-VoxComando $riga (Join-Path $Logs "$nome-console.log")
+} finally {
+    if ($blocco -and $blocco.id) {
+        $null = git -C $Progetto lfs unlock --id=$($blocco.id)
+        if ($LASTEXITCODE) { throw "Non ho potuto liberare il blocco LFS $($blocco.id) di L_Casa." }
+    }
+}
 $secondi = [int]((Get-Date) - $inizio).TotalSeconds
 
 $esito = if (Test-Path $log) { Select-String -Path $log -Pattern "${nome}: (OK|ERRORE)(.*)" | Select-Object -Last 1 }

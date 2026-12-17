@@ -22,6 +22,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -382,7 +383,9 @@ namespace VoxCinemaProbe
 				{
 					return true;
 				}
-				if (StopAskedAt == 0.0 && Now - Cinema.GetLocalStart() > 2.0)
+				// Due secondi bastano per l'orologio. Con il video osserviamo anche l'assestamento
+				// della replica e le eventuali correzioni sul telo della platea.
+				if (StopAskedAt == 0.0 && Now - Cinema.GetLocalStart() > (FApp::CanEverRender() ? 12.0 : 2.0))
 				{
 					StopAskedAt = Now;
 					Report(FString::Printf(TEXT("seconda proiezione: %s"), *Second.Text()));
@@ -592,7 +595,7 @@ namespace VoxCinemaProbe
 
 		/**
 		 * Il video dietro al suono, da quando lo schermo è partito. Senza scheda video (-nullrhi, le prove di rete) il
-		 * lettore non ha il decodificatore e il video non si vede: lo si dice e basta. Si giudica solo la prima partenza.
+		 * lettore non ha il decodificatore. Con il video si giudicano sia la prima partenza sia la replica.
 		 */
 		void ReportVideo(const UVoxCinema& Cinema, bool bJudge)
 		{
@@ -600,6 +603,10 @@ namespace VoxCinemaProbe
 			const FVoxScreenStats* Stats = Screen ? &Screen->GetStats() : nullptr;
 			if (!Stats || Stats->Samples == 0)
 			{
+				if (bJudge && FApp::CanEverRender() && Failure.IsEmpty())
+				{
+					Failure = TEXT("il video sul telo non ha prodotto fotogrammi misurabili");
+				}
 				Report(TEXT("video: non si muove (senza scheda video il lettore non lo decodifica)"));
 				return;
 			}
@@ -615,7 +622,7 @@ namespace VoxCinemaProbe
 
 		bool Finish(const UVoxCinema& Cinema)
 		{
-			ReportVideo(Cinema, false);
+			ReportVideo(Cinema, bHost);
 			Report(FString::Printf(TEXT("%s: %s"), bHost ? TEXT("seconda proiezione") : TEXT("dopo il rientro e da capo"), *Second.Text()));
 			const double Max = FMath::Max(First.Max, Second.Max);
 			if (Failure.IsEmpty() && (First.Samples == 0 || Second.Samples == 0))

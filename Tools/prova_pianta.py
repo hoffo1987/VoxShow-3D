@@ -26,8 +26,8 @@ def prova(nome, ok):
         falliti.append(nome)
 
 
-def pianta_con_passo(passo):
-    plan = copy.deepcopy(gm.load_plan())
+def pianta_con_passo(original, passo):
+    plan = copy.deepcopy(original)
     plan["corridor"].setdefault("light", {})["spacing"] = passo
     return plan
 
@@ -46,7 +46,7 @@ def conti(plan):
     return r.returncode, righe[-1] if righe else r.stderr.strip()
 
 
-def wall_complete(plan, pieces, side, windows):
+def wall_complete(plan, pieces, side, windows, *, open_start=False):
     """Muro e vani previsti devono coprire il rettangolo una sola volta, senza buchi né sovrapposizioni."""
     t, height = plan["wall"]["thickness"], plan["wall"]["height"]
     length, half = plan["corridor"]["length"], plan["corridor"]["width"] / 2
@@ -56,6 +56,8 @@ def wall_complete(plan, pieces, side, windows):
         "start": (1, -t / 2, -half, half),
         "end": (1, length + t / 2, -half, half),
     }[side]
+    if open_start and side in ("left", "right"):
+        start = 0
     rects = []
     for p in pieces:
         if p["folder"] != "Generato/Muri" or p["center"][1 - along] != fixed or p["size"][1 - along] != t:
@@ -88,9 +90,27 @@ def check_windows(plan, windows, case):
     pieces = gm.build_layout(plan)
     frames = [p for p in pieces if p["type"] == "window"]
     panes = [p for p in pieces if p.get("material") == "glass"]
-    prova(f"{case}, una porta o passaggio per stanza", sum(p["type"] == "door" for p in pieces) == len(plan["rooms"]))
-    for side in gm.SIDES:
-        prova(f"{case}, continuità del muro {side}", wall_complete(plan, pieces, side, windows))
+    wings = plan["corridor"].get("wings", [])
+    axes = {w["id"]: w["y"] for w in wings}
+    expected = len(plan["rooms"]) + (3 if wings else 0)
+    prova(f"{case}, porte e passaggi", sum(p["type"] == "door" for p in pieces) == expected)
+    if wings:
+        for wing in wings:
+            # Convertire le pareti del livello in coordinate dell'ala per misurare il rettangolo coperto.
+            local = gm._corridor_plan(plan, wing)
+            walls = []
+            for p in pieces:
+                if p["folder"] == "Generato/Muri":
+                    x, y, z = p["center"]
+                    dy = y - wing["y"]
+                    if abs(dy) <= plan["corridor"]["width"]/2 + plan["wall"]["thickness"]:
+                        walls.append(dict(p, center=(x, dy, z)))
+            for side in ("left", "right", "end"):
+                prova(f"{case}, continuità {wing['id']} {side}",
+                      wall_complete(local, walls, side, windows, open_start=True))
+    else:
+        for side in gm.SIDES:
+            prova(f"{case}, continuità del muro {side}", wall_complete(plan, pieces, side, windows))
     prova(f"{case}, telai", sorted(p["room"] for p in frames) == sorted(windows))
     prova(f"{case}, vetri", sorted(p["room"] for p in panes) == sorted(windows))
     for room in plan["rooms"]:
@@ -99,7 +119,8 @@ def check_windows(plan, windows, case):
             continue
         left = room["side"] == "left"
         x = room["at"] + 213
-        y = (-1 if left else 1) * (plan["corridor"]["width"] + plan["wall"]["thickness"]) / 2
+        edge = (plan["corridor"]["width"] + plan["wall"]["thickness"]) / 2
+        y = axes.get(room.get("wing"), 0) + (-edge if left else edge)
         prova(f"{case}, telaio {rid}", any(p["room"] == rid and p["location"] == (x, y, 117)
                                            and p["yaw"] == (180 if left else 0) for p in frames))
         prova(f"{case}, vetro {rid}", any(p["room"] == rid and p["center"] == (x, y, 178)
@@ -120,22 +141,43 @@ for room in small["rooms"]:
     if room["id"] == "stanza_5":
         room["width"] = 170
 check_windows(small, studios - {"stanza_1", "stanza_5"}, "stanza stretta e porta larga")
-low = copy.deepcopy(vera)
+# Proviamo anche una campata singola con misure indipendenti dai vincoli del set arredato.
+module = gm._corridor_plan(vera, vera["corridor"]["wings"][0])
+low = copy.deepcopy(module)
 low["wall"]["height"] = 235
 check_windows(low, set(), "soffitto basso")
 
+for name, path, value in (
+        ("ala inesistente", ("rooms", 0, "wing"), "corridoio"),
+        ("stanza ripetuta", ("rooms", 4, "id"), "stanza_1"),
+        ("studio in testata", ("rooms", 1, "side"), "end"),
+        ("ali sovrapposte", ("corridor", "wings", 0, "y"), 460),
+        ("porta fuori sala", ("rooms", 2, "at"), 4300),
+        ("studio senza anta", ("rooms", 3, "entrance"), "opening"),
+        ("varco senza larghezza", ("rooms", 8, "width"), 0),
+        ("coordinata non finita", ("rooms", 0, "at"), float("nan")),
+        ("rampa disallineata", ("cinema", "stairs", "offset", 2), -111),
+        ("cinema sopra il pavimento", ("cinema", "offset", 2), -410),
+        ("partenza sul portone", ("spawn", "x"), -1140)):
+    invalid = copy.deepcopy(vera)
+    node = invalid
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = value
+    prova(name, bool(gm.check_plan(invalid)))
+
 # un passo delle luci sbagliato è un errore della pianta, non un ciclo senza fine
 for passo in (0, -1, float("nan"), float("inf"), "600", True, None):
-    errori = gm.check_plan(pianta_con_passo(passo))
+    errori = gm.check_plan(pianta_con_passo(module, passo))
     prova(f"passo {passo!r} rifiutato", any("spacing" in e for e in errori))
 for passo in (0, -1):
-    codice, riga = conti(pianta_con_passo(passo))
+    codice, riga = conti(pianta_con_passo(module, passo))
     prova(f"--conti con passo {passo} esce con 1", codice == 1)
     prova(f"--conti con passo {passo} dice ERRORE", riga.startswith("genera_mappa: ERRORE") and "spacing" in riga)
 
 # un passo valido diverso cambia il numero delle luci
 luci = lambda plan: sum(p["type"] == "light" for p in gm.build_layout(plan))  # noqa: E731
-prova("passo 300 dà più luci di 600", luci(pianta_con_passo(300)) > luci(pianta_con_passo(600)))
+prova("passo 300 dà più luci di 600", luci(pianta_con_passo(module, 300)) > luci(pianta_con_passo(module, 600)))
 codice, riga = conti(vera)
 prova("--conti con la pianta vera esce con 0", codice == 0 and "pianta valida" in riga)
 

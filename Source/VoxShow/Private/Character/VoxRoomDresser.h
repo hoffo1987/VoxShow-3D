@@ -19,6 +19,9 @@
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
+	bool bPreview = true;
+	UMaterialInstanceDynamic* StudioLights[8] = {};
+	bool Accepts(UStaticMesh* Mesh) const { return Mesh && (!bPreview || Mesh->HasValidNaniteData()); }
 	bool bCinemaLighting = false;
 	TWeakObjectPtr<UStaticMeshComponent> Entrance[2];
 	TMap<FName, UStaticMesh*> Models;
@@ -319,7 +322,7 @@ inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 bool DressVoxCinema(FVoxRoomDresser& Set, UWorld* World, const FVector& Booth);
 void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth);
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);
-bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places, UMaterialInterface* Tally);
+bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places);
 bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal, UMaterialInterface* Stone);
 bool DressVoxLounge(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Tally);
-bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& Places, UMaterialInterface* Tally);
+bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& Places);

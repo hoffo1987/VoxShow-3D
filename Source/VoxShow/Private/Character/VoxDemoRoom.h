@@ -15,20 +15,23 @@ class AVoxStudioProp;
 
 enum class EVoxControl { None, Lamp, Script, Lectern, Console, Rack, Chair, Sofa, Monitors, Wall, Lights, Arm, Mic, Screen };
 
-/** Scenografia della sola prova locale. Le coordinate sono in spazio mondo. */
+/** Allestimento della partita e della prova locale. Le coordinate sono in spazio mondo. */
 struct FVoxDemoRoom
 {
-	bool Create(UWorld* World, const FBox& Bounds);
+	bool Create(UWorld* World, const FBox& Bounds, bool bPreview = true);
 	void SetLighting(int32 Mode);
 	void SetPaint(int32 Paint);
 	void SetScreen(bool bOn);
 	void SetOnAir(bool bOn);
+	void SetLiveStudios(uint8 Mask);
 	void ToggleLamp();
 	void TurnPage();
 	void SetMaster(int32 Step);
 	void SetFilter(bool bRadio);
 	void UpdatePanel(float Delta, float Signal);
-	void UpdateEntrance(const FVector& Position, float Delta);
+	bool NearEntrance(const FVector& Position) const;
+	void MoveEntrance(bool bOpen, float Delta);
+	void UpdateEntrance(const FVector& Position, float Delta) { MoveEntrance(NearEntrance(Position),Delta); }
 	TWeakObjectPtr<UStaticMeshComponent> Entrance[2];
 	float EntranceTravel = 0.f;
 	void ResetItems();
@@ -83,7 +86,8 @@ private:
 	TWeakObjectPtr<UMaterialInstanceDynamic> Wall;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Accent;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Projection;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Tally;
+	TWeakObjectPtr<UMaterialInstanceDynamic> StudioLights[8];
+	TWeakObjectPtr<UMaterialInstanceDynamic> LoungeLight;
 	TWeakObjectPtr<UTextRenderComponent> MonitorTheme;
 	TWeakObjectPtr<UPointLightComponent> TallyLight;
 	TArray<TWeakObjectPtr<UPointLightComponent>> Washes;

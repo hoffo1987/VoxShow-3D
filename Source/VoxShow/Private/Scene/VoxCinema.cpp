@@ -1,11 +1,17 @@
 #include "Scene/VoxCinema.h"
 
+#include "Character/VoxAuditorium.h"
+#include "Components/LightComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/VoxEvening.h"
 #include "Game/VoxEveningClient.h"
+#include "Game/VoxGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
 #include "Misc/Paths.h"
 #include "Net/VoxHostClock.h"
 #include "Net/VoxSceneMail.h"
@@ -23,6 +29,151 @@ namespace VoxCinema
 	constexpr double RetryAfter = 30.0;
 	/** Ogni quanto si guarda se la scena è ancora con l'orologio dell'host. */
 	constexpr double CheckEvery = 1.0;
+}
+
+// Ogni copia della sala ha i propri componenti. Dalla rete arrivano solo la fase e lo zero del film.
+struct FVoxAuditoriumLights
+{
+	enum ECircuit { Frontal, Ceiling, Cove, Side, Guide };
+	struct FLamp
+	{
+		TWeakObjectPtr<ULightComponent> Source;
+		ECircuit Circuit;
+		float Rest;
+		float Showing;
+	};
+	struct FSurface
+	{
+		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+		ECircuit Circuit;
+		float Rest;
+		float Showing;
+	};
+	TArray<FLamp> Lamps;
+	TArray<FSurface> Surfaces;
+	TArray<TWeakObjectPtr<UTextRenderComponent>> Labels;
+	TWeakObjectPtr<ULightComponent> Bounce;
+	TWeakObjectPtr<UMaterialInstanceDynamic> Lens;
+	TWeakObjectPtr<UMaterialInstanceDynamic> Optic;
+	double FloorZ;
+	float Fade = 0.f;
+	bool bBelow = true;
+	bool bSignal = false;
+
+	FVoxAuditoriumLights(AActor& Stage, UMaterialInstanceDynamic& Standby, double Floor)
+		: FloorZ(Floor)
+	{
+		for (auto* C : Stage.GetComponentsByTag(ULightComponent::StaticClass(), TEXT("CinemaLight")))
+		{
+			auto* Source = CastChecked<ULightComponent>(C);
+			// I segnapasso, le uscite e un filo di luce laterale restano leggibili al buio.
+			const ECircuit Circuit = Source->ComponentHasTag(TEXT("CinemaSide")) ? Side
+				: Source->ComponentHasTag(TEXT("CinemaVault")) ? Cove
+				: Source->ComponentHasTag(TEXT("CinemaFrontal")) ? Frontal : Ceiling;
+			Lamps.Add(FLamp{Source, Circuit, Source->Intensity, Circuit == Side ? Source->Intensity * .047f : 0.f});
+			if (Source->ComponentHasTag(TEXT("CinemaBounce"))) { Bounce = Source; }
+		}
+		for (auto* C : Stage.GetComponentsByTag(UTextRenderComponent::StaticClass(), TEXT("CinemaLabel")))
+		{
+			Labels.Add(CastChecked<UTextRenderComponent>(C));
+		}
+		auto Dim = [&](UMaterialInstanceDynamic* Mat, ECircuit Circuit, float Low)
+		{
+			if (Mat) { Surfaces.Add(FSurface{Mat, Circuit, Mat->K2_GetScalarParameterValue(TEXT("Glow")), Low}); }
+		};
+		Dim(&Standby, Guide, 0.f);
+		Dim(FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("HouseDiffuser")), Ceiling, 0.f);
+		Dim(FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("HouseCove")), Cove, 0.f);
+		Dim(FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("HouseSconce")), Side, .108f);
+		Dim(FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("HouseStep")), Guide, .079f);
+		Dim(FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("HouseExit")), Guide, .067f);
+		Lens = FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("BoothLens"));
+		Optic = FindObjectFast<UMaterialInstanceDynamic>(&Stage, TEXT("HouseOptic"));
+	}
+
+	void Update(UWorld& World, float Delta, bool bDark, bool bPicture)
+	{
+		// In un listen server conta solo la visuale locale. L'ospite governa le luci del proprio PC.
+		bool bVisible = false;
+		for (auto It = World.GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* PC = It->Get();
+			if (!PC || !PC->IsLocalController()) { continue; }
+			FVector Eye;
+			FRotator View;
+			PC->GetPlayerViewPoint(Eye, View);
+			if (Eye.Z < FloorZ - 46.) { bVisible = true; break; }
+		}
+		if (bVisible != bBelow)
+		{
+			bBelow = bVisible;
+			for (const FLamp& Lamp : Lamps)
+			{
+				if (auto* Source = Lamp.Source.Get()) { Source->SetVisibility(bVisible); }
+			}
+		}
+		if (bSignal != bPicture)
+		{
+			bSignal = bPicture;
+			if (auto* Mat = Lens.Get()) { Mat->SetScalarParameterValue(TEXT("Glow"), bSignal ? 2.295f : .045f); }
+			if (auto* Mat = Optic.Get()) { Mat->SetScalarParameterValue(TEXT("Glow"), bSignal ? 1.013f : .03f); }
+			if (auto* Beam = Bounce.Get()) { Beam->SetIntensity(bSignal ? 340.f : 0.f); }
+		}
+		const float Prev = Fade;
+		// Chi entra in corsa ha già l'immagine e deve trovare la sala al buio.
+		Fade = bPicture ? 1.f : FMath::FInterpConstantTo(Prev, bDark ? 1.f : 0.f, Delta, bDark ? .5f : .75f);
+		if (Fade == Prev) { return; }
+		// Come nella visita locale, prima scendono le luci del sipario e per ultime le applique.
+		const float Blend[] = {
+			FMath::SmoothStep(.04f, .47f, Fade), FMath::SmoothStep(0.f, .65f, Fade),
+			FMath::SmoothStep(.12f, .79f, Fade), FMath::SmoothStep(.29f, .98f, Fade),
+			FMath::SmoothStep(.22f, .93f, Fade)
+		};
+		for (const FLamp& Lamp : Lamps)
+		{
+			auto* Source = Lamp.Source.Get();
+			if (Source && Source != Bounce.Get()) { Source->SetIntensity(FMath::Lerp(Lamp.Rest, Lamp.Showing, Blend[Lamp.Circuit])); }
+		}
+		for (const FSurface& Surface : Surfaces)
+		{
+			if (auto* Mat = Surface.Material.Get())
+			{
+				Mat->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(Surface.Rest, Surface.Showing, Blend[Surface.Circuit]));
+			}
+		}
+		if ((Prev < .72f) != (Fade < .72f))
+		{
+			for (const auto& Label : Labels)
+			{
+				if (auto* Text = Label.Get()) { Text->SetTextRenderColor(bDark ? FColor(31,32,34) : FColor(226,219,201)); }
+			}
+		}
+		if (Fade == 0.f || Fade == 1.f)
+		{
+			UE_LOG(LogVoxShow, Display, TEXT("cinema: platea %s, %d luci, %d superfici"),
+				bDark ? TEXT("al buio") : TEXT("riaccesa"), Lamps.Num(), Surfaces.Num());
+		}
+	}
+};
+
+void UVoxCinema::MountAuditorium(AVoxScreen& Canvas, AActor& Stage, UMaterialInstanceDynamic& Standby)
+{
+	if (!Canvas.ActorHasTag(VoxCinema::PlaceTag) || Canvas.GetWorld() != GetWorld()) { return; }
+	if (IsValid(Screen) && Screen.Get() != &Canvas)
+	{
+		// Se il rullo è arrivato prima della casa, ripartire dallo stesso zero sulla tela definitiva.
+		StopShow(TEXT("allestimento della platea"));
+		Screen->Destroy();
+		ShownPlay = -1;
+	}
+	Screen = &Canvas;
+	if (FApp::CanEverRender() && GetWorld()->GetNetMode() != NM_DedicatedServer)
+	{
+		const double Floor = Canvas.GetActorLocation().Z - VoxAuditorium::Screen.Z;
+		Auditorium = MakeShared<FVoxAuditoriumLights>(Stage, Standby, Floor);
+	}
+	UE_LOG(LogVoxShow, Display, TEXT("cinema: schermo largo %.0f cm in %s, VoxCinemaSchermo"),
+		Canvas.GetActorScale3D().X * 100., *Canvas.GetActorLocation().ToCompactString());
 }
 
 bool UVoxCinema::ShouldCreateSubsystem(UObject* Outer) const
@@ -45,6 +196,7 @@ TStatId UVoxCinema::GetStatId() const
 void UVoxCinema::Deinitialize()
 {
 	++PrepareSerial;
+	Auditorium.Reset();
 	Screen = nullptr;
 	Super::Deinitialize();
 }
@@ -101,7 +253,7 @@ void UVoxCinema::Forget()
 
 void UVoxCinema::StopShow(const TCHAR* Why)
 {
-	if (Screen)
+	if (bRunning && IsValid(Screen))
 	{
 		Screen->StopScene();
 	}
@@ -118,7 +270,15 @@ void UVoxCinema::Tick(float DeltaTime)
 	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	UVoxEveningClient* Client = GameInstance ? GameInstance->GetSubsystem<UVoxEveningClient>() : nullptr;
 	UVoxSceneMail* Scenes = GameInstance ? GameInstance->GetSubsystem<UVoxSceneMail>() : nullptr;
-	const FVoxEveningView* View = Client ? Client->GetView() : nullptr;
+	const AVoxGameState* State = World ? World->GetGameState<AVoxGameState>() : nullptr;
+	const FVoxEveningView* View = State && Client ? &State->GetEvening() : nullptr;
+	if (Auditorium && World)
+	{
+		// Spegnere durante i bip. La fase resta Proiezione anche a fine film, finché l'host decide.
+		const bool bDark = View && View->Phase == EVoxEveningPhase::Proiezione && View->ShowStart > 0.
+			&& (!bEnded || ShownPlay != View->ShowPlay);
+		Auditorium->Update(*World, DeltaTime, bDark, bDark && IsValid(Screen) && Screen->IsOnCanvas());
+	}
 	const bool bReel = View && !View->ReelPrint.IsEmpty()
 		&& (View->Phase == EVoxEveningPhase::Rullo || View->Phase == EVoxEveningPhase::Proiezione);
 	if (!bReel || !Scenes)
@@ -226,6 +386,14 @@ void UVoxCinema::Follow(const FVoxEveningView& View, double Now)
 		return;
 	}
 	const double Start = Clock->ToLocal(View.ShowStart);
+	// L'host può lasciare il rullo sul proiettore. Un rientro a film terminato non lo rimette in moto.
+	if (Now - Start > SceneEnd + 1.0)
+	{
+		StopShow(TEXT("fine della scena"));
+		ShownPlay = View.ShowPlay;
+		bEnded = true;
+		return;
+	}
 	if (ShownPlay != View.ShowPlay || (!bRunning && !bEnded))
 	{
 		AVoxScreen* Target = EnsureScreen();
@@ -234,7 +402,8 @@ void UVoxCinema::Follow(const FVoxEveningView& View, double Now)
 			return;
 		}
 		// Si riapre anche se l'ultima volta non si era aperto: il file può essere tornato (compito 021).
-		if (!Target->HasVideo(Assets.VideoFile))
+		// In -nullrhi rimangono il mix, i bip e l'orologio. Electra non ha un decodificatore.
+		if (FApp::CanEverRender() && GetWorld()->GetNetMode() != NM_DedicatedServer && !Target->HasVideo(Assets.VideoFile))
 		{
 			UE_LOG(LogVoxShow, Display, TEXT("cinema: apro il video %s"), *FPaths::GetCleanFilename(Assets.VideoFile));
 			Target->OpenVideo(Assets.VideoFile, 0.0);
@@ -260,12 +429,6 @@ void UVoxCinema::Follow(const FVoxEveningView& View, double Now)
 	// L'orologio dell'host si corregge piano (al massimo 15 ms per ping): lo zero si sposta con lui.
 	LocalStart = Start;
 	const double Wanted = Now - LocalStart;
-	if (Wanted > SceneEnd + 1.0)
-	{
-		StopShow(TEXT("fine della scena"));
-		bEnded = true;
-		return;
-	}
 	const UVoxSceneSound* Sound = Screen ? Screen->GetSound() : nullptr;
 	if (Sound && Sound->IsClockRunning())
 	{
@@ -281,7 +444,7 @@ void UVoxCinema::Follow(const FVoxEveningView& View, double Now)
 
 AVoxScreen* UVoxCinema::EnsureScreen()
 {
-	if (Screen)
+	if (IsValid(Screen))
 	{
 		return Screen;
 	}

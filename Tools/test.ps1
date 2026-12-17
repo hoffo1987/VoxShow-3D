@@ -31,6 +31,11 @@ if ($python) {
         Write-Output "test: FALLITA la prova della pianta: $pianta"
         exit 1
     }
+    $bivio = (& $python.Source -B (Join-Path $PSScriptRoot 'prova_bivio.py') | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) {
+        Write-Output "test: FALLITA la prova delle due ali: $bivio"
+        exit 1
+    }
 } else {
     $nota = ' (senza la prova della pianta: manca Python)'
 }

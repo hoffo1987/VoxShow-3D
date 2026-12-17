@@ -15,12 +15,12 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	{
 		Places.Add(It->RoomId,It->GetSpaceBounds());
 	}
-	const bool bWings = FParse::Param(FCommandLine::Get(),TEXT("VoxBivio"));
+	const bool bWings = Places.Contains(TEXT("corridoio_sx")) && Places.Contains(TEXT("corridoio_dx"));
 	for (const TCHAR* Name : {TEXT("foyer"),TEXT("ristoro"),TEXT("proiettore")})
 	{
 		if (!Places.Contains(Name)) { return false; }
 	}
-	if (bWings ? !DressVoxWings(Set,World,Places,Tally) : !Places.Contains(TEXT("corridoio"))) { return false; }
+	if (bWings ? !DressVoxWings(Set,World,Places) : !Places.Contains(TEXT("corridoio"))) { return false; }
 	auto Floor = [&](FName Id)
 	{
 		const auto& Space = Places.FindChecked(Id);
@@ -37,7 +37,6 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	auto* Felt = Set.Grain(Set.Wool,{.027f,.078f,.087f},1,1);
 	auto* Wine = Set.Grain(Set.Wool,{.327f,.043f,.044f},1,1);
 	auto* Lamp = Set.Finish({1.f,.654f,.327f},2.f);
-	auto* Standby = Set.Finish({.014f,.006f,.006f});
 	auto Slot = [](UStaticMeshComponent* Piece, FName Name, UMaterialInterface* Mat)
 	{
 		const int32 N = Piece->GetMaterialIndex(Name);
@@ -127,7 +126,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 			Set.Softbox(Door+FVector(-115,-Sign*83,226),Door+FVector(-115,0,156),
 				FMath::Lerp(Tone,Amber,.31f),49,154,54,24);
 		}
-		if (!bWings) { Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby); }
+		if (!bWings) { Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),Set.StudioLights[N-1]); }
 		if (N==1) { continue; }
 		Set.StudioBounds = Places.FindChecked(Id);
 		const bool bEven = N%2==0;
@@ -170,7 +169,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		}
 		const FVector Wall = Center + FVector(Side*429,0,54);
 		Furniture(TEXT("SM_Schermo"),Wall,Side*90,false,1.43);
-		Slot(Furniture(TEXT("SM_OnAir"),Wall+FVector(0,0,208),Side*90,false,1.36),TEXT("MI_InOnda"),Standby);
+		Slot(Furniture(TEXT("SM_OnAir"),Wall+FVector(0,0,208),Side*90,false,1.36),TEXT("MI_InOnda"),Set.StudioLights[N-1]);
 		for (double End : {-1.,1.})
 		{
 			Furniture(TEXT("SM_Listelli"),Center+FVector(434*Side,End*234,18),Side*90);
@@ -340,7 +339,7 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	}
 
 	Set.bHouseAccents = false;
-	// Sotto la cabina. Sostituiamo soltanto nella demo il cubo del pavimento
+	// Sotto la cabina. Sostituiamo su ogni macchina il cubo del pavimento
 	// con tre porzioni dello stesso materiale e il vano delle scale.
 	const FBox& Studio = Places.FindChecked(TEXT("proiettore"));
 	const FVector Booth = Floor(TEXT("proiettore"));

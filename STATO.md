@@ -38,18 +38,28 @@ la serata su invito è stata provata con un amico su due PC.
 | 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
+| [035 Cinema e cabina di proiezione](compiti/035-cinema.md) | Astra | integrato con la [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Sala da 280 posti, 17 modelli per la platea e 12 per cabina e salita. Volta a costole, pannelli fonoassorbenti, moquette e parquet a spina, nuova scala e anta rivestita. Proiettore da 35 mm, banco di montaggio con attrezzi appesi e cartelle a molla, soffitto con tre bocche a pale curve e due sospensioni a lamelle. Sette finiture della cabina, orologio funzionante e consolle con indicatori della luminosità del video. Luce riflessa dal film, pausa e focus a tutto schermo. Avvio locale con `Prova-Cinema.cmd` e `Prova-Cabina.cmd`. |
+| 036 Ingresso e due corridoi | Astra | integrato con la [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Ingresso nello stile dello studio 01 con intarsi di pietra a filo, marchio in ottone nel sopraluce e vetrata piombata. Le ali hanno otto soffitti diversi, due pavimenti continui, sei soste e pareti libere davanti agli studi 06 e 07. Interfono rifinito e quattro nicchie con strumenti tridimensionali. 28 modelli e nove materiali dedicati. La prova locale comprende il cinema del 035. |
+| 037 Sala ristoro | Astra | [Sala ristoro](compiti/037-ristoro.md) nella prova a due ali del 036. Revisione 04. Diciannove modelli, 24 materiali dedicati e 72 mappe. Nuovi vetri ed etichette, pasticceria, salotto, TV con spia dello studio 01, impianto stereo e calcio balilla. Verificata nelle due rese. Build e 51 test superati. [#36](https://github.com/hoffo1987/VoxShow-3D/pull/36) basata sulla #33. |
+| [038 Luce della casa](compiti/038-illuminazione.md) | Astra | integrato con il 035 e la [#37](https://github.com/hoffo1987/VoxShow-3D/pull/37). Luce comune a partita e prova locale. High, Medium, Epic e leggero. Verifiche a 1080p con PerfToolset, Unreal Insights e pacchetto Windows Development. Nel foyer con sette copie animate, 9,27 ms mediani in High sulla RX 9060 XT. |
+| [039 Integrazione degli ambienti](compiti/039-integrazione-ambienti.md) | Astra | In `main` con la [#38](https://github.com/hoffo1987/VoxShow-3D/pull/38). Dal foyer alle due ali, al ristoro, alla cinepresa, alla cabina e alla platea del 035. Verificati entrambi i profili, cinema, cabina e 51 test. Avvio da `Prova-Corridoi.cmd`. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
 
 I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
 [La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
-Astra sta lavorando al cinema sul ramo 032 e ai corridoi sul 033. Il livello della voce
-nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) è un compito distinto di Claude.
+Il 032 di Claude riguarda il livello della voce per la bocca ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)).
+La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnala un picco che può
+restare valido dopo una pausa. Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
+
+Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
+Si prende il primo numero libero. Dopo il 039 si riparte dal 040.
 
 ## Aspetta l'utente
 
-- Nella stessa sessione con un amico controllare la bocca del personaggio remoto a volume normale e a zero (011).
+- Su due PC con microfono, controllare che la bocca remota segua le sillabe anche a volume basso e si chiuda
+  a porta chiusa, con l'ascoltatore ON AIR e a volume zero (011).
 - La prova della voce con un amico (compito 004, «Da provare con le persone»): direzione in cuffia, ritardo tra due
   PC, eco con le casse, bussare e chiave.
 - Steam Audio 4.8.1 di Valve (proposta 22): per ora la voce usa Resonance Audio, che c'è già nel motore.

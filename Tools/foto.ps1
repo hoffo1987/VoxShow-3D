@@ -16,7 +16,8 @@
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
-    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$SenzaBuild)
+    [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$SenzaBuild, [switch]$Leggera,
+    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software)
 
 . "$PSScriptRoot\comune.ps1"
 
@@ -60,6 +61,9 @@ if ($lato.Count -ne 2) { Write-Output "foto: la risoluzione si scrive come 1600x
 # Il livello di prova usa la voce originale anche senza uscita audio.
 $suono = if ($ConSuono) { '' } else { ' -nosound' }
 $riga = "`"$Uproject`" $mappa -game -windowed -ResX=$($lato[0]) -ResY=$($lato[1]) -nosplash -unattended -NoP4 -nosteam$suono `"-abslog=$log`" `"-ExecCmds=$comando`""
+if ($Leggera) { $riga += ' -VoxStudioLight' }
+elseif ($Gruppo) { $riga += " -Vox$Profilo" }
+if ($Software) { $riga += ' -VoxSoftware' }
 $inizio = Get-Date
 $p = Start-Process -FilePath $exe -ArgumentList $riga -PassThru -WindowStyle Hidden
 # Larga: la prima volta che un materiale nuovo si vede, i suoi shader si compilano (il gioco li aspetta).

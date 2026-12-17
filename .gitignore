@@ -23,6 +23,8 @@ Content/Developers/
 # La mappa grezza non si salva: si genera da Data/pianta.json con Tools/genera_mappa.ps1 (o Tools/build.ps1)
 Content/VoxShow/Mappa/L_Casa.umap
 Content/VoxShow/Mappa/L_Casa_BuiltData.uasset
+Content/VoxShow/Mappa/L_Bivio.umap
+Content/VoxShow/Mappa/L_Bivio_BuiltData.uasset
 
 # Python
 __pycache__/
@@ -34,6 +36,13 @@ Content/VoxShow/Materiali/M_Vox*.uasset
 Content/VoxShow/Materiali/MI_*.uasset
 Content/VoxShow/Materiali/T_03_*.uasset
 Content/VoxShow/Materiali/T_Fibra_*.uasset
+Content/VoxShow/Materiali/T_Velluto_*.uasset
+Content/VoxShow/Materiali/T_Damasco_*.uasset
+Content/VoxShow/Materiali/T_MoquetteCinema_*.uasset
+Content/VoxShow/Materiali/T_FonoCinema_*.uasset
+Content/VoxShow/Materiali/T_NoceCinema_*.uasset
+Content/VoxShow/Materiali/T_SmaltoCinema_*.uasset
+Content/VoxShow/Materiali/T_*Cabina_*.uasset
 Content/VoxShow/Materiali/T_Vena_*.uasset
 Content/VoxShow/Materiali/T_Studio_*.uasset
 Content/VoxShow/Materiali/T_Lamina_*.uasset
@@ -43,5 +52,11 @@ Content/VoxShow/Materiali/T_Fono_*.uasset
 Content/VoxShow/Materiali/T_Cielo_*.uasset
 Content/VoxShow/Materiali/T_Parquet_*.uasset
 Content/VoxShow/Materiali/T_Passatoia_*.uasset
+Content/VoxShow/Materiali/T_Graniglia_Tinta.uasset
+Content/VoxShow/Materiali/T_Graniglia_Ruvido.uasset
+Content/VoxShow/Materiali/T_Graniglia_Rilievo.uasset
+Content/VoxShow/Materiali/T_Foyer*.uasset
+Content/VoxShow/Materiali/T_Ali*.uasset
+Content/VoxShow/Materiali/T_Ristoro*.uasset
 # Il manichino di UE5: Tools/modelli.ps1 lo copia dal motore, per le animazioni dei personaggi
 Content/Characters/

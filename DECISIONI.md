@@ -168,3 +168,11 @@ della decisione 21 per il doppiatore 03. Astra costruisce in Unreal pose e passi
 esistenti restano disponibili per gli usi in cui servono. La direzione scelta è «Commedia fisica più
 spinta, con anticipi, slanci e pose esagerate». Il gesto del personaggio visibile agli altri lascia
 invariati la prima persona, il movimento della capsula e il segnale della voce.
+
+### 25. Ingresso comune e due corridoi
+
+16 dicembre 2026. La richiesta sui corridoi sostituisce la proposta 6 per la prova di Astra.
+Dal foyer si guarda il setto. A sinistra quattro studi e il ristoro, a destra quattro studi
+e la cabina con la scala del cinema. Le ali comunicano passando dal foyer.
+La prova locale 036 parte dal 031. Assi paralleli, misure e numerazione sono ipotesi di lavoro.
+La sostituzione della pianta condivisa e il recepimento nel brief restano da confermare.

@@ -1,4 +1,5 @@
 #include "VoxStudioPreview.h"
+#include "VoxAuditorium.h"
 #include "HAL/IConsoleManager.h"
 
 #include "Camera/CameraComponent.h"
@@ -13,10 +14,12 @@
 #include "Game/VoxCharacter.h"
 #include "Game/VoxPlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/FileManager.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "MediaPlayer.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWave.h"
 #include "Styling/CoreStyle.h"
@@ -81,36 +84,6 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	Boom->bUsePawnControlRotation = true;
 	Boom->ProbeSize = 12.f;
 	Boom->RegisterComponent();
-	Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
-	Lens->PostProcessSettings.MotionBlurAmount = 0.f;
-	Lens->PostProcessSettings.bOverride_AutoExposureBias = true;
-	Lens->PostProcessSettings.AutoExposureBias = -1.46f;
-	Lens->PostProcessSettings.bOverride_AutoExposureSpeedUp = true;
-	// La vetrata scura e il foglio bianco sono nello stesso ambiente.
-	// Limita l'adattamento fra le due inquadrature a circa un quarto di stop.
-	Lens->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
-	Lens->PostProcessSettings.AutoExposureMinBrightness = .88f;
-	Lens->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
-	Lens->PostProcessSettings.AutoExposureMaxBrightness = 1.04f;
-	Lens->PostProcessSettings.AutoExposureSpeedUp = 1.6f;
-	Lens->PostProcessSettings.bOverride_AutoExposureSpeedDown = true;
-	Lens->PostProcessSettings.AutoExposureSpeedDown = 1.3f;
-	Lens->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
-	Lens->PostProcessSettings.LocalExposureShadowContrastScale = .84f;
-	Lens->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
-	Lens->PostProcessSettings.LocalExposureHighlightContrastScale = .76f;
-	Lens->PostProcessSettings.bOverride_VignetteIntensity = true;
-	Lens->PostProcessSettings.VignetteIntensity = .26f;
-	Lens->PostProcessSettings.bOverride_BloomIntensity = true;
-	Lens->PostProcessSettings.BloomIntensity = .27f;
-	Lens->PostProcessSettings.bOverride_LumenSceneLightingQuality = true;
-	Lens->PostProcessSettings.LumenSceneLightingQuality = 1.4f;
-	Lens->PostProcessSettings.bOverride_LumenSceneDetail = true;
-	Lens->PostProcessSettings.LumenSceneDetail = 1.35f;
-	Lens->PostProcessSettings.bOverride_LumenFinalGatherQuality = true;
-	Lens->PostProcessSettings.LumenFinalGatherQuality = 2.f;
-	Lens->PostProcessSettings.bOverride_LumenReflectionQuality = true;
-	Lens->PostProcessSettings.LumenReflectionQuality = 2.f;
 #if WITH_EDITOR
 	// Stessa voce sintetica del 007. Nessun ingresso, acquisizione o file di take.
 	USoundWave* Sample = LoadObject<USoundWave>(nullptr, TEXT("/Game/VoxShow/Modelli/Prova/S_ProvaVoce.S_ProvaVoce"));
@@ -128,7 +101,16 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	PC->SetMenuOpen(false);
 	ReturnToStart();
 	CreateOverlay();
-	UE_LOG(LogVoxShow, Display, TEXT("sala: pronta, stanza_1, durata prova %.2f s"), Speech.GetDuration());
+	StartCinema();
+	if (!bChecking && FParse::Param(FCommandLine::Get(),TEXT("VoxCinema"))) { EnterCinema(); }
+	if (!bChecking && FParse::Param(FCommandLine::Get(),TEXT("VoxCabina")))
+	{
+		SetFirstPerson(true);
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		Player->SetActorLocation(CinemaOrigin+VoxAuditorium::PlanBooth+FVector(-166,-126,90),false,nullptr,ETeleportType::TeleportPhysics);
+		PC->SetControlRotation(FRotator(-9,38,0));
+	}
+	UE_LOG(LogVoxShow, Display, TEXT("sala: pronta, posizione %s, durata prova %.2f s"), *Player->GetActorLocation().ToString(), Speech.GetDuration());
 	return true;
 }
 
@@ -138,6 +120,21 @@ void UVoxStudioPreview::ReturnToStart()
 	ReleaseGrip();
 	SetPlayback(false);
 	Player->GetCharacterMovement()->StopMovementImmediately();
+	// Il giro della casa parte dal PlayerStart della mappa. Le prove degli
+	// strumenti continuano invece a iniziare al fianco della regia.
+	if (FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) &&
+		(!bChecking || FParse::Param(FCommandLine::Get(),TEXT("VoxControllaCasa"))))
+	{
+		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+		{
+			if (!It->ActorHasTag(TEXT("VoxGenerato"))) { continue; }
+			const FVector At = It->GetActorLocation()-FVector(0,0,10);
+			Player->SetActorLocationAndRotation(At,It->GetActorRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+			PC->SetControlRotation(It->GetActorRotation());
+			SetFirstPerson(true);
+			return;
+		}
+	}
 	Player->SetActorLocationAndRotation(Origin + FVector(-227, -118, 90), FRotator(0, 16, 0), false, nullptr, ETeleportType::TeleportPhysics);
 	PC->SetControlRotation(FRotator(-6, 16, 0));
 	SetFirstPerson(true);
@@ -274,6 +271,7 @@ void UVoxStudioPreview::StandUp()
 	if (!bSeated) { return; }
 	ReleaseGrip();
 	bSeated = false;
+	bCinemaSeat = false;
 	bOnCouch = false;
 	Room.LoadSeat(false);
 	Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
@@ -342,6 +340,12 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 void UVoxStudioPreview::Interact()
 {
 	if (Room.Arm.IsAdjusting() || Hands.IsHolding()) { ReleaseGrip(); return; }
+	if (InCinema())
+	{
+		if (bSeated) { StandUp(); }
+		else { SitInCinema(); }
+		return;
+	}
 	const auto Hit = Aim();
 	if (AimLeaf(Hit,true)) { return; }
 	if (auto* Object = Cast<AVoxStudioProp>(Hit.GetActor()))
@@ -483,6 +487,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 		FinishCheck(false, TEXT("giocatore non disponibile"));
 		return;
 	}
+	Room.UpdateEntrance(Player->GetActorLocation(), DeltaSeconds);
 	if (bSpeaking)
 	{
 		VoiceTime += DeltaSeconds;
@@ -500,11 +505,30 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 	Room.UpdatePanel(DeltaSeconds,bSpeaking ? Mouth->GetOpening() : 0.f);
 	if (bOnCouch) { Lens->SetWorldLocation(Origin + FVector(208,304,121.-Room.SeatDrop())); }
 	const bool bMenu = PC->IsMenuOpen();
-	if (!bMenu && PC->WasInputKeyJustPressed(EKeys::H)) { bShowControls = !bShowControls; }
-	Overlay->SetVisibility(bMenu || !bShowControls ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
+	const bool bFocus = UpdateCinema(DeltaSeconds,bMenu);
+	// La guida segue la dissolvenza delle luci. H la può richiamare al buio.
+	const bool bDimGuide = bAtCinema && CinemaFade>.5f && !Hands.IsHolding();
+	if (!bDimGuide) { bCinemaGuide=false; }
+	if (!bMenu && !bFocus && PC->WasInputKeyJustPressed(EKeys::H))
+	{
+		if (bDimGuide)
+		{
+			bCinemaGuide=!bCinemaGuide;
+			bShowControls=true;
+		}
+		else { bShowControls=!bShowControls; }
+	}
+	const float GuideAlpha = bDimGuide && !bCinemaGuide ? 1.f-FMath::SmoothStep(.5f,.95f,CinemaFade) : 1.f;
+	Overlay->SetRenderOpacity(GuideAlpha);
+	Overlay->SetVisibility(bMenu || bFocus || !bShowControls || GuideAlpha==0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 	if (bMenu)
 	{
 		ReleaseGrip();
+		return;
+	}
+	if (bFocus)
+	{
+		if (bChecking) { CheckSeconds += DeltaSeconds; CheckDemo(); }
 		return;
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::BackSpace))
@@ -540,6 +564,7 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 
 void UVoxStudioPreview::Deinitialize()
 {
+	CloseCinema();
 	if (MicSamples && GEngine) { GEngine->RemovePerformanceDataConsumer(MicSamples); }
 	if (Overlay && GetWorld() && GetWorld()->GetGameViewport())
 	{
@@ -567,7 +592,7 @@ void UVoxStudioPreview::CreateOverlay()
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
 			SNew(SBorder).BorderImage(White).BorderBackgroundColor(Gold).Padding(FMargin(13, 9))
-			[SNew(STextBlock).Text(FText::FromString(TEXT("01"))).Font(Bold).ColorAndOpacity(Ink)]
+			[SNew(STextBlock).Text(FText::FromString(FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) ? TEXT("VOX") : TEXT("01"))).Font(Bold).ColorAndOpacity(Ink)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
@@ -600,6 +625,26 @@ void UVoxStudioPreview::UpdateOverlay()
 {
 	const TCHAR* Moods[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
 	if (!bShowControls) { return; }
+	if (InBooth() && !Hands.IsHolding())
+	{
+		Status->SetText(FText::FromString(TEXT("CABINA DI PROIEZIONE")));
+		Prompt->SetText(FText::FromString(bBenchPreview ? TEXT("P    Ferma la prova       H    Guida")
+			: TEXT("P    Prova il proiettore       H    Guida")));
+		AimPoint->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
+	if (InCinema() && !Hands.IsHolding())
+	{
+		FVector SeatLocation;
+		Status->SetText(FText::FromString(TEXT("SALA CINEMA")));
+		FString Message = bCinemaSeat ? TEXT("F    Alzati       ") : CinemaChair(SeatLocation) ? TEXT("F    Siediti       ") : TEXT("");
+		if (bCinemaPaused) { Message += TEXT("P    Riprendi       H    Guida"); }
+		else if (FilmPlayer && !FilmPlayer->HasError()) { Message += TEXT("G    Tutto schermo / ritorno       P    Pausa       I    Luci       H    Guida"); }
+		else { Message += TEXT("Proiezione in attesa       H    Guida"); }
+		Prompt->SetText(FText::FromString(Message));
+		AimPoint->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
 	const FString Label = bSpeaking ? TEXT("IN ONDA     ·     Voce simulata") :
 		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
@@ -688,7 +733,9 @@ void UVoxStudioPreview::UpdateOverlay()
 			case EStation::Desk: Hint = FString::Printf(TEXT("F    Passa alle luci %s"), Moods[(Lighting+1)%3]); break;
 			case EStation::Screen: Hint = bScreen ? TEXT("F    Spegni lo schermo") : TEXT("F    Accendi lo schermo"); break;
 			default:
-				Hint = Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
+				Hint = FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) && !bChecking ?
+					TEXT("E    Porta     ·     L    Chiave da dentro     ·     R    Torna all'ingresso") :
+					Player->GetActorLocation().Y > Origin.Y + 400. ? TEXT("R    Rientra in sala") :
 					bFirstPerson ? TEXT("Guarda un oggetto da vicino e premi F") :
 					TEXT("F    Microfono, computer o schermo     ·     V    Prima persona per gli oggetti");
 				break;
@@ -756,7 +803,8 @@ void UVoxStudioPreview::CheckDemo()
 	TraceShade();
 	const double Now = FPlatformTime::Seconds();
 	const double Time = Now - Since;
-	if (Now - StartedAt > (bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
+	const bool bWingCheck = FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")) && FParse::Param(FCommandLine::Get(),TEXT("VoxControllaCasa"));
+	if (Now - StartedAt > (bWingCheck ? 650. : Phase >= 154 || bFilmShade || bFilmProps || bFilmLeaves || bFilmMic ? 330. : 165.))
 	{
 		FinishCheck(false, TEXT("tempo esaurito"));
 		return;
@@ -767,6 +815,7 @@ void UVoxStudioPreview::CheckDemo()
 		PendingPhoto.Reset();
 	}
 	if (!MicFolder.IsEmpty() && Phase >= 6) { CheckMicrophone(); return; }
+	if (Phase >= 160) { CheckCinema(); return; }
 	if (Phase >= 67) { CheckProps(); return; }
 	// Passare dal controller prova sia le associazioni di movimento sia i tasti della sala.
 	auto Key = [&](const FKey& Button, bool bDown)
@@ -851,7 +900,12 @@ void UVoxStudioPreview::CheckDemo()
 			}
 		}
 		for (const TCHAR* Name : {TEXT("r.Nanite"), TEXT("r.Shadow.Virtual.Enable"), TEXT("r.DynamicGlobalIlluminationMethod"),
-			TEXT("r.ReflectionMethod"), TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow")})
+			TEXT("r.ReflectionMethod"), TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow"),
+			TEXT("r.AntiAliasingMethod"), TEXT("r.ScreenPercentage"), TEXT("r.TSR.History.ScreenPercentage"),
+			TEXT("r.TSR.History.UpdateQuality"), TEXT("r.Shadow.MaxResolution"), TEXT("r.SSR.HalfResSceneColor"),
+			TEXT("sg.GlobalIlluminationQuality"), TEXT("sg.ShadowQuality"), TEXT("sg.ReflectionQuality"),
+			TEXT("r.Lumen.FinalGatherMethod"), TEXT("r.Lumen.HardwareRayTracing.HitLighting.Allowed"),
+			TEXT("r.Substrate"), TEXT("r.DefaultFeature.TonemappingMethod"), TEXT("r.PSOPrecaching")})
 		{
 			if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
 			{
@@ -862,6 +916,8 @@ void UVoxStudioPreview::CheckDemo()
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaLuci"))) { Phase=140; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaArredi"))) { Phase=143; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmSeduta"))) { Phase=145; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxCinema"))) { Phase=160; EnterCinema(); bShowControls=false; CheckSeconds=0; return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("VoxCabina"))) { Phase=154; bShowControls=false; CheckSeconds=0; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxControllaCasa"))) { Phase=147; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmCuffie"))) { Phase=138; return; }
 		if (FParse::Param(FCommandLine::Get(), TEXT("VoxFilmLeggio"))) { Phase=136; return; }

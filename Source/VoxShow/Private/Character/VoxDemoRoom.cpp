@@ -143,6 +143,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		else
 		{
 			Skin->SetBoundsScale(1.08f);
+			Skin->SetWorldPositionOffsetDisableDistance(1200);
 			Skin->SetEvaluateWorldPositionOffset(false);
 		}
 		if (Matter == EVoxMatter::Fabric)
@@ -443,17 +444,20 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	// Le superfici continue di tutta la casa provengono da genera_mappa.py.
 	// Al di là della vetrata, le finiture del tratto di corridoio di fronte allo studio.
-	for (double Y : {411.,769.})
+	if (!FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")))
 	{
-		Set.Block({200,Y,296}, {1280,2,12}, Walnut);
-		Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
-		Set.Block({451,Y,8}, {774,2,16}, Walnut);
-		Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		for (double Y : {411.,769.})
+		{
+			Set.Block({200,Y,296}, {1280,2,12}, Walnut);
+			Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
+			Set.Block({451,Y,8}, {774,2,16}, Walnut);
+			Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		}
+		Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
+		Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
+		Plant({411,723,.3},-38,1.06);
+		Plant({-192,727,.3},53,1.08);
 	}
-	Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
-	Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
-	Plant({411,723,.3},-38,1.06);
-	Plant({-192,727,.3},53,1.08);
 
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);
@@ -549,12 +553,17 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 84, 453, 304, 108);
 	// La superficie chiara dello schermo si riflette sulla capsula. L'ampia sorgente
 	// laterale separa il telaio dal fondo senza rivolgere un faretto verso il lettore.
-	Set.Softbox({222,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 218, 84, 117)->SetSpecularScale(.62f);
+	auto* ScreenEdge = Set.Softbox({222,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 218, 84, 117);
+	ScreenEdge->SetSpecularScale(.62f);
+	Graphics.Add(ScreenEdge);
 	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 	// Senza Lumen rinforziamo le stesse sorgenti, evitando due softbox aggiuntive.
 	Set.Softbox({-116,42,196}, {81,32,115}, {.75f,.8f,1.f}, bLight ? 136.f : 94.f, 324, 186, 168);
 	Set.Softbox({-88,-241,228}, {12,-398,128}, {.77f,.83f,1.f}, bLight ? 133.f : 54.f, 269, 146, 115)->SetSpecularScale(.09f);
-	Set.Softbox({0,0,12}, {0,0,210}, {1.f,.72f,.51f}, bLight ? 32.f : 14.f, 492, 412, 310);
+	// Il ritorno caldo del parquet raggiunge le isole acustiche e il bordo
+	// della vetrata. Non deve generare un secondo riflesso sul microfono.
+	Set.Softbox({0,0,154}, {0,0,310}, {1.f,.774f,.57f}, bLight ? 89.f : 62.f, 396, 412, 310)
+		->SetSpecularScale(.035f);
 	for (double Side : {-1.,1.})
 	{
 		for (double X : {-258.,258.})
@@ -584,7 +593,30 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetScreen(true);
 	SetOnAir(false);
 	Set.StudioBounds.Init();
-	return bReady && (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima")) || DressVoxHouse(Set,World,Red));
+	if (!bReady) { return false; }
+	if (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return true; }
+	if (!DressVoxHouse(Set,World,Red)) { return false; }
+	for (int32 I=0; I<2; ++I) { Entrance[I] = Set.Entrance[I]; }
+	return true;
+}
+
+void FVoxDemoRoom::UpdateEntrance(const FVector& Position, float Delta)
+{
+	if (!Entrance[0].IsValid() || !Entrance[1].IsValid()) { return; }
+	const FVector Center = (Entrance[0]->GetComponentLocation()+Entrance[1]->GetComponentLocation())*.5;
+	const FVector Local = Position-Center;
+	// Si apre verso la bussola. Tenere libere le ante finché il giocatore
+	// non è tornato dalla parte interna, fuori dal raggio delle maniglie.
+	const double Reach = EntranceTravel>0.f ? 189. : 165.;
+	const bool bOpen = Local.X < 0. || (Local.X<Reach && FMath::Abs(Local.Y)<149.);
+	const float To = bOpen ? 1.f : 0.f;
+	if (EntranceTravel==To) { return; }
+	EntranceTravel=FMath::FInterpConstantTo(EntranceTravel,To,Delta,bOpen ? 1.68f : 1.06f);
+	const float Angle=90.f*FMath::SmoothStep(0.f,1.f,EntranceTravel);
+	for (int32 I=0; I<2; ++I)
+	{
+		Entrance[I]->SetRelativeRotation(FRotator(0,-90.f+(I ? Angle : -Angle),0));
+	}
 }
 
 void FVoxDemoRoom::SetLighting(int32 Mode)

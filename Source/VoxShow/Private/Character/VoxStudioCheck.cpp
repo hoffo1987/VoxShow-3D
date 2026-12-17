@@ -1,10 +1,14 @@
 #include "VoxStudioPreview.h"
+#include "VoxAuditorium.h"
+#include "MediaPlayer.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 #include "World/VoxDoor.h"
-#include "ChartCreation.h"
+#include "VoxViewTimings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -18,41 +22,29 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
+#include "Widgets/SWidget.h"
 #include "VoxCushionComponent.h"
 #include "World/VoxStudioWindow.h"
+#include "Voice/VoxVoiceSubsystem.h"
 
-namespace
+// Il contatore viene rimosso prima di richiedere lo scatto, anche al bivio.
+bool UVoxStudioPreview::SampleView(const TCHAR* Name)
 {
-	// Il motore campiona separatamente i due thread CPU e il tempo GPU del dispositivo.
-	// Le durate possono sovrapporsi. Un contatore assente non viene stimato dagli altri.
-	struct FVoxViewTimings final : IPerformanceDataConsumer
+	if (!MicSamples)
 	{
-		explicit FVoxViewTimings(const TCHAR* Where) : View(Where) {}
-		FString View;
-		TArray<double> Game, Render, GPU, Frames;
-		void StartCharting() override {}
-		void ProcessFrame(const FFrameData& Sample) override
-		{
-			Frames.Add(Sample.TrueDeltaSeconds * 1000.);
-			Game.Add(Sample.GameThreadTimeSeconds * 1000.);
-			Render.Add(Sample.RenderThreadTimeSeconds * 1000.);
-			if (Sample.GPUTimeSeconds > 0.) { GPU.Add(Sample.GPUTimeSeconds * 1000.); }
-		}
-		void StopCharting() override
-		{
-			auto Summary = [](TArray<double>& Times) -> FString
-			{
-				if (Times.IsEmpty()) { return TEXT("n.d."); }
-				Times.Sort();
-				const int32 N = Times.Num();
-				return FString::Printf(TEXT("%.2f/%.2f"), (Times[(N-1)/2] + Times[N/2]) * .5, Times[(95*N-1)/100]);
-			};
-			UE_LOG(LogVoxShow, Display, TEXT("%s: %d campioni, mediana/p95 ms, gioco %s, rendering %s, GPU %s (%d validi), intervallo %s"),
-				*View, Frames.Num(), *Summary(Game), *Summary(Render), *Summary(GPU), GPU.Num(), *Summary(Frames));
-		}
-	};
+		FVector2D Size;
+		GetWorld()->GetGameViewport()->GetViewportSize(Size);
+		if (Size != FVector2D(1920,1080)) { FinishCheck(false,TEXT("risoluzione della casa")); return false; }
+		MicFrame = 0;
+		MicSamples = MakeShared<FVoxViewTimings>(Name);
+		GEngine->AddPerformanceDataConsumer(MicSamples);
+		return false;
+	}
+	if (++MicFrame < 180) { return false; }
+	GEngine->RemovePerformanceDataConsumer(MicSamples);
+	MicSamples.Reset();
+	return true;
 }
-
 // Dopo l'avvicinamento e la prova con V, ripete F in prima persona e ritrova la vista 6.
 void UVoxStudioPreview::CheckMicrophone()
 {
@@ -277,10 +269,300 @@ void UVoxStudioPreview::CheckMicrophone()
 	}
 }
 
+void UVoxStudioPreview::CheckCinema()
+{
+	using namespace VoxAuditorium;
+	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+	const bool bMovie = FParse::Param(FCommandLine::Get(),TEXT("VoxFilmCinema"));
+	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+		(bLight ? TEXT("Foto/CinemaLeggera") : TEXT("Foto/Cinema")));
+	auto Photo = [&](const FString& File,bool UI=false)
+	{
+		PendingPhoto = Folder / (File+TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(PendingPhoto,UI,false);
+	};
+	auto Key = [&](FKey Button,bool Down)
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+	};
+	auto Tap = [&](FKey KeyCode){ Key(KeyCode,true); Key(KeyCode,false); };
+	auto Step = [&](){ ++Phase; CheckSeconds=0; CinemaFrame=0; };
+	auto Fail = [&](const TCHAR* Reason)
+	{
+		UE_LOG(LogVoxShow,Display,TEXT("cinema: fase %d, posizione %s, tempo %.3f"),Phase,*Player->GetActorLocation().ToString(),FocusTime);
+		FinishCheck(false,Reason);
+	};
+	switch (Phase)
+	{
+	case 160:
+		if (CheckSeconds>22.f) { Fail(TEXT("lettore o luce di proiezione")); return; }
+		if (LightSurfaces.Num()!=6 || !ProjectionLight.IsValid() || !FilmWings[0].IsValid() || !FilmWings[1].IsValid())
+		{ Fail(TEXT("circuiti del cinema")); return; }
+		if (bProjectorRunning && CinemaFade<.96f) { Fail(TEXT("proiezione anticipata")); return; }
+		if (!CinemaFrame) { IFileManager::Get().MakeDirectory(*Folder,true); }
+		if (bMovie && CinemaFrame<212)
+		{
+			Photo(FString::Printf(TEXT("luci-%03d"),CinemaFrame++));
+			return;
+		}
+		if (!bMovie && !CinemaFrame && CheckSeconds>.72f) { Photo(TEXT("accesa")); ++CinemaFrame; return; }
+		if (!bMovie && CinemaFrame==1 && CinemaFade>=.57f) { Photo(TEXT("transizione")); ++CinemaFrame; return; }
+		if (!FilmMaterial || !FilmPlayer || !FilmPlayer->IsPlaying() || Ignition<1.f || MeterCount<6) { return; }
+		if (MotorSpeed<.99f || FilmTravel<=0.) { Fail(TEXT("trascinamento durante il film")); return; }
+		if (!bMovie && CinemaFrame==2) { Photo(TEXT("buio")); ++CinemaFrame; return; }
+		if (bMovie)
+		{
+			// Per la ripresa campione parti con l'idrovolante già nel quadro.
+			if (FilmPlayer->GetDuration().GetTotalSeconds()>14) { FilmPlayer->Seek(FTimespan::FromSeconds(6.6)); }
+			Phase=162;
+			break;
+		}
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation=false;
+		bHouseLights=true;
+		Step();
+		break;
+	case 161:
+	{
+		if (bHouseLights && CinemaFade>0.f) { return; }
+		struct FView { const TCHAR* File; FVector From; FVector To; float FOV; };
+		static const FView Views[]={
+			{TEXT("platea"),{4620,0,-288},{2400,0,-395},88},
+			{TEXT("ingresso"),{5196,-345,-198},{3110,89,-430},88},
+			{TEXT("schermo"),{3614,-184,-510},{2390,0,-421},81},
+			{TEXT("palco"),{2716,121,-660},{4800,0,-337},93},
+			{TEXT("balconata"),{4840,906,-192},{2980,-316,-472},86},
+			{TEXT("poltrone"),{3850,-6,-510},{4160,384,-460},68},
+			{TEXT("popcorn"),{4588,53,-337},{4676,130,-366},40},
+			{TEXT("applique"),{3692,480,-337},{3840,1011,-302},55},
+			{TEXT("volta"),{3430,136,-540},{4118,0,-52},102},
+			{TEXT("passatoia"),{3790,0,-542},{4190,10,-565},83},
+			{TEXT("retro"),{4467,-74,-315},{5220,0,-177},72},
+			{TEXT("sipario"),{2954,385,-587},{2438,638,-523},58},
+			{TEXT("fila"),{4670,103,-323},{4528,211,-390},63},
+			{TEXT("diffusione"),{3300,471,-333},{3526,1011,-346},61},
+			{TEXT("sospensione"),{4353,105,-413},{3964,0,-104},62},
+			{TEXT("uscita"),{2803,608,-662},{2626,987,-702},66},
+			{TEXT("uscita-frontale"),{2682,628,-691},{2682,1040,-691},72},
+			{TEXT("uscita-palco"),{2556,712,-673},{2682,1040,-692},83},
+			{TEXT("uscita-opposta"),{2930,-730,-684},{2682,-1040,-692},80},
+			{TEXT("maniglione"),{2713,912,-691},{2636,1038,-713},57},
+			{TEXT("cerniera"),{2640,953,-629},{2593,1039,-618},47},
+			{TEXT("cuscini"),{4404,144,-348},{4529,207,-394},60},
+			{TEXT("scocca"),{4638,54,-355},{4556,135,-402},57},
+			{TEXT("bracciolo"),{4462,143,-366},{4517,173,-400},47},
+			{TEXT("poggiatesta"),{4456,103,-352},{4536,132,-369},52},
+			{TEXT("numero"),{4620,102,-381},{4558,130,-389},49},
+			{TEXT("rivestimento"),{3927,42,-546},{3980,129,-581},55},
+			{TEXT("targa"),{4031,17,-530},{4071,89,-541},53},
+			{TEXT("gradino"),{3919,19,-553},{3992,64,-584},58},
+			{TEXT("scala-laterale"),{3124,-911,-665},{3541,-936,-700},79},
+			{TEXT("cassa"),{3194,733,-610},{3004,976,-647},47},
+			{TEXT("ribalta"),{2864,-292,-685},{2504,-588,-765},68},
+			{TEXT("palcoscenico"),{3193,0,-593},{2400,0,-502},97},
+			{TEXT("intradosso"),{3170,-581,-373},{3550,-107,-63},92},
+			{TEXT("traversa"),{2700,-732,-695},{2770,-341,-815},87},
+			{TEXT("ripresa-aria"),{2747,-343,-743},{2860,-232,-834},64},
+			{TEXT("quinta"),{3680,-668,-451},{3320,-998,-424},81},
+			{TEXT("gradinata"),{3122,-922,-583},{3943,-916,-507},76},
+			{TEXT("laterale"),{4968,795,-236},{2400,0,-448},75}
+		};
+		const int32 N = CinemaFrame/44;
+		if (N>=int32(UE_ARRAY_COUNT(Views)))
+		{
+			if (bHouseLights)
+			{
+				bHouseLights=false;
+				Lens->SetWorldLocationAndRotation(CinemaOrigin+FVector(3892,3,-508),FRotator(-19,6,0));
+				Lens->SetFieldOfView(77);
+				return;
+			}
+			if (CinemaFade<1.f) { return; }
+			if (CinemaFrame==44*int32(UE_ARRAY_COUNT(Views)))
+			{
+				Photo(TEXT("passi-buio"));
+				++CinemaFrame;
+				return;
+			}
+			SetFirstPerson(true);
+			Step();
+			break;
+		}
+		const auto& Shot=Views[N];
+		Lens->SetWorldLocationAndRotation(CinemaOrigin+Shot.From,(Shot.To-Shot.From).Rotation());
+		Lens->SetFieldOfView(Shot.FOV);
+		if (CinemaFrame%44!=43) { ++CinemaFrame; return; }
+		if (N==0 || N==3)
+		{
+			if (!MicSamples)
+			{
+				MicFrame=0;
+				MicSamples=MakeShared<FVoxViewTimings>(Shot.File);
+				GEngine->AddPerformanceDataConsumer(MicSamples);
+				return;
+			}
+			if (++MicFrame<180) { return; }
+			GEngine->RemovePerformanceDataConsumer(MicSamples);
+			MicSamples.Reset();
+		}
+		Photo(Shot.File);
+		++CinemaFrame;
+		break;
+	}
+	case 162:
+		if (CinemaFade<1.f) { return; }
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		Player->SetActorLocation(CinemaOrigin+FVector(4450,0,-406),false,nullptr,ETeleportType::TeleportPhysics);
+		PC->SetControlRotation(FRotator(-25,58,0));
+		Step();
+		break;
+	case 163:
+		if (CheckSeconds>.45f) { Tap(EKeys::F); Step(); }
+		break;
+	case 164:
+	{
+		if (!bCinemaSeat && CheckSeconds>.2f) { Fail(TEXT("seduta del cinema")); return; }
+		if (!bCinemaSeat) { return; }
+		const int32 Frame=CinemaFrame++;
+		if (Frame==15) { SampledFilmTime=FilmPlayer->GetTime().GetTotalSeconds(); Tap(EKeys::G); }
+		if (Frame==15 && !bMovie) { Photo(TEXT("seduto")); }
+		if (bMovie && Frame<=132) { Photo(FString::Printf(TEXT("focus-%03d"),Frame),true); }
+		if (!bMovie && FocusTime>.53f && bWatching && PropFrame==0) { Photo(TEXT("sfocatura"),true); PropFrame=1; }
+		if ((bMovie && Frame==80) || (!bMovie && bWatching && FocusTime==1.f))
+		{
+			if (!bWatching || FocusTime<.999f || !FilmPlayer->IsPlaying()
+				|| FMath::Abs(FilmPlayer->GetTime().GetTotalSeconds()-SampledFilmTime)<.1)
+			{
+				Fail(TEXT("continuità del film durante il focus")); return;
+			}
+			if (!bMovie) { Photo(TEXT("film"),true); }
+			Tap(EKeys::G);
+		}
+		if (Frame>(bMovie ? 132 : 16) && FocusTime==0 && !bWatching)
+		{
+			if (!PC->GetControlRotation().Equals(BeforeFilm,.05) || PC->IsMoveInputIgnored())
+			{ Fail(TEXT("ritorno dalla proiezione")); return; }
+			if (bMovie) { FinishCheck(true,TEXT("cinema, 212 fotogrammi delle luci e 133 del focus")); return; }
+			if (PropFrame!=1) { Fail(TEXT("comando di focus")); return; }
+			Photo(TEXT("ritorno"));
+			Tap(EKeys::F); Step();
+		}
+		break;
+	}
+	case 165:
+		if (bSeated) { Fail(TEXT("ritorno in piedi")); return; }
+		PC->SetControlRotation(FRotator(-10,180,0));
+		Key(EKeys::W,true); Step();
+		break;
+	case 166:
+	case 167:
+	{
+		const FVector P=Player->GetActorLocation()-CinemaOrigin;
+		if (CheckSeconds>21 || P.Z < -780)
+		{ Key(EKeys::W,false); Key(EKeys::LeftShift,false); Fail(TEXT("percorrenza corsia")); return; }
+		if (Phase==166 && P.X<2800 && P.Z< -700)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: in ribalta %s"),*P.ToString());
+			PC->SetControlRotation(FRotator(14,0,0));
+			Phase=167;
+			CheckSeconds=0;
+		}
+		else if (Phase==167 && P.X>5100 && P.Z> -303)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cinema: risalita %d in %.2f s, %s"),CinemaFrame+1,CheckSeconds,*P.ToString());
+			if (CinemaFrame++==0)
+			{
+				Key(EKeys::LeftShift,true);
+				PC->SetControlRotation(FRotator(-10,180,0));
+				Phase=166;
+				CheckSeconds=0;
+				break;
+			}
+			Key(EKeys::LeftShift,false);
+			Key(EKeys::W,false);
+			Tap(EKeys::I);
+			Step();
+		}
+		break;
+	}
+	case 168:
+		if (CheckSeconds>2.2f)
+		{
+			if (!bHouseLights || CinemaFade>.01f) { Fail(TEXT("accensione sala")); return; }
+			PC->SetControlRotation(FRotator(-6,146,0));
+			Tap(EKeys::I);
+			Tap(EKeys::G);
+			Step();
+		}
+		break;
+	case 169:
+		if (FocusTime>.4f)
+		{
+			Tap(EKeys::G);
+			Step();
+		}
+		else if (CheckSeconds>2.) { Fail(TEXT("inizio focus in piedi")); }
+		break;
+	case 170:
+		if (CheckSeconds>2.85f)
+		{
+			if (bWatching || FocusTime>0.f || PC->IsMoveInputIgnored() || bHouseLights || CinemaFade<.99f ||
+				!PC->GetControlRotation().Equals(FRotator(-6,146,0),.1f))
+			{ Fail(TEXT("inversione del focus in piedi o luci")); return; }
+			Tap(EKeys::P);
+			Step();
+		}
+		break;
+	case 171:
+		if (CheckSeconds>2.f)
+		{
+			if (!bCinemaPaused || CinemaFade>0.f || Ignition>0.f || FilmPlayer->IsPlaying())
+			{ Fail(TEXT("pausa e accensione")); return; }
+			Photo(TEXT("pausa"));
+			bShowControls=true;
+			Tap(EKeys::P);
+			Step();
+		}
+		break;
+	case 172:
+		if (CheckSeconds>3.7f)
+		{
+			if (bCinemaPaused || CinemaFade<1.f || Ignition<1.f || !FilmPlayer->IsPlaying())
+			{ Fail(TEXT("ripartenza nel buio")); return; }
+			if (Overlay->GetRenderOpacity()>0.f) { Fail(TEXT("guida sopra il film")); return; }
+			Tap(EKeys::H);
+			Step();
+		}
+		break;
+	case 173:
+		if (CheckSeconds>.2f)
+		{
+			if (!bCinemaGuide || Overlay->GetRenderOpacity()!=1.f) { Fail(TEXT("richiamo guida in sala")); return; }
+			Tap(EKeys::H);
+			Step();
+		}
+		break;
+	case 174:
+		if (CheckSeconds>.2f)
+		{
+			if (bCinemaGuide || Overlay->GetRenderOpacity()>0.f) { Fail(TEXT("chiusura guida in sala")); return; }
+			FinishCheck(true,TEXT("cinema, proiezione, poltrona, platea nei due sensi, luci, focus, pausa, ripresa e guida"));
+		}
+		break;
+	}
+}
+
 // Prova nella stessa sala e con gli stessi tasti del giocatore. Tempi di simulazione
 // per la fisica, anche quando il salvataggio dei fotogrammi rallenta la macchina.
 void UVoxStudioPreview::CheckProps()
 {
+	// La visita del 036 usa il percorso del 031 per scala e platea.
+	if ((Phase == 147 && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio"))) ||
+		(Wings && (Phase == 148 || Phase >= 154)))
+	{
+		CheckWings();
+		return;
+	}
 	auto Key = [&](const FKey& Button, bool Down)
 	{
 		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
@@ -321,6 +603,224 @@ void UVoxStudioPreview::CheckProps()
 	const FVector LocalAim = Paper ? FVector(0,0,.6) : (Round ? FVector(-5,0,10) : FVector(9,0,23));
 	switch (Phase)
 	{
+	case 154:
+	{
+		if (!BoothReturn.IsValid() || !BoothSpill.IsValid() || !Reels[0].IsValid() || !Reels[1].IsValid() || !BoothLens)
+		{ Fail(TEXT("gruppi del proiettore")); return; }
+		for (auto& Pointer : ClockHands)
+		{
+			if (!Pointer.IsValid()) { Fail(TEXT("lancette dell'orologio")); return; }
+		}
+		for (int32 I=0;I<2;++I)
+		{
+			if (!Needles[I].IsValid() || !Pilots[I].IsValid()) { Fail(TEXT("strumenti della consolle")); return; }
+		}
+		bool bAttached=false;
+		for (TActorIterator<AVoxDoor> It(GetWorld()); It; ++It)
+		{
+			if (It->DoorId!=TEXT("proiettore") || !It->GetLeaf()) { continue; }
+			for (const USceneComponent* Part : It->GetLeaf()->GetAttachChildren())
+			{
+				if (Part && Part->ComponentHasTag(TEXT("BoothDoorFacing")) &&
+					Part->GetRelativeTransform().Equals(FTransform::Identity,.001))
+				{
+					bAttached=true;
+				}
+			}
+		}
+		if (!bAttached) { Fail(TEXT("rivestimento dell'anta della cabina")); return; }
+		SetFirstPerson(true);
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		Player->SetActorLocation(CinemaOrigin+VoxAuditorium::PlanBooth+FVector(-164,-126,90),false,nullptr,ETeleportType::TeleportPhysics);
+		Lens->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		Lens->bUsePawnControlRotation=false;
+		PropFrame=0;
+		Next();
+		break;
+	}
+	case 155:
+		if (!InBooth()) { Fail(TEXT("arrivo in cabina")); return; }
+		if (CheckSeconds>.3f) { Tap(EKeys::P); Next(); }
+		break;
+	case 156:
+	{
+		if (!bBenchPreview || !FeedMaterial || MotorSpeed<1.f || MeterCount<1)
+		{
+			if (CheckSeconds>18.f) { Fail(TEXT("ritorno video in cabina")); }
+			return;
+		}
+		for (int32 I=0;I<2;++I)
+		{
+			const auto Transform=Reels[I]->GetComponentTransform();
+			const double Roll=Needles[I]->GetRelativeRotation().Roll;
+			if (!FMath::IsNearlyEqual(Roll,54.-108.*VideoLevel[I],.01) || FMath::Abs(Roll)>54.01)
+			{ Fail(TEXT("indice fuori dalla scala del controllo video")); return; }
+			if (!Transform.TransformPosition(FVector(0,0,23)).Equals(Hubs[I],.01))
+			{ Fail(TEXT("centro della bobina fuori asse")); return; }
+			const FQuat Turn(FVector::RightVector,FilmTravel/(I ? 13. : 18.));
+			if (!Transform.GetRotation().Equals(Turn,.0001))
+			{
+				UE_LOG(LogVoxShow,Display,TEXT("bobina %d, scarto di %.6f gradi dopo %.3f cm"),
+					I,FMath::RadiansToDegrees(Transform.GetRotation().AngularDistance(Turn)),FilmTravel);
+				Fail(TEXT("rotazione della bobina incoerente con il trascinamento"));
+				return;
+			}
+		}
+		const bool bMovie=FParse::Param(FCommandLine::Get(),TEXT("VoxFilmCabina"));
+		if (PropFrame%180==0)
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("cabina: livelli video %.3f %.3f, riflesso %.2f lm"),
+				VideoLevel[0],VideoLevel[1],BoothSpill->Intensity);
+		}
+		const bool bBenchFilm=bMovie && FParse::Param(FCommandLine::Get(),TEXT("VoxFilmBanco"));
+		const bool bDetailFilm=bBenchFilm && FParse::Param(FCommandLine::Get(),TEXT("VoxFilmDettagli"));
+		const bool bLight=FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
+		const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
+			(bLight?TEXT("Foto/CabinaLeggera"):TEXT("Foto/Cabina")));
+		if (PropFrame==0) { IFileManager::Get().MakeDirectory(*Folder,true); }
+		const FVector Base=VoxAuditorium::PlanBooth+CinemaOrigin;
+		struct FView { const TCHAR* File; FVector From; FVector To; float Fov; };
+		static const FView Views[]={
+			{TEXT("salita"),{225,-312,-210},{228,94,-6},85},
+			{TEXT("passaggio"),{-55,-228,-189},{225,-296,-189},75},
+			{TEXT("discesa"),{222,306,159},{228,-86,-124},85},
+			{TEXT("corrimano"),{236,-43,-34},{159,-138,-193},72},
+			{TEXT("sbarco"),{226,144,72},{142,297,138},84},
+			{TEXT("cabina"),{-195,-112,153},{12,31,116},95},
+			{TEXT("proiettore"),{101,-226,126},{-8,-6,111},79},
+			{TEXT("trasporto"),{23,-118,151},{5,-30,139},63},
+			{TEXT("ottica"),{102,-74,151},{63,-3,135},52},
+			{TEXT("bobina"),{-44,-127,197},{-4,-35,178},67},
+			{TEXT("pannello"),{-149,-37,153},{-74,14,140},67},
+			{TEXT("banco"),{-86,-84,145},{-69,-302,114},95},
+			{TEXT("giuntatrice"),{22,-222,148},{9,-301,99},61},
+			{TEXT("riavvolgitore"),{-155,-202,148},{-164,-300,115},75},
+			{TEXT("archivio"),{50,100,162},{-100,295,122},88},
+			{TEXT("ritorno"),{-84,142,151},{-274,174,144},74},
+			{TEXT("insieme"),{101,-229,171},{-102,117,112},93},
+			{TEXT("macchina"),{-183,-202,146},{13,5,106},81},
+			{TEXT("pavimento"),{-192,93,144},{-55,-81,7},85},
+			{TEXT("orologio"),{-103,-129,157},{-295,-99,166},83},
+			{TEXT("binari"),{-178,-194,178},{-22,53,298},92},
+			{TEXT("parete-scala"),{207,-159,-136},{222,91,5},91},
+			{TEXT("alzata"),{223,-171,-201},{208,-86,-234},72},
+			{TEXT("ingranaggi"),{21,-97,143},{-12,-28,148},49},
+			{TEXT("plancia"),{-158,128,134},{-239,172,102},61},
+			{TEXT("strumenti"),{-92,-132,154},{-69,-323,185},90},
+			{TEXT("tavolo"),{-55,-167,202},{-63,-303,97},92},
+			{TEXT("visore"),{90,-235,141},{50,-306,108},60},
+			{TEXT("quadranti"),{-190,174,124},{-269,174,117},69},
+			{TEXT("mixer"),{-186,204,154},{-246,194,99},61},
+			{TEXT("tastiera"),{-177,123,136},{-244,136,97},50},
+			{TEXT("mobile"),{-93,117,131},{-267,174,115},80},
+			{TEXT("volta-cabina"),{-159,33,160},{-48,-15,300},97},
+			{TEXT("aspirazione"),{-91,-80,207},{-62,0,296},86},
+			{TEXT("interruttori"),{-159,-164,175},{-290,-189,164},79},
+			{TEXT("pedana"),{-88,73,111},{-164,146,11},78},
+			{TEXT("documenti"),{-148,-232,157},{-147,-281,91},60},
+			{TEXT("raccoglitori"),{-136,169,160},{-153,309,151},72},
+			{TEXT("cassetti"),{-147,-152,81},{-210,-278,59},65},
+			{TEXT("pannelli"),{-5,-213,178},{31,-326,188},61},
+			{TEXT("rastrelliera"),{-94,-189,172},{-73,-320,188},59},
+			{TEXT("lame"),{-55,-229,184},{-73,-319,190},59},
+			{TEXT("nastri"),{-148,-207,179},{-184,-317,185},58},
+			{TEXT("molle"),{58,-246,191},{44,-325,207},57},
+			{TEXT("intradosso-cabina"),{-127,-183,148},{-57,26,295},90},
+			{TEXT("sospensione"),{-118,-118,205},{-66,-211,263},88},
+			{TEXT("raccordi"),{-202,-22,215},{-157,-64,298},72},
+			{TEXT("diffusori-cabina"),{-55,79,213},{-63,0,295},84},
+		};
+		const FIntPoint Size=FilmPlayer->GetVideoTrackDimensions(INDEX_NONE,INDEX_NONE);
+		const FVector Display=BoothReturn->GetRelativeScale3D();
+		if (Size.Y>0 && !FMath::IsNearlyEqual(Display.X/Display.Y,double(Size.X)/Size.Y,.001))
+		{ Fail(TEXT("proporzioni del ritorno video")); return; }
+		const int32 N=PropFrame/38;
+		if ((bMovie && PropFrame>=405) || (!bMovie && N>=int32(UE_ARRAY_COUNT(Views))))
+		{
+			Tap(EKeys::P);
+			Next();
+			break;
+		}
+		FView V=Views[bMovie ? 0 : N];
+		if (bMovie)
+		{
+			// Una carrellata continua all'altezza degli occhi segue le due svolte
+			// dei pianerottoli. Due stacchi mostrano il trascinamento e il ritorno.
+			const int32 F=PropFrame-30;
+			const auto Ease=[&](int32 A,int32 B){ return FMath::SmoothStep(double(A),double(B),double(F)); };
+			if (bBenchFilm)
+			{
+				auto Dolly=[&](int32 A,int32 B,FVector Eye,FVector End,FVector Aim,FVector Final,float Fov)
+				{
+					const double T=Ease(A,B);
+					V.From=FMath::Lerp(Eye,End,T);
+					V.To=FMath::Lerp(Aim,Final,T);
+					V.Fov=Fov;
+				};
+				if (bDetailFilm)
+				{
+					// Cinque passaggi dal piano del banco alle sospensioni e sopra la lanterna.
+					if (F<75) { Dolly(0,75,{-131,-80,144},{-89,-134,166},{-65,-300,136},{-72,-309,160},90); }
+					else if (F<158) { Dolly(75,158,{-179,-203,175},{-60,-204,183},{-184,-316,183},{-70,-323,189},66); }
+					else if (F<226) { Dolly(158,226,{-88,-217,189},{13,-218,174},{-84,-318,186},{36,-322,189},59); }
+					else if (F<299) { Dolly(226,299,{-166,-96,171},{-37,-128,181},{-82,-201,255},{-29,-209,269},84); }
+					else { Dolly(299,375,{-148,-118,201},{-14,-120,187},{-89,0,295},{-37,0,293},82); }
+				}
+				else if (F<81) { Dolly(0,81,{-147,-75,143},{-62,-133,167},{-73,-305,133},{-66,-307,151},90); }
+				else if (F<165) { Dolly(81,165,{-120,-210,151},{7,-220,150},{-149,-311,103},{20,-305,105},68); }
+				else if (F<235) { Dolly(165,235,{-186,206,151},{-182,137,123},{-248,189,102},{-269,171,122},64); }
+				else if (F<297) { Dolly(235,297,{-88,92,118},{-84,141,166},{-223,168,62},{-273,174,154},73); }
+				else { Dolly(297,375,{-188,-133,161},{-97,-148,142},{-44,0,243},{-8,-22,145},82); }
+			}
+			else if (F<246)
+			{
+				const double X=FMath::Lerp(-93.,225.,Ease(0,60))-286.*Ease(192,249);
+				const double Y=-296.+567.*Ease(42,206)-127.*Ease(217,253);
+				const double Height=F>=206 ? 0. : FMath::Clamp(.75*Y-180.,-360.,0.);
+				const double Yaw=90.*Ease(28,78)+90.*Ease(170,215)+76.*Ease(211,250);
+				const double Pitch=2.+24.*Ease(30,71)-32.*Ease(148,205)-3.*Ease(210,247);
+				V.From=FVector(X,Y,Height+159.);
+				V.To=V.From+FRotator(Pitch,Yaw,0).Vector()*168.;
+				V.Fov=83;
+			}
+			else if (F<334)
+			{
+				const double T=Ease(246,334);
+				V.From=FMath::Lerp(FVector(97,-206,133),FVector(-43,-125,167),T);
+				V.To=FMath::Lerp(FVector(1,-8,120),FVector(3,-34,141),T);
+				V.Fov=68.f-15.f*T;
+			}
+			else
+			{
+				V=Views[15];
+				V.From.Y+=36.*Ease(334,375);
+			}
+		}
+		Lens->SetWorldLocationAndRotation(Base+V.From,(V.To-V.From).Rotation());
+		Lens->SetFieldOfView(V.Fov);
+		const bool bSave=bMovie ? PropFrame>=30 : PropFrame%38==37;
+		if (bSave)
+		{
+			const TCHAR* Prefix=bDetailFilm ? TEXT("dettagli") : (bBenchFilm ? TEXT("banco") : TEXT("visita"));
+			PendingPhoto=Folder/(bMovie ? FString::Printf(TEXT("%s-%03d.png"),Prefix,PropFrame-30) : FString(V.File)+TEXT(".png"));
+			FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+		}
+		++PropFrame;
+		break;
+	}
+	case 157:
+		if (CheckSeconds>.94f)
+		{
+			if (bBenchPreview || MotorSpeed>0.f || FilmTravel<30. || FilmPlayer->IsPlaying() || BoothSpill->Intensity>0.f)
+			{ Fail(TEXT("arresto motore in cabina")); return; }
+			for (int32 I=0;I<2;++I)
+			{
+				if (!FMath::IsNearlyEqual(Needles[I]->GetRelativeRotation().Roll,54.,.01))
+				{ Fail(TEXT("ritorno a zero degli strumenti")); return; }
+			}
+			FinishCheck(true,TEXT("cabina, strumenti, ritorno video e due bobine in asse, avvio e arresto"));
+		}
+		break;
 	case 147:
 	{
 		const FCollisionQueryParams Query(SCENE_QUERY_STAT(VoxDoorClearance),false,Player.Get());
@@ -370,9 +870,9 @@ void UVoxStudioPreview::CheckProps()
 			{TEXT("stanza-8"), {3956,312,162}, {4249,540,131}},
 			{TEXT("cabina"), {4894,130,162}, {5203,-60,127}},
 			{TEXT("rampa"), {5341,295,159}, {5344,-89,-117}},
-			{TEXT("platea"), {5212,-214,-198}, {4856,37,-215}},
-			{TEXT("proiezione"), {5172,49,-219}, {4858,0,-184}},
-			{TEXT("poltrone"), {4885,-198,-196}, {5115,71,-291}},
+			{TEXT("platea"), {5080,-617,-185}, {2750,125,-447}},
+			{TEXT("proiezione"), {4394,0,-344}, {2400,0,-450}},
+			{TEXT("poltrone"), {2705,-574,-675}, {4664,113,-358}},
 		};
 		const bool bBefore = FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"));
 		const int32 Shot = PropFrame/48;
@@ -392,22 +892,7 @@ void UVoxStudioPreview::CheckProps()
 		if (PropFrame%48 != 47) { ++PropFrame; return; }
 		// 47 fotogrammi di assestamento e 180 campioni in tempo reale. Salva
 		// il PNG solo quando il motore ha smesso di misurare questa vista.
-		if (Shot==0 || Shot==3 || Shot==5 || Shot==7 || Shot==17)
-		{
-			if (!MicSamples)
-			{
-				FVector2D Size;
-				GetWorld()->GetGameViewport()->GetViewportSize(Size);
-				if (Size != FVector2D(1920,1080)) { Fail(TEXT("risoluzione della casa")); return; }
-				MicFrame = 0;
-				MicSamples = MakeShared<FVoxViewTimings>(View.File);
-				GEngine->AddPerformanceDataConsumer(MicSamples);
-				return;
-			}
-			if (++MicFrame < 180) { return; }
-			GEngine->RemovePerformanceDataConsumer(MicSamples);
-			MicSamples.Reset();
-		}
+		if ((Shot==0 || Shot==3 || Shot==5 || Shot==7 || Shot==17) && !SampleView(View.File)) { return; }
 		++PropFrame;
 		const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
@@ -423,7 +908,7 @@ void UVoxStudioPreview::CheckProps()
 	case 150:
 	case 151:
 	{
-		const FVector Pos = Player->GetActorLocation();
+		const FVector Pos = Player->GetActorLocation() - BoothFloor;
 		const bool bDown = Phase == 150;
 		if (CheckSeconds>7.f || Pos.Z < -328.)
 		{
@@ -434,6 +919,17 @@ void UVoxStudioPreview::CheckProps()
 		}
 		if ((bDown && Pos.Y < -272. && Pos.Z < -249.) || (!bDown && Pos.Y > 266. && Pos.Z > 80.))
 		{
+			if (Wings)
+			{
+				const auto* Audio = GetWorld()->GetSubsystem<UVoxVoiceSubsystem>();
+				const FName Expected(bDown ? TEXT("cinema") : TEXT("proiettore"));
+				if (!Audio || Audio->SpaceAt(Lens->GetComponentLocation())!=Expected)
+				{
+					Key(EKeys::W,false);
+					Fail(TEXT("riverbero sulla scala"));
+					return;
+				}
+			}
 			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, tempo %.2f s, posizione %s"),Phase,CheckSeconds,*Pos.ToString());
 			if (bDown)
 			{
@@ -444,7 +940,22 @@ void UVoxStudioPreview::CheckProps()
 			else
 			{
 				Key(EKeys::W,false);
-				FinishCheck(true,TEXT("casa, cinema e scala nei due sensi"));
+				if (Wings)
+				{
+					Player->GetCharacterMovement()->StopMovementImmediately();
+					Phase = 158;
+					CheckSeconds = 0.f;
+				}
+				else if (++StairTrips < 2)
+				{
+					// Riparti dal punto raggiunto, senza riposizionare la capsula.
+					Player->GetCharacterMovement()->StopMovementImmediately();
+					PC->SetControlRotation(FRotator(-26,-90,0));
+					Phase = 149;
+					CheckSeconds = 0.f;
+					break;
+				}
+				else { FinishCheck(true,TEXT("casa, cinema e due giri della scala nei due sensi")); }
 			}
 		}
 		break;
@@ -452,20 +963,29 @@ void UVoxStudioPreview::CheckProps()
 	case 152:
 	case 153:
 	{
-		const FVector Pos = Player->GetActorLocation();
+		const FVector Pos = Player->GetActorLocation() - BoothFloor;
 		if (CheckSeconds>4.f || Pos.Z < -328.)
 		{
 			Key(EKeys::W,false);
 			UE_LOG(LogVoxShow,Display,TEXT("scala: fase %d, posizione %s"),Phase,*Pos.ToString());
 			Fail(TEXT("accesso alla platea")); return;
 		}
-		if (Phase==152 && Pos.X < 5120.)
+		if (Phase==152 && Pos.X < 0.)
 		{
 			UE_LOG(LogVoxShow,Display,TEXT("scala: in platea %s"),*Pos.ToString());
+			if (Wings)
+			{
+				Key(EKeys::W,false);
+				Player->GetCharacterMovement()->StopMovementImmediately();
+				Phase = 159;
+				CinemaFrame = 0;
+				CheckSeconds = 0.f;
+				break;
+			}
 			PC->SetControlRotation(FRotator(0,0,0));
 			Next();
 		}
-		if (Phase==153 && Pos.X > 5333.)
+		if (Phase==153 && Pos.X > 213.)
 		{
 			PC->SetControlRotation(FRotator(24,90,0));
 			Phase = 151;
@@ -1237,7 +1757,12 @@ void UVoxStudioPreview::CheckProps()
 			{{1800,844,154},{1912,1364,101},87,TEXT("52-foyer.png")},
 			{{343,201,41},{366,209,29.3},39,TEXT("53-innesti.png")}
 		};
-		const FView& Shot = Views[Phase-120];
+		FView Shot = Views[Phase-120];
+		if (Phase == 126 && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")))
+		{
+			Shot.Eye = FVector(-585,0,162)-Origin;
+			Shot.Target = FVector(0,0,168)-Origin;
+		}
 		Lens->SetFieldOfView(Shot.Fov);
 		Lens->SetWorldLocationAndRotation(Origin+Shot.Eye,(Shot.Target-Shot.Eye).Rotation());
 		if (CheckSeconds < .84f) { return; }

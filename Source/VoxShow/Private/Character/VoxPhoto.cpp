@@ -8,6 +8,9 @@
 #include "Camera/CameraComponent.h"
 #include "Character/VoxMouth.h"
 #include "Character/VoxPuppet.h"
+#include "World/VoxHouseLighting.h"
+#include "VoxViewTimings.h"
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
@@ -26,6 +29,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Paths.h"
 #include "ShaderCompiler.h"
@@ -92,7 +96,9 @@ namespace
 		double Since = 0.0;
 		bool bRequested = false;
 		bool bGroup = false;
+		double GroupSeconds = 3.;
 		TArray<double> Intervals;
+		TSharedPtr<FVoxViewTimings> Timings;
 		double LastFrame = 0.0;
 		bool bToldShaders = false;
 		FTSTicker::FDelegateHandle Ticker;
@@ -100,6 +106,11 @@ namespace
 
 	void PhotoFinish(const TSharedRef<FPhotoSession>& Session, const FString& Line)
 	{
+		if (Session->Timings && GEngine)
+		{
+			GEngine->RemovePerformanceDataConsumer(Session->Timings);
+			Session->Timings.Reset();
+		}
 		UE_LOG(LogVoxShow, Display, TEXT("foto: %s"), *Line);
 		FTSTicker::GetCoreTicker().RemoveTicker(Session->Ticker);
 		if (Session->bQuit && Session->World.IsValid())
@@ -143,16 +154,25 @@ namespace
 			}
 			if (Session->bGroup)
 			{
-				// Dopo il caricamento, tre secondi di gioco senza lettura del framebuffer.
+				// Tre secondi normalmente. La finestra più lunga serve alle catture di PerfToolset.
+				if (!Session->Timings)
+				{
+					Session->Timings = MakeShared<FVoxViewTimings>(TEXT("gruppo"));
+					GEngine->AddPerformanceDataConsumer(Session->Timings);
+				}
 				if (Session->LastFrame > 0.0)
 				{
 					Session->Intervals.Add((Now - Session->LastFrame) * 1000.0);
 				}
 				Session->LastFrame = Now;
-				if (Now - Session->Since < PhotoSettle + 3.0 || Session->Intervals.IsEmpty())
+				// Una prima compilazione può bloccare il frame per più della durata
+				// della prova. Una sola coppia di frame non misura il gruppo in moto.
+				if (Now - Session->Since < PhotoSettle + Session->GroupSeconds || Session->Intervals.Num()<60)
 				{
 					return true;
 				}
+				GEngine->RemovePerformanceDataConsumer(Session->Timings);
+				Session->Timings.Reset();
 				Session->Intervals.Sort();
 				const int32 N = Session->Intervals.Num();
 				UE_LOG(LogVoxShow, Display, TEXT("foto: gruppo di 7 corpi, %d intervalli, mediana %.2f ms, p95 %.2f ms"),
@@ -292,6 +312,11 @@ namespace
 			Group->Folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Foto/Gruppo")));
 			IFileManager::Get().MakeDirectory(*Group->Folder, true);
 			Group->bQuit = Group->bGroup = true;
+			int32 Seconds = 3;
+			if (FParse::Value(FCommandLine::Get(),TEXT("VoxGroupSeconds="),Seconds))
+			{
+				Group->GroupSeconds = FMath::Clamp(Seconds,3,150);
+			}
 			for (int32 Index = 0; Index < 7; ++Index)
 			{
 				const float Angle = FMath::DegreesToRadians(float(Index - 3) * 11.f);
@@ -320,6 +345,14 @@ namespace
 			Settings.MotionBlurAmount = 0.f;
 			Settings.bOverride_AutoExposureBias = true;
 			Settings.AutoExposureBias = -.35f;
+			// Senza flash la foto deve avere la stessa esposizione del giocatore.
+			if (bHouseLight)
+			{
+				if (const auto* Lighting = World->GetSubsystem<UVoxHouseLighting>())
+				{
+					Lighting->SetCamera(*Camera->GetCameraComponent());
+				}
+			}
 			if (!bHouseLight)
 			{
 				APointLight* Fill = World->SpawnActor<APointLight>(Eye, FRotator::ZeroRotator, Params);

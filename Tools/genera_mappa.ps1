@@ -2,19 +2,24 @@
 # Uso:  powershell -ExecutionPolicy Bypass -File Tools\genera_mappa.ps1
 # Serve il progetto già compilato (Tools\build.ps1 lo fa e poi chiama questo script se la mappa è vecchia).
 
-param([switch]$Bivio)
+param([switch]$Bivio, [switch]$SoloFinitureAli)
 
 . "$PSScriptRoot\comune.ps1"
 
 # Con un editor aperto la mappa si salverebbe da due parti: si ferma (codice 2). Nell'editor aperto si usa
 # File > Execute Python Script > Tools/genera_mappa.py.
 Stop-VoxSeEditorAperto 'mappa'
-if ($Bivio) {
+if ($SoloFinitureAli -and !$Bivio) { throw 'Le ali richiedono -Bivio.' }
+if ($Bivio -and !$SoloFinitureAli) {
     & python -B "$PSScriptRoot\finiture_ingresso.py"
     if ($LASTEXITCODE) { throw 'Finiture del foyer non generate. Controlla NumPy nel Python di sistema.' }
 }
 
-$nome = if ($Bivio) { 'genera_bivio' } else { 'genera_mappa' }
+if ($Bivio) {
+    & python -B "$PSScriptRoot\finiture_ali.py"
+    if ($LASTEXITCODE) { throw 'Errore nella generazione delle finiture dei corridoi.' }
+}
+$nome = if ($SoloFinitureAli) { 'genera_ali' } elseif ($Bivio) { 'genera_bivio' } else { 'genera_mappa' }
 $script = (Join-Path $PSScriptRoot "$nome.py") -replace '\\', '/'
 $log = Join-Path $Logs "$nome.log"
 # il registro vero dell'editor va in $log (-abslog); l'uscita della console ne ha solo l'inizio

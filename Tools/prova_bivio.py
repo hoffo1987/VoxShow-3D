@@ -77,6 +77,27 @@ class TestFork(unittest.TestCase):
             self.assertEqual(windows[key]["location"], (x+213, y, 117))
             self.assertEqual(windows[key]["yaw"], 180 if i < 4 else 0)
 
+    def test_gallery_ends(self):
+        # Le imbotti di soglie.py terminano sul filo interno del muro da 20 cm.
+        for room, side, w, h in (("ristoro",-1,280,260), ("proiettore",1,110,220)):
+            doorway = self.doors[room]
+            self.assertEqual(doorway["location"], (3710,side*460,0))
+            self.assertEqual((doorway["width"],doorway["height"]), (w,h))
+
+    def test_gallery_models(self):
+        # Un nuovo modello senza blocco del preparatore o senza verifica di avvio
+        # darebbe risultati diversi sulla macchina dell'autore e su una copia nuova.
+        import re
+        root = Path(__file__).resolve().parents[1]
+        models = {p.stem for p in (root/"Modelli/Ali").glob("SM_*.py")}
+        self.assertEqual(len(models),22)
+        for script in ("prepara_bivio.ps1","demo.ps1"):
+            source = (root/"Tools"/script).read_text(encoding="utf-8-sig")
+            named = set(re.findall(r"'(SM_\w+)'",source))
+            self.assertFalse(models-named,script)
+        dressing = (root/"Source/VoxShow/Private/Character/VoxWingDisplays.cpp").read_text(encoding="utf-8-sig")
+        self.assertEqual(set(re.findall(r'"(SM_\w+)"',dressing.split("};",1)[0])),models)
+
     def test_entry(self):
         self.assertEqual(bounds(self.rooms["foyer"])[0][0], fork.ENTRY)
         walls = [p for p in self.boxes if p["material"]=="wall"]
@@ -173,6 +194,32 @@ class TestStone(unittest.TestCase):
             return [[zlib.crc32(layer.tobytes()) for layer in channels]
                     for _, *channels in finish.maps(64)]
         self.assertEqual(hashes(),hashes())
+
+    def test_runner_registration(self):
+        import numpy as np
+        import finiture_ali as finish
+        # 1 cm per pixel, verifica anche il centro del medaglione rispetto alla porta.
+        for wine in (False,True):
+            surface = finish.runner(wine,900,192)
+            tint, normal, rough = finish.maps(surface)
+            self.assertEqual(tint.shape,(192,900,3))
+            self.assertGreater(tint[96,450,0],tint[96,650,0])
+            self.assertEqual(tint[96,630,0]>tint[96,630,1],wine)
+            self.assertLess(float(np.abs(tint[:,0].astype(float)-tint[:,-1]).mean()),16)
+            self.assertGreater(float(normal[:,:,:2].std()),1)
+            self.assertGreater(float(rough.std()),2)
+            again = finish.maps(finish.runner(wine,900,192))
+            for a,b in zip((tint,normal,rough),again):
+                np.testing.assert_array_equal(a,b)
+
+    def test_wall_felt(self):
+        import numpy as np
+        import finiture_ali as finish
+        tint, normal, rough = finish.maps(finish.acoustic(480))
+        holes = tint[:,:,0]<130
+        self.assertTrue(.05<holes.mean()<.22)
+        self.assertGreater(rough[holes].mean(),rough[~holes].mean()+22)
+        np.testing.assert_allclose(np.linalg.norm(normal.astype(float)-128,axis=2),127,atol=1)
 
     def test_texture_set(self):
         size = 96

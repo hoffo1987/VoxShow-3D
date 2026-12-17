@@ -268,6 +268,22 @@ struct FVoxWingCheck
 				const FVector Target(X,Y-Sign*156.,(N==1 || N==2) ? 115. : 147.);
 				Shot(*FString::Printf(TEXT("sosta-%02d"),N+1),{X-26,Y+Sign*((N==1 || N==2) ? 106. : 52.),162},Target);
 			}
+
+			// A sinistra l'arco d'ingresso dal foyer, a destra il terzo arco
+			// fra due campate. La vista lungo la volta include entrambi i vetri.
+			const double Arch = Doors[I*4+(I ? 2 : 0)].X-450.;
+			Shot(I ? TEXT("arco-dx") : TEXT("arco-sx"),{Arch-322,Y-Sign*19,154},{Arch,Y,160});
+			const double Bay = Doors[I*4+1].X;
+			Shot(I ? TEXT("volta-dx") : TEXT("volta-sx"),{Bay-379,Y+Sign*14,147},{Bay-54,Y,304});
+			// Di traverso il lato lungo della plafoniera rimane orizzontale.
+			const double Lamp = Bay+291.;
+			Shot(I ? TEXT("lampada-dx") : TEXT("lampada-sx"),{Lamp,Y-Sign*86,151},{Lamp,Y,302});
+			const double Relief = Doors[I*4+2].X+185.;
+			Shot(I ? TEXT("fregio-dx") : TEXT("fregio-sx"),{Relief-Sign*36,Y+Sign*29,159},
+				{Relief,Y-Sign*180,165});
+			const double Last = Doors[I*4+3].X;
+			Shot(I ? TEXT("pavimento-dx") : TEXT("pavimento-sx"),{Last-172,Y-Sign*34,134},{Last,Y,0});
+			Shot(I ? TEXT("arrivo-dx") : TEXT("arrivo-sx"),{Last+27,Y+Sign*28,157},{End-126,Y,163});
 		}
 		Shot(TEXT("ristoro"),Rest+FVector(-350,0,162),Rest+FVector(38,147,114));
 		Shot(TEXT("cabina"),Booth+FVector(-226,130,162),Booth+FVector(83,-60,127));

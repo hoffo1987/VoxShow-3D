@@ -271,4 +271,4 @@ inline bool AddVoxPopScreen(UStaticMeshComponent* Boom)
 bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tally);
 bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& Places);
 bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal, UMaterialInterface* Stone);
-void DressVoxDisplays(FVoxRoomDresser& Set, FVector Wall, int32 Number);
+bool DressVoxGalleries(FVoxRoomDresser& Set, FVector O, const TMap<FName,FBox>& Places);

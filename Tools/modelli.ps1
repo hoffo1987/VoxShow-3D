@@ -59,6 +59,12 @@ $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
+        if ($_.Directory.Name -eq 'Ali') {
+            $helpers = Get-ChildItem -LiteralPath $_.DirectoryName -File -Filter '*.py' | Where-Object BaseName -NotLike 'SM_*' | Sort-Object Name
+            foreach ($helper in $helpers) {
+                $impronta += (Get-FileHash -LiteralPath $helper.FullName -Algorithm SHA256).Hash
+            }
+        }
         if ($_.BaseName -in 'SM_Microfono','SM_Morsetto','SM_Avambraccio','SM_Bilanciere') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\braccio.py') -Algorithm SHA256).Hash
         }

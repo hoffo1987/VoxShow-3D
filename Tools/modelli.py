@@ -220,7 +220,7 @@ def import_one(item):
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(old)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
-    if not skeletal and area in {"Stanze", "Ingresso"}:
+    if not skeletal and area in {"Stanze", "Ingresso", "Ali"}:
         paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
         if path not in paths:
             raise RuntimeError(f"Nessun nuovo oggetto importato per {name}")
@@ -231,8 +231,8 @@ def import_one(item):
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked,
               "triangoli_fonte": source}
-    if not skeletal and area in {"Stanze", "Ingresso"}:
-        fraction = 1. if area == "Ingresso" else fallback_fraction(name, source)
+    if not skeletal and area in {"Stanze", "Ingresso", "Ali"}:
+        fraction = 1. if area in {"Ingresso","Ali"} else fallback_fraction(name, source)
         result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled", True)

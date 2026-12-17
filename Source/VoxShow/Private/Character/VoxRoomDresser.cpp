@@ -108,24 +108,16 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		auto* Mark = Set.Finish(Tone,1.28f);
 		const double AxisY = bWings ? Floor(Sign < 0 ? TEXT("corridoio_sx") : TEXT("corridoio_dx")).Y : Hall.Y;
 		const FVector Door(Center.X,AxisY+Sign*178,Hall.Z);
-		Set.Block(Door+FVector(-115,0,159),{67,4,91},Oak);
-		Set.Block(Door+FVector(-115,-Sign*2.35,159),{59,1.25,83},Dark);
-		Set.Block(Door+FVector(-115,-Sign*3.1,198),{58,1,1.9},Mark);
-		Text(*FString::Printf(TEXT("%02d"),N),Door+FVector(-115,-Sign*3.7,167),-90*Sign,45,49);
-		Text(TEXT("STUDIO"),Door+FVector(-115,-Sign*3.7,132),-90*Sign,9,47);
-		Set.Light(Door+FVector(-115,-Sign*65,191),bWings ? Amber : Tone,47,172);
-		if (bWings)
+		if (!bWings)
 		{
-			for (double X : {-141.,-89.})
-			{
-				for (double Z : {122.,194.})
-				{
-					auto* Screw = Set.Prop(TEXT("Cylinder"),Door+FVector(X,-Sign*3.35,Z),0,false,{.019,.019,.005},Edge);
-					Screw->SetRelativeRotation(FRotator(0,0,90));
-					Screw->SetCullDistance(850.f);
-				}
-			}
+			Set.Block(Door+FVector(-115,0,159),{67,4,91},Oak);
+			Set.Block(Door+FVector(-115,-Sign*2.35,159),{59,1.25,83},Dark);
+			Set.Block(Door+FVector(-115,-Sign*3.1,198),{58,1,1.9},Mark);
 		}
+		const double PlaqueDepth = bWings ? 6.71 : 3.7;
+		Text(*FString::Printf(TEXT("%02d"),N),Door+FVector(-115,-Sign*PlaqueDepth,167),-90*Sign,bWings ? 38 : 45,49);
+		Text(TEXT("STUDIO"),Door+FVector(-115,-Sign*PlaqueDepth,132),-90*Sign,9,47);
+		Set.Light(Door+FVector(-115,-Sign*65,191),bWings ? Amber : Tone,47,172);
 		Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby);
 		if (N==1) { continue; }
 		Set.StudioBounds = Places.FindChecked(Id);

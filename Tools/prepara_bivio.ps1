@@ -1,11 +1,14 @@
 ﻿# Richiede la base del 031 già pronta. Non rigenera la mappa condivisa né le finiture dello studio.
-param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello)
+param([switch]$SoloMappa, [switch]$SoloArredi, [string[]]$Modello, [switch]$SoloFinitureAli)
 
 . "$PSScriptRoot\comune.ps1"
 $models = 'SM_Caffe','SM_Pellicola','SM_Plafone',
     'SM_VoxShow','SM_Portone','SM_AntaIngresso','SM_Salotto','SM_TavoloLettura',
     'SM_BancoIngresso','SM_LampadaIngresso','SM_Imbotte','SM_NuvolaIngresso','SM_Accordo','SM_Seminato',
     'SM_Quinte','SM_Solchi','SM_Felce','SM_Ficus','SM_Tramonto','SM_Partitura','SM_Bussola'
+$wingModels = 'SM_Convocazioni','SM_AngoloLettura','SM_Guardaroba','SM_Caffetteria','SM_Interfono','SM_Rumoristi','SM_Montaggio','SM_Programma','SM_VoltaRistoro','SM_VoltaCabina','SM_PareteRistoro','SM_PareteCabina','SM_ArcoRistoro','SM_ArcoCabina','SM_DogaCorsia','SM_QuintaMostre','SM_FregioGiorno','SM_FregioNotte','SM_Segnastudio','SM_TestataAli','SM_SogliaRistoro','SM_SogliaCabina'
+$models += $wingModels
+if ($SoloFinitureAli -and ($SoloMappa -or $SoloArredi -or $Modello)) { throw 'Usa -SoloFinitureAli da solo.' }
 if ($SoloMappa -and ($SoloArredi -or $Modello)) { throw 'Usa -SoloMappa da solo.' }
 if ($Modello) {
     foreach ($name in $Modello) { if ($models -notcontains $name) { throw "Modello sconosciuto $name" } }
@@ -20,9 +23,19 @@ foreach ($surface in 'Radica','Brunito','Opalina','Saia','Verde','Rosso','Onice'
         $assets += "Content/VoxShow/Materiali/T_Foyer${surface}_$map.uasset"
     }
 }
+if ($SoloFinitureAli) { $assets = @() }
+foreach ($surface in 'Ristoro','Cabina','Feltro') {
+    $assets += "Content/VoxShow/Materiali/M_VoxAli$surface.uasset"
+    foreach ($map in 'Tinta','Rilievo','Ruvido') {
+        $assets += "Content/VoxShow/Materiali/T_Ali${surface}_$map.uasset"
+    }
+}
 if ($SoloArredi) { $assets = @() }
-if (!$SoloMappa) {
-    $assets += $models | ForEach-Object { "Content/VoxShow/Modelli/Ingresso/$_.uasset" }
+if (!$SoloMappa -and !$SoloFinitureAli) {
+    foreach ($name in $models) {
+        $area = if ($wingModels -contains $name) { 'Ali' } else { 'Ingresso' }
+        $assets += "Content/VoxShow/Modelli/$area/$name.uasset"
+    }
 }
 
 function Assert-VoxBivioIdle {
@@ -61,7 +74,7 @@ try {
         $held += $lock
         Write-Output "Bloccato $path ($($lock.id))"
     }
-    if (!$SoloMappa) {
+    if (!$SoloMappa -and !$SoloFinitureAli) {
         Assert-VoxBivioIdle
         & "$PSScriptRoot\modelli.ps1" -Modello $models -RiusaMateriali -AttendiTurno
         if ($LASTEXITCODE -eq 2) { exit 2 }
@@ -69,7 +82,7 @@ try {
     }
     if (!$SoloArredi) {
         Assert-VoxBivioIdle
-        & "$PSScriptRoot\genera_mappa.ps1" -Bivio
+        & "$PSScriptRoot\genera_mappa.ps1" -Bivio -SoloFinitureAli:$SoloFinitureAli
         if ($LASTEXITCODE -eq 2) { exit 2 }
         if ($LASTEXITCODE) { throw 'Generazione di L_Bivio non riuscita.' }
     }

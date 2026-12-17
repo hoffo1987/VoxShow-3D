@@ -131,6 +131,15 @@ def terrazzo():
         materiali.master(f"M_VoxFoyer{finish}", maps, tiling=True)
 
 
+def wing_finishes():
+    import materiali
+    folder = Path(house.project_dir()) / "Saved" / "Modelli"
+    for finish in ("Ristoro","Cabina","Feltro"):
+        maps = tuple(materiali.texture(folder,f"T_Ali{finish}_{k}",k=="Rilievo")
+                     for k in ("Tinta","Rilievo","Ruvido"))
+        materiali.master(f"M_VoxAli{finish}",maps,tiling=True)
+
+
 def main():
     if "--conti" in sys.argv:
         print(house.summary(layout(house.load_plan())))
@@ -138,6 +147,7 @@ def main():
     import unreal
 
     try:
+        wing_finishes()
         pieces = layout(house.load_plan())
         terrazzo()
         house.MAP_PATH = LEVEL

@@ -18,11 +18,15 @@ vedere anche Astra, scritto in modo permanente.
 
 I percorsi usano `%USERPROFILE%`: nel repository non va il nome dell'utente.
 
+`STATO.md` ha anche la nota «Per Astra: rivedi e migliora le integrazioni di Claude»: l'utente chiede ad Astra di
+rivedere e migliorare il 025 e il 026 guardando il 2D, e di rifare il 027 (il copione sul leggio), scartato da Claude.
+
 Fuori: una copia del 2D dentro questo repository o in quello di Astra (basta leggerlo dov'è).
 
 ## Criteri (verificabili)
 - [x] `AGENTS.md` dice dove sono il codice e il gioco di VoxShow 2D sul PC, e che si leggono soltanto.
 - [x] Nessun nome dell'utente nei percorsi.
+- [x] In `STATO.md` la richiesta ad Astra di rivedere e migliorare il 025 e il 026 e di rifare il 027.
 
 ## Contratti usati
 Nessuno.

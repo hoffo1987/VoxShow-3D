@@ -61,6 +61,22 @@ Si prende il primo numero libero. Il 042 e il 043 sono già occupati dalle richi
 [#41](https://github.com/hoffo1987/VoxShow-3D/pull/41) e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42), il 044
 è di Claude. Si riparte dal 045, controllando anche le richieste successive.
 
+## Per Astra: rivedi e migliora le integrazioni di Claude
+
+Richiesta dell'utente del 18 dicembre. Ora che il 2D si può guardare (`AGENTS.md`), Astra rivede e migliora le ultime
+integrazioni di Claude nelle stanze di doppiaggio:
+
+- [025 Il doppiaggio nella stanza](https://github.com/hoffo1987/VoxShow-3D/pull/35), ramo `claude/025-doppiaggio-stanza`:
+  microfono, schermo, tasti, cartello della battuta, take mandate all'host.
+- [026 Il computer della stanza](https://github.com/hoffo1987/VoxShow-3D/pull/44), ramo `claude/026-computer-stanza`
+  (contiene il 025): scena, cast, timer e via dallo schermo del computer.
+- 027 Il copione sul leggio: Claude l'ha scartato, lo fa Astra da capo.
+
+Cosa guardare: come si usano davvero nella stanza, confrontati con VoxShow 2D; se i modelli servono al gioco o sono solo
+decorazione; l'aspetto («Sala buia», token di `Data/ui-token.json`); che reggano in rete (`Tools/rete.ps1 -SoloStanza`,
+`-SoloComputer`). La revisione si scrive nel file del compito, sul ramo della PR. I miglioramenti si fanno in un compito
+di Astra (`astra/NNN-…`) che parte da `claude/026-computer-stanza`, o da `main` dopo che l'utente ha unito le due PR.
+
 ## Aspetta l'utente
 
 - Su due PC con microfono, controllare che la bocca remota segua le sillabe anche a volume basso e si chiuda

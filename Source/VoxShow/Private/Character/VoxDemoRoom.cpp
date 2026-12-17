@@ -16,6 +16,7 @@
 #include "ProceduralMeshComponent.h"
 #include "VoxShow.h"
 #include "World/VoxStudioWindow.h"
+#include "World/VoxRoom.h"
 
 #include "VoxRoomDresser.h"
 
@@ -32,7 +33,7 @@ namespace
 	}
 }
 
-bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
+bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 {
 	if (!World || !Bounds.IsValid || !Bounds.GetSize().Equals(FVector(880, 900, 320), 1.) || Wall.IsValid())
 	{
@@ -41,6 +42,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	FVector Origin = Bounds.GetCenter() + FVector(0, 60, 0);
 	Origin.Z = Bounds.Min.Z;
 	FVoxRoomDresser Set;
+	Set.bPreview = bPreview;
 	if (!Set.Prepare(World, Origin))
 	{
 		return false;
@@ -132,7 +134,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		FTransform Pose(FRotator(0, Yaw, 0), Base);
 		Pose *= Support ? Support->GetComponentTransform() : Set.Stage->GetActorTransform();
 		auto* Item = World->SpawnActor<AVoxStudioProp>();
-		if (!Item || !Item->Prepare(Set.Models.FindChecked(Model),Name,Matter,Kg,Pose))
+		if (!Item || !Item->Prepare(Set.Models.FindChecked(Model),Name,Matter,Kg,Pose,bPreview))
 		{
 			bReady = false;
 			return nullptr;
@@ -143,6 +145,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 		else
 		{
 			Skin->SetBoundsScale(1.08f);
+			Skin->SetWorldPositionOffsetDisableDistance(1200);
 			Skin->SetEvaluateWorldPositionOffset(false);
 		}
 		if (Matter == EVoxMatter::Fabric)
@@ -150,7 +153,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 			SetVoxDemoSlot(Skin,TEXT("MI_Avorio"),Set.Grain(Set.CoverCloth,Cream,1,1));
 			SetVoxDemoSlot(Skin,TEXT("MI_Ocra"),Set.Grain(Set.CoverCloth,{.64f,.30f,.067f},1,1));
 			SetVoxDemoSlot(Skin,TEXT("MI_Petrolio"),Set.Grain(Set.CoverCloth,{.028f,.114f,.121f},1,1));
-			if (!Item->FitCover()) { bReady = false; return nullptr; }
+			if (bPreview && !Item->FitCover()) { bReady = false; return nullptr; }
 		}
 		Items.Add(Item);
 		return Item;
@@ -159,7 +162,7 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	{
 		// La strelitzia ha finiture proprie anche nel modello importato.
 		auto* Pot = Furnish(TEXT("SM_Pianta"), At, Yaw, true, FVector(Scale));
-		if (!Pot || !Foliage.Add(*Pot)) { bReady = false; }
+		if (!Pot || (bPreview && !Foliage.Add(*Pot))) { bReady = false; }
 	};
 	Solid(Set.Block({0, -60, .10}, {878, 898, .18}, Ink));
 	for (int32 Row = 0; Row < 39; ++Row)
@@ -264,8 +267,14 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Projection = Cloth;
 	SetVoxDemoSlot(Bind(Furnish(TEXT("SM_Schermo"), {427,0,62},90,false,FVector(1.42)), EVoxControl::Screen), TEXT("MI_Schermo"), Cloth);
 	Graphics.Add(Set.Softbox({260,0,168}, {100,0,122}, {1.f,.49f,.31f}, 158, 180, 236, 133));
-	auto* Red = Set.Finish(FLinearColor::Black);
-	Tally = Red;
+	for (int32 I=0; I<8; ++I)
+	{
+		Set.StudioLights[I] = Set.Finish(FLinearColor::Black);
+		StudioLights[I] = Set.StudioLights[I];
+	}
+	auto* Red = Set.StudioLights[0];
+	auto* Receiver = Set.Finish(FLinearColor::Black);
+	LoungeLight = Receiver;
 	SetVoxDemoSlot(Furnish(TEXT("SM_OnAir"), {433,0,266},90,false,FVector(1.47)), TEXT("MI_InOnda"), Red);
 	SetVoxDemoSlot(Furnish(TEXT("SM_OnAir"), {0,380,242},180), TEXT("MI_InOnda"), Red);
 	TallyLight = Set.Light({403,0,270}, {1.f,.027f,.009f}, 148, 157);
@@ -443,17 +452,25 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	// Le superfici continue di tutta la casa provengono da genera_mappa.py.
 	// Al di là della vetrata, le finiture del tratto di corridoio di fronte allo studio.
-	for (double Y : {411.,769.})
+	bool bSingleHall = false;
+	for (TActorIterator<AVoxRoom> It(World); It; ++It)
 	{
-		Set.Block({200,Y,296}, {1280,2,12}, Walnut);
-		Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
-		Set.Block({451,Y,8}, {774,2,16}, Walnut);
-		Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		if (It->RoomId == TEXT("corridoio")) { bSingleHall = true; break; }
 	}
-	Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
-	Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
-	Plant({411,723,.3},-38,1.06);
-	Plant({-192,727,.3},53,1.08);
+	if (bSingleHall)
+	{
+		for (double Y : {411.,769.})
+		{
+			Set.Block({200,Y,296}, {1280,2,12}, Walnut);
+			Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
+			Set.Block({451,Y,8}, {774,2,16}, Walnut);
+			Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		}
+		Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
+		Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
+		Plant({411,723,.3},-38,1.06);
+		Plant({-192,727,.3},53,1.08);
+	}
 
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);
@@ -549,12 +566,17 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 84, 453, 304, 108);
 	// La superficie chiara dello schermo si riflette sulla capsula. L'ampia sorgente
 	// laterale separa il telaio dal fondo senza rivolgere un faretto verso il lettore.
-	Set.Softbox({222,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 218, 84, 117)->SetSpecularScale(.62f);
+	auto* ScreenEdge = Set.Softbox({222,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 218, 84, 117);
+	ScreenEdge->SetSpecularScale(.62f);
+	Graphics.Add(ScreenEdge);
 	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 	// Senza Lumen rinforziamo le stesse sorgenti, evitando due softbox aggiuntive.
 	Set.Softbox({-116,42,196}, {81,32,115}, {.75f,.8f,1.f}, bLight ? 136.f : 94.f, 324, 186, 168);
 	Set.Softbox({-88,-241,228}, {12,-398,128}, {.77f,.83f,1.f}, bLight ? 133.f : 54.f, 269, 146, 115)->SetSpecularScale(.09f);
-	Set.Softbox({0,0,12}, {0,0,210}, {1.f,.72f,.51f}, bLight ? 32.f : 14.f, 492, 412, 310);
+	// Il ritorno caldo del parquet raggiunge le isole acustiche e il bordo
+	// della vetrata. Non deve generare un secondo riflesso sul microfono.
+	Set.Softbox({0,0,154}, {0,0,310}, {1.f,.774f,.57f}, bLight ? 89.f : 62.f, 396, 412, 310)
+		->SetSpecularScale(.035f);
 	for (double Side : {-1.,1.})
 	{
 		for (double X : {-258.,258.})
@@ -584,7 +606,35 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetScreen(true);
 	SetOnAir(false);
 	Set.StudioBounds.Init();
-	return bReady && (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima")) || DressVoxHouse(Set,World,Red));
+	if (!bReady) { return false; }
+	if (bPreview && FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return true; }
+	if (!DressVoxHouse(Set,World,Receiver)) { return false; }
+	for (int32 I=0; I<2; ++I) { Entrance[I] = Set.Entrance[I]; }
+	return true;
+}
+
+bool FVoxDemoRoom::NearEntrance(const FVector& Position) const
+{
+	if (!Entrance[0].IsValid() || !Entrance[1].IsValid()) { return false; }
+	const FVector Center = (Entrance[0]->GetComponentLocation()+Entrance[1]->GetComponentLocation())*.5;
+	const FVector Local = Position-Center;
+	// Si apre verso la bussola. Tenere libere le ante finché il giocatore
+	// non è tornato dalla parte interna, fuori dal raggio delle maniglie.
+	const double Reach = EntranceTravel>0.f ? 189. : 165.;
+	return Local.X < 0. || (Local.X<Reach && FMath::Abs(Local.Y)<149.);
+}
+
+void FVoxDemoRoom::MoveEntrance(bool bOpen, float Delta)
+{
+	if (!Entrance[0].IsValid() || !Entrance[1].IsValid()) { return; }
+	const float To = bOpen ? 1.f : 0.f;
+	if (EntranceTravel==To) { return; }
+	EntranceTravel=FMath::FInterpConstantTo(EntranceTravel,To,Delta,bOpen ? 1.68f : 1.06f);
+	const float Angle=90.f*FMath::SmoothStep(0.f,1.f,EntranceTravel);
+	for (int32 I=0; I<2; ++I)
+	{
+		Entrance[I]->SetRelativeRotation(FRotator(0,-90.f+(I ? Angle : -Angle),0));
+	}
 }
 
 void FVoxDemoRoom::SetLighting(int32 Mode)
@@ -628,14 +678,25 @@ void FVoxDemoRoom::SetScreen(bool bOn)
 
 void FVoxDemoRoom::SetOnAir(bool bOn)
 {
-	if (auto* Mat = Tally.Get())
+	SetLiveStudios(bOn ? 1 : 0);
+}
+
+void FVoxDemoRoom::SetLiveStudios(uint8 Mask)
+{
+	auto Illuminate = [](UMaterialInstanceDynamic* Mat, bool bOn)
 	{
+		if (!Mat) { return; }
 		Mat->SetVectorParameterValue(TEXT("Tint"), bOn ? FLinearColor(1.f, .022f, .006f) : FLinearColor(.014f, .006f, .006f));
 		Mat->SetScalarParameterValue(TEXT("Glow"), bOn ? 3.f : 0.f);
+	};
+	for (int32 I=0; I<8; ++I)
+	{
+		Illuminate(StudioLights[I].Get(), (Mask & (1 << I)) != 0);
 	}
+	Illuminate(LoungeLight.Get(), Mask != 0);
 	if (auto* Light = TallyLight.Get())
 	{
-		Light->SetVisibility(bOn);
+		Light->SetVisibility((Mask & 1) != 0);
 	}
 }
 

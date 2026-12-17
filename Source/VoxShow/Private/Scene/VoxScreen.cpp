@@ -7,6 +7,7 @@
 #include "Math/RotationMatrix.h"
 #include "MediaPlayer.h"
 #include "MediaTexture.h"
+#include "Misc/App.h"
 #include "Scene/VoxSceneSound.h"
 #include "UObject/ConstructorHelpers.h"
 #include "VoxShow.h"
@@ -53,10 +54,43 @@ void AVoxScreen::SetWidth(float Centimeters)
 	ApplySize();
 }
 
+void AVoxScreen::SetCinemaCanvas(float WidthCm, float HeightCm, UMaterialInterface* Standby, UMaterialInterface* Projection)
+{
+	// In platea il decoder è già aperto durante il conto alla rovescia. Alla prima proiezione
+	// bastano circa 120 ms invece dei 220 di un avvio a freddo. Le repliche usano la misura del lettore.
+	Follow.PlayLead = 0.120;
+	// La scala X dell'attore indica la larghezza in metri al cinema del 021.
+	// Il quadro ruotato ha già la sua scala, quindi non deve ereditarla una seconda volta.
+	Panel->SetAbsolute(false, false, true);
+	SetActorScale3D(FVector(WidthCm / 100.f, 1, 1));
+	CanvasHeight = FMath::Max(1.f, HeightCm);
+	StandbyMaterial = Standby;
+	Panel->SetMaterial(0, Standby);
+	if (FApp::CanEverRender() && GetNetMode() != NM_DedicatedServer)
+	{
+		Material = UMaterialInstanceDynamic::Create(Projection, this);
+		Material->SetScalarParameterValue(TEXT("Lamp"), 3.1f);
+	}
+	SetWidth(WidthCm);
+}
+
+void AVoxScreen::ShowOnCanvas(bool bShow)
+{
+	if (!StandbyMaterial || bOnCanvas == bShow) { return; }
+	bOnCanvas = bShow;
+	Panel->SetMaterial(0, bShow ? Material.Get() : StandbyMaterial.Get());
+	ApplySize();
+	UE_LOG(LogVoxShow, Display, TEXT("cinema: telo %s, quadro %.1f x %.1f cm"),
+		bShow ? TEXT("in proiezione") : TEXT("a riposo"),
+		Panel->GetComponentScale().X * 100., Panel->GetComponentScale().Y * 100.);
+}
+
 void AVoxScreen::ApplySize()
 {
-	// Il piano misura 100 cm: dopo la rotazione la sua X è la larghezza, la Y l'altezza.
-	Panel->SetRelativeScale3D(FVector(Width / 100.f, Width / Aspect / 100.f, 1.f));
+	// I formati più stretti lasciano visibile il fondo nero, quelli più larghi le due fasce orizzontali.
+	const float Ratio = StandbyMaterial && !bOnCanvas ? Width / CanvasHeight : Aspect;
+	const float W = CanvasHeight > 0.f ? FMath::Min(Width, CanvasHeight * Ratio) : Width;
+	Panel->SetRelativeScale3D(FVector(W / 100.f, W / Ratio / 100.f, 1.f));
 }
 
 void AVoxScreen::OpenVideo(const FString& Mp4, double ShowAt)
@@ -75,9 +109,12 @@ void AVoxScreen::OpenVideo(const FString& Mp4, double ShowAt)
 		Texture->ClearColor = FLinearColor::Black;
 		Texture->SetMediaPlayer(Player);
 		Texture->UpdateResource();
-		Material = UMaterialInstanceDynamic::Create(Panel->GetMaterial(0), this);
+		if (!Material)
+		{
+			Material = UMaterialInstanceDynamic::Create(Panel->GetMaterial(0), this);
+			Panel->SetMaterial(0, Material);
+		}
 		Material->SetTextureParameterValue(TextureParameter, Texture);
-		Panel->SetMaterial(0, Material);
 		Source = NewObject<UFileMediaSource>(this, TEXT("File"));
 	}
 	Source->SetFilePath(Mp4);
@@ -116,6 +153,8 @@ void AVoxScreen::StartAtTime(double LocalStart)
 {
 	Meter = FVoxDriftMeter();
 	StartTime = FPlatformTime::Seconds();
+	// Durante i bip della replica il fotogramma finale del giro scorso resta nascosto.
+	if (LocalStart > StartTime) { ShowOnCanvas(false); }
 	LastMediaTime = -1.0;
 	Sound->StartAtTime(LocalStart);
 }
@@ -123,6 +162,7 @@ void AVoxScreen::StartAtTime(double LocalStart)
 void AVoxScreen::StopScene()
 {
 	Sound->StopScene();
+	ShowOnCanvas(false);
 	PlayRequested = -1000.0;
 	if (Player && Player->IsPlaying())
 	{
@@ -208,6 +248,7 @@ void AVoxScreen::Tick(float DeltaSeconds)
 	const double Now = FPlatformTime::Seconds();
 	const double Clock = Sound->GetPosition();
 	const double MediaTime = GetVideoTime();
+	if (bAspectKnown && Clock >= 0.0 && Player->IsPlaying()) { ShowOnCanvas(true); }
 	const bool bPlaying = Player->IsPlaying() || Now - PlayRequested < 1.0;
 	const double SinceSeek = Now - LastSeekTime;
 	if (Meter.Stats.FirstMotion < 0.0 && Player->IsPlaying() && LastMediaTime >= 0.0 && MediaTime > LastMediaTime)

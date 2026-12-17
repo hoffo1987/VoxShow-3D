@@ -49,7 +49,7 @@ AVoxStudioProp::AVoxStudioProp()
 	Body->SetNotifyRigidBodyCollision(true);
 }
 
-bool AVoxStudioProp::Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose)
+bool AVoxStudioProp::Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter Material, float Kg, const FTransform& Pose, bool bSimulate)
 {
 	if (!Model || !Model->GetBodySetup() || Model->GetBodySetup()->AggGeom.GetElementCount() == 0)
 	{
@@ -61,6 +61,13 @@ bool AVoxStudioProp::Prepare(UStaticMesh* Model, const TCHAR* Name, EVoxMatter M
 	Mass = Kg;
 	Matter = Material;
 	Body->SetStaticMesh(Model);
+	// In partita gli oggetti da lancio della prova restano in posa su tutti i PC.
+	if (!bSimulate)
+	{
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SetActorTransform(Home);
+		return true;
+	}
 	const FVoxResponse R = StudioResponse(Matter);
 	auto* Surface = NewObject<UPhysicalMaterial>(this);
 	Surface->Friction = R.Grip;

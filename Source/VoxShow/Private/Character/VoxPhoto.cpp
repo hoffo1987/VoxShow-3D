@@ -8,6 +8,11 @@
 #include "Camera/CameraComponent.h"
 #include "Character/VoxMouth.h"
 #include "Character/VoxPuppet.h"
+#include "World/VoxHouseLighting.h"
+#include "VoxAuditorium.h"
+#include "VoxHouse.h"
+#include "VoxViewTimings.h"
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
@@ -26,6 +31,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Paths.h"
 #include "ShaderCompiler.h"
@@ -83,6 +89,7 @@ namespace
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<AActor> Model;
 		TArray<TWeakObjectPtr<ACameraActor>> Cameras;
+		TArray<FString> HouseViews;
 		TWeakObjectPtr<APointLight> Fill;
 		FString Folder;
 		FString Name;
@@ -92,7 +99,9 @@ namespace
 		double Since = 0.0;
 		bool bRequested = false;
 		bool bGroup = false;
+		double GroupSeconds = 3.;
 		TArray<double> Intervals;
+		TSharedPtr<FVoxViewTimings> Timings;
 		double LastFrame = 0.0;
 		bool bToldShaders = false;
 		FTSTicker::FDelegateHandle Ticker;
@@ -100,6 +109,11 @@ namespace
 
 	void PhotoFinish(const TSharedRef<FPhotoSession>& Session, const FString& Line)
 	{
+		if (Session->Timings && GEngine)
+		{
+			GEngine->RemovePerformanceDataConsumer(Session->Timings);
+			Session->Timings.Reset();
+		}
 		UE_LOG(LogVoxShow, Display, TEXT("foto: %s"), *Line);
 		FTSTicker::GetCoreTicker().RemoveTicker(Session->Ticker);
 		if (Session->bQuit && Session->World.IsValid())
@@ -124,7 +138,9 @@ namespace
 			return false;
 		}
 		ACameraActor* Camera = Session->Cameras[Session->View].Get();
-		const FString File = FPaths::Combine(Session->Folder, FString(PhotoViews[Session->View].Name) + TEXT(".png"));
+		const bool bHouse = !Session->HouseViews.IsEmpty();
+		const TCHAR* ViewName = bHouse ? *Session->HouseViews[Session->View] : PhotoViews[Session->View].Name;
+		const FString File = FPaths::Combine(Session->Folder, FString(ViewName) + TEXT(".png"));
 		if (Session->Since == 0.0)
 		{
 			Player->SetViewTarget(Camera);
@@ -141,22 +157,44 @@ namespace
 			{
 				return true;
 			}
-			if (Session->bGroup)
+			if (Session->bGroup || bHouse)
 			{
-				// Dopo il caricamento, tre secondi di gioco senza lettura del framebuffer.
+				// Tre secondi normalmente. La finestra più lunga serve alle catture di PerfToolset.
+				if (!Session->Timings)
+				{
+					Session->Timings = MakeShared<FVoxViewTimings>(bHouse ? ViewName : TEXT("gruppo"));
+					GEngine->AddPerformanceDataConsumer(Session->Timings);
+				}
 				if (Session->LastFrame > 0.0)
 				{
 					Session->Intervals.Add((Now - Session->LastFrame) * 1000.0);
 				}
 				Session->LastFrame = Now;
-				if (Now - Session->Since < PhotoSettle + 3.0 || Session->Intervals.IsEmpty())
+				// Una prima compilazione può bloccare il frame per più della durata
+				// della prova. Una sola coppia di frame non misura il gruppo in moto.
+				if (Now - Session->Since < PhotoSettle + Session->GroupSeconds || Session->Intervals.Num()<60)
 				{
 					return true;
 				}
+				GEngine->RemovePerformanceDataConsumer(Session->Timings);
+				Session->Timings.Reset();
 				Session->Intervals.Sort();
 				const int32 N = Session->Intervals.Num();
-				UE_LOG(LogVoxShow, Display, TEXT("foto: gruppo di 7 corpi, %d intervalli, mediana %.2f ms, p95 %.2f ms"),
-					N, Session->Intervals[N / 2], Session->Intervals[(N - 1) * 95 / 100]);
+				if (bHouse)
+				{
+					double Sum = 0.;
+					for (const double Ms : Session->Intervals) { Sum += Ms; }
+					UE_LOG(LogVoxShow, Display, TEXT("foto: partita %s, %d intervalli, mediana %.2f ms, p95 %.2f ms, media %.1f fps"),
+						ViewName, N, (Session->Intervals[(N-1)/2]+Session->Intervals[N/2])*.5,
+						Session->Intervals[(95*N-1)/100], 1000.*N/FMath::Max(Sum,.001));
+					Session->Intervals.Reset();
+					Session->LastFrame = 0.;
+				}
+				else
+				{
+					UE_LOG(LogVoxShow, Display, TEXT("foto: gruppo di 7 corpi, %d intervalli, mediana %.2f ms, p95 %.2f ms"),
+						N, Session->Intervals[N / 2], Session->Intervals[(N - 1) * 95 / 100]);
+				}
 			}
 			IFileManager::Get().Delete(*File, false, true, true);
 			FScreenshotRequest::RequestScreenshot(File, false, false);
@@ -178,6 +216,86 @@ namespace
 		}
 		return true;
 	}
+
+#if !UE_BUILD_SHIPPING
+	// Partita singola reale. Nessun arredamento o punto luce aggiunto dalla prova.
+	void HousePhotoRun(const TArray<FString>& Args, UWorld* World)
+	{
+		APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
+		if (!Player || World->GetNetMode()!=NM_Standalone || !Args.Contains(TEXT("esci")) ||
+			FParse::Param(FCommandLine::Get(),TEXT("VoxDemo")) || World->GetMapName()!=TEXT("L_Casa"))
+		{
+			UE_LOG(LogVoxShow,Display,TEXT("foto: FALLITO, Vox.FotoCasa esci richiede L_Casa in partita singola"));
+			return;
+		}
+		TSharedRef<FPhotoSession> Tour = MakeShared<FPhotoSession>();
+		Tour->World = World;
+		Tour->Name = TEXT("Partita");
+		Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Foto/Partita")));
+		Tour->bQuit = true;
+		Tour->GroupSeconds = 1.;
+		IFileManager::Get().MakeDirectory(*Tour->Folder,true);
+		TMap<FName,FVector> Floors;
+		for (TActorIterator<AVoxRoom> It(World); It; ++It)
+		{
+			const FBox Space = It->GetSpaceBounds();
+			Floors.Add(It->RoomId,FVector(Space.GetCenter().X,Space.GetCenter().Y,Space.Min.Z));
+		}
+		int32 Houses = 0;
+		for (TActorIterator<AVoxHouse> It(World); It; ++It)
+		{
+			if (It->ActorHasTag(TEXT("VoxGenerato")) && It->IsActorTickEnabled()) { ++Houses; }
+		}
+		const auto* Lighting = World->GetSubsystem<UVoxHouseLighting>();
+		if (Houses!=1 || Floors.Num()!=14 || !Lighting || !Floors.Contains(TEXT("cinema")))
+		{
+			PhotoFinish(Tour,TEXT("FALLITO, casa di gioco incompleta"));
+			return;
+		}
+		auto Shot = [&](const FString& File, FName Anchor, FVector Eye, FVector Aim, float Fov)
+		{
+			const FVector* Base = Floors.Find(Anchor);
+			if (!Base) { return; }
+			auto* Camera = World->SpawnActor<ACameraActor>(*Base+Eye,(Aim-Eye).Rotation());
+			if (!Camera) { return; }
+			auto* Lens = Camera->GetCameraComponent();
+			Lens->SetConstraintAspectRatio(false);
+			Lens->SetFieldOfView(Fov);
+			Lighting->SetCamera(*Lens);
+			Tour->Cameras.Add(Camera);
+			Tour->HouseViews.Add(File);
+		};
+		Shot(TEXT("foyer"),TEXT("foyer"),{-240,0,162},{685,0,148},87);
+		Shot(TEXT("portone"),TEXT("foyer"),{-107,0,157},{-445,0,153},78);
+		for (const TCHAR* Id : {TEXT("corridoio_sx"),TEXT("corridoio_dx")})
+		{
+			Shot(Id,Id,{-1160,12,162},{800,0,138},84);
+		}
+		Shot(TEXT("stanza_1"),TEXT("stanza_1"),{-197,195,160},{220,22,141},87);
+		for (int32 N=2; N<=8; ++N)
+		{
+			const FString Id = FString::Printf(TEXT("stanza_%d"),N);
+			const double Side = N%2==0 ? 1. : -1.;
+			const double Sign = N<5 ? -1. : 1.;
+			Shot(Id,FName(*Id),{-225*Side,-167*Sign,157},{148*Side,42*Sign,121},90);
+		}
+		Shot(TEXT("ristoro"),TEXT("ristoro"),{-350,0,162},{38,147,114},95);
+		Shot(TEXT("proiettore"),TEXT("proiettore"),{-226,130,162},{83,-60,127},89);
+		Shot(TEXT("cinema"),TEXT("proiettore"),FVector(4620,0,-288)-VoxAuditorium::PlanBooth,
+			FVector(2400,0,-395)-VoxAuditorium::PlanBooth,88);
+		if (Tour->Cameras.Num()!=15)
+		{
+			PhotoFinish(Tour,TEXT("FALLITO, inquadrature della partita incomplete"));
+			return;
+		}
+		if (APawn* Pawn = Player->GetPawn()) { Pawn->SetActorHiddenInGame(true); }
+		Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs HousePhotoCommand(TEXT("Vox.FotoCasa"),
+		TEXT("Vox.FotoCasa esci fotografa i quattordici luoghi e il portone nella partita singola."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&HousePhotoRun));
+#endif
 
 	UObject* FindPhotoModel(const FString& Name)
 	{
@@ -285,17 +403,23 @@ namespace
 				return;
 			}
 			// Il proprietario è l'ottavo giocatore. La foto usa sette copie animate, senza connessioni simulate.
-			const FVector Eye = Spot + FVector(0, 285, 158);
+			// Il banco e il tavolino fiancheggiano il gruppo. La lente guarda verso il portone.
+			const FVector Eye = Spot + FVector(182, 0, 158);
 			TSharedRef<FPhotoSession> Group = MakeShared<FPhotoSession>();
 			Group->World = World;
 			Group->Name = TEXT("Gruppo");
 			Group->Folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Foto/Gruppo")));
 			IFileManager::Get().MakeDirectory(*Group->Folder, true);
 			Group->bQuit = Group->bGroup = true;
+			int32 Seconds = 3;
+			if (FParse::Value(FCommandLine::Get(),TEXT("VoxGroupSeconds="),Seconds))
+			{
+				Group->GroupSeconds = FMath::Clamp(Seconds,3,150);
+			}
 			for (int32 Index = 0; Index < 7; ++Index)
 			{
 				const float Angle = FMath::DegreesToRadians(float(Index - 3) * 11.f);
-				const FVector Facing(-FMath::Sin(Angle), FMath::Cos(Angle), 0.);
+				const FVector Facing(FMath::Cos(Angle), FMath::Sin(Angle), 0.);
 				const FVector Location = Eye - Facing * 404. - FVector(0, 0, 68);
 				AVoxCharacter* Other = World->SpawnActor<AVoxCharacter>(Location, Facing.Rotation(), Params);
 				if (!Other || !Other->GetMesh()->GetSkeletalMeshAsset() || !Other->GetMesh()->GetAnimInstance())
@@ -312,7 +436,7 @@ namespace
 			{
 				Pawn->SetActorHiddenInGame(true);
 			}
-			ACameraActor* Camera = World->SpawnActor<ACameraActor>(Eye, FRotator(-7, -90, 0), Params);
+			ACameraActor* Camera = World->SpawnActor<ACameraActor>(Eye, FRotator(-7, 180, 0), Params);
 			Camera->GetCameraComponent()->SetFieldOfView(82.f);
 			Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
 			FPostProcessSettings& Settings = Camera->GetCameraComponent()->PostProcessSettings;
@@ -320,6 +444,14 @@ namespace
 			Settings.MotionBlurAmount = 0.f;
 			Settings.bOverride_AutoExposureBias = true;
 			Settings.AutoExposureBias = -.35f;
+			// Senza flash la foto deve avere la stessa esposizione del giocatore.
+			if (bHouseLight)
+			{
+				if (const auto* Lighting = World->GetSubsystem<UVoxHouseLighting>())
+				{
+					Lighting->SetCamera(*Camera->GetCameraComponent());
+				}
+			}
 			if (!bHouseLight)
 			{
 				APointLight* Fill = World->SpawnActor<APointLight>(Eye, FRotator::ZeroRotator, Params);

@@ -16,14 +16,14 @@
 
 namespace
 {
-	// I posti intorno alla partenza: tre file di tre nel corridoio (largo 360 cm), così nessuno nasce dentro un altro.
-	constexpr float SpawnSpacingSide = 100.f;
-	constexpr float SpawnSpacingRow = 120.f;
+	// Tre file dal punto di partenza verso il bivio. Dietro rimane libero il sensore del portone.
+	constexpr float SpawnSpacingSide = 90.f;
+	constexpr float SpawnSpacingRow = 90.f;
 
 	FVector SpawnOffset(int32 Index)
 	{
 		static const float Sides[] = { 0.f, -SpawnSpacingSide, SpawnSpacingSide };
-		static const float Rows[] = { 0.f, -SpawnSpacingRow, SpawnSpacingRow };
+		static const float Rows[] = { 0.f, SpawnSpacingRow, 2.f*SpawnSpacingRow };
 		const int32 Slot = Index % 9;
 		return FVector(Rows[Slot / 3], Sides[Slot % 3], 0.f);
 	}

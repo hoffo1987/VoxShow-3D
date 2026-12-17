@@ -176,11 +176,15 @@ bool FVoxSceneStartTest::RunTest(const FString& Parameters)
 				bCorrected = true;
 			}
 		}
+		return Follow.PlayLead;
 	};
 	// Il caso della revisione: 200 ms alla partenza, un salto appena assestato, poi tutto a posto. La partenza resta
 	// quella di prima del salto, e la prova la boccia.
 	FVoxDriftMeter Late;
-	Run(0.2, Late);
+	const double ReplayLead = Run(0.2, Late);
+	TestTrue(TEXT("la replica recupera metà dello scarto prima del salto"), FMath::IsNearlyEqual(ReplayLead, 0.12, 1e-9));
+	FVoxDriftMeter Behind;
+	TestTrue(TEXT("ritardo iniziale, anticipo della replica aumentato"), FMath::IsNearlyEqual(Run(-0.2, Behind), 0.32, 1e-9));
 	TestEqual(TEXT("un salto solo"), Late.Stats.Seeks, 1);
 	TestTrue(TEXT("la partenza è misurata"), Late.Stats.bStartMeasured);
 	TestTrue(FString::Printf(TEXT("la partenza è quella prima del salto (%.0f ms)"), Late.Stats.StartDrift * 1000.0),
@@ -191,7 +195,7 @@ bool FVoxSceneStartTest::RunTest(const FString& Parameters)
 
 	// Una partenza buona: niente salti, passa.
 	FVoxDriftMeter Good;
-	Run(0.02, Good);
+	TestTrue(TEXT("con la misura intera corregge tutto lo scarto"), FMath::IsNearlyEqual(Run(0.02, Good), 0.2, 1e-9));
 	TestEqual(TEXT("senza salti"), Good.Stats.Seeks, 0);
 	TestTrue(TEXT("partenza 20 ms"), FMath::IsNearlyEqual(Good.Stats.StartDrift, 0.02, 1e-9));
 	TestTrue(FString::Printf(TEXT("passa («%s»)"), *Good.Stats.Problem(0.04, 0.1, 0.15)), Good.Stats.Problem(0.04, 0.1, 0.15).IsEmpty());

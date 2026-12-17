@@ -50,9 +50,35 @@ TEST_FOLDER = f"{ROOT}/Prova"
 TEST_LEVEL = f"{TEST_FOLDER}/L_ProvaPersonaggio"
 TEST_SOUND = "S_ProvaVoce"
 
+CINEMA_MODELS = (
+    "SM_CieloSala", "SM_Rosone", "SM_DiffusoreSala", "SM_PannelloSala", "SM_AppliqueSala", "SM_PortaleSala",
+    "SM_TendaSala", "SM_Ribalta", "SM_Fauteuil", "SM_Popcorn", "SM_Corsia", "SM_FilaSala", "SM_FronteFila",
+    "SM_PortaSala", "SM_LanternaSala", "SM_MascheraSala", "SM_PassatoiaSala", "SM_ScalaCabina", "SM_VanoScala",
+    "SM_Proiettore", "SM_Rullo", "SM_BancoCabina", "SM_ArchivioCabina", "SM_SoffittoCabina", "SM_ConsolleCabina",
+    "SM_ParquetCabina", "SM_BoiserieCabina", "SM_FoderaCabina", "SM_PareteBanco",
+)
+
+
+def use_explicit_tangents(name, fraction):
+    # In UE 5.9 NaniteBuilder azzera X e Y nella riserva ridotta. Solo
+    # con tangenti implicite chiama CalcTangents (MikkTSpace) dopo il taglio.
+    # La riserva integrale conserva invece i vettori della mesh originale.
+    return name not in CINEMA_MODELS or fraction >= 1.
+
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    "SM_PareteBanco": 1,
+    "SM_ParquetCabina": 1, "SM_BoiserieCabina": 1, "SM_PassatoiaSala": 1, "SM_FoderaCabina": 1,
+    "SM_Ribalta": 1,
+    "SM_ScalaCabina": 1, "SM_VanoScala": 1, "SM_ConsolleCabina": 2, "SM_BancoCabina": 51,
+    "SM_ArchivioCabina": 1, "SM_SoffittoCabina": 1, "SM_Rullo": 1, "SM_Proiettore": 12,
+    "SM_Fauteuil": 4, "SM_Corsia": 1, "SM_FilaSala": 1, "SM_FronteFila": 1, "SM_PortaleSala": 1, "SM_TendaSala": 1, "SM_Popcorn": 1,
+    "SM_Rosone": 1, "SM_CieloSala": 1, "SM_AppliqueSala": 1, "SM_PannelloSala": 1,
+    "SM_DiffusoreSala": 1, "SM_PortaSala": 1, "SM_LanternaSala": 1, "SM_MascheraSala": 1,
+    "SM_Nastro": 3,
+    "SM_AntaIngresso": 1, "SM_BancoIngresso": 2, "SM_Salotto": 4, "SM_TavoloLettura": 3,
+    "SM_Felce": 2, "SM_Ficus": 1,
     "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
     "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
     "SM_BaseLeggio": 4, "SM_SteloLeggio": 2, "SM_Leggio": 7, "SM_Fogli": 2,
@@ -66,6 +92,11 @@ STUDIO_UCX = {
 # Obiettivi per istanza nel percorso senza Nanite. Sono triangoli della riserva,
 # calcolati sulla sorgente Blender senza le collisioni UCX, mai sul LOD già ridotto.
 FALLBACK_BUDGET = {
+    "SM_ParquetCabina": 36000, "SM_BoiserieCabina": 41000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 17080,
+    "SM_Ribalta": 24000, "SM_DiffusoreSala": 24400,
+    "SM_ScalaCabina": 98700, "SM_VanoScala": 73500, "SM_ConsolleCabina": 103500,
+    "SM_BancoCabina": 179800, "SM_ArchivioCabina": 124300, "SM_SoffittoCabina": 195800,
+    "SM_Rullo": 24500, "SM_Proiettore": 171058, "SM_PareteBanco": 109000,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
     "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,
@@ -75,6 +106,8 @@ FALLBACK_BUDGET = {
     "SM_Banco": 24000, "SM_Rack": 24000,
     # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
     "SM_Leggio": 5000, "SM_BaseLeggio": 3500, "SM_SteloLeggio": 3500, "SM_Fogli": 5000,
+    "SM_Fauteuil": 35600, "SM_FronteFila": 11000, "SM_Corsia": 14800, "SM_FilaSala": 8500, "SM_PortaSala": 48000,
+    "SM_CieloSala": 25500, "SM_AppliqueSala": 23200,
     "SM_Telaio": 5000, "SM_Cuffie": 32000, "SM_Asta": 5000,
     "SM_Avambraccio": 5000, "SM_Bilanciere": 5000, "SM_Morsetto": 4000,
     "SM_Computer": 9000, "SM_Schermo": 5000,
@@ -106,7 +139,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal, foliage=False):
+def _options(skeletal):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -127,8 +160,8 @@ def _options(skeletal, foliage=False):
         data.set_editor_property("combine_meshes", True)
         # Le UCX_ del modello vincono; senza, la scatola automatica (CONTRATTI.md, «Modelli»).
         data.set_editor_property("auto_generate_collision", True)
-        # UV1 e UV2 della pianta comandano il movimento delle foglie.
-        data.set_editor_property("generate_lightmap_u_vs", not foliage)
+        # Illuminazione dinamica. Conservare anche UV1 e UV2 delle foglie.
+        data.set_editor_property("generate_lightmap_u_vs", False)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
     data.set_editor_property("convert_scene", True)
     data.set_editor_property("force_front_x_axis", False)
@@ -207,7 +240,7 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal, name == "SM_Pianta"))
+    task.set_editor_property("options", _options(skeletal))
     path = f"{ROOT}/{area}/{name}"
     if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
         # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
@@ -217,7 +250,7 @@ def import_one(item):
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(old)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
-    if not skeletal and area == "Stanze":
+    if not skeletal and area in {"Stanze", "Ingresso", "Ali", "Ristoro"}:
         paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
         if path not in paths:
             raise RuntimeError(f"Nessun nuovo oggetto importato per {name}")
@@ -228,12 +261,22 @@ def import_one(item):
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked,
               "triangoli_fonte": source}
-    if not skeletal and area == "Stanze":
-        fraction = fallback_fraction(name, source)
+    if not skeletal and area in {"Stanze", "Ingresso", "Ali", "Ristoro"}:
+        # Interchange può mantenere l'opzione di costruzione della mesh
+        # precedente anche se l'importatore FBX ha ricevuto False.
+        editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+        build = editor.get_lod_build_settings(mesh, 0)
+        flag = "generate_lightmap_u_vs" if hasattr(build, "generate_lightmap_u_vs") else "generate_lightmap_uvs"
+        if build.get_editor_property(flag):
+            build.set_editor_property(flag, False)
+            editor.set_lod_build_settings(mesh, 0, build)
+        if editor.get_lod_build_settings(mesh, 0).get_editor_property(flag):
+            raise RuntimeError(f"{name}: generazione UV per lightmap ancora attiva")
+        fraction = fallback_fraction(name, source) if area == "Stanze" else 1.
         result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled", True)
-        settings.set_editor_property("explicit_tangents", True)
+        settings.set_editor_property("explicit_tangents", use_explicit_tangents(name, fraction))
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         if name in {"SM_Pianta", "SM_Cuscino", "SM_Guanciale"}:
             mesh.set_editor_property("allow_cpu_access", True)

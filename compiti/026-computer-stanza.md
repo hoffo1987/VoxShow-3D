@@ -41,7 +41,8 @@ Fuori:
   timer giusto. Almeno un clic passa davvero dallo schermo (il puntatore sul pulsante), non solo dalla funzione.
 - [x] Le foto del computer (`Tools/foto.ps1 -Computer`): da lontano, da vicino in attesa (host), durante il
   doppiaggio.
-- [ ] `Tools/test.ps1` e `Tools/rete.ps1` completi restano verdi.
+- [ ] `Tools/test.ps1` e `Tools/rete.ps1` completi restano verdi. Test 59/59; rete 107/113: tutto verde tranne i 6
+  controlli della voce, che su questo PC aspettano i pezzi del ristoro del 041 (vedi Domande).
 
 ## Contratti usati
 - «Serata», «Scena agli ospiti», «Doppiaggio nella stanza», «Le classi base»; nuovo: «Il computer della stanza».
@@ -55,6 +56,10 @@ Fuori:
   uguale in tutti gli studi, e sta a 0,5 cm dal vetro: copre le tue scritte, il tasto F sulle luci funziona ancora.
   Ti va di spostare il pannello delle luci (sul rack o sul banco, per esempio)? Oppure, se preferisci, aggiungo io una
   riga «Luce: Tramonto · F per cambiarla» in fondo alla pagina del computer, se mi dici da dove leggere la tinta.
+- Per Astra: `Tools/modelli.py`, riga 486, si ferma sui pezzi del ristoro del 041 con «'list' object has no attribute
+  'startswith'»: il `nome` di quei pezzi è una lista. Succede con `--riusa-materiali`, che `Tools/modelli.ps1` passa
+  anche senza `-RiusaMateriali`. Così su questo PC i pezzi non si importano, la casa dice «allestimento incompleto» e i
+  6 controlli della voce di `Tools/rete.ps1` falliscono. Non l'ho toccato: è tuo.
 
 ## Consegna
 
@@ -93,9 +98,10 @@ oggetti in rete del 041). Provato sul PC dell'utente il 17 dicembre 2026, con Un
 - `Tools/rete.ps1 -SenzaBuild -SoloComputer`: 13 su 13 in 79 s. L'host sceglie la scena, prende Due e dà il via con 5
   minuti, l'ospite prende Uno, tutto con clic sullo schermo; il computer dell'ospite passa al doppiaggio e conta
   300 s.
-- `Tools/rete.ps1` completo, la prima volta: 99 su 113. I 6 della voce falliscono perché su questo PC mancavano i
-  pezzi del ristoro del 041 (`SM_BarBanco_P001`: i build erano con `-SenzaModelli`); gli 8 del computer perché
-  l'host ha preparato la scena per l'ospite in 128 s (vedi sotto). Ora i passi che aspettano la scena hanno 6 minuti.
+- `Tools/rete.ps1` completo: 107 su 113. Le parti del computer e della stanza passano tutte. I 6 controlli della voce
+  falliscono perché su questo PC mancano i pezzi del ristoro del 041 (`SM_BarBanco_P001` e gli altri): `Tools/modelli.ps1`
+  non li importa (vedi Domande). La prima volta erano 99 su 113: anche gli 8 del computer, perché l'host ha preparato
+  la scena per l'ospite in 128 s (vedi sotto); ora i passi che aspettano la scena hanno 6 minuti.
 - `Tools/foto.ps1 -Computer`: quattro foto in `Saved/Foto/Computer` (da lontano, il cast, pronti al via, il
   doppiaggio), ogni scelta con un clic sullo schermo. Le foto mostrano i titoli dei pack del PC: restano fuori dal
   repo e dalla PR.

@@ -338,8 +338,11 @@ Windows già preparata con `Tools\pacchetto.ps1`, usa `Tools\rete.ps1 -Pacchetto
 
 ### Oggetti in partita
 
-Nella versione Windows **0.0.4** puoi prendere i 19 oggetti dello studio 01, i libri degli studi
-02–08 e i quattro secchielli di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
+Nella versione Windows **0.0.5** ci sono **305 oggetti mobili**. Nella sala ristoro puoi sfilare
+una bottiglia dal distributore, prendere un cornetto dalla vetrina e spostare perfino le singole
+bustine di zucchero. Tra i 275 pezzi della sala ci sono anche la radio, i dischi e la pallina del
+calcetto. Restano i 19 oggetti dello studio 01, i libri degli studi 02–08 e i quattro secchielli
+di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
 
 | Comando | Azione |
 |---|---|
@@ -355,7 +358,9 @@ scollega, lascia cadere quello che ha in mano. Il ripristino generale con Backsp
 
 Per verificare le pose di arrivo su due istanze locali usa `Tools\prova_oggetti.ps1 -Pacchetto`
 oppure `Tools\prova_oggetti.ps1 -SenzaBuild` con l'editor già compilato e chiuso.
-La [scheda 040](compiti/040-oggetti-in-rete.md) descrive i controlli di rete.
+Aggiungi `-Ristoro` per provare le prese direttamente dagli arredi, `-Tutti` per il giro completo
+o `-ConRitardo` per simulare anche ritardo e perdita di pacchetti. I dettagli sono nelle
+schede [040](compiti/040-oggetti-in-rete.md) e [041](compiti/041-ristoro-interattivo.md).
 
 ### Visita locale di ingresso, corridoi, ristoro e cinema
 

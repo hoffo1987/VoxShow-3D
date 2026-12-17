@@ -1,4 +1,8 @@
 #include "VoxRoomDresser.h"
+#include "VoxStudioProp.h"
+#include "VoxLoungeItems.h"
+#include "Algo/Find.h"
+#include "Components/BoxComponent.h"
 
 namespace
 {
@@ -46,6 +50,24 @@ const FLoungePiece LoungeLayout[] = {
 	{TEXT("SM_Dischi"),{446,0,0.51},90},
 };
 
+struct FLoungeItem
+{
+	const TCHAR* Model;
+	const TCHAR* Piece;
+	const TCHAR* Label;
+	EVoxMatter Matter;
+	float Kg;
+	FVector Base, Pull;
+};
+
+const FLoungeItem LoungeItems[] = {
+#define VOX_ITEM(Parent, Name, Label, Kind, Kg, X, Y, Z, DX, DY, DZ) \
+	{TEXT(Parent), TEXT(Name), TEXT(Label), EVoxMatter::Kind, Kg, FVector(X,Y,Z), FVector(DX,DY,DZ)},
+#include "VoxLoungeItems.inl"
+#undef VOX_ITEM
+};
+static_assert(UE_ARRAY_COUNT(LoungeItems) == VoxLoungeItemCount);
+
 void LoungeBodies(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Dark)
 {
 	// Le scocche hanno collisioni semplici anche nel profilo leggero. Nessun gradino sui tappeti.
@@ -53,11 +75,12 @@ void LoungeBodies(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Dark)
 	{
 		auto* Hull = Set.Block(O+FVector(X,Y,H*.5),{W,D,H},Dark,true);
 		Hull->SetVisibility(false);
+		Hull->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Ignore);
 		Hull->SetCastShadow(false);
 	};
 	Body(102,-443,501,86,266);
 	Body(148,-272,394,77,107);
-	Body(311,-356,74,92,221);
+	Body(311,-356,74,92,106);
 	Body(258,-275,126,56,155);
 	for (double X : {19.,99.}) { Body(X,-201,43,43,95); }
 	Body(-282,-446,149,81,208);
@@ -75,6 +98,105 @@ void LoungeBodies(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Dark)
 	Body(373,-187,58,58,103);
 	Body(372,303,63,63,107);
 	Body(-393,-263,46,46,106);
+
+	// La capsula usa le sagome larghe. La mano, la mira e gli oggetti passano
+	// invece fra i singoli ripiani, senza chiudere il retro del banco.
+	auto Solid = [&](double X,double Y,double W,double D,double Base,double Top)
+	{
+		auto* Part = NewObject<UBoxComponent>(Set.Stage,NAME_None,RF_Transient);
+		Part->SetupAttachment(Set.Stage->GetRootComponent());
+		Part->SetRelativeLocation(O+FVector(X,Y,(Base+Top)*.5));
+		Part->InitBoxExtent(FVector(W,D,Top-Base)*.5);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Part->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Part->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
+		Part->RegisterComponent();
+	};
+	auto Bar = [&](double X,double Y,double W,double D,double Base,double Top)
+	{
+		Solid(X,Y,W,D,Base+.51,Top+.51);
+	};
+	Bar(102,-441,500,82,0,95);
+	Bar(102,-473,500,3,95,261);
+	for (double X : {-143.,-23.,174.,346.}) { Bar(X,-446,7.6,72,95,261); }
+	for (double Z : {174.,219.}) { Bar(-83,-448,113,43,Z-4.82,Z); }
+	for (double Z : {144.,190.,228.}) { Bar(260,-448,165,43,Z-4.82,Z); }
+	Bar(102,-446,500,72,255,261);
+	Bar(148,-273,394,74,0,106);
+	Bar(311,-356,74,92,0,106);
+	Bar(311,-356,32,32,106,137.7);
+	Bar(311,-356,5,5,137.7,210);
+	for (double X : {19.,99.}) { Bar(X,-201,37,37,0,74); }
+	Bar(258,-275,123,55,106,113.58);
+	Bar(258,-288,117,25,113.58,124.5);
+	Bar(258,-275,126,55,147.3,155.23);
+	for (double X : {200.,316.})
+	{
+		for (double Y : {-254.,-296.}) { Bar(X,Y,2,2,113.58,147.3); }
+	}
+	Bar(76,-428,133,66,95,105.49);
+	Bar(76,-442,132,38,105.49,162.52);
+	Bar(76,-436,130,47,136,162.52);
+	for (double X : {46.,76.,106.})
+	{
+		Bar(X,-411,15,16,121,156);
+		Bar(X,-411,13,6,156,169);
+		Bar(X,-403,6,5,169,182);
+		Bar(X,-397,6,6,182,193);
+		Bar(X+10,-395,8,12,123,127);
+	}
+	Bar(233,-430,63,46,95,97.13);
+	Bar(234,-458,4,4,97,128);
+	Bar(234,-447,4,22,126,133);
+	Bar(234,-436,4,4,114,127);
+	Bar(282,-430,34,35,95,96.99);
+	Bar(-114,-432,31,39,95,101);
+	Bar(-114,-444,20,6.14,101,151);
+	Bar(-114,-426,23,20,116.5,123.5);
+	Bar(-114,-426,21,19,134,144);
+	Bar(-56,-430,35,46,95,99);
+	Bar(-56,-436,22,22,99,157);
+	Bar(-56,-416,16,15,116,132);
+	Bar(-56,-436,28,28,153,165.4);
+	// Distributore. Il frontale lascia accesso alle quattro file di bibite.
+	Bar(-282,-446,149,81,0,54);
+	Bar(-282,-464,149,50,54,208);
+	Bar(-282,-447,149,80,161,208);
+	Bar(-350,-426,18,35,54,161);
+	Bar(-229,-426,44,35,54,161);
+	for (int32 I=0; I<4; ++I) { Bar(-296,-427,91,23,54+27*I,56+27*I); }
+
+	// Alcova, tavolino, mobile dello stereo e piano da gioco.
+	Solid(35,415,236,87,0,41.7);
+	Solid(35,450,236,16,41.7,94);
+	for (double S : {-1.,1.}) { Solid(35+122*S,385,55,87,0,57); }
+	Solid(-168,258,84,75,0,44.5);
+	Solid(-168,284,83,14,44.5,97);
+	Solid(224,225,96,98,0,42.3);
+	Solid(201,187,45,17,42.3,65.52);
+	Solid(171,149,59,59,0,41);
+	Solid(40,280,140,84,36.35,41.15);
+	Solid(40,283.5,108,63,13.69,16.69);
+	Solid(409,0,67,398,58.08,64.08);
+	Solid(408,0,64,398,0,19.51);
+	Solid(440,0,5,398,19.51,58.08);
+	for (double Y : {-91.,-35.,35.,91.}) { Solid(408,Y,62,5.6,19.51,58.08); }
+	Solid(433,0,18,426,64.08,243);
+	Solid(408,-108,55,82,64.08,72.6);
+	Solid(409,-117,39,39,72.6,75.81);
+	Solid(402,38,5,12,64.08,98.15);
+	Solid(-314,308,148,79,0,72.51);
+	for (double S : {-1.,1.})
+	{
+		Solid(-314,308+36*S,148,5,72.51,89);
+		Solid(-314+67*S,308,10,68,72.51,89);
+	}
+	Solid(27,478,562,25,0,61);
+	Solid(373,-187,58,58,0,103);
+	Solid(372,303,63,63,0,107);
+	Solid(-393,-263,46,46,0,106);
 }
 
 void LoungeLighting(FVoxRoomDresser& Set, FVector O)
@@ -154,32 +276,62 @@ bool DressVoxLounge(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Tally)
 	}
 	Finishes.FindOrAdd(TEXT("SM_RadioVisione")).Add(TEXT("MI_InOnda"),Tally);
 	const FSlotMap& Common = Finishes.FindChecked(TEXT("*"));
-	for (const FLoungePiece& Part : LoungeLayout)
+	UStaticMeshComponent* Radio = nullptr;
+	auto Mount = [&](const TCHAR* Name, FName Family, const FVector& At, float Yaw) -> UStaticMeshComponent*
 	{
-		const FString Path = FString::Printf(TEXT("/Game/VoxShow/Modelli/Ristoro/%s.%s"),Part.Model,Part.Model);
+		const FString Path = FString::Printf(TEXT("/Game/VoxShow/Modelli/Ristoro/%s.%s"),Name,Name);
 		auto* Model = LoadObject<UStaticMesh>(nullptr,*Path);
 		if (!Set.Accepts(Model))
 		{
-			UE_LOG(LogVoxShow,Error,TEXT("ristoro: manca il modello Nanite %s"),*Path);
-			return false;
+			UE_LOG(LogVoxShow,Error,TEXT("ristoro: manca il modello %s, eseguire Tools/modelli.ps1"),*Path);
+			return nullptr;
 		}
-		const FName Id(Part.Model);
+		const FName Id(Name);
 		Set.Models.Add(Id,Model);
-		auto* Object = Set.Prop(Id,O+Part.Center,Part.Yaw);
-		const FSlotMap* Local = Finishes.Find(Id);
+		auto* Object = Set.Prop(Id,At,Yaw);
+		const FSlotMap* Local = Finishes.Find(Family);
 		for (FName Slot : Object->GetMaterialSlotNames())
 		{
 			auto* Material = Local ? Local->FindRef(Slot) : nullptr;
 			if (!Material) { Material = Common.FindRef(Slot); }
 			if (!Material)
 			{
-				UE_LOG(LogVoxShow,Error,TEXT("ristoro: finitura mancante %s su %s"),*Slot.ToString(),Part.Model);
-				return false;
+				UE_LOG(LogVoxShow,Error,TEXT("ristoro: finitura mancante %s su %s"),*Slot.ToString(),Name);
+				return nullptr;
 			}
 			Object->SetMaterial(Object->GetMaterialIndex(Slot),Material);
 		}
+		return Object;
+	};
+	for (const FLoungePiece& Part : LoungeLayout)
+	{
+		const FName Id(Part.Model);
+		auto* Object = Mount(Part.Model,Id,O+Part.Center,Part.Yaw);
+		if (!Object) { return false; }
 		if (Id==TEXT("SM_PosaRistoro")) { Object->SetCastShadow(false); }
 	}
+	for (const FLoungeItem& Piece : LoungeItems)
+	{
+		const auto* Parent = Algo::FindByPredicate(LoungeLayout,[&](const FLoungePiece& P)
+		{
+			return FCString::Strcmp(P.Model,Piece.Model)==0;
+		});
+		if (!Parent) { return false; }
+		const FRotator Rotation(0.,Parent->Yaw,0.);
+		auto* Display = Mount(Piece.Piece,FName(Piece.Model),O+Parent->Center+Rotation.RotateVector(Piece.Base),Parent->Yaw);
+		if (!Display) { return false; }
+		if (!Set.bPreview)
+		{
+			auto* Item = Set.AddLoose(Display,Piece.Label,Piece.Matter,Piece.Kg);
+			if (!Item) { return false; }
+			Item->Pull = Rotation.RotateVector(Piece.Pull);
+			Item->bTwoSidedShelf = FName(Piece.Model)==TEXT("SM_BarDolci") && Piece.Pull.Y>0.;
+			Display->DestroyComponent();
+			Display = Item->Body;
+		}
+		if (FCString::Strcmp(Piece.Piece,TEXT("SM_Dischi_P045"))==0) { Radio = Display; }
+	}
+	UE_LOG(LogVoxShow,Display,TEXT("ristoro: %d oggetti separati"),VoxLoungeItemCount);
 	LoungeBodies(Set,O,Common.FindChecked(TEXT("MI_Metallo")));
 	LoungeLighting(Set,O);
 	const FColor Milk(255,235,197), Ink(22,17,14);
@@ -188,6 +340,7 @@ bool DressVoxLounge(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Tally)
 		auto* Label = Set.Label(Words,O+At,Yaw,Size,Width);
 		Label->SetTextRenderColor(Color);
 		Label->SetCullDistance(Size<5.f ? 560.f : 2480.f);
+		return Label;
 	};
 	Sign(TEXT("VERSO GLI STUDI"),{-441.9,0,284},0,12,164,Milk);
 	Sign(TEXT("CAFFÈ DI SCENA"),{75.5,-454.67,222.51},90,16,142,Milk);
@@ -199,8 +352,13 @@ bool DressVoxLounge(FVoxRoomDresser& Set, FVector O, UMaterialInterface* Tally)
 	{
 		Sign(TEXT("bar"),{X,-406.84,143.18},90,1.51f,4.6f,Milk);
 	}
-	Sign(TEXT("ONDA  FM"),{397.86,116,90.74},180,3.7f,17,Milk);
-	Sign(TEXT("88     92     96    100    104    108"),{397.82,116,82.08},180,1.31f,27,Ink);
+	if (!Radio) { return false; }
+	for (auto* Scale : {Sign(TEXT("ONDA  FM"),{397.86,116,90.74},180,3.7f,17,Milk),
+		Sign(TEXT("88     92     96    100    104    108"),{397.82,116,82.08},180,1.31f,27,Ink)})
+	{
+		Scale->SetMobility(EComponentMobility::Movable);
+		Scale->AttachToComponent(Radio,FAttachmentTransformRules::KeepWorldTransform);
+	}
 	Sign(TEXT("STUDI"),{425.7,-58,225},180,15,67,Milk);
 	Sign(TEXT("IN ONDA"),{425.7,85,225},180,11,71,Milk);
 	for (int32 I=0;I<8;++I)

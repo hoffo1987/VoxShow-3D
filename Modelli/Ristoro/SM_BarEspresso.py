@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bar import (Bar, export_static, NUT, DARK, BLACK, SILVER, GOLD, TEAL, SEA, IVORY,
                  RED, GLOW)
+from loose import mark
 
 
 def boiler(m):
@@ -41,8 +42,11 @@ def boiler(m):
     for z in (165,169.43):
         m.pipe(GOLD,.61,[(15,420,z),(15,451,z),(17,456,z),(21,458,z),
                          (131,458,z),(135,456,z),(137,451,z),(137,420,z)])
-    for i in range(8):
-        m.mug(26+i*14.21,447,162.52,IVORY,17 if i%2 else -12,n=16)
+    # Lascia un varco fra i gruppi per le tazzine più vicine alle leve.
+    for i,x in enumerate((21,33,56.2,65.8,86.2,95.8,119,131)):
+        start = len(m.vertices)
+        m.mug(x,444,162.52,IVORY,71 if i%2 else -62,n=16)
+        mark(m, start, "la tazzina", "Ceramic", .135, "cylinder", radius=4.18, pull=(0, 39, 18))
 
 
 def lever(m,x,k):
@@ -97,11 +101,12 @@ def lever(m,x,k):
             m.pin(x+s*9.41,408.17,h,.83,26*k)
     m.rod(GOLD,(x,401.11,182),(x,400.43,183.17),2.71,16)
     m.rod(GOLD,(x,396.77,188.71),(x,396.44,189.24),3.58,20)
+    # Erogazione conclusa. La crema viaggia nella tazzina e non resta un getto
+    # sospeso sotto il portafiltro quando qualcuno porta via il caffè.
+    start = len(m.vertices)
     m.mug(x,409,105.49,IVORY if k!=2 else SEA,184 if k==1 else 156,k==1)
-    if k==1:
-        for s in (-1,1):
-            m.tube("MI_Suola",[(x+s*2.14,409,118.31,.27),
-                  (x+s*1.94,409,114.3,.16),(x+s*1.41,409,110.21,.17)],8)
+    mark(m, start, "il caffè" if k == 1 else "la tazzina", "Ceramic",
+         .17 if k == 1 else .135, "cylinder", radius=4.18, pull=(0, 26, 0))
 
 
 def pressure(m,x,angle):
@@ -202,8 +207,10 @@ def grinder(m):
     m.wrap(SILVER,x,419,133,9.61,8.93,6.51)
     m.rod(SILVER,(x,414,127),(x+13,405,127),.94)
     m.rod(NUT,(x+12,406,127),(x+17,402,127),1.81)
+    start = len(m.vertices)
     m.post(SILVER,x,416,[(99,5),(100,5.41),(111,6.21),(111.51,5.77),(100,4.74)])
     m.post(NUT,x,416,[(105,5.44),(107,5.62)])
+    mark(m, start, "il bicchiere dosatore", "Metal", .18, "cylinder", radius=5.78, pull=(0, 17, 0))
 
 
     # Interruttore, indice di macinatura e fermo del dosatore.
@@ -225,6 +232,7 @@ def grinder(m):
 def tools(m):
     # Lattiera cava con beccuccio ricavato dalla parete e manico a nastro.
     x,y=-6,418
+    start = len(m.vertices)
     rings=[]
     for z,r,f in ((95,5.3,0),(95.6,6.1,0),(97.2,6.3,0),(105,5.4,0),
                   (108,5.3,.27),(111,5.5,1),(111,5.1,1),(108,4.9,.27),
@@ -239,12 +247,19 @@ def tools(m):
     m.pipe(SILVER,.73,[(x+5,y,109),(x+8.41,y,109),(x+9.54,y,107.91),
                         (x+9.54,y,101.41),(x+8,y,99),(x+5.61,y,99)],12)
     m.post(IVORY,x,y,[(100,5.56),(101.37,5.46)])
+    for i in range(6):
+        m.front(DARK,-6,412.48-.101*(5-i),100.3+i*1.4,1.31 if i%2 else 2.46,.13,.23)
+    mark(m, start, "la lattiera", "Metal", .37, "hull")
     x,y=-8,439
+    start = len(m.vertices)
     m.post(BLACK,x,y,[(95,6),(95.81,6)])
+    mark(m, start, "la base del pressino", "Plastic", .048, "cylinder", radius=6)
+    start = len(m.vertices)
     m.post(SILVER,x,y,[(95.81,4.2),(98.2,4.2),(98.87,2.1),(99.46,2.1)])
     m.post(NUT,x,y,[(99,2.5),(100,2.71),(103,1.81),(106,3.54),(107,3.81),
                     (108.54,3.51),(109.21,2.11)])
     m.wrap(GOLD,x,y,99.81,2.83,2.2,.73)
+    mark(m, start, "il pressino", "Metal", .42, "cylinder", radius=4.15)
 
 
 def coffee(m):
@@ -276,9 +291,7 @@ def coffee(m):
         p.z=95+(p.z-95)*.524
         if not (-38.5<p.x<-27.86 and 400<p.y<482):
             raise ValueError("Campione fuori dal vano del macinino")
-    # Appoggio del bricco e graduazioni incise a mano.
-    for i in range(6):
-        m.front(DARK,-6,412.48-.101*(5-i),100.3+i*1.4,1.31 if i%2 else 2.46,.13,.23)
+    mark(m, first, "la ciotola di chicchi di caffè", "Metal", .14, "cylinder", radius=4.53)
     for s in (-1,1):
         m.pin(76+s*31,394.88,101.26,.89,41*s)
         m.pin(76+s*56,394.88,101.26,.89,13*s)

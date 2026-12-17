@@ -7,12 +7,14 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bar import (Bar, export_static, NUT, DARK, BLACK, SILVER, GOLD, TEAL, SEA, IVORY,
                  RUST, PAPER, RED, HONEY, WEAVE, FELT)
+from loose import mark
 
 EMERALD, COBALT, AMBER = "MI_Foglia", "MI_Indaco", "MI_Sepalo"
 RUBY, SKY = "MI_Labbra", "MI_Cielo"
 LABEL, PULP, PEEL = "MI_Toppa", "MI_Costa", "MI_FibraSecca"
 LEAF, STEM = "MI_Lamina", "MI_Stelo"
 BOTTLE_SHELF = 144
+BLENDS = ("Alba", "Notte", "Oro", "Serena")
 
 
 class Stock(Bar):
@@ -416,16 +418,24 @@ def chinotto(m, j):
 
 
 def bottles(m):
-    # Una sola fila, sfalsata di pochi centimetri. Il corrimano arriva
-    # a 149,91 e la luce della mensola sopra scende a 184,45.
+    # Una sola fila, sfalsata di pochi centimetri. L'estrazione in piano
+    # libera anche le teste dei sifoni sotto la mensola a quota 184,45.
     row = ((seltzer, 191, 441), (bitters, 205, 439.5), (grenadine, 219, 443),
            (mint, 232.5, 441), (lemonade, 246, 438), (aperitif, 260, 441),
            (citron, 274, 443.7), (soda, 288, 440.5), (herbal, 302.5, 444),
            (almond, 316, 440), (chinotto, 329, 442))
+    drinks = (("il sifone di seltz", 1.36, 5.79), ("l'amaro", 1.04, 4.93),
+              ("la granatina", .83, 4.62), ("lo sciroppo di menta", .91, 5.82),
+              ("la gassosa", .72, 4.8), ("l'aperitivo", .86, 5.07),
+              ("la cedrata", .62, 4.49), ("il sifone di soda", 1.24, 4.9),
+              ("l'elisir alle erbe", .84, 4.92), ("l'orzata", .79, 4.91),
+              ("il chinotto", .68, 4.81))
     for j, (make, x, y) in enumerate(row):
         start = len(m.vertices)
         make(m, j)
         place(m, start, x, y, BOTTLE_SHELF)
+        name, kg, radius = drinks[j]
+        mark(m, start, name, "Glass", kg, "bottle", radius=radius, pull=(0, 38, 0))
 
 
 def coffee_caddy(m, index, slot, height):
@@ -533,15 +543,19 @@ def tins(m):
         start = len(m.vertices)
         coffee_caddy(m, i, finishes[i], h)
         place(m, start, -121+i*25, 444.5+.81*(i%2), 174)
+        mark(m, start, "il barattolo di caffè " + BLENDS[i], "Metal", 1.19,
+             "box" if i%2 else "cylinder", pull=(0, 41, 0))
     for i, h in enumerate((23.41, 25.11, 24.41, 26.14, 23.61, 25.67)):
         flavor = i % 4
         start = len(m.vertices)
         pouch(m, flavor, finishes[flavor], GOLD if i%2 else DARK, h)
         place(m, start, -124+16.44*i, 438+1.23*(i%3), 219, (2, -3, 1, 0, -5, 3)[i])
+        mark(m, start, "la miscela " + BLENDS[flavor], "Food", .51, "hull", pull=(0, 43, 0))
     for i, c in enumerate((RUST, TEAL, RED, SEA)):
         start = len(m.vertices)
         dry_jar(m, i, c)
-        place(m, start, 208+34*i, 443.41+.41*(i%2), 228)
+        place(m, start, 196+31*i, 443.41+.41*(i%2), 228)
+        mark(m, start, "la biscottiera", "Metal", 1.02, "cylinder", radius=11.2, pull=(0, 48, 0))
 
 
 def orange_half(m, x, y, z, tilt):
@@ -571,17 +585,21 @@ def orange_half(m, x, y, z, tilt):
     for v in m.vertices[start:]:
         v.y, v.z = v.y*cos(tilt)-v.z*sin(tilt), v.y*sin(tilt)+v.z*cos(tilt)
     place(m, start, x, y, z-min(v.z for v in m.vertices[start:]))
+    mark(m, start, "la mezza arancia", "Food", .094, "hull")
 
 
 def fruit(m):
     # Tagliere di noce fra spremiagrumi e macinacaffè. Le fibre chiare
     # degli spicchi restano visibili da davanti al banco.
+    board = len(m.vertices)
     m.box(NUT, (-88, 429, 95.81), (19.41, 43.61, 1.62), 3.61, .47, 5)
     for side in (-1, 1):
         m.box(IVORY, (-88+7.13*side, 429, 96.47), (.46, 41.71, .4), .21, .11)
+    mark(m, board, "il tagliere", "Wood", .76, "tray", surface=96.62, pull=(0, 28, 0))
     orange_half(m, -90.41, 414.03, 96.62, .97)
     orange_half(m, -85.13, 425.31, 96.62, .3)
-    for i, (x, y, r) in enumerate(((-91.67, 435.27, 5.41), (-85.13, 444.31, 5.07))):
+    for i, (x, y, r) in enumerate(((-92.39, 435.91, 5.41), (-84.23, 445.51, 5.07))):
+        fruit_start = len(m.vertices)
         m.post(PEEL, x, y, [(96.62+r*h, r*w) for h, w in (
             (0, .33), (.09, .54), (.26, .76), (.51, .93), (.87, 1.02), (1.24, .97),
             (1.51, .83), (1.71, .64), (1.83, .4), (1.84, .23), (1.74, .11))], 24)
@@ -596,7 +614,9 @@ def fruit(m):
             m.pipe(STEM, .123, [(0, 0, .09), (2.1, 0, 1.76), (4.17, 0, 2.06),
                                 (6.21, 0, 1.01), (7.61, 0, -.61)], 6)
             place(m, start, x, y, z+.47, (13, -68, 173, 117)[i*2+j])
+        mark(m, fruit_start, "l'arancia", "Food", .19 if not i else .166, "ellipsoid")
     # Rigalimoni con manico smaltato e testina dentata d'acciaio.
+    start = len(m.vertices)
     x = -81.81
     m.tube(TEAL, [(x, 408.11, 97.66, .71), (x, 408.81, 97.66, 1.04),
                   (x, 415.37, 97.66, 1.04), (x, 416.21, 97.66, .91)], 14)
@@ -605,6 +625,8 @@ def fruit(m):
     m.box(SILVER, (x, 419.21, 96.92), (3.41, 2.81, .61), .61, .21, 3)
     for i in range(-2, 3):
         m.collar(SILVER, (x+i*.61, 420.61, 97.19), (0, 0, 1), .31, .17, .46, 10)
+    place(m, start, 0, 0, 96.62-min(v.z for v in m.vertices[start:]))
+    mark(m, start, "il rigalimoni", "Metal", .056, "hull")
 
 
 def milk_jug(m, h, slot):
@@ -659,6 +681,7 @@ def sugar_bowl(m):
 def utensils(m):
     # Portamestoli a bordo ripiegato con cucchiai lunghi e frusta a filo.
     x, y = 316, 412
+    start = len(m.vertices)
     m.post(TEAL, x, y, [(95, 5.37), (96.21, 5.61), (109.41, 5.61), (110, 5.41),
                         (110, 5.03), (96.36, 5.03)], 24)
     for h in (96.43, 109.41):
@@ -678,36 +701,44 @@ def utensils(m):
         m.pipe(SILVER, .16, [(x+b*cos(t), y+b*sin(t), z) for z, b in (
             (115, .37), (119, 1.71), (122, 2.16), (124.63, 1.47), (125.41, 0),
             (124.63, -1.47), (122, -2.16), (119, -1.71), (115, -.37))], 6)
+    mark(m, start, "il portamestoli", "Ceramic", .65, "cylinder", radius=5.59)
 
 
 def porcelain(m):
-    # Quattro pile di piattini con il piede ad anello. Le tazze da tè
-    # sono separate dalle tazzine da caffè.
+    # Le quattro pile si possono disfare fino all'ultimo piattino.
+    # Il piano d'appoggio di ciascuno coincide con il piede del successivo.
     for k in range(4):
-        x=196+20*k
+        x, y = 189+19*k, 435.2
         for j in range(5+k%2):
-            z=190+.54*j
-            m.post(IVORY,x,444,[(z,4.21),(z+.47,6.34),(z+1.87,8.77),
-                        (z+2.01,8.63),(z+.71,5.82),(z+.46,4.)],16)
-        m.mug(x,444,z+.46,TEAL if k%2 else IVORY,17*k)
-        if k in (0,2,3):
-            m.mug(x,444,z+5.31,IVORY if k%2 else TEAL,171-13*k)
-        if k==2:
-            m.mug(x,444,z+10.14,IVORY,17)
-    # Due file sfalsate di bricchi, teiera e zuccheriera.
-    for i, (x, y, h, slot) in enumerate(((284, 454, 23.31, TEAL),
-                                         (303, 454, 20.74, RUST),
-                                         (323, 453, 24.14, SEA),
-                                         (283, 438, 17.36, RUST))):
+            start = len(m.vertices)
+            z=190+1.26*j
+            m.post(IVORY,x,y,[(z,4.21),(z+.47,6.34),(z+1.87,8.77),
+                        (z+2.01,8.63),(z+1.32,5.82),(z+1.26,4.)],24)
+            mark(m, start, "il piattino", "Ceramic", .17, "plate",
+                 radius=8.67, surface=z+1.26, pull=(0, 36, 0))
+        for i in range((2, 1, 3, 2)[k]):
+            start = len(m.vertices)
+            m.mug(x,y,z+1.26+6.08*i,TEAL if (k+i)%2 else IVORY,(17*k,171-13*k,17)[i])
+            mark(m, start, "la tazza da tè", "Ceramic", .156, "cylinder",
+                 radius=4.18, pull=(0, 36, 0))
+    # I due bricchi alti affiancano le biscottiere. Ognuno può scorrere in avanti
+    # senza attraversare le stoviglie vicine.
+    for i, (x, z, h, slot) in enumerate(((310, 228, 23.31, TEAL),
+                                         (263, 190, 20.74, RUST),
+                                         (328, 228, 24.14, SEA),
+                                         (283, 190, 17.36, RUST))):
         start = len(m.vertices)
         milk_jug(m, h, slot)
-        place(m, start, x, y, 190, (-7, 0, 9, -17)[i])
+        place(m, start, x, 438, z, (-7, 0, 9, -17)[i])
+        mark(m, start, "il bricco", "Ceramic", .51, "cylinder", radius=6.22, pull=(0, 49, 0))
     start = len(m.vertices)
     sugar_bowl(m)
     place(m, start, 303, 438, 190)
+    mark(m, start, "la zuccheriera", "Ceramic", .35, "cylinder", radius=7.12, pull=(0, 36, 0))
     start = len(m.vertices)
     teapot(m)
     place(m, start, 324, 438, 190, 16)
+    mark(m, start, "la teiera", "Ceramic", .72, "hull", pull=(0, 39, 0))
 
 
 def sink(m):
@@ -736,12 +767,14 @@ def sink(m):
     m.collar(SILVER, (234, 430, 97.31), (0, 0, 1), 5.87, 5.13, .57, 28)
     for i in range(4):
         start = len(m.vertices)
-        m.box(FELT if i%2 else WEAVE,(316,437,96.54+i*3),(25,32,3.11),2.71,1.26,4)
+        z = 95 + (i+.5)*3.21
+        m.box(FELT if i%2 else WEAVE,(316,437,z),(25,32,3.11),2.71,1.26,4)
         for x, w in ((310, 1.63), (311.84, .61)):
-            m.box(PAPER, (x, 436.91, 96.54+3*i), (w, 32.17, 3.21), .27, .14)
-        m.front(FELT if i%2 else WEAVE, 319, 420.91, 96.54+3*i,
+            m.box(PAPER, (x, 436.91, z), (w, 32.17, 3.21), .27, .14)
+        m.front(FELT if i%2 else WEAVE, 319, 420.91, z,
                 12.31, .71, .61, .31, .16)
         m.yaw(start, 316, 437, (-2, 1.61, -.41, 3)[i])
+        mark(m, start, "lo strofinaccio", "Fabric", .14, "hull")
     utensils(m)
 
 
@@ -770,14 +803,12 @@ def press(m):
         m.rod(SILVER,(x+s*5,445,149),(x+s*5,418,141),1.26)
     m.rod(BLACK,(x-8,418,141),(x+8,418,141),2.14,16)
     m.rod(GOLD,(x,426,142),(x,426,144),2.11)
-    m.post(IVORY,x,426,[(101,4.61),(112,5.61),(112.31,5.31),(102,4.21)])
     for s in (-1,1):
         for h in (103,116,143):
             m.rim(GOLD,x+s*8,444,h,1.97,.41,14)
         m.rod(GOLD,(x+s*6.11,418,141),(x+s*7.31,418,141),2.27,16)
     m.post(SILVER,x,426,[(113.77,1.31),(117.81,2.11)],16)
     m.rim(GOLD,x,426,134.31,10.76,.41,24)
-    m.post(PULP,x,426,[(106.41,4.91),(110.61,5.27)],14)
     m.rim(SILVER, x, 426, 123.27, 11.31, .26, 28, 6)
     for k in range(18):
         t = k*tau/18
@@ -790,15 +821,19 @@ def press(m):
         m.front(DARK, x+s*9.67, 413.63, 99.87, 5.31, 1.11, .87, .46, .21)
     for k in range(-4, 5):
         m.rod(DARK, (x+k*1.16, 418, 141), (x+.41+k*1.16, 418, 141), 2.24, 16)
-    # Bicchiere di spremuta, goccia ancora in sospensione sull'ugello.
-    m.rim(TEAL, x, 426, 111.41, 5.54, .23, 24, 6)
-    m.rim(GOLD, x, 426, 103.13, 4.81, .21, 20, 6)
+    # La goccia rimane sull'ugello. La polpa e la schiuma seguono il bicchiere.
     m.post(PULP, x, 426, [(112.43, .23), (112.91, .54), (113.51, .41),
                           (114.04, .24)], 10)
+    start = len(m.vertices)
+    m.post(IVORY,x,426,[(101.065,4.61),(112,5.61),(112.31,5.31),(102,4.21)])
+    m.post(PULP,x,426,[(106.41,4.91),(110.61,5.27)],14)
+    m.rim(TEAL, x, 426, 111.41, 5.54, .23, 24, 6)
+    m.rim(GOLD, x, 426, 103.13, 4.81, .21, 20, 6)
     for k in range(9):
         a = tau*k/9
         m.post(IVORY, x+4.41*cos(a), 426+4.41*sin(a), [(110.51, .26),
                (110.64, .29), (110.77, .13)], 8)
+    mark(m, start, "la spremuta", "Ceramic", .39, "cylinder", radius=5.41, pull=(0, 29, 0))
     fruit(m)
 
 
@@ -809,7 +844,9 @@ def drying(m):
         m.mug(274,419+13*i,0,slot,13+17*i)
         for v in m.vertices[start:]:
             v.y,v.z=2*(419+13*i)-v.y,103.07-v.z
+        mark(m, start, "la tazzina", "Ceramic", .135, "cylinder", radius=4.18)
     for j in range(3):
+        start = len(m.vertices)
         x=282.83+j*4
         m.rod(SILVER,(x,416,97.26),(x+.54,430,97.26),.31,8)
         m.loft(SILVER, [[(x+.54+b*cos(t), 431.67+1.57*b*sin(t), h)
@@ -817,15 +854,19 @@ def drying(m):
                         for h, b in ((96.97, .61), (97.31, 1.13), (97.67, 1.44),
                                      (97.77, 1.31), (97.21, .53))])
         m.box(SILVER, (x, 416, 97.27), (1.13, 3.81, .61), .51, .21)
+        place(m, start, 0, 0, 96.99-min(v.z for v in m.vertices[start:]))
+        mark(m, start, "il cucchiaino", "Metal", .032, "hull")
     m.rim(DARK,234,436,115.34,2.31,.31,16)
     for x in (220,248):
         m.rim(GOLD,x,458,97.24,3.63,.37,16)
     # Flacone a pompa per il sapone.
+    start = len(m.vertices)
     m.post(TEAL,188,434,[(95,4.71),(95.71,5.13),(108,5.13),
            (109.41,4.14),(111,2.16),(113,2.16)])
     m.post(GOLD,188,434,[(112,2.51),(114,2.51),(114.61,1.21),(117,.91)])
     m.rod(SILVER,(187,434,116.7),(194,434,116.7),.81)
     m.post(SILVER,194,434,[(115,.61),(117,.61)])
+    mark(m, start, "il sapone", "Plastic", .42, "bottle", radius=5.06)
 
 
 def build(name):

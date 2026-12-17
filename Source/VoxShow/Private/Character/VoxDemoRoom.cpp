@@ -619,13 +619,13 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 	Set.StudioBounds.Init();
 	if (!bReady) { return false; }
 	if (bPreview && FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return true; }
-	Set.AddLoose = [&](UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg)
+	Set.AddLoose = [&](UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) -> AVoxStudioProp*
 	{
-		if (!Display) { return false; }
+		if (!Display) { return nullptr; }
 		auto* Item = MakeItem(Display->GetStaticMesh(), Label, Matter, Kg, Display->GetComponentTransform());
-		if (!Item) { return false; }
+		if (!Item) { return nullptr; }
 		for (int32 I=0; I<Display->GetNumMaterials(); ++I) { Item->Body->SetMaterial(I, Display->GetMaterial(I)); }
-		return true;
+		return Item;
 	};
 	if (!DressVoxHouse(Set,World,Receiver)) { return false; }
 	for (int32 I=0; I<2; ++I) { Entrance[I] = Set.Entrance[I]; }

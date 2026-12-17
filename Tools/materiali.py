@@ -286,7 +286,19 @@ def master(name, maps=None, tiling=False):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
         albedo = multiply(tint, color, -160)
-        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco", "M_VoxMoquetteCinema", "M_VoxPannoCabina"}:
+        if name in {"M_VoxFoyerOpalina","M_VoxRistoroOpalino"}:
+            emission = expr(ue.MaterialExpressionScalarParameter, -35, -505, parameter_name="Glow", default_value=0.)
+            link(multiply(albedo, emission, -395, 180), prop.MP_EMISSIVE_COLOR)
+        if name == "M_VoxRistoroVetreria":
+            # Bottiglia Nanite piena. Una luce di bordo tinta simula lo spessore del vetro.
+            rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=2.7, base_reflect_fraction=.021)
+            light = expr(ue.MaterialExpressionAdd, -210, -600, const_b=.65)
+            connect(albedo, light, "A")
+            gain = expr(ue.MaterialExpressionMultiply, -10, -620, const_b=.36)
+            connect(rim, gain, "A")
+            link(multiply(light, gain, -455, 205), prop.MP_EMISSIVE_COLOR)
+        if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco", "M_VoxMoquetteCinema", "M_VoxPannoCabina",
+                    "M_VoxFoyerSaia", "M_VoxRistoroVelluto", "M_VoxRistoroLana"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
             gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=1.42 if name == "M_VoxVelluto" else .54)

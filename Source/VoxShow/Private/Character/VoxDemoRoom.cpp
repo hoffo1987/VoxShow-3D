@@ -444,17 +444,20 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	}
 	// Le superfici continue di tutta la casa provengono da genera_mappa.py.
 	// Al di là della vetrata, le finiture del tratto di corridoio di fronte allo studio.
-	for (double Y : {411.,769.})
+	if (!FParse::Param(FCommandLine::Get(),TEXT("VoxBivio")))
 	{
-		Set.Block({200,Y,296}, {1280,2,12}, Walnut);
-		Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
-		Set.Block({451,Y,8}, {774,2,16}, Walnut);
-		Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		for (double Y : {411.,769.})
+		{
+			Set.Block({200,Y,296}, {1280,2,12}, Walnut);
+			Set.Block({200,Y,289}, {1280,2,1.2}, Opal);
+			Set.Block({451,Y,8}, {774,2,16}, Walnut);
+			Set.Block({-250,Y,8}, {370,2,16}, Walnut);
+		}
+		Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
+		Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
+		Plant({411,723,.3},-38,1.06);
+		Plant({-192,727,.3},53,1.08);
 	}
-	Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
-	Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
-	Plant({411,723,.3},-38,1.06);
-	Plant({-192,727,.3},53,1.08);
 
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));
 	SetVoxDemoSlot(Rug, TEXT("MI_Petrolio"), Felt);
@@ -590,7 +593,30 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds)
 	SetScreen(true);
 	SetOnAir(false);
 	Set.StudioBounds.Init();
-	return bReady && (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima")) || DressVoxHouse(Set,World,Red));
+	if (!bReady) { return false; }
+	if (FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return true; }
+	if (!DressVoxHouse(Set,World,Red)) { return false; }
+	for (int32 I=0; I<2; ++I) { Entrance[I] = Set.Entrance[I]; }
+	return true;
+}
+
+void FVoxDemoRoom::UpdateEntrance(const FVector& Position, float Delta)
+{
+	if (!Entrance[0].IsValid() || !Entrance[1].IsValid()) { return; }
+	const FVector Center = (Entrance[0]->GetComponentLocation()+Entrance[1]->GetComponentLocation())*.5;
+	const FVector Local = Position-Center;
+	// Si apre verso la bussola. Tenere libere le ante finché il giocatore
+	// non è tornato dalla parte interna, fuori dal raggio delle maniglie.
+	const double Reach = EntranceTravel>0.f ? 189. : 165.;
+	const bool bOpen = Local.X < 0. || (Local.X<Reach && FMath::Abs(Local.Y)<149.);
+	const float To = bOpen ? 1.f : 0.f;
+	if (EntranceTravel==To) { return; }
+	EntranceTravel=FMath::FInterpConstantTo(EntranceTravel,To,Delta,bOpen ? 1.68f : 1.06f);
+	const float Angle=90.f*FMath::SmoothStep(0.f,1.f,EntranceTravel);
+	for (int32 I=0; I<2; ++I)
+	{
+		Entrance[I]->SetRelativeRotation(FRotator(0,-90.f+(I ? Angle : -Angle),0));
+	}
 }
 
 void FVoxDemoRoom::SetLighting(int32 Mode)

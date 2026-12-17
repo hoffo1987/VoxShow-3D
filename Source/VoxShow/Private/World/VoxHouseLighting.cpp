@@ -27,7 +27,7 @@ namespace
 	{
 		FString Map = World.GetMapName();
 		if (!World.StreamingLevelsPrefix.IsEmpty()) { Map.RemoveFromStart(World.StreamingLevelsPrefix); }
-		return Map == TEXT("L_Casa");
+		return Map == TEXT("L_Casa") || Map == TEXT("L_Bivio");
 	}
 
 	// I parametri delle prove restano locali al processo. Unreal usa i valori
@@ -235,6 +235,7 @@ void UVoxHouseLighting::OnWorldBeginPlay(UWorld& World)
 		*Value(TEXT("r.Lumen.FinalGatherMethod")), *Value(TEXT("r.Lumen.HardwareRayTracing.HitLighting.Allowed")),
 		*Value(TEXT("r.MegaLights.Allowed")), int32(IsRayTracingEnabled()), *Value(TEXT("r.Substrate")));
 	if (bDemo && FParse::Param(FCommandLine::Get(),TEXT("VoxCasaPrima"))) { return; }
+	const bool bWings = bDemo && FParse::Param(FCommandLine::Get(),TEXT("VoxBivio"));
 	TArray<AVoxRoom*> Spaces;
 	for (TActorIterator<AVoxRoom> It(&World); It; ++It)
 	{
@@ -249,8 +250,9 @@ void UVoxHouseLighting::OnWorldBeginPlay(UWorld& World)
 		{
 			const FBox Space=Room->GetSpaceBounds();
 			if (!Space.IsInside(P)) { continue; }
-			// Nel percorso arredato questi due ambienti hanno già sorgenti e interruttori dedicati.
-			if (bDemo && (Room->RoomId==TEXT("stanza_1") || Room->Kind==TEXT("projector"))) { break; }
+			// Lo studio, la cabina e il ristoro del bivio usano i punti luce dei propri arredi.
+			if (bDemo && (Room->RoomId==TEXT("stanza_1") || Room->Kind==TEXT("projector") ||
+				(bWings && Room->RoomId==TEXT("ristoro")))) { break; }
 			P.Z=Space.Min.Z;
 			UPointLightComponent* Bulb=It->PointLightComponent;
 			const FFixture Fixture{**It,P,bLight,Count};

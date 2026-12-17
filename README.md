@@ -314,7 +314,21 @@ La prova completa verifica la quota degli occhi e la presa della rivista
 da seduti. La ripresa in `Saved/Foto/Seduta` e `SedutaLeggera` riproduce il
 carico dalla parte del tavolino, poi lascia cadere il libro.
 
-### Visitare la casa
+### Ingresso, corridoi, ristoro e cinema nella stessa prova
+
+Per preparare la copia o aggiornare una pianta precedente, segui [la guida del 039](compiti/039-integrazione-ambienti.md#avvio).
+Apri **[Prova-Corridoi.cmd](Prova-Corridoi.cmd)** oppure esegui `Prova-Corridoi.cmd -Leggera`.
+Alla partenza girati per vedere il portone. Avvicinati per aprire i battenti e osservare
+la vetrata del vestibolo. Le ante si richiudono al rientro nel foyer.
+Oltre il salotto e il banco, segui la tazza a
+sinistra per gli studi 01–04 e il ristoro. La bobina a destra porta agli studi 05–08
+e alla scala del cinema. **R** riporta alla partenza e **V** cambia la vista. Negli studi
+**E** aziona la porta e **L** la chiave dall'interno. Nella seconda ala cerca la cinepresa
+storica fra le nicchie. In cabina **P** prova il proiettore. In platea **F** serve per sedersi
+e **G** alterna la sala e lo schermo intero senza interrompere il film.
+La partita in rete conserva la pianta di `L_Casa`.
+
+### Visitare la casa del 031
 
 Avvia `Prova-Sala.cmd` o `Prova-Sala-Leggera.cmd`. Esci dalla Stanza 1 con
 **WASD** e usa **E** vicino alle porte. Guardando verso il foyer dal corridoio,

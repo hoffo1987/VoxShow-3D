@@ -15,10 +15,12 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	{
 		Places.Add(It->RoomId,It->GetSpaceBounds());
 	}
-	for (const TCHAR* Name : {TEXT("corridoio"),TEXT("foyer"),TEXT("ristoro"),TEXT("proiettore")})
+	const bool bWings = FParse::Param(FCommandLine::Get(),TEXT("VoxBivio"));
+	for (const TCHAR* Name : {TEXT("foyer"),TEXT("ristoro"),TEXT("proiettore")})
 	{
 		if (!Places.Contains(Name)) { return false; }
 	}
+	if (bWings ? !DressVoxWings(Set,World,Places,Tally) : !Places.Contains(TEXT("corridoio"))) { return false; }
 	auto Floor = [&](FName Id)
 	{
 		const auto& Space = Places.FindChecked(Id);
@@ -67,11 +69,24 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		Set.Prop(TEXT("Cylinder"),At-FVector(0,0,3.8),0,false,{Radius/55.,Radius/55.,.013},Glow);
 	};
 	// Corridoio. Soglie e finestre libere, luce concentrata sui numeri e sulle stampe.
-	const FVector Hall = Floor(TEXT("corridoio")) - FVector(Places.FindChecked(TEXT("corridoio")).GetExtent().X,0,0);
-	// Le chiavi delle plafoniere arrivano da UVoxHouseLighting anche in partita.
-	// Qui rimangono i soli accenti delle finiture aggiunte nella prova.
+	const FVector Hall = bWings ? Floor(TEXT("foyer")) :
+		Floor(TEXT("corridoio")) - FVector(Places.FindChecked(TEXT("corridoio")).GetExtent().X,0,0);
+	// La sala ristoro al bivio conserva la luce di servizio fra le vele.
+	if (bWings)
+	{
+		for (TActorIterator<APointLight> It(World); It; ++It)
+		{
+			if (It->ActorHasTag(TEXT("VoxGenerato")) && Places.FindChecked(TEXT("ristoro")).IsInside(It->GetActorLocation()))
+			{
+				It->PointLightComponent->SetIntensity(454.f);
+				It->PointLightComponent->SetSpecularScale(.018f);
+				It->PointLightComponent->SetMaxDrawDistance(1740.f);
+				It->PointLightComponent->SetMaxDistanceFadeRange(480.f);
+			}
+		}
+	}
 	Set.bHouseAccents = true;
-	for (int32 I=0; I<8; ++I)
+	for (int32 I=0; !bWings && I<8; ++I)
 	{
 		const double X = 300.+600.*I;
 		Ring(Hall+FVector(X,0,315),35);
@@ -95,15 +110,24 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		const double Facing = Sign > 0. ? 180. : 0.;
 		const auto Tone = Palette[N-1];
 		auto* Mark = Set.Finish(Tone,1.28f);
-		const FVector Door(Center.X,Hall.Y+Sign*178,Hall.Z);
-		Set.Block(Door+FVector(-115,0,159),{67,4,91},Oak);
-		Set.Block(Door+FVector(-115,-Sign*2.35,159),{59,1.25,83},Dark);
-		Set.Block(Door+FVector(-115,-Sign*3.1,198),{58,1,1.9},Mark);
-		Text(*FString::Printf(TEXT("%02d"),N),Door+FVector(-115,-Sign*3.7,167),-90*Sign,45,49);
-		Text(TEXT("STUDIO"),Door+FVector(-115,-Sign*3.7,132),-90*Sign,9,47);
-		Set.Softbox(Door+FVector(-115,-Sign*83,226),Door+FVector(-115,0,156),
-			FMath::Lerp(Tone,Amber,.31f),49,154,54,24);
-		Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby);
+		const double AxisY = bWings ? Floor(Sign < 0 ? TEXT("corridoio_sx") : TEXT("corridoio_dx")).Y : Hall.Y;
+		const FVector Door(Center.X,AxisY+Sign*178,Hall.Z);
+		if (!bWings)
+		{
+			Set.Block(Door+FVector(-115,0,159),{67,4,91},Oak);
+			Set.Block(Door+FVector(-115,-Sign*2.35,159),{59,1.25,83},Dark);
+			Set.Block(Door+FVector(-115,-Sign*3.1,198),{58,1,1.9},Mark);
+		}
+		const double PlaqueDepth = bWings ? 6.46 : 3.7;
+		Text(*FString::Printf(TEXT("%02d"),N),Door+FVector(-115,-Sign*PlaqueDepth,167),-90*Sign,bWings ? 54 : 45,49);
+		Text(TEXT("STUDIO"),Door+FVector(bWings ? -109 : -115,-Sign*PlaqueDepth,bWings ? 121 : 132),-90*Sign,9,47);
+		if (bWings) { Set.Light(Door+FVector(-115,-Sign*65,191),Amber,47,172); }
+		else
+		{
+			Set.Softbox(Door+FVector(-115,-Sign*83,226),Door+FVector(-115,0,156),
+				FMath::Lerp(Tone,Amber,.31f),49,154,54,24);
+		}
+		if (!bWings) { Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),N==1 ? Tally : Standby); }
 		if (N==1) { continue; }
 		Set.StudioBounds = Places.FindChecked(Id);
 		const bool bEven = N%2==0;
@@ -208,100 +232,111 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 	}
 
 	// Il foyer si legge dal centro del corridoio attraverso l'intero varco da 4 m.
-	const FVector Lobby = Floor(TEXT("foyer"));
 	auto* Teal = Set.Finish({.032f,.181f,.168f});
-	auto* SignLight = Set.Finish({.144f,.84f,.72f},1.7f);
-	Set.Block(Lobby+FVector(0,346,155),{580,8,288},Oak);
-	Set.Block(Lobby+FVector(0,338,168),{480,12,168},Teal);
-	for (double EdgeZ : {89.,247.})
+	if (!bWings)
 	{
-		Set.Block(Lobby+FVector(0,331,EdgeZ),{475,2,2},Edge);
-	}
-	Text(TEXT("V O X S H O W"),Lobby+FVector(0,330,203),-90,56,399);
-	Text(TEXT("S T U D I   D I   D O P P I A G G I O"),Lobby+FVector(0,330,154),-90,13,363);
-	for (int32 I=-16;I<=16;++I)
-	{
-		const double Length = 6.+25.*FMath::Square(FMath::Sin(I*.61))*FMath::Exp(-.006*I*I);
-		Set.Block(Lobby+FVector(I*8.,330,111),{4,1.7,Length},SignLight);
-	}
-	// Bancone con il computer dell'accoglienza e frontale a doghe.
-	Set.Block(Lobby+FVector(0,141,49),{279,68,98},Oak,true);
-	for (int32 I=-19; I<=19; ++I)
-	{
-		Set.Block(Lobby+FVector(7.*I,105,47),{4.6,6,79},Grain);
-	}
-	Set.Block(Lobby+FVector(0,141,100),{296,78,6},Grain,true);
-	Set.Block(Lobby+FVector(0,101,93),{277,1.6,2},Glow);
-	Furniture(TEXT("SM_Computer"),Lobby+FVector(-103,143,103),-12);
-	Furniture(TEXT("SM_Libro"),Lobby+FVector(73,132,103),14);
-	Furniture(TEXT("SM_Occhiali"),Lobby+FVector(72,134,106),27);
-	Furniture(TEXT("SM_Tappeto"),Lobby+FVector(0,-100,.1),0,false,.89);
-	Set.Softbox(Lobby+FVector(0,142,276),Lobby+FVector(0,338,174),{1.f,.789f,.577f},261,394,290,78);
-	Set.Softbox(Lobby+FVector(0,99,89),Lobby+FVector(0,82,8),Amber,43,135,258,8);
-	for (double Side : {-1.,1.})
-	{
-		Furniture(TEXT("SM_Archivio"),Lobby+FVector(Side*349,308,0),180,true);
-		Furniture(TEXT("SM_Pianta"),Lobby+FVector(Side*208,176,.3),-Side*21,true,.91);
-		Furniture(TEXT("SM_Stampe"),Lobby+FVector(Side*435,-44,178),Side*90);
-		Furniture(TEXT("SM_Tavolino"),Lobby+FVector(Side*292,-43,.1),90,true);
-		Furniture(TEXT("SM_Rivista"),Lobby+FVector(Side*292,-48,42.22),-76*Side);
-		for (double End : {-1.,1.})
+		const FVector Lobby = Floor(TEXT("foyer"));
+		auto* SignLight = Set.Finish({.144f,.84f,.72f},1.7f);
+		Set.Block(Lobby+FVector(0,346,155),{580,8,288},Oak);
+		Set.Block(Lobby+FVector(0,338,168),{480,12,168},Teal);
+		for (double EdgeZ : {89.,247.})
 		{
-			Slot(Furniture(TEXT("SM_Poltrona"),Lobby+FVector(Side*369,-43+End*86,0),Side*(90+End*19),true),
-				TEXT("MI_Petrolio"),End > 0. ? Wine : Felt);
+			Set.Block(Lobby+FVector(0,331,EdgeZ),{475,2,2},Edge);
 		}
-		Furniture(TEXT("SM_Lettura"),Lobby+FVector(Side*356.4,-237,.3),-Side*90,true);
-		Set.Light(Lobby+FVector(Side*356.4,-237,137),Amber,124,319);
-		Ring(Lobby+FVector(149*Side,84,310),54);
-	}
-	// Una sala ristoro più luminosa, con isole basse e poltrone contrapposte.
-	const FVector Rest = Floor(TEXT("ristoro"));
-	Furniture(TEXT("SM_Schermo"),Rest+FVector(-444,0,91),-90,false,1.19);
-	for (double Side : {-1.,1.})
-	{
-		const FVector Island = Rest + FVector(-73,239*Side,0);
-		Set.Softbox(Rest+FVector(194,126*Side,187),Island+FVector(88,0,61),Amber,164,361,144,82);
-		Furniture(TEXT("SM_Tappeto"),Island+FVector(0,0,.1),0,false,.96);
-		Furniture(TEXT("SM_Tavolino"),Island+FVector(0,0,.91),5*Side,true);
-		Furniture(TEXT("SM_Libro"),Island+FVector(0,8,43.04),-8);
-		for (double End : {-1.,1.})
+		Text(TEXT("V O X S H O W"),Lobby+FVector(0,330,203),-90,56,399);
+		Text(TEXT("S T U D I   D I   D O P P I A G G I O"),Lobby+FVector(0,330,154),-90,13,363);
+		for (int32 I=-16;I<=16;++I)
 		{
-			if (End > 0.)
+			const double Length = 6.+25.*FMath::Square(FMath::Sin(I*.61))*FMath::Exp(-.006*I*I);
+			Set.Block(Lobby+FVector(I*8.,330,111),{4,1.7,Length},SignLight);
+		}
+		// Bancone con il computer dell'accoglienza e frontale a doghe.
+		Set.Block(Lobby+FVector(0,141,49),{279,68,98},Oak,true);
+		for (int32 I=-19; I<=19; ++I)
+		{
+			Set.Block(Lobby+FVector(7.*I,105,47),{4.6,6,79},Grain);
+		}
+		Set.Block(Lobby+FVector(0,141,100),{296,78,6},Grain,true);
+		Set.Block(Lobby+FVector(0,101,93),{277,1.6,2},Glow);
+		Furniture(TEXT("SM_Computer"),Lobby+FVector(-103,143,103),-12);
+		Furniture(TEXT("SM_Libro"),Lobby+FVector(73,132,103),14);
+		Furniture(TEXT("SM_Occhiali"),Lobby+FVector(72,134,106),27);
+		Furniture(TEXT("SM_Tappeto"),Lobby+FVector(0,-100,.1),0,false,.89);
+		Set.Softbox(Lobby+FVector(0,142,276),Lobby+FVector(0,338,174),{1.f,.789f,.577f},261,394,290,78);
+		Set.Softbox(Lobby+FVector(0,99,89),Lobby+FVector(0,82,8),Amber,43,135,258,8);
+		for (double Side : {-1.,1.})
+		{
+			Furniture(TEXT("SM_Archivio"),Lobby+FVector(Side*349,308,0),180,true);
+			Furniture(TEXT("SM_Pianta"),Lobby+FVector(Side*208,176,.3),-Side*21,true,.91);
+			Furniture(TEXT("SM_Stampe"),Lobby+FVector(Side*435,-44,178),Side*90);
+			Furniture(TEXT("SM_Tavolino"),Lobby+FVector(Side*292,-43,.1),90,true);
+			Furniture(TEXT("SM_Rivista"),Lobby+FVector(Side*292,-48,42.22),-76*Side);
+			for (double End : {-1.,1.})
 			{
-				Furniture(TEXT("SM_Divano"),Island+FVector(124,0,1),90,true);
-				for (double Place : {-36.,36.})
-				{
-					Furniture(TEXT("SM_Seduta"),Island+FVector(113.5,Place,27),90,true);
-				}
+				Slot(Furniture(TEXT("SM_Poltrona"),Lobby+FVector(Side*369,-43+End*86,0),Side*(90+End*19),true),
+					TEXT("MI_Petrolio"),End > 0. ? Wine : Felt);
 			}
-			else { Furniture(TEXT("SM_Poltrona"),Island+FVector(-119,18*Side,1),-90,true); }
-			Furniture(TEXT("SM_Piattino"),Island+FVector(30*End, -8,43.05));
-			Furniture(TEXT("SM_Tazza"),Island+FVector(30*End,-8,44.82),End*78);
+			Furniture(TEXT("SM_Lettura"),Lobby+FVector(Side*356.4,-237,.3),-Side*90,true);
+			Set.Light(Lobby+FVector(Side*356.4,-237,137),Amber,124,319);
+			Ring(Lobby+FVector(149*Side,84,310),54);
 		}
-		Ring(Island+FVector(0,0,292),64);
-		Furniture(TEXT("SM_Archivio"),Rest+FVector(-411,271*Side,0),-90,true);
-		Furniture(TEXT("SM_Lettura"),Rest+FVector(-216,416.4*Side,.3),Side>0 ? 0 : 180,true);
-		Set.Light(Rest+FVector(-216,416.4*Side,141),Amber,182,368);
-		Set.Block(Rest+FVector(269,459*Side,48),{265,72,96},Oak,true);
-		Set.Block(Rest+FVector(269,457*Side,98),{287,78,6},Grain,true);
-		Furniture(TEXT("SM_Stampe"),Rest+FVector(244,495*Side,199),Side>0 ? 180 : 0);
-		for (int32 I=0;I<3;++I)
+	}
+	if (bWings)
+	{
+		Set.bHouseAccents = false;
+		if (!DressVoxLounge(Set,Floor(TEXT("ristoro")),Tally)) { return false; }
+	}
+	else
+	{
+		// Una sala ristoro più luminosa, con isole basse e poltrone contrapposte.
+		const FVector Rest = Floor(TEXT("ristoro"));
+		Furniture(TEXT("SM_Schermo"),Rest+FVector(-444,0,91),-90,false,1.19);
+		for (double Side : {-1.,1.})
 		{
-			Furniture(TEXT("SM_Tazza"),Rest+FVector(202.+I*32.,447*Side,101.1),I*48);
+			const FVector Island = Rest + FVector(-73,239*Side,0);
+			Set.Softbox(Rest+FVector(194,126*Side,187),Island+FVector(88,0,61),Amber,164,361,144,82);
+			Furniture(TEXT("SM_Tappeto"),Island+FVector(0,0,.1),0,false,.96);
+			Furniture(TEXT("SM_Tavolino"),Island+FVector(0,0,.91),5*Side,true);
+			Furniture(TEXT("SM_Libro"),Island+FVector(0,8,43.04),-8);
+			for (double End : {-1.,1.})
+			{
+				if (End > 0.)
+				{
+					Furniture(TEXT("SM_Divano"),Island+FVector(124,0,1),90,true);
+					for (double Place : {-36.,36.})
+					{
+						Furniture(TEXT("SM_Seduta"),Island+FVector(113.5,Place,27),90,true);
+					}
+				}
+				else { Furniture(TEXT("SM_Poltrona"),Island+FVector(-119,18*Side,1),-90,true); }
+				Furniture(TEXT("SM_Piattino"),Island+FVector(30*End, -8,43.05));
+				Furniture(TEXT("SM_Tazza"),Island+FVector(30*End,-8,44.82),End*78);
+			}
+			Ring(Island+FVector(0,0,292),64);
+			Furniture(TEXT("SM_Archivio"),Rest+FVector(-411,271*Side,0),-90,true);
+			Furniture(TEXT("SM_Lettura"),Rest+FVector(-216,416.4*Side,.3),Side>0 ? 0 : 180,true);
+			Set.Light(Rest+FVector(-216,416.4*Side,141),Amber,182,368);
+			Set.Block(Rest+FVector(269,459*Side,48),{265,72,96},Oak,true);
+			Set.Block(Rest+FVector(269,457*Side,98),{287,78,6},Grain,true);
+			Furniture(TEXT("SM_Stampe"),Rest+FVector(244,495*Side,199),Side>0 ? 180 : 0);
+			for (int32 I=0;I<3;++I)
+			{
+				Furniture(TEXT("SM_Tazza"),Rest+FVector(202.+I*32.,447*Side,101.1),I*48);
+			}
+			// Distributore sul piano. Il comando e le tazze sono scenografici.
+			const FVector Bar = Rest+FVector(339,458*Side,101);
+			Set.Block(Bar+FVector(0,0,28),{59,40,56},Dark,true);
+			Set.Block(Bar+FVector(0,-Side*21,44),{61,7,23},Teal);
+			Set.Block(Bar+FVector(0,-Side*26,33),{38,9,3},Edge);
+			Set.Block(Bar+FVector(0,-Side*25,1),{57,15,2},Edge);
+			Text(TEXT("CAFFÈ"),Bar+FVector(0,-Side*25,45),-90*Side,7,39);
+			for (double X : {-12.,12.})
+			{
+				Set.Prop(TEXT("Cylinder"),Bar+FVector(X,-Side*26,28),0,false,{.039,.039,.079},Edge);
+				Furniture(TEXT("SM_Tazza"),Bar+FVector(X,-Side*26,2),90);
+			}
+			Set.Softbox(Rest+FVector(270,330*Side,277),Rest+FVector(270,428*Side,112),Amber,212,340,220,72);
 		}
-		// Distributore sul piano. Il comando e le tazze sono scenografici.
-		const FVector Bar = Rest+FVector(339,458*Side,101);
-		Set.Block(Bar+FVector(0,0,28),{59,40,56},Dark,true);
-		Set.Block(Bar+FVector(0,-Side*21,44),{61,7,23},Teal);
-		Set.Block(Bar+FVector(0,-Side*26,33),{38,9,3},Edge);
-		Set.Block(Bar+FVector(0,-Side*25,1),{57,15,2},Edge);
-		Text(TEXT("CAFFÈ"),Bar+FVector(0,-Side*25,45),-90*Side,7,39);
-		for (double X : {-12.,12.})
-		{
-			Set.Prop(TEXT("Cylinder"),Bar+FVector(X,-Side*26,28),0,false,{.039,.039,.079},Edge);
-			Furniture(TEXT("SM_Tazza"),Bar+FVector(X,-Side*26,2),90);
-		}
-		Set.Softbox(Rest+FVector(270,330*Side,277),Rest+FVector(270,428*Side,112),Amber,212,340,220,72);
 	}
 
 	Set.bHouseAccents = false;

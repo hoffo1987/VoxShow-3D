@@ -76,6 +76,9 @@ STUDIO_UCX = {
     "SM_Fauteuil": 4, "SM_Corsia": 1, "SM_FilaSala": 1, "SM_FronteFila": 1, "SM_PortaleSala": 1, "SM_TendaSala": 1, "SM_Popcorn": 1,
     "SM_Rosone": 1, "SM_CieloSala": 1, "SM_AppliqueSala": 1, "SM_PannelloSala": 1,
     "SM_DiffusoreSala": 1, "SM_PortaSala": 1, "SM_LanternaSala": 1, "SM_MascheraSala": 1,
+    "SM_Nastro": 3,
+    "SM_AntaIngresso": 1, "SM_BancoIngresso": 2, "SM_Salotto": 4, "SM_TavoloLettura": 3,
+    "SM_Felce": 2, "SM_Ficus": 1,
     "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
     "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
     "SM_BaseLeggio": 4, "SM_SteloLeggio": 2, "SM_Leggio": 7, "SM_Fogli": 2,
@@ -247,7 +250,7 @@ def import_one(item):
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(old)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
-    if not skeletal and area == "Stanze":
+    if not skeletal and area in {"Stanze", "Ingresso", "Ali", "Ristoro"}:
         paths = {str(p).split(".")[0] for p in task.get_editor_property("imported_object_paths")}
         if path not in paths:
             raise RuntimeError(f"Nessun nuovo oggetto importato per {name}")
@@ -258,7 +261,7 @@ def import_one(item):
     slots, hooked = _hook_materials(mesh, skeletal)
     result = {"nome": name, "ok": True, "asset": path, "slot": slots, "agganciati": hooked,
               "triangoli_fonte": source}
-    if not skeletal and area == "Stanze":
+    if not skeletal and area in {"Stanze", "Ingresso", "Ali", "Ristoro"}:
         # Interchange può mantenere l'opzione di costruzione della mesh
         # precedente anche se l'importatore FBX ha ricevuto False.
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
@@ -269,7 +272,7 @@ def import_one(item):
             editor.set_lod_build_settings(mesh, 0, build)
         if editor.get_lod_build_settings(mesh, 0).get_editor_property(flag):
             raise RuntimeError(f"{name}: generazione UV per lightmap ancora attiva")
-        fraction = fallback_fraction(name, source)
+        fraction = fallback_fraction(name, source) if area == "Stanze" else 1.
         result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled", True)

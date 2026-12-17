@@ -28,6 +28,9 @@ struct FVoxDemoRoom
 	void SetMaster(int32 Step);
 	void SetFilter(bool bRadio);
 	void UpdatePanel(float Delta, float Signal);
+	void UpdateEntrance(const FVector& Position, float Delta);
+	TWeakObjectPtr<UStaticMeshComponent> Entrance[2];
+	float EntranceTravel = 0.f;
 	void ResetItems();
 	void LoadSeat(bool bOccupied) { bLoaded = bOccupied; }
 	double SeatDrop() const { return (Sink.X+Sink.Y)*.5; }

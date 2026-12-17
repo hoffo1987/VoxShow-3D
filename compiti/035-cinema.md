@@ -1,6 +1,6 @@
 # 035 Il cinema nella prova locale
 
-Di: Astra · Stato: in revisione · Tappa: M1
+Di: Astra · Stato: integrato con il [039](039-integrazione-ambienti.md) · Tappa: M1
 
 ## Cosa
 

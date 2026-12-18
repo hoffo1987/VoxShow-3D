@@ -82,6 +82,8 @@ LECTERN_FINISHES = {
     "SM_Computer": (*STUDIO_FINISHES, "CuoioOttanio", "Terminale", "CalzaRack"),
     "SM_Tastiera": (*STUDIO_FINISHES, "Tasti"),
     "SM_Mouse": STUDIO_FINISHES,
+    "SM_Schermo": ("Officina", "TramaTelo", "TargaTelo"),
+    "SM_OnAir": ("Officina", "OpalinaSpia", "TargaSpia"),
     "SM_Leggio": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
     "SM_Fogli": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
 }
@@ -132,7 +134,7 @@ FALLBACK_BUDGET = {
     "SM_BancoCabina": 179800, "SM_ArchivioCabina": 124300, "SM_SoffittoCabina": 195800,
     "SM_Rullo": 24500, "SM_Proiettore": 171058, "SM_PareteBanco": 109000,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
-    "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
+    "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 18400,
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,
     # Arredi che si ripetono anche nel foyer e al ristoro.
     "SM_Scrivania": 84000, "SM_Sedia": 116000, "SM_Archivio": 114000, "SM_Tavolino": 38000,
@@ -146,7 +148,7 @@ FALLBACK_BUDGET = {
     "SM_CieloSala": 25500, "SM_AppliqueSala": 23200,
     "SM_Telaio": 5000, "SM_Cuffie": 142000, "SM_SupportoCuffie": 38000, "SM_Asta": 44000,
     "SM_Avambraccio": 30000, "SM_Bilanciere": 32000, "SM_Morsetto": 24000,
-    "SM_Computer": 78000, "SM_Tastiera": 101000, "SM_Mouse": 47000, "SM_Schermo": 5000,
+    "SM_Computer": 78000, "SM_Tastiera": 101000, "SM_Mouse": 47000, "SM_Schermo": 64000,
 }
 
 

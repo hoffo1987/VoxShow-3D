@@ -10,7 +10,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
 | 004 Prototipo della voce spaziale | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
 | 005 Direzione artistica e token dell'interfaccia | Astra | in corso; il ramo `astra/005-arte-token` è in `main` dal 15 dicembre ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)). Ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006. |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | Primo giro in `main` dal 15 dicembre con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). Il 057 usa in Unreal gli arredi 042–057 e il doppiatore 03 del 017. La simulazione del cardigan resta in Blender. [Viste Unreal](docs/arte/modelli/index.html). [Inventario](docs/arte/asset.md). |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | Primo giro in `main` dal 15 dicembre con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). Il 057 usa in Unreal gli arredi 042–059 e il doppiatore 03 del 017. La simulazione del cardigan resta in Blender. [Viste Unreal](docs/arte/modelli/index.html). [Inventario](docs/arte/asset.md). |
 | 007 Modelli da Blender a Unreal | Astra (da Claude) | in `main` con la [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12). Materiali e tessuti rigenerabili, scala verificata, bocca collegata al mixer nel 056. Consegna iniziale di Claude in [#11](https://github.com/hoffo1987/VoxShow-3D/pull/11) |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
@@ -62,9 +62,11 @@ la serata su invito è stata provata con un amico su due PC.
 | [055 Sedia della regia](compiti/055-sedia.md) | Astra | Ramo locale `astra/055-sedia`. Rivestimento in pelle petrolio, schienale in noce, comandi e base a cinque razze. [Riferimenti e criteri](docs/arte/sedia.md). |
 | [056 Libreria della regia](compiti/056-archivio.md) | Astra | Ramo locale `astra/056-archivio`. Noce canaletto, copioni, custodie e supporti in sughero. [Riferimenti e criteri](docs/arte/archivio.md). |
 | [057 Bobina magnetica](compiti/057-bobina.md) | Astra | Ramo locale `astra/057-bobina`. Flange, mozzo, nastro, guida e cartellini. [Riferimenti e criteri](docs/arte/bobina.md). |
+| [058 Schermo dello studio](compiti/058-schermo.md) | Astra | Ramo locale `astra/058-schermo`. Telo tensionato, rullo, guide, contrappeso e presa. [Riferimenti e quote](docs/arte/schermo.md). |
+| [059 Insegna ON AIR](compiti/059-onair.md) | Astra | Ramo locale `astra/059-onair`. Corpo smaltato, lettere in opalina, lente rossa e piastra. [Riferimenti e criteri](docs/arte/onair.md). |
 | [044 Il gioco 2D per gli agenti](compiti/044-agenti-gioco-2d.md) | Claude | rivisto da Astra. `AGENTS.md` dice dove sono sul PC il codice e il gioco di VoxShow 2D, da guardare prima di inventare come funziona una cosa. |
 | [056 Integrazione degli studi](compiti/056-integrazione-studi.md) | Astra | [#47](https://github.com/hoffo1987/VoxShow-3D/pull/47) in bozza. Editor e 67 test automatici superati insieme al 027. Voce dei personaggi, agganci, take, computer, importazione del ristoro e prova della tenda. |
-| [057 Otto studi completi](compiti/057-otto-studi.md) | Astra | Decisione 27. Otto studi da 79,2 m² con regia, leggio e postazione. 36 modelli dei rami 042–057 importati. Verificati 70 test automatici e l’inventario condiviso di 431 oggetti. |
+| [057 Otto studi completi](compiti/057-otto-studi.md) | Astra | [#51](https://github.com/hoffo1987/VoxShow-3D/pull/51) in bozza. Decisione 27. Otto studi da 79,2 m² con regia, leggio e postazione. 38 modelli dei rami 042–059 importati. Build Windows ed editor. Passati 70 test automatici. Verificati 431 oggetti e 123 controlli di rete su più esecuzioni. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata, con l'eccezione del 028 e del 029 (decisione 26).
@@ -81,7 +83,7 @@ e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42). Il 044 del divano e il
 
 ## La Stanza 1 in entrambe le ali
 
-Le schede degli arredi 042–057 descrivono le consegne originali dei singoli modelli.
+Le schede degli arredi 042–059 descrivono le consegne originali dei singoli modelli.
 Due rami locali hanno usato in parallelo i numeri 056 e 057 anche per la libreria e la bobina.
 Il [057 degli studi](compiti/057-otto-studi.md) integra i sorgenti dei due rami di regia,
 la stanza completa in ogni studio e la disposizione specchiata oltre il foyer.

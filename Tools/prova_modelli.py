@@ -54,8 +54,8 @@ class ModelImportTests(unittest.TestCase):
         self.assertEqual(fraction, .25)
         self.assertFalse(modelli.use_explicit_tangents("SM_Lettura", fraction))
 
-    def test_archive_and_reel_finishes(self):
-        names = ["SM_Archivio", "SM_Bobina"]
+    def test_control_room_and_screen_finishes(self):
+        names = ["SM_Archivio", "SM_Bobina", "SM_Schermo", "SM_OnAir"]
         materials = Mock()
         importer = Mock(side_effect=lambda item: dict(item, ok=True))
         code, results = self.run_import(names, materials, importer, "--riusa-materiali")
@@ -64,8 +64,8 @@ class ModelImportTests(unittest.TestCase):
         materials.prepare.assert_not_called()
         self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
                               ["Officina", "Canaletto", "Catalogo", "TelaArchivio", "Sughero",
-                               "Cartellino", "Flangia", "Nastro"])
-        self.assertEqual([modelli.STUDIO_UCX[name] for name in names], [12, 1])
+                               "Cartellino", "Flangia", "Nastro", "TramaTelo", "TargaTelo", "OpalinaSpia", "TargaSpia"])
+        self.assertEqual([modelli.STUDIO_UCX.get(name) for name in names], [12, 1, None, None])
 
     def test_isolated_failures(self):
         def import_one(item):
@@ -107,6 +107,7 @@ class ModelImportTests(unittest.TestCase):
                                      ("SM_Leggio", 97200, 62000), ("SM_Porta", 3500, 3500),
                                      ("SM_Computer", 193240, 78000), ("SM_Fogli", 35660, 22000),
                                      ("SM_Archivio", 249248, 114000), ("SM_Bobina", 172264, 172264),
+                                     ("SM_Schermo", 216656, 64000), ("SM_OnAir", 84944, 18400),
                                      ("SM_Fauteuil", 52864, 35600), ("SM_FronteFila", 12288, 11000),
                                      ("SM_Corsia", 23544, 14800), ("SM_PassatoiaSala", 50624, 47600),
                                      ("SM_Ribalta", 43698, 24000), ("SM_DiffusoreSala", 30912, 24400),

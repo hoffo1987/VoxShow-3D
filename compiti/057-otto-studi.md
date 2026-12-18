@@ -20,10 +20,12 @@ Si leggono nello stesso verso lettere, numeri, quadranti, leggio e schermi.
   platea. I primi 152 oggetti corrispondono a 19 oggetti per studio. Seguono
   275 oggetti del ristoro e quattro secchielli del cinema. La prova della sala
   continua a esercitare i 19 corpi del primo studio.
-- I modelli provengono dai rami degli arredi 042–057. Il 056 della libreria
+- I modelli provengono dai rami degli arredi 042–059. Il 056 della libreria
   comprende il 054 e il 052. Il 057 della bobina comprende il 055 e il 053.
   I due rami hanno in comune il 051. I loro script
   di importazione sono integrati con il catalogo dei pezzi del ristoro del 041.
+  Lo schermo tensionato del 058 e le lettere in opalina del 059 usano gli slot
+  `MI_Schermo` e `MI_InOnda` sulle nuove mesh, anche nell’ala destra.
   Il supporto da tavolo del 049 è disponibile per gli allestimenti che lo
   richiedono. Le cuffie partono dal rack come nel 022 e nel 049.
 
@@ -60,14 +62,14 @@ Quella degli oggetti verifica che ogni studio abbia la stessa sequenza di modell
 
 ## Prove del 18 dicembre
 
-- Importati in Unreal tutti e 36 i modelli con i materiali assegnati e Nanite
-  attivo. Verificati 290 slot e 109 corpi di collisione. Gli originali hanno 5.530.176 triangoli, le mesh di riserva 2.266.611.
+- Importati in Unreal tutti e 38 i modelli con i materiali assegnati e Nanite
+  attivo. Verificati 310 slot e 111 corpi di collisione. Gli originali hanno 5.831.776 triangoli, le mesh di riserva 2.349.011.
   Ogni regia ha due librerie nuove e sei bobine magnetiche. Sono distinte
   dal rullo cinematografico del 028. L’archivio ha 12 corpi di collisione,
   la bobina uno. Le 16 librerie e le 48 bobine usano le stesse due mesh.
   Rigenerate entrambe le mappe. Rilasciati i blocchi di modelli, materiali e mappe.
 - In partita a 1920 × 1080 con profilo Medium, 19 foto e 56 agganci verificati.
-  Nelle otto viste degli studi le mediane vanno da 7,12 a 8,05 ms per fotogramma.
+  Nelle otto viste degli studi le mediane vanno da 7,01 a 8,04 ms per fotogramma.
   È una misura a camera ferma su questo PC. Resta la prova con otto giocatori.
 - Controllo della sala in modalità leggera riuscito. Provati presa, lancio,
   recupero delle imbottiture, tenda, luce, copione, banco, rack, seduta, cuffie,
@@ -89,3 +91,34 @@ Quella degli oggetti verifica che ogni studio abbia la stessa sequenza di modell
   stessa funzione, limitata alla durata scelta dall’host. La prova legge il
   tempo dalla pagina dell’ospite. L’intervallo di accettazione resta 280–300 s.
   Verificati in automatico l’orologio in ritardo, l’ultima frazione e lo zero.
+
+## Rete e rientro
+
+Nella seconda prova completa, 121 controlli su 123 sono passati, compresi i
+clic sul computer. Al via sia l’host sia l’ospite hanno letto 300 secondi.
+Nello studio 02 l’host ha seguito la take dell’ospite per 79 misure del video.
+La nuova impronta ricevuta coincide con quella della take rifatta. Nella
+prima proiezione lo scarto video massimo dell’host è stato di 57 ms.
+
+- La prova della voce chiudeva e riapriva la porta prima che il secondo PC
+  terminasse il caricamento della casa. Adesso aspetta che il client confermi
+  al server di avere il controllo del suo personaggio. Nel registro dell’ospite
+  si leggono nell’ordine porta aperta, chiusa, riaperta, ON AIR e fine ON AIR.
+- Durante la prova del trasferimento della scena la linea risultava satura
+  per un giro su 291. La percentuale della vecchia connessione rimaneva sul
+  computer anche al rientro, prima della nuova richiesta. Ora all’uscita e
+  al cambio di scena la percentuale torna in attesa della misura del client.
+  I file parziali restano sul PC dell’ospite. Il test `VoxShow.Serata.Scena`
+  verifica entrambi gli azzeramenti.
+
+Ripetute le due sezioni con `Tools/rete.ps1 -SoloVoce -SoloScena -SenzaBuild -ConVideo`.
+Superati 29 controlli su 29, compresi i due sopra. Dopo l’interruzione sono
+ripartiti tre file e i dodici file della scena coincidono con quelli dell’host.
+La linea è risultata satura zero volte in 257 misure sull’host e 234 sull’ospite.
+Le soglie dei test sono invariate. I risultati riguardano esecuzioni distinte.
+
+Compilati sia l’editor sia il gioco Windows in configurazione Development.
+Passati 70 test automatici, 79 controlli della pianta, 22 del bivio e 8
+dell’importatore. Per giocare dalla copia locale usare
+[Gioca-VoxShow.cmd](../Gioca-VoxShow.cmd). Il numero 0.0.8 identifica il
+progetto di sviluppo. Le build da distribuire su Steam sono separate.

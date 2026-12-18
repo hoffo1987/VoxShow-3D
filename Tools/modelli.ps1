@@ -87,6 +87,16 @@ $braccio = @{
     Slot = $supportoLeggio.Slot
 }
 $arredi = @{
+    SM_OnAir = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','lettere_spia','cassa_spia','piastra_insegna','finiture_spia')
+        Serie = 'Officina','OpalinaSpia','TargaSpia'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','LaccaRame','Tampografia','OpalinaSpia','InOnda','TargaSpia'
+    }
+    SM_Schermo = @{
+        Parti = $supportoLeggio.Parti + @('regia','indici_telo','proiezione','telo','stampa_schermo','serigrafia')
+        Serie = 'Officina','TramaTelo','TargaTelo'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','FondoTelo','BordoTelo','FuneTelo','TargaTelo','Schermo'
+    }
     SM_Archivio = @{
         Parti = $supportoLeggio.Parti + @('regia','archivio','volumi_archivio','catalogo_archivio',
                                          'serigrafia','finiture_scrivania','stampa_archivio')

@@ -39,6 +39,8 @@ private:
 	EStation Nearby() const;
 	AVoxStudioWindow* AimedWindow() const;
 	void Interact();
+	int32 AimedLightPanel() const;
+	bool AdjustLightPanel(int32 Step);
 	FHitResult Aim() const;
 	bool AimLeaf(const FHitResult& Hit, bool bPush);
 	void Seat(EVoxControl SeatType);
@@ -53,7 +55,7 @@ private:
 	bool bOnCouch = false;
 	float SeatYaw = 0.f;
 	FRotator BeforeSeat;
-	int32 Paint = 0;
+	int32 Paint = 2;
 	TSharedPtr<STextBlock> AimPoint;
 	void CreateOverlay();
 	void UpdateOverlay();
@@ -157,7 +159,7 @@ private:
 	FVector Eye;
 	float Fov = 90.f;
 	float VoiceTime = 0.f;
-	int32 Lighting = 0;
+	int32 Lighting = 2;
 	bool bStarted = false;
 	bool bFirstPerson = false;
 	bool bScreen = true;

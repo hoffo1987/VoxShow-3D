@@ -1,5 +1,6 @@
 #include "VoxHouse.h"
 
+#include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -22,6 +23,7 @@ AVoxHouse::AVoxHouse()
 	bAlwaysRelevant = true;
 	SetNetUpdateFrequency(35.f);
 	SetMinNetUpdateFrequency(10.f);
+	LightSettings.Init(FVoxLightSetting{}.Pack(), UE_ARRAY_COUNT(Studios));
 }
 
 void AVoxHouse::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -30,6 +32,7 @@ void AVoxHouse::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	DOREPLIFETIME(AVoxHouse, LiveStudios);
 	DOREPLIFETIME(AVoxHouse, bEntranceOpen);
 	DOREPLIFETIME(AVoxHouse, Props);
+	DOREPLIFETIME(AVoxHouse, LightSettings);
 }
 
 void AVoxHouse::BeginPlay()
@@ -64,6 +67,7 @@ void AVoxHouse::BeginPlay()
 	UE_LOG(LogVoxShow, Display, TEXT("oggetti: %d corpi, %s"), House.Items.Num(),
 		HasAuthority() ? TEXT("simulazione sull'host") : TEXT("pose dall'host"));
 	SetActorTickEnabled(true);
+	ReceiveLights();
 	UE_LOG(LogVoxShow,Display,TEXT("casa: allestimento pronto, %d luoghi, 8 studi, portone, ristoro e cinema (%s)"),
 		Places.Num(), HasAuthority() ? TEXT("host") : TEXT("ospite"));
 }
@@ -94,6 +98,60 @@ void AVoxHouse::ReceiveProps()
 	}
 }
 
+void AVoxHouse::ReceiveLights()
+{
+	// All'ingresso la replica può precedere la creazione locale degli otto studi.
+	if (!IsActorTickEnabled() || LightSettings.Num() != UE_ARRAY_COUNT(Studios)) { return; }
+	for (int32 I = 0; I < LightSettings.Num(); ++I)
+	{
+		if (House.GetStudioLight(I).Pack() == LightSettings[I]) { continue; }
+		const FVoxLightSetting Setting = FVoxLightSetting::Unpack(LightSettings[I]);
+		House.SetStudioLight(I, Setting.Mode, Setting.Level);
+	}
+}
+
+int32 AVoxHouse::AimedLightPanel(const APawn& User, FRotator View) const
+{
+	if (!IsActorTickEnabled() || View.ContainsNaN()) { return INDEX_NONE; }
+	const FVector Eyes = User.GetPawnViewLocation();
+	const FVector Direction = View.Vector();
+	// Come per la presa, la mira è quella del clic. La rotazione del personaggio
+	// sull'host può essere indietro di qualche fotogramma.
+	constexpr double ViewTolerance = 15.;
+	if (FVector::DotProduct(Direction, User.GetViewRotation().Vector()) < FMath::Cos(FMath::DegreesToRadians(ViewTolerance)))
+	{
+		return INDEX_NONE;
+	}
+	FVector Origin = Eyes;
+	if (const auto* Camera = User.FindComponentByClass<UCameraComponent>(); Camera && Camera->IsActive())
+	{
+		// In terza persona riportiamo il raggio della camera alla profondità degli
+		// occhi. Il braccio non aumenta la portata e il client non invia posizioni.
+		const FVector Lens = Camera->GetComponentLocation();
+		const double Behind = FVector::DotProduct(Eyes - Lens, Direction);
+		if (Behind > 0.) { Origin = Lens + Behind * Direction; }
+	}
+	const int32 Studio = House.FindLightPanel(Origin, Direction);
+	if (Studio < 0 || Studio >= UE_ARRAY_COUNT(Studios) || !Studios[Studio].IsInside(User.GetActorLocation())
+		|| !House.IsNearLightPanel(Studio, Eyes)) { return INDEX_NONE; }
+	return Studio;
+}
+
+bool AVoxHouse::AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint8& Result)
+{
+	if (!HasAuthority() || !LightSettings.IsValidIndex(Studio) || Step < -1 || Step > 1
+		|| AimedLightPanel(User, View) != Studio) { return false; }
+	FVoxLightSetting Setting = FVoxLightSetting::Unpack(LightSettings[Studio]);
+	if (Setting.Adjust(Step))
+	{
+		LightSettings[Studio] = Setting.Pack();
+		ReceiveLights();
+		ForceNetUpdate();
+	}
+	Result = LightSettings[Studio];
+	return true;
+}
+
 void AVoxHouse::ReadPlayers()
 {
 	uint8 Mask = 0;
@@ -122,7 +180,11 @@ void AVoxHouse::ReadPlayers()
 void AVoxHouse::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (GetNetMode() != NM_DedicatedServer) { House.Book.Update(GetWorld(), DeltaSeconds); }
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		House.Book.Update(GetWorld(), DeltaSeconds);
+		House.TickLighting(DeltaSeconds);
+	}
 	if (HasAuthority()) { ReadPlayers(); }
 	for (int32 I=0; I<House.Items.Num(); ++I)
 	{

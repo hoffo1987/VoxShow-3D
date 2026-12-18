@@ -21,14 +21,23 @@ public:
 	AVoxStudioProp* CarriedBy(int32 PlayerId) const;
 	const FVoxScriptBook& GetBook() const { return House.Book; }
 	uint8 GetDisplayedStudios() const { return Displayed; }
+	FVoxLightSetting GetStudioLight(int32 Studio) const { return House.GetStudioLight(Studio); }
+	int32 AimedLightPanel(const APawn& User, FRotator View) const;
+	bool AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint8& Result);
 
 private:
 	void ReadPlayers();
 	UFUNCTION()
 	void ReceiveProps();
+	UFUNCTION()
+	void ReceiveLights();
 
 	UPROPERTY(ReplicatedUsing=ReceiveProps)
 	TArray<FVoxPropPose> Props;
+
+	/** Un byte per studio, nello stesso ordine dei volumi stanza_1 ... stanza_8. */
+	UPROPERTY(ReplicatedUsing=ReceiveLights)
+	TArray<uint8> LightSettings;
 
 	FVoxDemoRoom House;
 	FBox Studios[8];

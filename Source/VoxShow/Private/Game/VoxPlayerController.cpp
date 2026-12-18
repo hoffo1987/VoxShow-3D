@@ -1,13 +1,17 @@
 #include "Game/VoxPlayerController.h"
 #include "Scene/VoxProjector.h"
 
+#include "Character/VoxGrabComponent.h"
+#include "Character/VoxHouse.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Game/VoxDubbing.h"
 #include "Game/VoxGameMode.h"
+#include "Game/VoxPlayerState.h"
 #include "GameFramework/Character.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -126,6 +130,16 @@ void AVoxPlayerController::SetupInputComponent()
 			Input->BindAction(DubActions[Index], ETriggerEvent::Started, this, &ThisClass::DubKey, Keys[Index]);
 		}
 	}
+}
+
+void AVoxPlayerController::PostProcessInput(float DeltaTime, bool bGamePaused)
+{
+	Super::PostProcessInput(DeltaTime, bGamePaused);
+	if (bGamePaused || !IsLocalController() || IsMenuOpen() || !GetPawn()) { return; }
+	// Lettura senza consumo come nella presa. Computer e oggetti mantengono la rotella.
+	const bool bUp = WasInputKeyJustPressed(EKeys::MouseScrollUp) || WasInputKeyJustPressed(EKeys::PageUp);
+	const bool bDown = WasInputKeyJustPressed(EKeys::MouseScrollDown) || WasInputKeyJustPressed(EKeys::PageDown);
+	if (bUp != bDown) { TryLightPanel(bUp ? 1 : -1); }
 }
 
 void AVoxPlayerController::DubKey(void (UVoxDubbing::*Key)())
@@ -461,6 +475,7 @@ void AVoxPlayerController::Interact()
 		}
 		return;
 	}
+	if (TryLightPanel(0)) { return; }
 	if (AVoxDoor* Door = FindDoorInReach())
 	{
 		ServerUseDoor(Door, false);
@@ -469,6 +484,60 @@ void AVoxPlayerController::Interact()
 	{
 		ServerAnswerKnock();
 	}
+}
+
+bool AVoxPlayerController::CanUseLightPanel() const
+{
+	const APawn* Body = GetPawn();
+	if (!Body || Body->GetController() != this || IsMenuOpen() || AVoxProjector::IsCarrying(*Body)) { return false; }
+	const auto* State = Body->GetPlayerState<AVoxPlayerState>();
+	const auto* Grab = Body->FindComponentByClass<UVoxGrabComponent>();
+	if (!State || State->IsOnAir() || (Grab && Grab->Held())) { return false; }
+	if (IsLocalController())
+	{
+		const auto* Dubbing = UVoxDubbing::Get(this);
+		if (Dubbing && (Dubbing->IsRecording() || Dubbing->GetPlaying() != EVoxDubPlay::Nothing)) { return false; }
+	}
+	return true;
+}
+
+bool AVoxPlayerController::TryLightPanel(int32 Step)
+{
+	const APawn* Body = GetPawn();
+	if (!IsLocalController() || !Body) { return false; }
+	const FRotator View = GetControlRotation();
+	for (TActorIterator<AVoxHouse> It(GetWorld()); It; ++It)
+	{
+		const int32 Studio = It->AimedLightPanel(*Body, View);
+		if (Studio == INDEX_NONE) { continue; }
+		if (CanUseLightPanel()) { ServerAdjustLight(Studio, Step, View); }
+		// Se il pannello è inquadrato, E non deve anche aprire la porta accanto.
+		return true;
+	}
+	return false;
+}
+
+void AVoxPlayerController::ServerAdjustLight_Implementation(int32 Studio, int32 Step, FRotator View)
+{
+	if (!CanUseLightPanel()) { return; }
+	for (TActorIterator<AVoxHouse> It(GetWorld()); It; ++It)
+	{
+		uint8 Result = 0;
+		if (It->AdjustLight(*GetPawn(), View, Studio, Step, Result))
+		{
+			ClientLightResult(Result);
+			return;
+		}
+	}
+}
+
+void AVoxPlayerController::ClientLightResult_Implementation(uint8 Setting)
+{
+	const auto* Dubbing = UVoxDubbing::Get(this);
+	if (IsMenuOpen() || (Dubbing && Dubbing->IsActive())) { return; }
+	const FVoxLightSetting Light = FVoxLightSetting::Unpack(Setting);
+	ShowHint(FString::Printf(TEXT("%s   ·   %d%%      E   Atmosfera      Rotella o PagSu / PagGiù   Intensità"),
+		Light.Name(), Light.Level * 10), 2.f);
 }
 
 void AVoxPlayerController::UseKey()

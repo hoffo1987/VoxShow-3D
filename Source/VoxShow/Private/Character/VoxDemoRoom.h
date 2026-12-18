@@ -6,6 +6,7 @@
 #include "VoxHeadphoneCable.h"
 #include "VoxLectern.h"
 #include "VoxScriptBook.h"
+#include "VoxStudioLighting.h"
 
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -21,6 +22,11 @@ struct FVoxDemoRoom
 {
 	bool Create(UWorld* World, const FBox& Bounds, bool bPreview = true);
 	void SetLighting(int32 Mode);
+	void SetStudioLight(int32 Index, int32 Mode, int32 Level);
+	void TickLighting(float Delta);
+	FVoxLightSetting GetStudioLight(int32 Index) const;
+	int32 FindLightPanel(const FVector& Eye, const FVector& Direction) const;
+	bool IsNearLightPanel(int32 Index, const FVector& Eye) const;
 	void SetPaint(int32 Paint);
 	void SetScreen(bool bOn);
 	void SetOnAir(bool bOn);
@@ -78,7 +84,7 @@ private:
 	void UpdatePad(int32 Side);
 	void StepSeat(float Delta);
 	TMap<TWeakObjectPtr<UPrimitiveComponent>, EVoxControl> Controls;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Bulb;
+	FVoxStudioLighting LightingRigs[8];
 	TWeakObjectPtr<UMaterialInstanceDynamic> RackLed;
 	TArray<TWeakObjectPtr<USceneComponent>> Reading;
 	TArray<TWeakObjectPtr<USceneComponent>> Sliders;
@@ -86,13 +92,9 @@ private:
 	float MixPosition = .75f;
 	float Meter = 0.f;
 	int32 LastLevel = -1;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Wall;
-	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Accents;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Projection;
 	TWeakObjectPtr<UMaterialInstanceDynamic> StudioLights[8];
 	TWeakObjectPtr<UMaterialInstanceDynamic> LoungeLight;
-	TWeakObjectPtr<UTextRenderComponent> MonitorTheme;
 	TWeakObjectPtr<UPointLightComponent> TallyLights[8];
-	TArray<TWeakObjectPtr<UPointLightComponent>> Washes;
 	TArray<TWeakObjectPtr<USceneComponent>> Graphics;
 };

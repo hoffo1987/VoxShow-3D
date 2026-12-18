@@ -318,6 +318,29 @@ void UVoxStudioPreview::LaunchHeld()
 	Hands.Launch(PC->GetControlRotation().Vector(), Player->GetVelocity());
 }
 
+int32 UVoxStudioPreview::AimedLightPanel() const
+{
+	const FVector AimDirection = PC->GetControlRotation().Vector();
+	const FVector PlayerEye = Player->GetPawnViewLocation();
+	const FVector Camera = Lens->GetComponentLocation();
+	const double Back = FMath::Max(0.,FVector::DotProduct(PlayerEye-Camera,AimDirection));
+	const int32 Panel = Room.FindLightPanel(Camera+Back*AimDirection,AimDirection);
+	return Room.IsNearLightPanel(Panel,PlayerEye) ? Panel : INDEX_NONE;
+}
+
+bool UVoxStudioPreview::AdjustLightPanel(int32 Step)
+{
+	const int32 Panel = AimedLightPanel();
+	if (Panel == INDEX_NONE) { return false; }
+	auto Next = Room.GetStudioLight(Panel);
+	if (Next.Adjust(Step))
+	{
+		Room.SetStudioLight(Panel,Next.Mode,Next.Level);
+		if (Panel == 0 && Step == 0) { Paint = Lighting = Next.Mode; }
+	}
+	return true;
+}
+
 void UVoxStudioPreview::UpdateHands(float Delta)
 {
 	const int32 Wheel = (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0)
@@ -341,6 +364,9 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 	else
 	{
 		const int32 Tilt = int32(PC->IsInputKeyDown(EKeys::X)) - int32(PC->IsInputKeyDown(EKeys::Z));
+		const int32 Dimmer = int32(Wheel>0 || PC->WasInputKeyJustPressed(EKeys::PageUp))
+			- int32(Wheel<0 || PC->WasInputKeyJustPressed(EKeys::PageDown));
+		if (Dimmer != 0 && AdjustLightPanel(Dimmer)) { return; }
 		if (Wheel == 0 && Tilt == 0) { return; }
 		const EVoxControl Control = Room.ControlAt(Aim().GetComponent());
 		if (Control == EVoxControl::Lectern) { Room.Lectern.Adjust(Wheel,Tilt,Delta); }
@@ -351,6 +377,7 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 void UVoxStudioPreview::Interact()
 {
 	if (Room.Arm.IsAdjusting() || Hands.IsHolding()) { ReleaseGrip(); return; }
+	if (AdjustLightPanel(0)) { return; }
 	if (InCinema())
 	{
 		if (bSeated) { StandUp(); }
@@ -659,8 +686,10 @@ void UVoxStudioPreview::UpdateOverlay()
 		AimPoint->SetVisibility(EVisibility::Collapsed);
 		return;
 	}
+	const int32 Panel = AimedLightPanel();
+	const auto Light = Room.GetStudioLight(Panel == INDEX_NONE ? 0 : Panel);
 	const FString Label = bSpeaking ? TEXT("IN ONDA     ·     Voce simulata") :
-		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
+		FString::Printf(TEXT("SALA PROVE     ·     %s     %d%%"), Light.Name(), Light.Level*10);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
 	const auto Hit = Aim();
 	const bool bLeaf = AimLeaf(Hit,false);
@@ -669,7 +698,7 @@ void UVoxStudioPreview::UpdateOverlay()
 	const auto* Window = Control == EVoxControl::None ? AimedWindow() : nullptr;
 	AimPoint->SetVisibility(bFirstPerson ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	AimPoint->SetText(FText::FromString(TEXT("•")));
-	AimPoint->SetColorAndOpacity(Room.Arm.IsAdjusting() || bLeaf || Item || Window || Control != EVoxControl::None
+	AimPoint->SetColorAndOpacity(Panel != INDEX_NONE || Room.Arm.IsAdjusting() || bLeaf || Item || Window || Control != EVoxControl::None
 		? FLinearColor(1.f,.55f,.13f) : FLinearColor(1.f,.97f,.88f,.8f));
 	const TCHAR* Listen = bSpeaking ? TEXT("F    Ferma la voce di prova") : TEXT("F    Ascolta la voce di prova");
 	FString Hint;
@@ -694,6 +723,11 @@ void UVoxStudioPreview::UpdateOverlay()
 		{
 			Hint = TEXT("F    Lascia     ·     Tieni premuto il sinistro per lanciare     ·     Rotella    Distanza     ·     Z / X    Ruota");
 		}
+	}
+	else if (Panel != INDEX_NONE)
+	{
+		Hint = FString::Printf(TEXT("F    Passa a %s     ·     Rotella o PagSu / PagGiù    Intensità %d%%"),
+			Moods[(Light.Mode+1)%3],Light.Level*10);
 	}
 	else if (bLeaf) { Hint = TEXT("F    Sfiora la foglia"); }
 	else if (Room.Cable.IsHeadset(Item))
@@ -997,7 +1031,7 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 6:
 		if (Time < 1.) { return; }
-		if (Lighting != 1 || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("luci o prima persona")); return; }
+		if (Lighting != 0 || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("luci o prima persona")); return; }
 		Photo(TEXT("3-banco.png"));
 		break;
 	case 7:
@@ -1013,7 +1047,7 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 9:
 		if (Time < .5) { return; }
-		if (bScreen || Lighting != 2) { FinishCheck(false, TEXT("spegnimento schermo o terza luce")); return; }
+		if (bScreen || Lighting != 1) { FinishCheck(false, TEXT("spegnimento schermo o luce Laguna")); return; }
 		Tap(EKeys::F);
 		Next();
 		break;

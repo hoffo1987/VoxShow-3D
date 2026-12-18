@@ -28,6 +28,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Game/VoxCharacter.h"
+#include "Game/VoxPlayerController.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -91,6 +92,7 @@ namespace
 		TWeakObjectPtr<AActor> Model;
 		TArray<TWeakObjectPtr<ACameraActor>> Cameras;
 		TArray<FString> HouseViews;
+		TFunction<bool(APlayerController&,int32,bool)> PrepareShot;
 		TWeakObjectPtr<APointLight> Fill;
 		FString Folder;
 		FString Name;
@@ -144,6 +146,11 @@ namespace
 		const FString File = FPaths::Combine(Session->Folder, FString(ViewName) + TEXT(".png"));
 		if (Session->Since == 0.0)
 		{
+			if (Session->PrepareShot && !Session->PrepareShot(*Player,Session->View,false))
+			{
+				PhotoFinish(Session,TEXT("FALLITO, comando luci alla vista ")+FString(ViewName));
+				return false;
+			}
 			Player->SetViewTarget(Camera);
 			if (APointLight* Fill = Session->Fill.Get())
 			{
@@ -196,6 +203,11 @@ namespace
 					UE_LOG(LogVoxShow, Display, TEXT("foto: gruppo di 7 corpi, %d intervalli, mediana %.2f ms, p95 %.2f ms"),
 						N, Session->Intervals[N / 2], Session->Intervals[(N - 1) * 95 / 100]);
 				}
+			}
+			if (Session->PrepareShot && !Session->PrepareShot(*Player,Session->View,true))
+			{
+				PhotoFinish(Session,TEXT("FALLITO, intensità o atmosfera errata alla vista ")+FString(ViewName));
+				return false;
 			}
 			IFileManager::Get().Delete(*File, false, true, true);
 			FScreenshotRequest::RequestScreenshot(File, false, false);
@@ -339,6 +351,82 @@ namespace
 			Tour->Cameras.Add(Camera);
 			Tour->HouseViews.Add(File);
 		};
+		if (Args.Contains(TEXT("luci")))
+		{
+			APawn* Pawn = Player->GetPawn();
+			TActorIterator<AVoxHouse> HouseIt(World);
+			if (!Pawn || !HouseIt || !Floors.Contains(TEXT("stanza_1")))
+			{
+				PhotoFinish(Tour,TEXT("FALLITO, nessuna postazione per la prova luci"));
+				return;
+			}
+			if (auto* Local = Cast<AVoxPlayerController>(Player)) { Local->SetMenuOpen(false); }
+			const FVector Floor = Floors.FindChecked(TEXT("stanza_1"));
+			Pawn->SetActorLocation(Floor+StudioPhotoOffset(1,{-312,72.5,92}),false,nullptr,ETeleportType::TeleportPhysics);
+			Pawn->SetActorHiddenInGame(true);
+			Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Foto/LuciStudio"));
+			IFileManager::Get().MakeDirectory(*Tour->Folder,true);
+			// Tutti gli scatti usano le luci montate e lo stesso comando dell'host.
+			TArray<FVoxLightSetting> Sequence;
+			auto Studio = [&](const TCHAR* Name,FVector Eye,FVector Aim,float Fov,FVoxLightSetting Scene={})
+			{
+				Shot(Name,TEXT("stanza_1"),StudioPhotoOffset(1,Eye),StudioPhotoOffset(1,Aim),Fov);
+				Sequence.Add(Scene);
+			};
+			const FVector Eye(-334,210,161), Aim(164,-23,135);
+			Studio(TEXT("tramonto-50"),Eye,Aim,83);
+			Studio(TEXT("pannello"),{-381,79,148},{-435,72.5,145},79);
+			Studio(TEXT("parete"),{-232,28,155},{-430,17,159},68);
+			Studio(TEXT("salotto"),{25,86,120},{225,270,85},77);
+			Studio(TEXT("regia"),{248,-292,145},{-36,-448,108},81);
+			Studio(TEXT("lettura-10"),{9,-34,158},{151,-12,130},77,{2,1});
+			Studio(TEXT("tramonto-10"),Eye,Aim,83,{2,1});
+			Studio(TEXT("tramonto-100"),Eye,Aim,83,{2,10});
+			Studio(TEXT("lavanda-50"),Eye,Aim,83,{0,5});
+			Studio(TEXT("laguna-50"),Eye,Aim,83,{1,5});
+			Studio(TEXT("pannello-laguna"),{-386,65,147},{-435,72.5,145},82,{1,7});
+			Studio(TEXT("dalla-regia"),{-84,-400,172},{132,51,149},77);
+			if (Tour->Cameras.Num()!=Sequence.Num()) { PhotoFinish(Tour,TEXT("FALLITO, mancano viste dello studio")); return; }
+			Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),Floor]
+				(APlayerController& Controller,int32 Index,bool bVerify)
+			{
+				APawn* Body = Controller.GetPawn();
+				if (!Body || !House.IsValid()) { return false; }
+				const FVoxLightSetting Target = Sequence[Index];
+				if (bVerify)
+				{
+					const auto Actual = House->GetStudioLight(0);
+					UE_LOG(LogVoxShow,Display,TEXT("luci: %s %d%%, richiesto %s %d%%"),
+						Actual.Name(),Actual.Level*10,Target.Name(),Target.Level*10);
+					return Actual.Pack()==Target.Pack() && House->GetStudioLight(1).Pack()==FVoxLightSetting{}.Pack();
+				}
+				const FRotator View = (Floor+StudioPhotoOffset(1,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation();
+				Controller.SetControlRotation(View);
+				// Prepara gli scatti più lontani. L'ultimo gesto passa sempre dall'input
+				// del giocatore e deve risultare alla casa prima di salvare il PNG.
+				for (int32 I=0; I<12; ++I)
+				{
+					const auto Current = House->GetStudioLight(0);
+					if (Current.Pack()==Target.Pack()) { return true; }
+					const int32 Step = FMath::Sign(Target.Level-Current.Level);
+					if ((Step==0 && (Current.Mode+1)%3==Target.Mode) ||
+						(Current.Mode==Target.Mode && FMath::Abs(Target.Level-Current.Level)==1))
+					{
+						const FKey Key = Step==0 ? EKeys::E : Step>0 ?
+							(Target.Level==10 ? EKeys::PageUp : EKeys::MouseScrollUp) :
+							(Target.Level==1 ? EKeys::MouseScrollDown : EKeys::PageDown);
+						Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+						Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+						return true;
+					}
+					uint8 Out = 0;
+					if (!House->AdjustLight(*Body,View,0,Step,Out)) { return false; }
+				}
+				return false;
+			};
+			Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+			return;
+		}
 		Shot(TEXT("foyer"),TEXT("foyer"),{-240,0,162},{685,0,148},87);
 		Shot(TEXT("portone"),TEXT("foyer"),{-107,0,157},{-445,0,153},78);
 		for (const TCHAR* Id : {TEXT("corridoio_sx"),TEXT("corridoio_dx")})
@@ -375,7 +463,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HousePhotoCommand(TEXT("Vox.FotoCasa"),
-		TEXT("Vox.FotoCasa esci verifica gli otto studi e fotografa i quattordici luoghi, il portone e le postazioni delle due ali."),
+		TEXT("Vox.FotoCasa esci per la casa. Vox.FotoCasa luci esci per il pannello e le atmosfere dello studio."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&HousePhotoRun));
 #endif
 

@@ -41,11 +41,13 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 
 bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview, int32 Index)
 {
-	if (!World || !Bounds.IsValid || !Bounds.GetSize().Equals(FVector(880, 900, 320), 1.) || Wall.IsValid())
+	if (!World || !Bounds.IsValid || !Bounds.GetSize().Equals(FVector(880, 900, 320), 1.) || Index < 0 || Index >= 8 || LightingRigs[Index].Walls.IsValid())
 	{
 		return false;
 	}
 	const bool bPrimary = Index == 0;
+	auto& Rig = LightingRigs[Index];
+	TArray<ULightComponent*> Washes;
 	const bool bMirror = Index >= 4;
 	const FString Number = FString::Printf(TEXT("%02d"), Index + 1);
 	const FName RoomId(*FString::Printf(TEXT("stanza_%d"), Index + 1));
@@ -86,10 +88,10 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		}
 		return Part->CreateDynamicMaterialInstance(Element);
 	};
-	Wall = DynamicSlot(Lining, TEXT("MI_TramaPareti"));
-	if (!Wall.IsValid()) { return false; }
+	Rig.Walls = DynamicSlot(Lining, TEXT("MI_TramaPareti"));
+	if (!Rig.Walls.IsValid()) { return false; }
 	auto* Led = Set.Finish(FLinearColor::White, 1.65f);
-	Accents.Add(Led);
+	Rig.Accents.Add(Led);
 	auto* Felt = Set.Grain(Set.Wool, {.044f, .078f, .091f}, 1, 1);
 	auto* Walnut = Set.Grain(Set.Timber, {.174f, .069f, .038f}, 1.8f, .68f);
 
@@ -212,7 +214,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	auto* Roof = Solid(Furnish(TEXT("SM_SoffittoStudio"), FVector::ZeroVector));
 	auto* Cove = DynamicSlot(Roof, TEXT("MI_GolaStudio"));
 	if (!Cove) { return false; }
-	Accents.Add(Cove);
+	Rig.Accents.Add(Cove);
 
 	// Il telaio del telo arretra tra due torri in noce. I diffusori a pozzetti
 	// e il rivestimento in noce spezzano la superficie delle pareti laterali.
@@ -293,7 +295,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		Bind(Monitor, EVoxControl::Lights);
 		Set.Label(TEXT("STUDIO   01"), {-8.5, -455.5, 118}, 90, 2.45f, 15);
 		Set.Label(TEXT("ATMOSFERA"), {27, -455.5, 118}, 90, 2.05f, 17);
-		MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -455.5, 109.2}, 90, 5.85f, 35);
+		Rig.Monitor = Set.Label(TEXT("Tramonto"), {10, -455.5, 109.2}, 90, 5.85f, 35);
 		Set.Block({10, -455.5, 104.1}, {15, .075, .19}, Led);
 		Set.Label(TEXT("F     Cambia luce"), {10, -455.5, 93.8}, 90, 2.4f, 23);
 	}
@@ -375,20 +377,20 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	const int32 ShadeSlot = Lamp ? Lamp->GetMaterialIndex(TEXT("MI_Paralume")) : INDEX_NONE;
 	if (ShadeSlot != INDEX_NONE)
 	{
-		Bulb = Lamp->CreateDynamicMaterialInstance(ShadeSlot);
-		if (!Bulb.IsValid()) { return false; }
+		Rig.Shade = Lamp->CreateDynamicMaterialInstance(ShadeSlot);
+		if (!Rig.Shade.IsValid()) { return false; }
 	}
 	else
 	{
 		// Compatibilità con la piantana già importata prima del nuovo atlante.
 		auto* Linen = Set.Finish({1.f,.675f,.39f}, 2.45f, .93f);
-		Bulb = Linen;
+		Rig.Shade = Linen;
 		SetVoxDemoSlot(Lamp, TEXT("MI_Opale"), Linen);
 	}
-	auto* Filament = Set.Light({347,298,140}, Warm, 159, 318);
-	Filament->SetSourceRadius(5.f);
+	auto* Filament = Set.Light({347,298,140}, {1.f,.475f,.188f}, 137, 318);
+	Filament->SetSourceRadius(11.f);
 	Reading.Add(Filament);
-	Reading.Add(Set.Softbox({345,298,119}, {289,281,0}, Warm, 94, 250, 43, 42));
+	Reading.Add(Set.Softbox({345,298,119}, {289,281,0}, Warm, 106, 250, 52, 48));
 	Plant({375,212,.3},-64,.89);
 	// Sul lato opposto alla finestra rimane il trattamento acustico.
 	for (int32 I = 0; I < 2; ++I)
@@ -399,7 +401,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	{
 		Furnish(TEXT("SM_Pannello"), {-144.-66.*I, 373, 97}, 180, false, {1,1,1.53});
 	}
-	Set.Softbox({210,315,271}, {210,386,156}, Warm, 56, 278, 226, 31);
+	Set.Softbox({210,315,271}, {210,386,156}, Warm, 58, 278, 222, 52);
 
 	if (bPrimary)
 	{
@@ -556,15 +558,17 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	SetVoxDemoSlot(Stand, TEXT("MI_Metallo"), Charcoal);
 	Cable.Assemble(*Headphones,*Rack,*Stand,*Rubber,*Nickel,*Bronze);
 
-	// La postazione riceve luce calda dall'alto e un controluce più freddo dal vetro.
-	// Il piano di emissione resta parallelo alle isole acustiche. Inclinarlo
-	// taglierebbe la luce a metà del pannello e sopra la scritta della regia.
-	Set.Softbox({-68,-123,286}, {-68,-123,0}, {1.f,.786f,.60f}, 316, 624, 144, 98, true);
-	Set.Softbox({164,260,282}, {164,260,0}, Warm, 227, 466, 98, 68, true);
-	Set.Light({0,-178,282}, Warm, 39, 170);
-	Set.Softbox({12,-294,272}, {4,-460,72}, {1.f,.706f,.52f}, 272, 467, 172, 80, true);
-	Set.Softbox({-132,-415,190}, {-131,-427,35}, Warm, 66, 227, 71, 61);
-	Set.Softbox({0,-210,172}, {0,45,115}, {.37f,.619f,1.f}, 84, 453, 304, 108);
+	// Il calore viene dalla piantana e dal leggio. Una sorgente larga e bassa
+	// schiarisce le ombre del microfono senza illuminare a giorno il parquet.
+	Set.Softbox({-68,-92,282}, {-68,-92,0}, {1.f,.68f,.445f}, 254, 624, 216, 151, true);
+	Set.Softbox({164,260,282}, {164,260,0}, Warm, 158, 466, 154, 99, true);
+	Set.Light({0,-178,282}, Warm, 34, 170);
+	Set.Softbox({12,-294,272}, {4,-460,72}, {1.f,.685f,.446f}, 242, 467, 198, 104, true);
+	Set.Softbox({-132,-415,190}, {-131,-427,35}, Warm, 67, 227, 88, 65);
+	Set.Softbox({0,-210,172}, {0,45,115}, {.52f,.685f,1.f}, 62, 453, 304, 108);
+	// La zona di lettura conserva il 78% di questa sorgente anche al minimo.
+	auto* Reader = Set.Softbox({87,-22,203}, {134,-39,117}, {1.f,.811f,.611f}, 20, 181, 64, 34);
+	Reader->SetSpecularScale(.14f);
 	// La superficie chiara dello schermo si riflette sulla capsula. L'ampia sorgente
 	// laterale separa il telaio dal fondo senza rivolgere un faretto verso il lettore.
 	auto* ScreenEdge = Set.Softbox({222,38,201}, {117,-24,133}, {.60f,.76f,1.f}, 57, 218, 84, 117);
@@ -572,19 +576,19 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	Graphics.Add(ScreenEdge);
 	const bool bLight = FParse::Param(FCommandLine::Get(),TEXT("VoxStudioLight"));
 	// Senza Lumen rinforziamo le stesse sorgenti, evitando due softbox aggiuntive.
-	Set.Softbox({-116,42,196}, {81,32,115}, {.75f,.8f,1.f}, bLight ? 136.f : 94.f, 324, 186, 168);
+	Set.Softbox({-116,42,196}, {81,32,115}, {.83f,.83f,1.f}, bLight ? 122.f : 79.f, 324, 186, 168);
 	Set.Softbox({-88,-241,228}, {12,-398,128}, {.77f,.83f,1.f}, bLight ? 133.f : 54.f, 269, 146, 115)->SetSpecularScale(.09f);
 	// Il ritorno caldo del parquet raggiunge le isole acustiche e il bordo
 	// della vetrata. Non deve generare un secondo riflesso sul microfono.
-	Set.Softbox({0,0,154}, {0,0,310}, {1.f,.774f,.57f}, bLight ? 89.f : 62.f, 396, 412, 310)
+	Set.Softbox({0,0,154}, {0,0,310}, {1.f,.701f,.43f}, bLight ? 102.f : 78.f, 396, 412, 310)
 		->SetSpecularScale(.035f);
 	for (double Side : {-1.,1.})
 	{
 		for (double X : {-258.,258.})
 		{
-			Set.Softbox({X,Side*194,246}, {X*1.49,Side*238,154}, Warm, 113, 182, 58, 42);
+			Set.Softbox({X,Side*194,246}, {X*1.49,Side*238,154}, Warm, 98, 182, 91, 73);
 		}
-		Set.Softbox({308*Side,-340,197}, {408*Side,-402,115}, Warm, 70, 265, 105, 107);
+		Set.Softbox({308*Side,-340,197}, {408*Side,-402,115}, Warm, 68, 265, 124, 132);
 		Washes.Add(Set.Light({370*Side,0,255}, FLinearColor::White, 148, 352));
 		Washes.Add(Set.Light({295*Side,333,241}, FLinearColor::White, 102, 274));
 		Washes.Add(Set.Light({222*Side,-452,226}, FLinearColor::White, 106, 292));
@@ -598,15 +602,18 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	auto* Strip = DynamicSlot(Niche, TEXT("MI_LuceNicchia"));
 	if (!Strip || Digits->GetMaterialIndex(TEXT("MI_LuceNicchia")) == INDEX_NONE) { return false; }
 	SetVoxDemoSlot(Digits, TEXT("MI_LuceNicchia"), Strip);
-	Accents.Add(Strip);
-	Set.Softbox({-339, 60, 238}, {-430, 0, 150}, Warm, 72, 280, 100, 58);
+	Rig.Accents.Add(Strip);
+	Set.Softbox({-324, 58, 211}, {-434, 25, 151}, Warm, 88, 244, 115, 77);
+	// Rimbalzo largo sul tessuto di fondo. Il legno resta leggibile anche
+	// quando la piantana è spenta e la luce perimetrale è al minimo.
+	Set.Softbox({-289,-37,148}, {-434,-15,132}, {1.f,.66f,.43f}, 48, 253, 210, 170)->SetSpecularScale(.045f);
 
 	// Il dittico riporta le immagini del copione sulla parete della regia.
 	auto* Frames = Bind(Furnish(TEXT("SM_Stampe"), {10,-506,190}), EVoxControl::Wall);
 	SetVoxDemoSlot(Frames, TEXT("MI_Schermo"), Set.Print);
 	Set.Label(TEXT("01   /   LA VOCE"), {bMirror ? 50. : -30.,-504.17,152.3}, 90, 1.88f, 32)->SetTextRenderColor(FColor(26,24,21));
 	Set.Label(TEXT("02   /   IL TRAGHETTO"), {bMirror ? -30. : 50.,-504.17,152.3}, 90, 1.88f, 39)->SetTextRenderColor(FColor(26,24,21));
-	SetLighting(0);
+	Rig.Install(Set,TallyLights[Index].Get(),Reader,Filament,Washes);
 	SetScreen(true);
 	SetOnAir(false);
 	Set.StudioBounds.Init();
@@ -627,6 +634,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 			UE_LOG(LogVoxShow,Error,TEXT("studio: allestimento %s incompleto, verificare la pianta da 880 x 900 cm"),*Id.ToString());
 			return false;
 		}
+		LightingRigs[I] = MoveTemp(Room.LightingRigs[I]);
 		StudioLights[I] = Room.StudioLights[I];
 		Set.StudioLights[I] = StudioLights[I].Get();
 		TallyLights[I] = Room.TallyLights[I];
@@ -676,29 +684,37 @@ void FVoxDemoRoom::MoveEntrance(bool bOpen, float Delta)
 
 void FVoxDemoRoom::SetLighting(int32 Mode)
 {
-	// Lavanda, Laguna, Tramonto. La luce di lettura resta calda in tutti e tre gli ambienti.
-	static const FLinearColor LedColors[] = {{.446f, .292f, 1.f}, {.04f, .88f, .68f}, {1.f, .21f, .08f}};
-	const int32 Preset = FMath::Clamp(Mode, 0, 2);
-	if (auto* Title = MonitorTheme.Get())
+	SetStudioLight(0,Mode,LightingRigs[0].Setting.Level);
+}
+
+void FVoxDemoRoom::SetStudioLight(int32 Index, int32 Mode, int32 Level)
+{
+	if (Index < 0 || Index >= 8 || Mode < 0 || Mode >= 3 || Level < 1 || Level > 10) { return; }
+	LightingRigs[Index].Select({Mode,Level});
+}
+
+void FVoxDemoRoom::TickLighting(float Delta)
+{
+	for (auto& Rig : LightingRigs) { Rig.Tick(Delta); }
+}
+
+FVoxLightSetting FVoxDemoRoom::GetStudioLight(int32 Index) const
+{
+	return Index>=0 && Index<8 ? LightingRigs[Index].Setting : FVoxLightSetting{};
+}
+
+int32 FVoxDemoRoom::FindLightPanel(const FVector& Eye, const FVector& Direction) const
+{
+	for (int32 I=0; I<8; ++I)
 	{
-		const TCHAR* Names[] = { TEXT("Lavanda"), TEXT("Laguna"), TEXT("Tramonto") };
-		Title->SetText(FText::FromString(Names[Preset]));
+		if (LightingRigs[I].AimedAt(Eye,Direction)) { return I; }
 	}
-	SetPaint(Preset);
-	for (const auto& Ref : Accents)
-	{
-		if (auto* Mat = Ref.Get())
-		{
-			Mat->SetVectorParameterValue(TEXT("Tint"), LedColors[Preset]);
-		}
-	}
-	for (const auto& Ref : Washes)
-	{
-		if (auto* Light = Ref.Get())
-		{
-			Light->SetLightColor(LedColors[Preset]);
-		}
-	}
+	return INDEX_NONE;
+}
+
+bool FVoxDemoRoom::IsNearLightPanel(int32 Index, const FVector& Eye) const
+{
+	return Index>=0 && Index<8 && LightingRigs[Index].Near(Eye);
 }
 
 void FVoxDemoRoom::SetScreen(bool bOn)
@@ -745,9 +761,7 @@ EVoxControl FVoxDemoRoom::ControlAt(UPrimitiveComponent* Part) const
 
 void FVoxDemoRoom::SetPaint(int32 Paint)
 {
-	static const FLinearColor Paints[] = {{.043f,.084f,.112f}, {.026f,.101f,.095f}, {.114f,.048f,.049f},
-		{.178f,.132f,.084f}, {.08f,.057f,.115f}};
-	if (auto* Mat = Wall.Get()) { Mat->SetVectorParameterValue(TEXT("Tint"), Paints[Paint % UE_ARRAY_COUNT(Paints)]); }
+	LightingRigs[0].Paint(Paint);
 }
 
 void FVoxDemoRoom::ToggleLamp()
@@ -757,11 +771,8 @@ void FVoxDemoRoom::ToggleLamp()
 	{
 		if (Ref.IsValid()) { Ref->SetVisibility(bLampOn); }
 	}
-	if (Bulb.IsValid())
-	{
-		Bulb->SetScalarParameterValue(TEXT("Glow"), bLampOn ? 2.45f : 0.f);
-		Bulb->SetVectorParameterValue(TEXT("Tint"), bLampOn ? FLinearColor(1.f,.675f,.39f) : FLinearColor(.61f,.41f,.23f));
-	}
+	LightingRigs[0].bLampOn = bLampOn;
+	LightingRigs[0].UpdateShade();
 }
 
 void FVoxDemoRoom::TurnPage()
@@ -785,6 +796,7 @@ void FVoxDemoRoom::SetFilter(bool bRadio)
 
 void FVoxDemoRoom::UpdatePanel(float Delta, float Signal)
 {
+	TickLighting(Delta);
 	Lectern.Step(Delta);
 	StepSeat(Delta);
 	Cable.Step(Delta);

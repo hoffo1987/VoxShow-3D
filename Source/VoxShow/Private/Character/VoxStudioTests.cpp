@@ -2,6 +2,7 @@
 
 #include "VoxBoom.h"
 #include "VoxLectern.h"
+#include "VoxStudioLighting.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -102,6 +103,40 @@ bool FVoxStudioMechanicsTest::RunTest(const FString& Parameters)
 	}
 	Boom.Reset();
 	TestTrue(TEXT("la cerniera torna a riposo"), !Boom.IsAdjusting() && Boom.Elbow().Equals(Home,.01));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxLightPanelTest, "VoxShow.Studio.PannelloLuci",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxLightPanelTest::RunTest(const FString& Parameters)
+{
+	FVoxLightSetting Dial;
+	TestEqual(TEXT("Tramonto in apertura"),Dial.Mode,2);
+	TestEqual(TEXT("50 per cento in apertura"),Dial.Level,5);
+	for (int32 I=0; I<30; ++I)
+	{
+		auto Scene = FVoxLightSetting::Unpack(static_cast<uint8>(I));
+		TestEqual(TEXT("codifica reversibile"),int32(Scene.Pack()),I);
+		const int32 Level = Scene.Level;
+		for (int32 J=0; J<3; ++J) { Scene.Adjust(0); }
+		TestEqual(TEXT("tre atmosfere senza cambiare intensità"),int32(Scene.Pack()),I);
+		TestEqual(TEXT("regolazione verso l'alto"),Scene.Adjust(1),Level<10);
+		TestEqual(TEXT("limite superiore"),Scene.Level,FMath::Min(10,Level+1));
+		Scene.Level = Level;
+		TestEqual(TEXT("regolazione verso il basso"),Scene.Adjust(-1),Level>1);
+		TestEqual(TEXT("limite inferiore"),Scene.Level,FMath::Max(1,Level-1));
+	}
+	TestFalse(TEXT("rifiuta salti non validi"),Dial.Adjust(7));
+	TestEqual(TEXT("dato non valido"),FVoxLightSetting::Unpack(255).Pack(),Dial.Pack());
+	FVoxStudioLighting Panel;
+	Panel.Sources.AddDefaulted();
+	Panel.Center = FVector(-435,72.5,145);
+	const FVector Eye = Panel.Center + FVector(100,0,17);
+	TestTrue(TEXT("vicino al numero"),Panel.AimedAt(Eye,(Panel.Center-Eye).GetSafeNormal()));
+	TestFalse(TEXT("oltre la portata"),Panel.AimedAt(Eye+FVector(175,0,0),-FVector::XAxisVector));
+	TestFalse(TEXT("dietro il muro"),Panel.AimedAt(Panel.Center-FVector(30,0,0),FVector::XAxisVector));
+	TestFalse(TEXT("sulla targa adiacente"),Panel.AimedAt(Eye,FVector(-100,-70,0).GetSafeNormal()));
 	return true;
 }
 

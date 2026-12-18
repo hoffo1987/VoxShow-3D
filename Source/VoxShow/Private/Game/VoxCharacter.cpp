@@ -15,6 +15,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Game/VoxGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -206,7 +207,7 @@ void AVoxCharacter::Tick(float DeltaSeconds)
 
 void AVoxCharacter::RefreshName()
 {
-	const FString Name = GetPlayerState() ? GetPlayerState()->GetPlayerName() : FString();
+	const FString Name = AVoxGameState::GetPublicName(GetPlayerState());
 	if (Name != ShownName)
 	{
 		ShownName = Name;

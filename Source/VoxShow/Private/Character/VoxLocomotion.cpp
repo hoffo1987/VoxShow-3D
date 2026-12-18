@@ -12,6 +12,7 @@
 #include "VoxStudioProp.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Scene/VoxProjector.h"
 
 // Movimento originale del doppiatore 03. Il personaggio guarda verso +Y, la sua sinistra è +X.
 // Le distanze sono centimetri. Un ciclo va dal contatto del tallone sinistro al successivo.
@@ -1093,7 +1094,17 @@ private:
 		auto& Carry = Motion.Carry;
 		const auto* Grip = Player.IsLocallyControlled() ? nullptr : Player.FindComponentByClass<UVoxGrabComponent>();
 		AVoxStudioProp* Item = Grip ? Grip->Held() : nullptr;
-		if (IsValid(Item) && Item->Body)
+		if (!Player.IsLocallyControlled() && AVoxProjector::IsCarrying(Player))
+		{
+			LastItem.Reset();
+			Carry.Center = Mesh.InverseTransformPosition(AVoxProjector::Hand(Player).GetLocation());
+			Carry.Inset = 10.;
+			Carry.Charge = 0.;
+			Carry.Blend = Motion.bReset ? 1. : FMath::Min(1.,Carry.Blend+Motion.Delta/.17);
+			Carry.Released = 0.;
+			Carry.bThrow = false;
+		}
+		else if (IsValid(Item) && Item->Body)
 		{
 			LastItem = Item;
 			LastThrow = Item->ThrowSerial;

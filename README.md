@@ -325,10 +325,12 @@ appare sullo schermo da 11,20 m e la platea si oscura. Le luci tornano a fine pr
 
 ### Doppiare una scena nella casa
 
+Nel menu puoi scegliere un nome di scena. Il gioco lo ricorda anche alla prossima serata.
 Entra in uno studio libero. Il tuo nome compare sulla porta. Guarda il computer da vicino
 e premi **E**. L'host sceglie la scena e il timer, ciascuno può prendere una voce.
 L'host può anche assegnare i ruoli o distribuire quelli liberi. Quando tutti hanno la scena
-e il cast è pronto, l'host preme **Via**. Con **E** o **Esc** lasci il computer.
+e il cast è pronto, l'host preme **Via**. Se sei da solo, **Prendo tutti** assegna tutte
+le voci in un clic. Con **E** o **Esc** lasci il computer.
 
 Vai al microfono e guarda il leggio. A sinistra trovi la battuta da dire e il suo tempo
 nel film, a destra la prossima che spetta a te. Il cartello sotto lo schermo indica
@@ -346,6 +348,15 @@ Il timbro **Buona** sul copione indica che l'host ha ricevuto la take. Puoi prov
 studio con due istanze locali e voce sintetica tramite `Tools/rete.ps1 -SoloStanza`.
 Per il computer usa `Tools/rete.ps1 -SoloComputer`. Le visite avviate da `Prova-Sala.cmd`
 mantengono il copione di esempio e i loro comandi.
+
+### Portare il rullo in cabina
+
+Quando il montaggio è finito, il computer indica quali giocatori hanno già il film.
+Se ospiti la serata, posa con **F** l'eventuale oggetto in mano. In cabina guarda
+il rullo sul banco e premi **E**. Portalo al perno superiore del proiettore e premi
+ancora **E**. Il film parte per tutti appena i presenti sono pronti o dopo un minuto.
+Gli altri possono già scendere in platea. A fine proiezione, per rivedere la scena
+usa **E** al perno o **Riguarda** sul computer.
 
 Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla volta.
 

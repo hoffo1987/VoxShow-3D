@@ -8,6 +8,7 @@
 #include "Styling/AppStyle.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -84,6 +85,42 @@ void SVoxNetMenu::Construct(const FArguments& InArgs)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, VoxMenuLook::Gap)
 				[
 					MakeLine(TAttribute<FText>::CreateSP(this, &SVoxNetMenu::GetStatusText))
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, VoxMenuLook::Gap)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, VoxMenuLook::Gap, 0.f)
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("Nome in sala"))).Font(MenuFont())
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f)
+					[
+						SNew(SEditableTextBox)
+						.Font(MenuFont())
+						.Text_Lambda([this]()
+						{
+							const auto* S = Session();
+							return S ? FText::FromString(S->GetNickname()) : FText::GetEmpty();
+						})
+						.HintText_Lambda([this]()
+						{
+							const auto* S = Session();
+							return S ? FText::FromString(S->GetDefaultNickname()) : FText::GetEmpty();
+						})
+						.SelectAllTextWhenFocused(true)
+						.RevertTextOnEscape(true)
+						.ToolTipText(FText::FromString(TEXT("Fino a 24 caratteri. Lascia vuoto per usare il nome di Steam o Giocatore.")))
+						.OnTextCommitted_Lambda([this](const FText& Text, ETextCommit::Type)
+						{
+							UVoxSessionSubsystem* S = Session();
+							AVoxPlayerController* Controller = Owner.Get();
+							if (S && Controller && S->GetNickname() != Text.ToString())
+							{
+								S->SetNickname(Text.ToString());
+								Controller->ServerEvening(EVoxEveningAsk::Nome, S->GetPublicName(), FString(), 0);
+							}
+						})
+					]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, VoxMenuLook::Gap)
 				[

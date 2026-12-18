@@ -15,6 +15,7 @@
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Packs/VoxPackSubsystem.h"
+#include "Scene/VoxCinema.h"
 #include "UI/SVoxComputerScreen.h"
 #include "UObject/UObjectIterator.h"
 #include "VoxShow.h"
@@ -302,6 +303,11 @@ void AVoxComputer::Refresh()
 	UVoxEveningClient* Client = UVoxEveningClient::Get(this);
 	FVoxComputerInput In;
 	In.View = Client ? Client->GetView() : nullptr;
+	if (In.View && In.View->Phase == EVoxEveningPhase::Proiezione)
+	{
+		const auto* Cinema = GetWorld()->GetSubsystem<UVoxCinema>();
+		In.bFilmEnded = Cinema && Cinema->GetShownPlay() == In.View->ShowPlay && Cinema->HasEnded();
+	}
 	In.Me = Client && In.View ? Client->GetMyKey() : FString();
 	In.Room = RoomId.ToString();
 	In.bInUse = IsInUse();
@@ -394,6 +400,23 @@ void AVoxComputer::Press(const FVoxComputerButton& Button)
 		break;
 	case EVoxComputerDo::FitRoom:
 		bFitRoom = !bFitRoom;
+		break;
+	case EVoxComputerDo::TakeAll:
+	case EVoxComputerDo::LeaveAll:
+	case EVoxComputerDo::ClearCast:
+		if (UVoxEveningClient* Client = UVoxEveningClient::Get(this))
+		{
+			const FVoxEveningView* Current = Client->GetView();
+			if (Current && Current->Scene.Key == Page.SceneKey)
+			{
+				const auto Ask = Button.Do == EVoxComputerDo::TakeAll ? EVoxEveningAsk::Prendo : EVoxEveningAsk::Lascio;
+				for (const FString& Name : VoxComputer::CastTargets(*Current, Client->GetMyKey(), Button.Do))
+				{
+					Client->Ask(Ask, Name);
+				}
+				Selected.Reset();
+			}
+		}
 		break;
 	case EVoxComputerDo::Distribute:
 		if (UVoxEveningClient* Client = UVoxEveningClient::Get(this))

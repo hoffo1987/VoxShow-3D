@@ -50,6 +50,8 @@ void SVoxComputerScreen::Construct(const FArguments& InArgs)
 	PlayerBrush = FSlateRoundedBoxBrush(T.Surface, Control);
 	RowOnBrush = FSlateRoundedBoxBrush(T.Raised, Control, T.Focus, Outline);
 	PhaseBrush = FSlateRoundedBoxBrush(T.Surface, T.RadiusTag, T.Outline, Outline);
+	PilotOn = FSlateRoundedBoxBrush(T.Ready, T.Sm);
+	PilotOff = FSlateRoundedBoxBrush(T.Background, T.Sm, T.Outline, Outline);
 	PrimaryStyle = MakeStyle(FSlateRoundedBoxBrush(T.Action, Control), FSlateRoundedBoxBrush(T.Focus, Control),
 		FSlateRoundedBoxBrush(Darker(T.Action, 0.8f), Control), FSlateRoundedBoxBrush(T.Raised, Control, T.Outline, Outline));
 	SecondaryStyle = MakeStyle(FSlateRoundedBoxBrush(T.Raised, Control, T.Outline, Outline), FSlateRoundedBoxBrush(T.Raised, Control, T.Focus, Outline),
@@ -121,7 +123,8 @@ TSharedRef<SWidget> SVoxComputerScreen::Clickable(const FVoxComputerButton& Butt
 TSharedRef<SWidget> SVoxComputerScreen::MakeButton(const FVoxComputerButton& Button, const TSharedPtr<SScrollBox>& Scroll)
 {
 	const FVoxUiTokens& T = *Look;
-	const FLinearColor Color = !Button.bEnabled ? T.TextSecondary : Button.bPrimary ? T.OnAction : T.Text;
+	const FLinearColor Color = !Button.bEnabled ? T.TextSecondary : Button.bPrimary ? T.OnAction
+		: Button.Ask == EVoxEveningAsk::Lascio ? T.Recording : T.Text;
 	return Clickable(Button, Button.bPrimary ? PrimaryStyle : SecondaryStyle,
 		Button.bPrimary ? FMargin(T.Xl, T.Md) : FMargin(T.Lg, T.Sm),
 		SNew(SBox).HAlign(HAlign_Center)[MakeText(Button.Label, T.Body, Color, Button.bPrimary)], Scroll);
@@ -130,8 +133,12 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeButton(const FVoxComputerButton& But
 TSharedRef<SWidget> SVoxComputerScreen::MakeChip(const FVoxComputerButton& Button, const TSharedPtr<SScrollBox>& Scroll)
 {
 	const FVoxUiTokens& T = *Look;
+	const bool bRelease = Button.Do == EVoxComputerDo::ClearCast || Button.Do == EVoxComputerDo::LeaveAll;
+	const bool bTake = Button.Do == EVoxComputerDo::TakeAll;
+	const FLinearColor Color = !Button.bEnabled ? T.TextSecondary : bRelease ? T.Recording
+		: (Button.bOn || bTake) ? T.Focus : T.Text;
 	return Clickable(Button, Button.bOn ? ChipOnStyle : ChipStyle, FMargin(T.Md, T.Xs),
-		MakeText(Button.Label, T.Caption, Button.bOn ? T.Focus : T.Text, Button.bOn), Scroll);
+		MakeText(Button.Label, T.Caption, Color, Button.bOn || bTake), Scroll);
 }
 
 TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, const TSharedPtr<SScrollBox>& Scroll)
@@ -144,14 +151,27 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 			+ SVerticalBox::Slot().AutoHeight()[MakeText(Row.Name, T.Body, T.Text, Row.bOn, true)]
 			+ SVerticalBox::Slot().AutoHeight()[MakeText(Row.Detail, T.Caption, T.TextSecondary, false, true)]
 		];
+	if (Row.bPilot)
+	{
+		Line->InsertSlot(0).AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, T.Md, 0.f)
+		[
+			SNew(SBox).WidthOverride(T.Md).HeightOverride(T.Md)
+			[SNew(SBorder).Padding(0.f).BorderImage(Row.Tone == EVoxComputerTone::Ready ? &PilotOn : &PilotOff)]
+		];
+	}
 	if (!Row.State.IsEmpty())
 	{
 		Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(T.Md, 0.f, 0.f, 0.f)
 		[
-			SNew(STextBlock)
-			.Text(FText::FromString(Row.State))
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", FVoxUiTokens::FontPoints(T.Caption)))
-			.ColorAndOpacity(FSlateColor(ToneColor(Row.Tone)))
+			SNew(SBox).MaxDesiredWidth(15.f * T.Body)
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Row.State))
+				.Font(FCoreStyle::GetDefaultFontStyle(Row.bOn ? "Bold" : "Regular", FVoxUiTokens::FontPoints(T.Body)))
+				.ColorAndOpacity(FSlateColor(ToneColor(Row.Tone)))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Clipping(EWidgetClipping::ClipToBounds)
+			]
 		];
 	}
 	for (const FVoxComputerButton& Button : Row.Buttons)
@@ -181,15 +201,30 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List, T
 {
 	const FVoxUiTokens& T = *Look;
 	TSharedRef<SHorizontalBox> Heading = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeText(List.Title.ToUpper(), T.Caption, T.TextSecondary, true)];
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeText(List.Title.ToUpper(), T.Body, T.Text, true, true)];
 	for (const FVoxComputerButton& Tool : List.Tools)
 	{
-		Heading->AddSlot().AutoWidth().VAlign(VAlign_Center)[MakeChip(Tool, nullptr)];
+		Heading->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(T.Sm, 0.f, 0.f, 0.f)[MakeChip(Tool, nullptr)];
 	}
 	TSharedPtr<SScrollBox> Scroll;
 	TSharedRef<SVerticalBox> Panel = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, 0.f, 0.f, T.Sm)[Heading]
-		+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Scroll, SScrollBox).ScrollBarThickness(FVector2D(T.Xs, T.Xs))];
+		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, 0.f, 0.f, T.Sm)[Heading];
+	if (!List.Summary.IsEmpty())
+	{
+		Panel->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, T.Md)
+		[
+			SNew(SBorder).BorderImage(&PaperBrush).Padding(FMargin(T.Md, T.Sm))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(List.Summary))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", FVoxUiTokens::FontPoints(T.Body)))
+				.ColorAndOpacity(FSlateColor(T.Ink))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Clipping(EWidgetClipping::ClipToBounds)
+			]
+		];
+	}
+	Panel->AddSlot().FillHeight(1.f)[SAssignNew(Scroll, SScrollBox).ScrollBarThickness(FVector2D(T.Xs, T.Xs))];
 	if (List.Rows.Num() == 0)
 	{
 		Scroll->AddSlot().Padding(T.Md, T.Sm)[MakeText(List.Empty, T.Body, T.TextSecondary, false, true)];

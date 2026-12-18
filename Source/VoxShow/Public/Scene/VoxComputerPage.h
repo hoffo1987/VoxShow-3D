@@ -20,6 +20,10 @@ enum class EVoxComputerDo : uint8
 	Timer,
 	/** Come in sala 2D: assegna le voci libere, partendo dalle principali. */
 	Distribute,
+	/** Come in sala 2D: prendo le voci libere, lascio le mie, azzero il cast da host. */
+	TakeAll,
+	LeaveAll,
+	ClearCast,
 	/** Mostra le scene con almeno una voce per ogni presente. */
 	FitRoom,
 };
@@ -63,11 +67,15 @@ struct VOXSHOW_API FVoxComputerRow
 	TArray<FVoxComputerButton> Buttons;
 	/** Sotto la riga aperta: i giocatori a cui darlo. */
 	TArray<FVoxComputerButton> Choices;
+	/** La spia accanto al nome in preparazione della proiezione. */
+	bool bPilot = false;
 };
 
 struct VOXSHOW_API FVoxComputerList
 {
 	FString Title;
+	/** Promemoria delle proprie voci, sempre visibile sopra l'elenco del cast. */
+	FString Summary;
 	/** Cosa si legge se l'elenco è vuoto. */
 	FString Empty;
 	TArray<FVoxComputerButton> Tools;
@@ -149,6 +157,7 @@ struct VOXSHOW_API FVoxComputerInput
 	bool bFitRoom = false;
 	/** Se non vuoto spiega perché «Ho finito» deve aspettare. */
 	FString WaitForTake;
+	bool bFilmEnded = false;
 };
 
 namespace VoxComputer
@@ -162,4 +171,6 @@ namespace VoxComputer
 	VOXSHOW_API FVoxComputerPage MakePage(const FVoxComputerInput& In);
 	/** Nuove assegnazioni (personaggio, giocatore) per il pulsante «Distribuisci» dell'host. */
 	VOXSHOW_API TArray<FVoxEveningPair> Distribute(const FVoxEveningView& View);
+	/** I soli personaggi toccati da un comando collettivo, calcolati prima delle richieste. */
+	VOXSHOW_API TArray<FString> CastTargets(const FVoxEveningView& View, const FString& Me, EVoxComputerDo Action);
 }

@@ -1,4 +1,5 @@
 #include "Game/VoxPlayerController.h"
+#include "Scene/VoxProjector.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -12,6 +13,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Net/VoxSessionSubsystem.h"
 #include "Styling/AppStyle.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
@@ -152,6 +154,13 @@ void AVoxPlayerController::BeginPlay()
 		InputSubsystem->AddMappingContext(Mapping, 0);
 	}
 	GConfig->GetBool(SettingsSection, TEXT("PremiPerParlare"), bPushToTalk, GGameUserSettingsIni);
+	if (!HasAuthority())
+	{
+		if (const auto* Session = UVoxSessionSubsystem::Get(this))
+		{
+			ServerEvening(EVoxEveningAsk::Nome, Session->GetPublicName(), FString(), 0);
+		}
+	}
 	if (GEngine && GEngine->GameViewport)
 	{
 		Menu = SNew(SVoxNetMenu).Owner(this);
@@ -435,6 +444,10 @@ void AVoxPlayerController::Interact()
 		return;
 	}
 	if (bMenuOpen || !GetPawn())
+	{
+		return;
+	}
+	if (AVoxProjector::Interact(*this))
 	{
 		return;
 	}

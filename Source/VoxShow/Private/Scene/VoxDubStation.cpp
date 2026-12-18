@@ -274,7 +274,7 @@ void AVoxDubStation::LayOutStrip()
 	const float Highest = FMath::Max(StripMinHeight, (TeloBottom - StripUnderTelo - StripLift) / FMath::Cos(Tilt));
 	const float ColumnWidth = ScreenWidth * 0.5f - 2.f * StripMargin;
 	// I nomi, le frasi e gli avvisi dei pack possono essere più lunghi di una colonna.
-	const auto Fill = [ColumnWidth](UTextRenderComponent* Text, const FString& Value, float HeightLimit) -> FVector
+	const auto Fill = [ColumnWidth](UTextRenderComponent* Text, const FString& Value, float HeightLimit, float Inset = 0.f) -> FVector
 	{
 		Text->SetText(FText::FromString(Value));
 		Text->SetVisibility(!Value.IsEmpty());
@@ -283,7 +283,7 @@ void AVoxDubStation::LayOutStrip()
 			return FVector::ZeroVector;
 		}
 		const FVector Size = Text->GetTextLocalSize();
-		const float Fit = FMath::Min(ColumnWidth / FMath::Max(1.f, static_cast<float>(Size.Y)),
+		const float Fit = FMath::Min((ColumnWidth - Inset) / FMath::Max(1.f, static_cast<float>(Size.Y)),
 			HeightLimit / FMath::Max(1.f, static_cast<float>(Size.Z)));
 		if (Fit < 1.f)
 		{
@@ -293,20 +293,22 @@ void AVoxDubStation::LayOutStrip()
 		return Size;
 	};
 	const float Available = Highest - 2.f * StripMargin - StripSpacing;
-	const FVector Title = Fill(SignTitle, SignText.Title, Available * 0.4f);
-	const FVector Body = Fill(SignBody, SignText.Body, Available - static_cast<float>(Title.Z));
-	const FVector State = Fill(SignState, SignText.State, Available * 0.5f);
-	const FVector Keys = Fill(SignKeys, SignText.Keys, Available - static_cast<float>(State.Z));
+	// Il leggio e il braccio nascondono una parte della striscia al doppiatore.
+	// Durante la take l'attacco e il tempo si leggono ai lati della spia ON AIR.
+	const bool bCue = !SignText.State.IsEmpty();
+	const float Inset = bCue ? 40.f : 0.f;
+	const FVector Title = Fill(SignTitle, SignText.Title, Available * 0.4f, Inset);
+	const FVector State = Fill(SignState, SignText.State, Available * 0.5f, Inset);
+	const FVector LowerTitle = bCue ? FVector::ZeroVector : Title;
+	const FVector LowerState = bCue ? FVector::ZeroVector : State;
+	const FVector Body = Fill(SignBody, SignText.Body, Available - static_cast<float>(LowerTitle.Z));
+	const FVector Keys = Fill(SignKeys, SignText.Keys, Available - static_cast<float>(LowerState.Z));
 	const auto Column = [](const FVector& Upper, const FVector& Lower)
 	{
 		return static_cast<float>(Upper.Z + Lower.Z) + (Upper.Z > 0.0 && Lower.Z > 0.0 ? StripSpacing : 0.f);
 	};
-	const float Tall = FMath::Max(Column(Title, Body), Column(State, Keys));
+	const float Tall = FMath::Max(Column(LowerTitle, Body), Column(LowerState, Keys));
 	SignBoard->SetVisibility(Tall > 0.f);
-	if (Tall <= 0.f)
-	{
-		return;
-	}
 	// Alta quanto serve, ma con il bordo in alto sotto il telo (la striscia è inclinata: conta la sua altezza vera).
 	const float Height = FMath::Clamp(Tall + 2.f * StripMargin, StripMinHeight, Highest);
 	const float Width = ScreenWidth;
@@ -314,23 +316,30 @@ void AVoxDubStation::LayOutStrip()
 	// Il testo si legge dal +X del perno e scorre verso -Y: a sinistra di chi guarda (+Y) il titolo e la battuta, a
 	// destra lo stato e i tasti, che finiscono al bordo destro.
 	const float LeftStart = Width / 2.f - StripMargin;
-	const float RightStart = -Width / 2.f + StripMargin + static_cast<float>(FMath::Max(State.Y, Keys.Y));
+	const float RightStart = -Width / 2.f + StripMargin + static_cast<float>(FMath::Max(LowerState.Y, Keys.Y));
 	const auto Place = [](UTextRenderComponent* Text, const FVector& Size, float Start, float At)
 	{
 		if (Size.Z > 0.0)
 		{
-			Text->SetRelativeLocation(FVector(1.f, Start, At));
+			Text->SetRelativeLocationAndRotation(FVector(1.f, Start, At), FRotator::ZeroRotator);
 		}
 	};
-	Place(SignTitle, Title, LeftStart, Top);
-	Place(SignBody, Body, LeftStart, Top - (Title.Z > 0.0 ? static_cast<float>(Title.Z) + StripSpacing : 0.f));
-	Place(SignState, State, RightStart, Top);
-	Place(SignKeys, Keys, RightStart, Top - (State.Z > 0.0 ? static_cast<float>(State.Z) + StripSpacing : 0.f));
+	Place(SignTitle, LowerTitle, LeftStart, Top);
+	Place(SignBody, Body, LeftStart, Top - (LowerTitle.Z > 0.0 ? static_cast<float>(LowerTitle.Z) + StripSpacing : 0.f));
+	Place(SignState, LowerState, RightStart, Top);
+	Place(SignKeys, Keys, RightStart, Top - (LowerState.Z > 0.0 ? static_cast<float>(LowerState.Z) + StripSpacing : 0.f));
 	SignBoard->SetRelativeLocation(FVector(-0.6f, 0.f, Height / 2.f));
 	SignBoard->SetRelativeScale3D(FVector(0.012f, Width / BasicSize, Height / BasicSize));
 	// Il bordo in alto segue il piano del telo, davanti al rivestimento della parete.
 	const double Front = FVector::DotProduct(ScreenCenter - GetActorLocation(), ScreenFacing);
 	SignPivot->SetRelativeLocationAndRotation(FVector(Front + Height * FMath::Sin(Tilt), 0.f, StripLift), FRotator(StripTilt, 0.f, 0.f));
+	if (bCue)
+	{
+		const FVector Center = ScreenCenter + FVector::UpVector * (ScreenMaxHeight * 0.5f + 20.f);
+		const FVector Left = GetActorRightVector();
+		SignTitle->SetWorldLocationAndRotation(Center + Left * LeftStart + FVector::UpVector * (Title.Z * 0.5), GetActorRotation());
+		SignState->SetWorldLocationAndRotation(Center - Left * (LeftStart - State.Y) + FVector::UpVector * (State.Z * 0.5), GetActorRotation());
+	}
 }
 
 void AVoxDubStation::FindStudioParts(UWorld& World, TArray<UStaticMeshComponent*>& Screens, TArray<UStaticMeshComponent*>& Mics)

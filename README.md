@@ -316,12 +316,21 @@ carico dalla parte del tavolino, poi lascia cadere il libro.
 
 ### La casa in partita
 
+Nella copia di sviluppo già compilata, avvia **Gioca-VoxShow.cmd** per entrare
+in partita con il menu della serata. **Prova-Sala.cmd** resta la visita guidata.
+Per giocare con la grafica leggera e senza Steam usa `Tools\gioca.ps1 -Leggera -SenzaSteam`.
+
 Host, ospiti e giocatori in solitaria partono nel foyer della stessa mappa.
 Girandoti vedi il portone, che si apre all'avvicinarsi di un giocatore. La tazza a sinistra indica
 gli studi 01–04 e la sala ristoro. La bobina a destra indica gli studi 05–08 e la cabina.
 In fondo alla cabina aggira il parapetto dal lato dell'archivio e scendi la scala verso **PLATEA**.
 Le spie ON AIR seguono chi registra in ciascuno studio. In proiezione il film della serata
 appare sullo schermo da 11,20 m e la platea si oscura. Le luci tornano a fine proiezione.
+
+Tutte le stanze hanno la pianta dello studio 01. Le quattro dell'ala destra sono
+specchiate rispetto a quelle dell'ala sinistra. La scrivania e il banco sono dietro
+la vetrata, il divano è accanto alla finestra. Per confrontarle apri la
+[galleria degli studi](docs/arte/modelli/index.html) nella copia locale.
 
 ### Doppiare una scena nella casa
 
@@ -333,8 +342,9 @@ e il cast è pronto, l'host preme **Via**. Se sei da solo, **Prendo tutti** asse
 le voci in un clic. Con **E** o **Esc** lasci il computer.
 
 Vai al microfono e guarda il leggio. A sinistra trovi la battuta da dire e il suo tempo
-nel film, a destra la prossima che spetta a te. Il cartello sotto lo schermo indica
-quando entrare e quali comandi puoi usare.
+nel film, a destra la prossima che spetta a te. Ai lati della spia ON AIR leggi
+il numero della battuta, quando entrare e quanto tempo ti resta. Il cartello
+sotto lo schermo riporta il testo e i comandi disponibili.
 
 | Tasto | Azione in partita |
 |---|---|
@@ -374,18 +384,18 @@ Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla
 .\Tools\rete.ps1 -SenzaBuild -ConVideo
 ```
 
-Le 15 immagini della partita singola sono in `Saved/Foto/Partita`. Il registro `Saved/Logs/foto.log` riporta
+Le 19 immagini della partita singola sono in `Saved/Foto/Partita`. Il registro `Saved/Logs/foto.log` riporta
 i tempi a 1080p per vista. La prova in rete avvia host e ospite locali. Controlla fra l'altro il portone,
 la spia dello studio 01, la voce dalle due ali e il rientro durante il film. Per verificare la versione
 Windows già preparata con `Tools\pacchetto.ps1`, usa `Tools\rete.ps1 -Pacchetto -ConVideo`.
 
 ### Oggetti in partita
 
-Nella versione Windows **0.0.5** ci sono **305 oggetti mobili**. Nella sala ristoro puoi sfilare
+Il progetto **0.0.8** ha **431 oggetti mobili**. Nella sala ristoro puoi sfilare
 una bottiglia dal distributore, prendere un cornetto dalla vetrina e spostare perfino le singole
 bustine di zucchero. Tra i 275 pezzi della sala ci sono anche la radio, i dischi e la pallina del
-calcetto. Restano i 19 oggetti dello studio 01, i libri degli studi 02–08 e i quattro secchielli
-di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
+calcetto. Ognuno degli otto studi ha 19 oggetti mobili, ai quali si aggiungono quattro
+secchielli di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
 
 | Comando | Azione |
 |---|---|

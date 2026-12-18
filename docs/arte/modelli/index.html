@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoxShow 3D · Otto studi, due ali</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #fbf5e8;
+      --ink: #b9ccca;
+      --gold: #f0a43a;
+      --line: #3e5a5b;
+      --panel: #192c30;
+      background: #101c20;
+      color: var(--ink);
+      font: 100%/1.55 "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box }
+    body { width: min(91%, 80rem); margin: auto }
+    header { padding: clamp(2rem, 5vw, 4rem) 0 1.5rem }
+    h1, h2, h3 { margin: 0; color: var(--paper); line-height: 1.12; font-weight: 500 }
+    h1, h2 { font-family: Georgia, serif; text-wrap: balance }
+    h1 { font-size: clamp(2.4rem, 6vw, 5.2rem); letter-spacing: -.035em }
+    h2 { font-size: clamp(1.9rem, 4vw, 3rem) }
+    h3 { font-size: 1.25rem }
+    p { margin: .55rem 0 0; max-width: 77ch }
+    .label, code, pre, .names { font-family: Consolas, monospace }
+    .label { font-size: .83rem; letter-spacing: .14em; color: var(--gold); margin: 0 0 .85rem }
+    a { color: var(--gold); text-underline-offset: .25em }
+    a:hover, a:focus-visible { color: var(--paper) }
+    :focus-visible { outline: 3px solid #ffd287; outline-offset: 4px }
+    nav, .links, footer { display: flex; flex-wrap: wrap; gap: .55rem 1.35rem; align-items: baseline }
+    nav { margin-top: 1.6rem }
+    section, footer { border-top: 1px solid var(--line); padding-block: 2rem 3rem }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.2rem clamp(1rem, 2.6vw, 2.25rem);
+      margin-top: 1.65rem;
+    }
+    .three { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+    figure { margin: 0; break-inside: avoid }
+    figure img { object-fit: contain }
+    figure img, .photo { width: 100%; aspect-ratio: 16/9; display: block; border-radius: .4rem; background: var(--panel) }
+    .photo { cursor: zoom-in }
+    .photo:hover { outline: 2px solid var(--gold); outline-offset: 3px }
+    .missing { display: grid; align-content: center; padding: 1rem; text-align: center; cursor: pointer }
+    .missing small { color: var(--ink); overflow-wrap: anywhere }
+    figcaption { margin-top: .9rem }
+    .names { color: #ffd287; font-size: .92rem; overflow-wrap: anywhere }
+    strong { color: var(--paper); font-weight: 600 }
+    .links { gap: .35rem .85rem; margin-top: .8rem }
+    .wide { grid-column: 1 / -1 }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1.2rem; background: var(--panel); border-left: 3px solid var(--gold) }
+    #scatti h3 { margin-top: 2rem }
+    footer { justify-content: space-between }
+    dialog { background: #101c20; color: var(--paper); padding: .8rem; border: 1px solid var(--line); max-width: 98vw }
+    dialog::backdrop { background: #020709ef }
+    dialog img { display: block; max-width: 92vw; max-height: 74vh; margin: auto; object-fit: contain }
+    dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .75rem }
+    button { font: inherit; background: var(--gold); color: #1e1206; border: 0; padding: .45rem .95rem; border-radius: .3rem; cursor: pointer }
+    #confronto .grid { row-gap: 1.5rem }
+    #confronto h3, .studios figcaption { color: var(--paper); font-variant-numeric: tabular-nums }
+    .studios figcaption { font-size: 1.05rem }
+    .caption-action { flex-shrink: 0; display: flex; gap: .55rem }
+    .caption-action button { min-width: 2.7rem; min-height: 2.7rem }
+    button:hover { background: #ffd287 }
+    dialog form { flex-wrap: wrap }
+    summary { margin-top: 2rem; cursor: pointer; color: var(--gold); font-weight: 600 }
+    summary:focus-visible { outline: 2px solid #ffd287; outline-offset: 4px }
+    @media (max-width: 52rem) {
+      .grid { grid-template-columns: minmax(0, 1fr); gap: 2rem }
+      header, section { padding-block: 1.75rem }
+    }
+  </style>
+</head>
+<body>
+  <header id="inizio">
+    <p class="label">VOXSHOW 3D &nbsp; / &nbsp; GALLERIA DI GIOCO</p>
+    <h1>Otto studi, due ali</h1>
+    <p>Ogni studio riprende la stanza 01, con la regia dietro il vetro e il leggio davanti allo schermo.
+      Dall’altro lato del foyer la disposizione si specchia. Apri uno scatto e usa le frecce per passare al successivo.</p>
+    <nav aria-label="Indice">
+      <a href="#confronto">Le due ali</a>
+      <a href="#computer">Computer</a>
+      <a href="#doppiaggio">Doppiaggio</a>
+      <a href="#casa">Casa e cinema</a>
+      <a href="#arredi">Modelli 042–055</a>
+      <a href="#persona">Doppiatore 03</a>
+      <a href="#scatti">Guida locale</a>
+    </nav>
+  </header>
+  <main>
+    <section id="confronto">
+      <p class="label">01 &nbsp; / &nbsp; PARTITA · STANZE 01 E 05</p>
+      <h2>La regia e il posto di chi doppia</h2>
+      <p>La prima fila mostra la postazione di lavoro nelle due ali. Nella seconda, segui il braccio del microfono fino al leggio.</p>
+      <div class="grid">
+        <figure>
+          <img src="../../../Saved/Foto/Partita/regia_1.png" alt="Postazione del fonico nella regia dello studio 01">
+          <figcaption><h3>Ala sinistra · Regia 01</h3></figcaption>
+        </figure>
+        <figure>
+          <img src="../../../Saved/Foto/Partita/regia_5.png" alt="Postazione del fonico nella regia specchiata dello studio 05">
+          <figcaption><h3>Ala destra · Regia 05</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/leggio_1.png" alt="Copione e microfono della postazione 01">
+          <figcaption><h3>Ala sinistra · Leggio 01</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/leggio_5.png" alt="Copione e microfono della postazione specchiata 05">
+          <figcaption><h3>Ala destra · Leggio 05</h3></figcaption>
+        </figure>
+      </div>
+      <details>
+        <summary>Confronta tutti gli studi, dal bivio verso il fondo dei corridoi</summary>
+        <div class="grid studios">
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_1.png" alt="Vista d’insieme dello studio 01 nell’ala sinistra">
+            <figcaption>Studio 01 · Ala sinistra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_5.png" alt="Vista d’insieme dello studio 05 nell’ala destra">
+            <figcaption>Studio 05 · Ala destra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_2.png" alt="Vista d’insieme dello studio 02 nell’ala sinistra">
+            <figcaption>Studio 02 · Ala sinistra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_6.png" alt="Vista d’insieme dello studio 06 nell’ala destra">
+            <figcaption>Studio 06 · Ala destra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_3.png" alt="Vista d’insieme dello studio 03 nell’ala sinistra">
+            <figcaption>Studio 03 · Ala sinistra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_7.png" alt="Vista d’insieme dello studio 07 nell’ala destra">
+            <figcaption>Studio 07 · Ala destra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_4.png" alt="Vista d’insieme dello studio 04 nell’ala sinistra">
+            <figcaption>Studio 04 · Ala sinistra</figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="../../../Saved/Foto/Partita/stanza_8.png" alt="Vista d’insieme dello studio 08 nell’ala destra">
+            <figcaption>Studio 08 · Ala destra</figcaption>
+          </figure>
+        </div>
+      </details>
+    </section>
+
+    <section id="computer">
+      <p class="label">02 &nbsp; / &nbsp; PARTITA · COMPUTER</p>
+      <h2>Dalla scelta della scena al via</h2>
+      <p>Guarda lo schermo in regia e premi <strong>E</strong>. L’host sceglie la scena e il tempo a disposizione.
+        Ciascuno può prendere i propri personaggi dal computer del suo studio.</p>
+      <div class="grid">
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Computer/1-lontano.png" alt="Computer tra i diffusori, con il banco e il rack ai lati">
+          <figcaption><h3>In regia</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Computer/2-cast.png" alt="Elenco delle scene e scelta dei personaggi sul computer">
+          <figcaption><h3>Scena e cast</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Computer/3-pronti.png" alt="Cast pronto con il tasto Via attivo">
+          <figcaption><h3>Pronti per il via</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Computer/4-doppiaggio.png" alt="Monitor con tempo rimasto e avanzamento delle take">
+          <figcaption><h3>Durante il doppiaggio</h3></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="doppiaggio">
+      <p class="label">03 &nbsp; / &nbsp; PARTITA · STUDIO 02</p>
+      <h2>Una battuta alla volta</h2>
+      <p>La scena di prova usa le barre colorate. Guarda come cambiano le indicazioni sotto lo schermo
+        durante la registrazione e dopo aver inciso la battuta.</p>
+      <div class="grid">
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/3-porta.png" alt="Ingresso dello studio 02 visto dal corridoio">
+          <figcaption><h3>La porta dello studio</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/2-dall-ingresso.png" alt="Vista del leggio e dello schermo entrando nello studio">
+          <figcaption><h3>Verso lo schermo</h3></figcaption>
+        </figure>
+        <figure class="wide">
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/1-al-microfono.png" alt="Scena di prova dal punto di vista di chi doppia, con filtro antipop e leggio">
+          <figcaption><h3>Al microfono</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/4-registra.png" alt="Spia ON AIR accesa durante la registrazione">
+          <figcaption><h3>In registrazione</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/5-take-pronta.png" alt="Comandi di ascolto, invio e nuova registrazione">
+          <figcaption><h3>Take pronta</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/6-copione.png" alt="Copione sul leggio durante la prima battuta">
+          <figcaption><h3>La prima battuta</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Stanza/7-copione-dopo.png" alt="Il copione mostra la battuta successiva">
+          <figcaption><h3>Dopo il cambio di pagina</h3></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="casa">
+      <p class="label">04 &nbsp; / &nbsp; PARTITA · AMBIENTI</p>
+      <h2>Dal portone alla platea</h2>
+      <p>Al bivio segui la tazza verso il ristoro o la bobina verso la cabina del proiettore.</p>
+      <div class="grid">
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/portone.png" alt="Portone all’ingresso della casa">
+          <figcaption><h3>Il portone</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/foyer.png" alt="Banco di accoglienza e segnaletica al bivio">
+          <figcaption><h3>Il foyer</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/corridoio_sx.png" alt="Corridoio sinistro con nicchia di lettura sul lato opposto agli studi">
+          <figcaption><h3>Verso gli studi 01–04</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/corridoio_dx.png" alt="Corridoio destro con parete a onda e soffitto sagomato">
+          <figcaption><h3>Verso gli studi 05–08</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/ristoro.png" alt="Salotto, banco e schermo degli studi nella sala ristoro">
+          <figcaption><h3>Sala ristoro</h3><p>Il mobile <code>SM_RadioVisione</code> riunisce lo schermo degli otto studi e i diffusori.</p></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/Partita/proiettore.png" alt="Macchina da proiezione e banco di preparazione della cabina">
+          <figcaption><h3>Cabina del proiettore</h3><p>L’host prende il rullo al banco con <strong>E</strong> e lo monta sul perno superiore della macchina.</p></figcaption>
+        </figure>
+        <figure class="wide">
+          <img loading="lazy" src="../../../Saved/Foto/Partita/cinema.png" alt="Poltrone della platea ai lati della corsia centrale, davanti al grande schermo">
+          <figcaption><h3>Cinema</h3><p>I segnapasso segnano la corsia anche quando si abbassano le luci.</p></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="arredi">
+      <p class="label">05 &nbsp; / &nbsp; DETTAGLI · MODELLI 042–055</p>
+      <h2>Gli arredi dello studio</h2>
+      <p>Scatti della verifica locale in Unreal con il profilo leggero. Le schede seguono l’ordine dei modelli,
+        dalla strelitzia alla sedia della regia.</p>
+      <div class="grid">
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/46-pianta.png" alt="Strelitzia nel vaso smaltato accanto alla luce di lettura">
+          <figcaption><h3>Strelitzia</h3><p class="names">SM_Pianta</p>
+            <div class="links"><a href="../strelitzia.md">042 · Strelitzia</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/34-piantana.png" alt="Piantana con paralume plissettato davanti alla finestra">
+          <figcaption><h3>Piantana da lettura</h3><p class="names">SM_Lettura</p>
+            <div class="links"><a href="../piantana.md">043 · Piantana</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/37-divano.png" alt="Divano color ruggine accanto al tavolino e alla pianta">
+          <figcaption><h3>Divano da ascolto</h3><p class="names">SM_Divano · SM_Seduta · SM_Cuscino · SM_Guanciale</p>
+            <div class="links"><a href="../divano.md">044 · Divano</a> <a href="../../../Saved/Foto/SalaLeggera/22-salotto.png">Divano e cuscini</a> <a href="../../../Saved/Foto/SalaLeggera/13-ascolto.png">Angolo di ascolto</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/32-rivista.png" alt="Libro e rivista accanto alla tazza sul tavolino ovale">
+          <figcaption><h3>Tavolino</h3><p class="names">SM_Tavolino · SM_Rivista · SM_Libro · SM_Tazza</p>
+            <div class="links"><a href="../tavolino.md">045 · Tavolino</a> <a href="../../../Saved/Foto/SalaLeggera/38-piattino.png">Porcellana e biscotti</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/11-studio.png" alt="Tappeto con orizzonte e sole sotto il leggio e il microfono">
+          <figcaption><h3>Tappeto dello studio</h3><p class="names">SM_Tappeto</p>
+            <div class="links"><a href="../tappeto.md">046 · Tappeto</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/5-leggio.png" alt="Pagine del copione appoggiate sul leggio, sotto lo schermo">
+          <figcaption><h3>Leggio e copione</h3><p class="names">SM_BaseLeggio · SM_SteloLeggio · SM_Leggio · SM_Fogli</p>
+            <div class="links"><a href="../leggio.md">047 · Leggio</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/6-microfono.png" alt="Braccio articolato e filtro antipop davanti allo schermo">
+          <figcaption><h3>Microfono e braccio</h3><p class="names">SM_Asta · SM_Morsetto · SM_Bilanciere · SM_Avambraccio · SM_Microfono</p>
+            <div class="links"><a href="../microfono.md">048 · Microfono</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/39-cuffie.png" alt="Dettaglio delle cuffie nella regia con il rack sullo sfondo">
+          <figcaption><h3>Cuffie</h3><p class="names">SM_Cuffie · SM_SupportoCuffie</p>
+            <div class="links"><a href="../cuffie.md">049 · Cuffie</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/16-rack.png" alt="Cablaggi, strumenti e selettori del rack alla destra della postazione">
+          <figcaption><h3>Rack di regia</h3><p class="names">SM_Rack</p>
+            <div class="links"><a href="../rack.md">050 · Rack</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/12-mixer.png" alt="Postazione con file di cursori sul banco del fonico">
+          <figcaption><h3>Banco e cursori</h3><p class="names">SM_Banco · SM_Cursore</p>
+            <div class="links"><a href="../banco.md">051 · Banco</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/3-banco.png" alt="Postazione completa con schermo, mouse e tastiera tra i diffusori">
+          <figcaption><h3>Computer e tastiera</h3><p class="names">SM_Computer · SM_Tastiera · SM_Mouse</p>
+            <div class="links"><a href="../computer.md">052 · Computer</a></div></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SalaLeggera/15-regia.png" alt="Vista della postazione del fonico tra archivio e rack">
+          <figcaption><h3>Regia e seduta</h3><p class="names">SM_Diffusore · SM_Scrivania · SM_Occhiali · SM_Sedia</p>
+            <div class="links"><a href="../diffusori.md">053 · Diffusori</a> <a href="../scrivania.md">054 · Scrivania</a> <a href="../sedia.md">055 · Sedia</a></div></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="persona">
+      <p class="label">06 &nbsp; / &nbsp; SK_Persona</p>
+      <h2>Il doppiatore 03 in movimento</h2>
+      <p>Lo stesso istante del passo, visto da tre angolazioni.</p>
+      <div class="grid three">
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SK_Persona/1-davanti.png" alt="Il doppiatore 03 visto di fronte">
+          <figcaption><h3>Di fronte</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SK_Persona/2-tre-quarti.png" alt="Il doppiatore 03 visto di tre quarti">
+          <figcaption><h3>Di tre quarti</h3></figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="../../../Saved/Foto/SK_Persona/3-lato.png" alt="Il doppiatore 03 visto di lato">
+          <figcaption><h3>Di profilo</h3></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="scatti">
+      <p class="label">07 &nbsp; / &nbsp; GUIDA LOCALE</p>
+      <h2>Come aggiornare gli scatti</h2>
+      <p>Questa galleria legge le foto dalla cartella locale <code>Saved/Foto</code> della copia di lavoro.
+        Per aggiornarle, a editor chiuso, esegui una prova per volta in PowerShell dalla radice del progetto.
+        Ricarica la pagina dopo la scrittura delle foto.</p>
+      <h3>Le due ali, gli studi e la partita</h3>
+      <pre><code>.\Tools\foto.ps1 -Casa -Profilo Medium
+.\Tools\foto.ps1 -Computer
+.\Tools\foto.ps1 -Stanza</code></pre>
+      <h3>Arredi e personaggio</h3>
+      <pre><code>.\Tools\demo.ps1 -Verifica -Leggera
+.\Tools\foto.ps1 -Modello SK_Persona -Animazione Cammina -Tempo 0.5 -Bocca 0.8</code></pre>
+    </section>
+  </main>
+  <footer>
+    <div class="links">
+      <a href="../direzione.md">Direzione artistica</a>
+      <a href="../asset.md">Provenienza dei modelli</a>
+      <a href="../../../compiti/006-modelli.md">Schede tecniche</a>
+    </div>
+    <a href="#inizio">Torna all’indice ↑</a>
+  </footer>
+  <dialog aria-labelledby="caption">
+    <img alt="">
+    <form method="dialog">
+      <span id="caption" aria-live="polite"></span>
+      <div class="caption-action">
+        <button type="button" aria-label="Foto precedente" data-step="-1">←</button>
+        <button type="button" aria-label="Foto successiva" data-step="1">→</button>
+        <button>Chiudi</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const viewer = document.querySelector("dialog");
+    const picture = viewer.querySelector("img");
+    const caption = document.getElementById("caption");
+    const links = [];
+    let current = 0;
+    for (const image of document.querySelectorAll("figure img")) {
+      const link = document.createElement("a");
+      link.className = "photo";
+      link.href = image.getAttribute("src");
+      image.replaceWith(link);
+      link.append(image);
+      function missing() {
+        const path = document.createElement("small");
+        path.textContent = image.getAttribute("src").replace("../../../", "");
+        link.classList.add("missing");
+        link.href = "#scatti";
+        link.replaceChildren("Foto locale assente · Vedi i comandi", path);
+      }
+      image.addEventListener("error", missing, { once: true });
+      if (image.complete && !image.naturalWidth) missing();
+    }
+    for (const link of document.querySelectorAll("a[href$='.png'], a.photo")) {
+      links.push(link);
+      link.addEventListener("click", event => {
+        if (link.classList.contains("missing") || !viewer.showModal || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        current = links.indexOf(link);
+        display();
+        viewer.showModal();
+      });
+    }
+    function display() {
+      const link = links[current];
+      picture.alt = link.querySelector("img")?.alt || link.textContent;
+      caption.textContent = picture.alt;
+      picture.src = link.href;
+    }
+    function move(step) {
+      for (let n = 0; n < links.length; n++) {
+        current = (current + step + links.length) % links.length;
+        if (!links[current].classList.contains("missing")) break;
+      }
+      display();
+    }
+    picture.addEventListener("load", () => {
+      caption.textContent = picture.alt + " · " + picture.naturalWidth + " × " + picture.naturalHeight;
+    });
+    picture.addEventListener("error", () => {
+      caption.textContent = "Foto locale assente · Consulta la guida in fondo alla pagina";
+    });
+    for (const button of viewer.querySelectorAll("[data-step]")) {
+      button.addEventListener("click", () => move(Number(button.dataset.step)));
+    }
+    viewer.addEventListener("keydown", event => {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        move(event.key === "ArrowRight" ? 1 : -1);
+      }
+    });
+  </script>
+</body>
+</html>

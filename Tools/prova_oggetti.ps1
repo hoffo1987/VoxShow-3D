@@ -13,7 +13,11 @@ if (!$Tutti -and ($PSBoundParameters.ContainsKey('Da') -or $PSBoundParameters.Co
 $indice = Join-Path $Progetto 'Source\VoxShow\Private\Character\VoxLoungeItems.inl'
 $numeroRistoro = @(Select-String -LiteralPath $indice -Encoding UTF8 -Pattern '^VOX_ITEM\(' -CaseSensitive).Count
 if (!$numeroRistoro) { throw "Inventario della sala ristoro vuoto in $indice" }
-$totale = 30 + $numeroRistoro
+$studi = 8
+$perStudio = 19
+$inizioRistoro = $studi * $perStudio
+$inizioCinema = $inizioRistoro + $numeroRistoro
+$totale = $inizioCinema + 4
 if (!$PSBoundParameters.ContainsKey('A')) { $A = $totale - 1 }
 if ($Da -lt 0 -or $Da -gt $A -or $A -ge $totale) { throw "Intervallo $Da-$A fuori dagli indici 0..$($totale-1)" }
 $quanti = $A - $Da + 1
@@ -223,6 +227,9 @@ try {
         if ($ConFoto) {
             foreach ($nome in 'presa','carica','cuscino') { Test-VoxFotoOggetto $nome }
         }
+    }
+    foreach ($i in $istanze) {
+        Test-VoxOggetti $i "studi $studi da $perStudio, ristoro $inizioRistoro-$($inizioCinema-1), cinema $inizioCinema-$($totale-1)\b"
     }
     if ($ConRitardo) {
         foreach ($i in $istanze) {

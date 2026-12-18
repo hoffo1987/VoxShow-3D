@@ -68,6 +68,7 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;
 
 private:
+	bool BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview, int32 Index);
 	FVoxFoliage Foliage;
 	bool bLoaded = false;
 	FVector2D Sink = FVector2D::ZeroVector;
@@ -91,7 +92,7 @@ private:
 	TWeakObjectPtr<UMaterialInstanceDynamic> StudioLights[8];
 	TWeakObjectPtr<UMaterialInstanceDynamic> LoungeLight;
 	TWeakObjectPtr<UTextRenderComponent> MonitorTheme;
-	TWeakObjectPtr<UPointLightComponent> TallyLight;
+	TWeakObjectPtr<UPointLightComponent> TallyLights[8];
 	TArray<TWeakObjectPtr<UPointLightComponent>> Washes;
 	TArray<TWeakObjectPtr<USceneComponent>> Graphics;
 };

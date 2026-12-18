@@ -59,11 +59,39 @@ CINEMA_MODELS = (
 )
 
 
+TABLE_FINISHES = {
+    "SM_Tavolino": ("Radica",), "SM_Frollino": ("Frolla",),
+    "SM_Rivista": ("Carta", "Rivista"), "SM_Libro": ("Carta", "Libro"),
+    "SM_Tazza": ("Smalti",), "SM_Piattino": ("Smalti",),
+}
+STUDIO_FINISHES = ("Officina", "NoceLeggio")
+LECTERN_FINISHES = {
+    "SM_BaseLeggio": STUDIO_FINISHES, "SM_SteloLeggio": STUDIO_FINISHES,
+    "SM_Asta": STUDIO_FINISHES, "SM_Morsetto": STUDIO_FINISHES,
+    "SM_Bilanciere": STUDIO_FINISHES, "SM_Avambraccio": STUDIO_FINISHES,
+    "SM_Microfono": STUDIO_FINISHES, "SM_SupportoCuffie": STUDIO_FINISHES,
+    "SM_Rack": (*STUDIO_FINISHES, "Serigrafia", "Quadrante", "CalzaRack"),
+    "SM_Sedia": (*STUDIO_FINISHES, "PelleSedia"),
+    "SM_Diffusore": (*STUDIO_FINISHES, "LinoDiffusore", "PiastraDiffusore", "CalzaRack"),
+    "SM_Banco": (*STUDIO_FINISHES, "Canali", "Ingressi", "Quadrante", "CalzaRack", "PelleLeggio"),
+    "SM_Cursore": ("Officina",),
+    "SM_Scrivania": (*STUDIO_FINISHES, "Canaletto", "CuoioOttanio", "Ascolto", "Quadrante", "CalzaRack"),
+    "SM_Occhiali": ("Officina", "Acetato"),
+    "SM_Computer": (*STUDIO_FINISHES, "CuoioOttanio", "Terminale", "CalzaRack"),
+    "SM_Tastiera": (*STUDIO_FINISHES, "Tasti"),
+    "SM_Mouse": STUDIO_FINISHES,
+    "SM_Leggio": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
+    "SM_Fogli": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
+}
+AUTHORED_NORMALS = {"SM_Pianta", "SM_Lettura", "SM_Divano", "SM_Seduta", "SM_Cuscino", "SM_Guanciale",
+                    "SM_Tappeto", "SM_Cuffie", *TABLE_FINISHES, *LECTERN_FINISHES}
+
+
 def use_explicit_tangents(name, fraction):
     # In UE 5.9 NaniteBuilder azzera X e Y nella riserva ridotta. Solo
     # con tangenti implicite chiama CalcTangents (MikkTSpace) dopo il taglio.
     # La riserva integrale conserva invece i vettori della mesh originale.
-    return name not in CINEMA_MODELS or fraction >= 1.
+    return fraction >= 1. or (name not in CINEMA_MODELS and name not in AUTHORED_NORMALS)
 
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
@@ -79,13 +107,17 @@ STUDIO_UCX = {
     "SM_Nastro": 3,
     "SM_AntaIngresso": 1, "SM_BancoIngresso": 2, "SM_Salotto": 4, "SM_TavoloLettura": 3,
     "SM_Felce": 2, "SM_Ficus": 1,
-    "SM_Computer": 6, "SM_Cuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
-    "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
+    "SM_Computer": 6, "SM_Cuffie": 3, "SM_SupportoCuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
+    "SM_Asta": 3, "SM_Bilanciere": 6, "SM_Avambraccio": 5, "SM_Morsetto": 6,
     "SM_BaseLeggio": 4, "SM_SteloLeggio": 2, "SM_Leggio": 7, "SM_Fogli": 2,
     "SM_Archivio": 12, "SM_Divano": 10, "SM_Seduta": 1, "SM_Scrivania": 6, "SM_Banco": 3,
+    "SM_Rack": 1,
+    "SM_Sedia": 2,
+    "SM_Diffusore": 1,
     "SM_Guanciale": 1, "SM_Cuscino": 1, "SM_Bobina": 1, "SM_Rivista": 1,
     "SM_Libro": 1, "SM_Piattino": 1, "SM_Tazza": 2, "SM_Frollino": 1,
-    "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1,
+    "SM_Occhiali": 1, "SM_Tastiera": 1, "SM_Mouse": 1, "SM_Pianta": 1,
+    "SM_Lettura": 2,
 }
 
 
@@ -101,16 +133,18 @@ FALLBACK_BUDGET = {
     "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 4800,
     "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,
     # Arredi che si ripetono anche nel foyer e al ristoro.
-    "SM_Scrivania": 9000, "SM_Sedia": 9000, "SM_Archivio": 12000, "SM_Tavolino": 5000,
-    "SM_Tappeto": 8000, "SM_Lettura": 12000, "SM_Divano": 16000, "SM_Tazza": 4500,
-    "SM_Banco": 24000, "SM_Rack": 24000,
+    "SM_Scrivania": 84000, "SM_Sedia": 116000, "SM_Archivio": 12000, "SM_Tavolino": 38000,
+    "SM_Tappeto": 64000, "SM_Lettura": 44000, "SM_Divano": 62000, "SM_Tazza": 28000,
+    "SM_Piattino": 15000, "SM_Frollino": 9000,
+    "SM_Banco": 125000, "SM_Rack": 128000,
+    "SM_Diffusore": 94000,
     # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
-    "SM_Leggio": 5000, "SM_BaseLeggio": 3500, "SM_SteloLeggio": 3500, "SM_Fogli": 5000,
+    "SM_Leggio": 62000, "SM_BaseLeggio": 32000, "SM_SteloLeggio": 25000, "SM_Fogli": 22000,
     "SM_Fauteuil": 35600, "SM_FronteFila": 11000, "SM_Corsia": 14800, "SM_FilaSala": 8500, "SM_PortaSala": 48000,
     "SM_CieloSala": 25500, "SM_AppliqueSala": 23200,
-    "SM_Telaio": 5000, "SM_Cuffie": 32000, "SM_Asta": 5000,
-    "SM_Avambraccio": 5000, "SM_Bilanciere": 5000, "SM_Morsetto": 4000,
-    "SM_Computer": 9000, "SM_Schermo": 5000,
+    "SM_Telaio": 5000, "SM_Cuffie": 142000, "SM_SupportoCuffie": 38000, "SM_Asta": 44000,
+    "SM_Avambraccio": 30000, "SM_Bilanciere": 32000, "SM_Morsetto": 24000,
+    "SM_Computer": 78000, "SM_Tastiera": 101000, "SM_Mouse": 47000, "SM_Schermo": 5000,
 }
 
 
@@ -123,11 +157,11 @@ def fallback_fraction(name, triangles):
         # Le sonde sui 18 getti usano le UV1 e UV2 della riserva.
         return .15
     if name == "SM_Microfono":
-        # 60 fili da 72 tratti a sezione esagonale, oltre 51.000 facce solo sul cestello.
+        # 128 fili da 152 tratti a sezione pentagonale, oltre 194.000 triangoli sulla rete esterna.
         return .75
     # Fodere ricostruite sulla CPU e piccoli dettagli da leggere da vicino.
     if name in {"SM_Cuscino", "SM_Guanciale", "SM_Stampe", "SM_Seduta",
-                "SM_Listelli", "SM_Tastiera", "SM_Libro",
+                "SM_Listelli", "SM_Libro",
                 "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina", "SM_Faro"}:
         return 1.
     return .62
@@ -139,7 +173,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal):
+def _options(skeletal, name=None):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -162,6 +196,10 @@ def _options(skeletal):
         data.set_editor_property("auto_generate_collision", True)
         # Illuminazione dinamica. Conservare anche UV1 e UV2 delle foglie.
         data.set_editor_property("generate_lightmap_u_vs", False)
+        if name in AUTHORED_NORMALS:
+            # Sulle chiusure sottili di guaine, fiori e orli il ricalcolo per
+            # triangolo può annullare la normale continua prodotta da Blender.
+            data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     # Unità e assi li dichiara l'FBX: 1 m di Blender diventa 100 cm, Z in alto.
     data.set_editor_property("convert_scene", True)
     data.set_editor_property("force_front_x_axis", False)
@@ -240,7 +278,7 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal))
+    task.set_editor_property("options", _options(skeletal, name))
     path = f"{ROOT}/{area}/{name}"
     if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
         # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
@@ -267,8 +305,11 @@ def import_one(item):
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         build = editor.get_lod_build_settings(mesh, 0)
         flag = "generate_lightmap_u_vs" if hasattr(build, "generate_lightmap_u_vs") else "generate_lightmap_uvs"
-        if build.get_editor_property(flag):
+        keep_normals = name in AUTHORED_NORMALS and build.get_editor_property("recompute_normals")
+        if build.get_editor_property(flag) or keep_normals:
             build.set_editor_property(flag, False)
+            if keep_normals:
+                build.set_editor_property("recompute_normals", False)
             editor.set_lod_build_settings(mesh, 0, build)
         if editor.get_lod_build_settings(mesh, 0).get_editor_property(flag):
             raise RuntimeError(f"{name}: generazione UV per lightmap ancora attiva")
@@ -485,13 +526,47 @@ def main(argv):
                 results.append({"nome": "Finiture", "ok": True})
         elif any(not item["nome"].startswith("SM_") for item in items):
             raise ValueError("Il riuso dei materiali è previsto solo per gli arredi")
+        chenille_ready = False
+        table_ready = set()
+        lectern_ready = set()
+        # La base può arrivare prima dei fogli. Preparare subito le istanze comuni a tutta la coda.
+        # Il cedro e la grafite delle matite appartengono alla stessa serie dei copioni.
+        with_pages = any(item.get("nome") == "SM_Scrivania" or
+                         "Copione" in LECTERN_FINISHES.get(item.get("nome"), ()) for item in items)
         for item in items:
             try:
                 # Un errore sulle finiture di un solo oggetto non ferma gli altri FBX.
                 if item["nome"] == "SM_Microfono":
                     materiali.pop_screen()
-                elif item["nome"] == "SM_Cuffie":
-                    materiali.headphones()
+                if item["nome"] == "SM_Cuffie":
+                    materiali.headphones(Path(item["fbx"]).parent)
+                elif item["nome"] == "SM_Pianta":
+                    materiali.strelitzia(Path(item["fbx"]).parent)
+                elif item["nome"] == "SM_Lettura":
+                    materiali.piantana(Path(item["fbx"]).parent)
+                elif item["nome"] == "SM_Tappeto":
+                    materiali.rug(Path(item["fbx"]).parent)
+                elif item["nome"] in LECTERN_FINISHES:
+                    # Anche con un solo pezzo in coda, caricare ogni serie necessaria una volta.
+                    for surface in LECTERN_FINISHES[item["nome"]]:
+                        if surface not in lectern_ready:
+                            materiali.lectern(Path(item["fbx"]).parent, surface, with_pages=with_pages)
+                            lectern_ready.add(surface)
+                elif item["nome"] in {"SM_Divano", "SM_Seduta"}:
+                    # I due FBX possono arrivare in qualunque ordine o separatamente.
+                    folder = Path(item["fbx"]).parent
+                    if not chenille_ready:
+                        materiali.upholstery(folder, "Ciniglia")
+                        chenille_ready = True
+                    if item["nome"] == "SM_Divano":
+                        materiali.upholstery(folder, "Plaid")
+                elif item["nome"] in TABLE_FINISHES:
+                    # Anche con --riusa-materiali si preparano le finiture dedicate.
+                    # Carta e smalti servono pure importando un solo pezzo della coppia.
+                    for surface in TABLE_FINISHES[item["nome"]]:
+                        if surface not in table_ready:
+                            materiali.tabletop(Path(item["fbx"]).parent, surface)
+                            table_ready.add(surface)
                 result = import_one(item)
                 if result["ok"] and result["nome"].startswith("SK_"):
                     anims, skeleton, warnings = prepare_character(result["nome"], result["asset"], folder_out)

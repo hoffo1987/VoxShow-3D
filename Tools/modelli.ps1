@@ -22,7 +22,8 @@ param(
     [switch]$SeServe,
     [switch]$RiusaMateriali,
     [switch]$AttendiTurno,
-    [switch]$SoloEsportazione
+    [switch]$SoloEsportazione,
+    [ValidateRange(1,4)][int]$EsportazioniParallele = 4
 )
 
 . "$PSScriptRoot\comune.ps1"
@@ -67,10 +68,127 @@ if (Test-Path -LiteralPath $registro) {
         }
     }
 }
+# Dipendenze e serie di mappe per gli arredi rigenerabili singolarmente.
+$ceramica = @{ Parti = 'ceramica'; Slot = 'SmaltoPanna','SmaltoMare','SmaltoAmbra' }
+$supportoLeggio = @{
+    Parti = 'leggio','banco_ottico','superfici'
+    Serie = 'Officina','NoceLeggio'
+    Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','LaccaRame','Tampografia','NoceLeggio'
+}
+$pianoLeggio = @{
+    Parti = $supportoLeggio.Parti + @('fascicolo','stampa_copione')
+    Serie = $supportoLeggio.Serie + @('PelleLeggio','Copione')
+    Slot = $supportoLeggio.Slot + @('PelleLeggio','CopioneSx','CopioneDx','CartaLeggio','Grafite','GommaRosa','Cedro')
+}
+$partiAsta = $supportoLeggio.Parti + 'microfonia'
+$braccio = @{
+    Parti = $partiAsta + 'braccio'
+    Serie = $supportoLeggio.Serie
+    Slot = $supportoLeggio.Slot
+}
+$arredi = @{
+    SM_Scrivania = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','telaio_pc','prese_pc','Stanze\SM_Computer',
+                                         'serigrafia','finiture_pc','banco_regia','accessori_scrivania','finiture_scrivania')
+        Serie = $supportoLeggio.Serie + @('Canaletto','CuoioOttanio','Ascolto','Quadrante','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('Canaletto','CuoioOttanio','Ascolto','Quadrante','CavoGrafite','CavoVerde',
+                                         'LED','Opale','Cedro','Grafite')
+    }
+    SM_Occhiali = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','banco_regia','finiture_scrivania')
+        Serie = 'Officina','Acetato'
+        Slot = 'Ghisa','Cromo','Tornito','Acetato'
+    }
+    SM_Computer = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','telaio_pc','prese_pc','serigrafia','finiture_pc')
+        Serie = $supportoLeggio.Serie + @('CuoioOttanio','Terminale','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('CuoioOttanio','Terminale','CavoGrafite','CavoVerde','LED','Opale','Schermo')
+    }
+    SM_Tastiera = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','tasti','serigrafia','finiture_pc')
+        Serie = $supportoLeggio.Serie + 'Tasti'
+        Slot = $supportoLeggio.Slot + @('Tasti','Opale')
+    }
+    SM_Mouse = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','puntatore')
+        Serie = $supportoLeggio.Serie
+        Slot = $supportoLeggio.Slot + @('LED','Opale','InOnda')
+    }
+    SM_BaseLeggio = $supportoLeggio
+    SM_SteloLeggio = $supportoLeggio
+    SM_Leggio = $pianoLeggio
+    SM_Fogli = $pianoLeggio
+    SM_Sedia = @{
+        Parti = $supportoLeggio.Parti + @('regia','selleria','schienale','basamento_sedia','braccioli_sedia','pelle_sedia')
+        Serie = $supportoLeggio.Serie + @('PelleSedia')
+        Slot = $supportoLeggio.Slot + @('PelleSedia','BordoSedia','FiloSedia')
+    }
+    SM_Diffusore = @{
+        Parti = $supportoLeggio.Parti + @('regia','trasduttori','amplificatore','prese_banco','retro_rack','serigrafia','finiture_diffusore')
+        Serie = $supportoLeggio.Serie + @('LinoDiffusore','PiastraDiffusore','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('LinoDiffusore','PiastraDiffusore','CavoGrafite','CavoVerde','LED','InOnda')
+    }
+    SM_Banco = @{
+        Parti = $supportoLeggio.Parti + @('regia','canali','mobile_banco','prese_banco','retro_rack','serigrafia','finiture_banco')
+        Serie = $supportoLeggio.Serie + @('Canali','Ingressi','Quadrante','CalzaRack','PelleLeggio')
+        Slot = $supportoLeggio.Slot + @('Canali','Ingressi','Quadrante','PelleBanco','CavoGrafite','CavoVerde','CavoOcra','LED','Opale','InOnda')
+    }
+    SM_Cursore = @{
+        Parti = $supportoLeggio.Parti + @('regia','canali')
+        Serie = @('Officina')
+        Slot = 'Cromo','Tornito','Gomma'
+    }
+    SM_Rack = @{
+        Parti = $supportoLeggio.Parti + @('regia','pannelli_rack','cassa_rack','patchbay','retro_rack','serigrafia')
+        Serie = $supportoLeggio.Serie + @('Serigrafia','Quadrante','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('Serigrafia','Quadrante','CavoGrafite','CavoVerde','CavoOcra','LED','Opale','InOnda')
+    }
+    SM_Cuffie = @{
+        Parti = 'ascolto','archetto','cuscinetti','finiture_cuffie','superfici'
+        Serie = 'Studio_Satinato','Calotta','Nappa','ReteCuffie'
+        Slot = 'Metallo_Cuffie','Alluminio_Cuffie','Ottone_Cuffie','Opale_Cuffie','Suola_Cuffie','Legno_Cuffie','Tela_Cuffie'
+    }
+    SM_SupportoCuffie = @{
+        Parti = $partiAsta
+        Serie = $supportoLeggio.Serie
+        Slot = $supportoLeggio.Slot
+    }
+    SM_Asta = @{
+        Parti = $partiAsta
+        Serie = $supportoLeggio.Serie
+        Slot = $supportoLeggio.Slot + @('InOnda','Schermo')
+    }
+    SM_Morsetto = $braccio
+    SM_Bilanciere = $braccio
+    SM_Avambraccio = $braccio
+    SM_Microfono = @{
+        Parti = $braccio.Parti + 'antipop'
+        Serie = $braccio.Serie
+        Slot = $braccio.Slot + @('Ottone','Alluminio','Tela')
+    }
+    SM_Tappeto = @{
+        Parti = 'telaio','frange','annodatura','superfici'
+        Serie = 'Tappeto','Lana'
+        Slot = 'Tappeto','Ordito','OrditoScuro','OrditoMiele','OrditoMare','OrditoRame','Rovescio'
+    }
+    SM_Tavolino = @{ Parti = 'ebanisteria','superfici'; Serie = 'Radica'; Slot = 'Radica','Ebano','Acero' }
+    SM_Frollino = @{ Parti = 'frolla','superfici'; Serie = 'Frolla'; Slot = 'Frolla','Cacao' }
+    SM_Rivista = @{ Parti = 'edizioni','legatoria'; Serie = 'Rivista'; Slot = 'Rivista','Carta' }
+    SM_Libro = @{ Parti = 'edizioni','legatoria'; Serie = 'Libro'; Slot = 'Libro','Carta' }
+    SM_Tazza = $ceramica
+    SM_Piattino = $ceramica
+}
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
         $separa = $_.Directory.Name -eq 'Ristoro' -and (Select-String -LiteralPath $_.FullName -Quiet -SimpleMatch 'from loose import mark')
+        $pezzo = $arredi[$_.BaseName]
+        if ($pezzo) {
+            foreach ($parte in $pezzo.Parti) {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            if ('superfici' -in $pezzo.Parti) { $impronta += $tessuto }
+        }
         if ($_.Directory.Name -eq 'Ristoro') {
             foreach ($helper in 'banco_ala','parquet_ali','galleria') {
                 $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\Ali\$helper.py") -Algorithm SHA256).Hash
@@ -82,9 +200,6 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
                 if ($helper.Name -eq 'loose.py' -and !$separa) { continue }
                 $impronta += (Get-FileHash -LiteralPath $helper.FullName -Algorithm SHA256).Hash
             }
-        }
-        if ($_.BaseName -in 'SM_Microfono','SM_Morsetto','SM_Avambraccio','SM_Bilanciere') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\braccio.py') -Algorithm SHA256).Hash
         }
         if ($_.BaseName -eq 'SM_AppliqueSala') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_PannelloSala.py') -Algorithm SHA256).Hash
@@ -101,11 +216,23 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         if ($_.BaseName -eq 'SM_Seduta') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Divano.py') -Algorithm SHA256).Hash
         }
-        if ($_.BaseName -in 'SM_BaseLeggio','SM_SteloLeggio','SM_Leggio','SM_Fogli') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\leggio.py') -Algorithm SHA256).Hash
+        if ($_.BaseName -in 'SM_Divano','SM_Seduta') {
+            foreach ($parte in 'tappezzeria','superfici','coperta') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
         }
         if ($_.BaseName -eq 'SM_Pianta') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\vaso.py') -Algorithm SHA256).Hash
+            foreach ($parte in 'vaso','regina','superfici') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
+        }
+        if ($_.BaseName -eq 'SM_Lettura') {
+            foreach ($parte in 'paralume','cordone','superfici') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
         }
         if ($_.BaseName -eq 'SK_Persona') {
             $impronta += $tessuto
@@ -118,13 +245,44 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
         if ($separa) {
-            foreach ($pezzo in $catalogo[$nome]) {
-                $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\$pezzo.uasset"
+            foreach ($figlio in $catalogo[$nome]) {
+                $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\$figlio.uasset"
             }
         }
-        if ($nome -eq 'SM_Cuffie') {
-            foreach ($parte in 'M_VoxArchetto_Studio_Satinato','M_VoxArchetto_Fibra','M_VoxArchetto_Vena','MI_Metallo_Cuffie','MI_Alluminio_Cuffie','MI_Ottone_Cuffie','MI_Opale_Cuffie','MI_Suola_Cuffie','MI_Legno_Cuffie','MI_Tela_Cuffie') {
-                $asset += Join-Path $Progetto "Content\VoxShow\Materiali\$parte.uasset"
+        if ($pezzo) {
+            foreach ($finitura in $pezzo.Slot) {
+                $asset += Join-Path $materiali "MI_$finitura.uasset"
+            }
+            $prefisso = if ($nome -eq 'SM_Cuffie') { 'M_VoxArchetto_' } else { 'M_Vox' }
+            foreach ($serie in $pezzo.Serie) {
+                $asset += Join-Path $materiali "$prefisso$serie.uasset"
+                foreach ($mappa in 'Tinta','Rilievo','Ruvido') {
+                    $asset += Join-Path $materiali "T_${serie}_$mappa.uasset"
+                }
+            }
+        }
+        if ($nome -eq 'SM_Pianta') {
+            foreach ($serie in 'Strelitzia','Gres') {
+                foreach ($parte in "M_Vox$serie","MI_$serie","T_${serie}_Tinta","T_${serie}_Rilievo","T_${serie}_Ruvido") {
+                    $asset += Join-Path $materiali "$parte.uasset"
+                }
+            }
+        }
+        if ($nome -eq 'SM_Lettura') {
+            foreach ($parte in 'M_VoxPiantana','M_VoxParalume','MI_Piantana','MI_Paralume','MI_OttoneLettura',
+                               'T_Piantana_Tinta','T_Piantana_Rilievo','T_Piantana_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
+            }
+        }
+        if ($nome -in 'SM_Divano','SM_Seduta') {
+            foreach ($parte in 'M_VoxCiniglia','MI_Ciniglia','MI_Bordino',
+                               'T_Ciniglia_Tinta','T_Ciniglia_Rilievo','T_Ciniglia_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
+            }
+        }
+        if ($nome -eq 'SM_Divano') {
+            foreach ($parte in 'M_VoxPlaid','MI_Plaid','T_Plaid_Tinta','T_Plaid_Rilievo','T_Plaid_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
             }
         }
         if ($nome -eq 'SM_Microfono') {
@@ -229,7 +387,7 @@ $esportati = @()
 $coda = [Collections.Generic.Queue[object]]::new([object[]]$daFare)
 $inCorso = @()
 while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
-    while ($coda.Count -gt 0 -and $inCorso.Count -lt 4) {
+    while ($coda.Count -gt 0 -and $inCorso.Count -lt $EsportazioniParallele) {
         $m = $coda.Dequeue()
         $file = Join-Path $fbx "$($m.Nome).fbx"
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue

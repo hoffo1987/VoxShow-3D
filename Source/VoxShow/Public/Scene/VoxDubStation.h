@@ -149,6 +149,6 @@ private:
 	void Paint(UStaticMeshComponent* Part, const FLinearColor& Color);
 	/** Mette le righe una sotto l'altra e il pannello dietro. */
 	void LayOutSign();
-	/** Negli studi: titolo e battuta a sinistra, stato e tasti a destra, su una striscia larga quanto il telo. */
+	/** Negli studi: battuta e tasti sulla striscia, titolo e tempi ai lati della spia durante il doppiaggio. */
 	void LayOutStrip();
 };

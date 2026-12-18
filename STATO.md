@@ -10,7 +10,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
 | 004 Prototipo della voce spaziale | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
 | 005 Direzione artistica e token dell'interfaccia | Astra | in corso; il ramo `astra/005-arte-token` è in `main` dal 15 dicembre ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)). Ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006. |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso; il ramo `astra/006-modelli` è in `main` dal 15 dicembre, con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). 17 statici rifiniti e il doppiatore 03, ora anche in Unreal; poi rifinito con collo continuo, palpebre, mani articolate e 32 forme facciali (bocca in profondità, visemi). La simulazione del cardigan resta in Blender. [Inventario](docs/arte/asset.md). |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso; il ramo `astra/006-modelli` è in `main` dal 15 dicembre, con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). 17 statici rifiniti e il doppiatore 03, ora anche in Unreal; poi rifinito con collo continuo, palpebre, mani articolate e 32 forme facciali (bocca in profondità, visemi). La simulazione del cardigan resta in Blender. [Viste Unreal](docs/arte/modelli/index.html). [Inventario](docs/arte/asset.md). |
 | 007 Modelli da Blender a Unreal | Astra (da Claude) | in `main` con la [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12). Materiali e tessuti rigenerabili, scala verificata, bocca collegata al mixer nel 056. Consegna iniziale di Claude in [#11](https://github.com/hoffo1987/VoxShow-3D/pull/11) |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
@@ -46,8 +46,23 @@ la serata su invito è stata provata con un amico su due PC.
 | [039 Integrazione degli ambienti](compiti/039-integrazione-ambienti.md) | Astra | In `main` con la [#38](https://github.com/hoffo1987/VoxShow-3D/pull/38). Dal foyer alle due ali, al ristoro, alla cinepresa, alla cabina e alla platea del 035. Verificati entrambi i profili, cinema, cabina e 51 test. Avvio da `Prova-Corridoi.cmd`. |
 | [040 Oggetti in rete](compiti/040-oggetti-in-rete.md) | Astra | [#40](https://github.com/hoffo1987/VoxShow-3D/pull/40). Windows 0.0.4. Presa, rotazione, rilascio, lancio e posa del braccio per host e ospiti. 30 oggetti negli otto studi e in platea. Verificati prese simultanee, contesa, rientro, ritardo simulato e 90 controlli di rete con video. |
 | [041 Ristoro interattivo](compiti/041-ristoro-interattivo.md) | Astra | Windows 0.0.5. Separati 275 pezzi dagli arredi del ristoro. Verificati 305 punti di presa e 305 lanci tra host e ospite. Sul distributore, in vetrina, al banco, sul tavolino e allo stereo provati anche ritardo e perdita di pacchetti. |
+| [042 Strelitzia dello studio](compiti/042-strelitzia.md) | Astra | Ramo `astra/042-strelitzia`. Chioma, fioriture, vaso e terriccio. [Riferimenti e criteri per i modelli](docs/arte/strelitzia.md). Verificata nella sala nei profili High e leggero. |
+| [043 Piantana dello studio](compiti/043-piantana.md) | Astra | Ramo `astra/043-piantana`. Seta plissettata, noce, ottone e cordone con presa. [Riferimenti e criteri](docs/arte/piantana.md). |
+| [044 Divano dello studio](compiti/044-divano.md) | Astra | Ramo `astra/044-divano`. Ciniglia, capitonné, cuscini ricamati e plaid a spina. [Fotografie e criteri](docs/arte/divano.md). |
+| [045 Tavolino dello studio](compiti/045-tavolino.md) | Astra | Ramo locale `astra/045-tavolino`. Piano intarsiato, due pubblicazioni, servizio in ceramica e frollini. [Riferimenti e criteri](docs/arte/tavolino.md). |
+| [046 Tappeto dello studio](compiti/046-tappeto.md) | Astra | Ramo locale `astra/046-tappeto`. Lana annodata, cimose, frange e rovescio. [Riferimenti e criteri](docs/arte/tappeto.md). |
+| [047 Leggio dello studio](compiti/047-leggio.md) | Astra | Ramo locale `astra/047-leggio`. Piede, stelo, piano in noce, accessori e copione a due facciate. [Riferimenti e criteri](docs/arte/leggio.md). |
+| [048 Microfono dello studio](compiti/048-microfono.md) | Astra | Ramo locale `astra/048-microfono`. Testata, antipop, cavo, braccio e supporto. [Riferimenti e criteri](docs/arte/microfono.md). |
+| [049 Cuffie dello studio](compiti/049-cuffie.md) | Astra | Ramo locale `astra/049-cuffie`. Archetto, padiglioni, cavo e supporto da tavolo. [Riferimenti e criteri](docs/arte/cuffie.md). |
+| [050 Rack dello studio](compiti/050-rack.md) | Astra | Ramo locale `astra/050-rack`. Mobile, pannelli, strumenti e cablaggi. [Riferimenti e criteri](docs/arte/rack.md). |
+| [051 Banco dello studio](compiti/051-banco.md) | Astra | Ramo locale `astra/051-banco`. Sedici canali, sezione stereo, cursori mobili e connessioni. [Riferimenti e criteri](docs/arte/banco.md). |
+| [052 Computer dello studio](compiti/052-computer.md) | Astra | Ramo locale `astra/052-computer`. Computer da 27″, tastiera italiana, mouse e appoggi. [Riferimenti e criteri](docs/arte/computer.md). |
+| [053 Diffusori dello studio](compiti/053-diffusori.md) | Astra | Ramo locale `astra/053-diffusori`. Monitor attivo a due vie, amplificatore e cablaggio. [Riferimenti e criteri](docs/arte/diffusori.md). |
+| [054 Scrivania della regia](compiti/054-scrivania.md) | Astra | Ramo locale `astra/054-scrivania`. Scrivania in noce, interfaccia audio, cablaggio, matite e occhiali. [Riferimenti e criteri](docs/arte/scrivania.md). |
+| [055 Sedia della regia](compiti/055-sedia.md) | Astra | Ramo locale `astra/055-sedia`. Rivestimento in pelle petrolio, schienale in noce, comandi e base a cinque razze. [Riferimenti e criteri](docs/arte/sedia.md). |
 | [044 Il gioco 2D per gli agenti](compiti/044-agenti-gioco-2d.md) | Claude | rivisto da Astra. `AGENTS.md` dice dove sono sul PC il codice e il gioco di VoxShow 2D, da guardare prima di inventare come funziona una cosa. |
 | [056 Integrazione degli studi](compiti/056-integrazione-studi.md) | Astra | Editor e 67 test automatici superati insieme al 027. Voce dei personaggi, agganci, take, computer, importazione del ristoro e prova della tenda. |
+| [057 Otto studi completi](compiti/057-otto-studi.md) | Astra | Decisione 27. Otto studi da 79,2 m² con regia, leggio e postazione. 34 modelli dei rami 042–055. In verifica. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
 grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata, con l'eccezione del 028 e del 029 (decisione 26).
@@ -59,8 +74,16 @@ La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-d
 restare valido dopo una pausa: è corretto, e le risposte sono nel [compito](compiti/032-livello-voce-bocca.md).
 Il 056 collega il 011 a questa misura senza un secondo ritardo della voce.
 
-I numeri 042 e 043 sono occupati dalle [#41](https://github.com/hoffo1987/VoxShow-3D/pull/41)
-e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42). Anche i rami locali fino al 055 sono occupati. Il 044 del divano e il 044 del 2D sono distinti.
+Gli arredi 042 e 043 sono nelle [#41](https://github.com/hoffo1987/VoxShow-3D/pull/41)
+e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42). Il 044 del divano e il 044 del 2D sono distinti.
+
+## La Stanza 1 in entrambe le ali
+
+Le schede 042–055 descrivono le consegne originali dei singoli modelli. Il
+[057](compiti/057-otto-studi.md) integra i sorgenti dei due rami di regia,
+la stanza completa in ogni studio e la disposizione specchiata oltre il foyer.
+I sette studi da 6 metri e il loro arredo semplificato sono superati.
+La [galleria locale](docs/arte/modelli/index.html) raccoglie le viste di Unreal.
 
 ## Integrazione degli studi
 

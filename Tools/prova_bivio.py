@@ -43,7 +43,10 @@ class TestFork(unittest.TestCase):
         self.assertEqual(links["foyer"], {"corridoio_sx", "corridoio_dx"})
         for lane, start, end in (("corridoio_sx", 1, "ristoro"), ("corridoio_dx", 5, "proiettore")):
             self.assertEqual(links[lane], {"foyer", end} | {f"stanza_{start+i}" for i in range(4)})
-        self.assertEqual(self.rooms["stanza_1"]["size"], (880, 900, 320))
+        for i in range(8):
+            room = self.rooms[f"stanza_{i+1}"]
+            self.assertEqual(room["size"], (880, 900, 320))
+            self.assertEqual(room["center"], (500 + i % 4 * 900, -1110 if i < 4 else 1110, 160))
         self.assertEqual(self.rooms["proiettore"]["size"], (600, 700, 320))
         for a, b in combinations(self.rooms.values(), 2):
             self.assertTrue(any(x1 <= y0 or y1 <= x0 for (x0, x1), (y0, y1) in zip(bounds(a), bounds(b))),

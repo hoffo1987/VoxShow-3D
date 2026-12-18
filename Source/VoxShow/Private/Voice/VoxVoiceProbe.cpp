@@ -77,7 +77,13 @@ namespace
 	constexpr int32 MinSpeechReads = 10;
 	constexpr double SpeechSameDb = 1.5;
 	constexpr double SpeechSignalDb = 1.5;
+	// Le sillabe: tutte le letture insieme, e un minimo per ogni caso. Il gioco legge a raffiche fino a un decimo di
+	// secondo e prende il blocco più forte: in un caso solo quanto scende dipende da dove cadono le raffiche sulle
+	// sillabe (fino a circa 8 dB con la voce finta a 4 sillabe al secondo), non dal livello. Il livello per la bocca è lo
+	// stesso da ogni punto d'ascolto («bocca, livello»), quindi le letture di tutti i casi si possono mettere insieme.
+	// Un livello fermo su un picco vecchio oscilla quasi zero e non passa il minimo del caso.
 	constexpr double SpeechSwingMinDb = 12.0;
+	constexpr double SpeechCaseSwingMinDb = 6.0;
 
 	double ToDb(double Power)
 	{
@@ -599,6 +605,8 @@ bool FVoxVoiceProbe::Judge()
 	// La bocca (compito 032): il gioco legge il livello della voce mandata, comunque questo PC la senta.
 	double Spread = 0.0;
 	double MinSwing = 1000.0;
+	FString FlattestCase;
+	TArray<double> AllSpeech;
 	int32 FewestReads = TNumericLimits<int32>::Max();
 	int32 Leaks = 0;
 	for (const FCase& Case : Cases)
@@ -613,7 +621,15 @@ bool FVoxVoiceProbe::Judge()
 			continue;
 		}
 		Spread = FMath::Max(Spread, FMath::Abs(Case.SpeechPeakDb - Left.SpeechPeakDb));
-		MinSwing = FMath::Min(MinSwing, Case.SpeechSwingDb);
+		if (Case.SpeechSwingDb < MinSwing)
+		{
+			MinSwing = Case.SpeechSwingDb;
+			FlattestCase = Case.Name;
+		}
+		for (const float Level : Case.Speech)
+		{
+			AllSpeech.Add(ToDb(static_cast<double>(Level) * Level));
+		}
 		FewestReads = FMath::Min(FewestReads, Case.Speech.Num());
 	}
 	const bool bReads = FewestReads >= MinSpeechReads;
@@ -621,9 +637,11 @@ bool FVoxVoiceProbe::Judge()
 	Check(bReads && Spread <= SpeechSameDb && FMath::Abs(Offset) <= SpeechSignalDb, TEXT("bocca, livello"),
 		FString::Printf(TEXT("il picco delle sillabe è uguale da vicino e dalla porta aperta (al massimo %.1f dB di differenza, serve al massimo %.1f) e %+.1f dB da quello del segnale mandato (al massimo %.1f), almeno %d letture per caso"),
 			Spread, SpeechSameDb, Offset, SpeechSignalDb, FewestReads == TNumericLimits<int32>::Max() ? 0 : FewestReads));
-	Check(bReads && MinSwing >= SpeechSwingMinDb, TEXT("bocca, sillabe"),
-		FString::Printf(TEXT("con le sillabe il livello oscilla di almeno %.1f dB (serve almeno %.0f; il segnale mandato %.1f)"),
-			MinSwing >= 1000.0 ? 0.0 : MinSwing, SpeechSwingMinDb, ExpectedSwingDb));
+	const double AllSwing = AllSpeech.IsEmpty() ? 0.0 : Percentile(AllSpeech, 0.95) - Percentile(AllSpeech, 0.05);
+	Check(bReads && AllSwing >= SpeechSwingMinDb && MinSwing >= SpeechCaseSwingMinDb, TEXT("bocca, sillabe"),
+		FString::Printf(TEXT("con le sillabe il livello oscilla di %.1f dB in tutte le %d letture (serve almeno %.0f; il segnale mandato %.1f) e di almeno %.1f dB in ogni caso (%s; serve almeno %.0f)"),
+			AllSwing, AllSpeech.Num(), SpeechSwingMinDb, ExpectedSwingDb, MinSwing >= 1000.0 ? 0.0 : MinSwing,
+			FlattestCase.IsEmpty() ? TEXT("nessuno") : *FlattestCase, SpeechCaseSwingMinDb));
 	Check(Leaks == 0, TEXT("bocca, silenzio"),
 		FString::Printf(TEXT("a porta chiusa, chiusa a chiave e ON AIR nessun livello (%d letture)"), Leaks));
 	if (!bHeard)

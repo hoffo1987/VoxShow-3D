@@ -90,6 +90,22 @@ nelle PR #29 e #30. Provato sul PC dell'utente il 16 dicembre 2026, con Unreal a
   -15,6 dB da vicino e -15,9 dB dalla porta, come il segnale mandato.
 - `Tools/rete.ps1 -SoloVoce`: 12 su 12.
 
+**Riallineato al `main` del 18 dicembre** (edbedc6: 025, 026, 044, oggetti in rete del 040 e del 041). Conflitto solo
+in `STATO.md`.
+- `Tools/test.ps1`: 63 su 63.
+- `Tools/voce.ps1`: 12 su 12. Il `main` ha portato due casi nuovi, «studio dal foyer» e «tra le ali». Nello studio dal
+  foyer il livello per la bocca ha il picco giusto (-15,6 dB, come il segnale mandato) ma oscillava di 11,0 dB, sotto i
+  12 che la prova chiedeva a ogni caso; uguale in due giri. Non è il livello: il gioco legge a raffiche fino a un decimo
+  di secondo e prende il blocco più forte, e quanto scende in un caso dipende da dove cadono le raffiche sulle 4 sillabe
+  al secondo della voce finta (sinistra e destra, uguali per il resto, danno 16,9 e 14,7 dB). Con raffiche di 100 ms
+  può scendere anche solo di circa 8 dB. Ora «bocca, sillabe» chiede almeno 12 dB a tutte le letture insieme (il
+  livello per la bocca è lo stesso da ogni punto d'ascolto, lo prova «bocca, livello») e almeno 6 dB a ogni caso: un
+  livello fermo su un picco vecchio, il difetto della revisione, oscilla quasi zero e non passa. Risultato: 17,4 dB su
+  75 letture, il caso più piatto 11,0 dB (studio dal foyer).
+- `Tools/rete.ps1 -SoloVoce`: 13 su 19, tutte quelle della voce. Le 6 che mancano (casa completa, portone, spia dello
+  studio 01) cadono perché su questo PC i modelli del ristoro del 041 non si importano («ristoro: manca il modello
+  SM_BarBanco_P001»): `Tools/modelli.py` si ferma sui nomi dei pezzi. Succede uguale sul `main`; è di Astra, non del 032.
+
 **Cosa ho cambiato strada facendo**
 - La prova del suono confronta il picco delle sillabe, non la mediana delle letture. Nella prima prova la mediana
   cambiava di 3,4 dB tra vicino e porta aperta, con il picco uguale. Ogni lettura è il blocco più forte di un

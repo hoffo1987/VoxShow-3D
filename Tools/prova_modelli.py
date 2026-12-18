@@ -41,7 +41,7 @@ class ModelImportTests(unittest.TestCase):
             importer = Mock(return_value={"nome": name, "ok": True})
             code, _ = self.run_import([name], materials, importer, "--riusa-materiali")
             self.assertEqual(code, 0)
-            extra = ["GresFicus"] if species == "Ficus" else []
+            extra = ["Gres"+species] if species in ("Ficus", "Sansevieria") else []
             materials.foliage.assert_called_once_with(Path("fbx"), species, *extra)
             materials.strelitzia.assert_not_called()
             self.assertEqual(modelli.STUDIO_UCX[name], 1)

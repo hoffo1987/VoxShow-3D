@@ -107,7 +107,7 @@ LECTERN_FINISHES = {
     "SM_Fogli": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
 }
 STUDIO_PLANTS = {"SM_Pianta"+key: key for key in ("Ficus", "Monstera", "Palma", "Sansevieria")}
-STUDIO_POTS = {"SM_PiantaFicus": "GresFicus"}
+STUDIO_POTS = {"SM_Pianta"+key: "Gres"+key for key in ("Ficus", "Sansevieria")}
 AUTHORED_NORMALS = {*STUDIO_PLANTS, "SM_Pianta", "SM_Lettura", "SM_Divano", "SM_Seduta", "SM_Cuscino", "SM_Guanciale",
                     "SM_Tappeto", "SM_Cuffie", "SM_LastraRegia", *TABLE_FINISHES, *LECTERN_FINISHES}
 

@@ -9,7 +9,7 @@ from mathutils import Matrix
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'Modelli'))
-from chiome import SPECIES,build
+from chiome import OWN_POTS,SPECIES,build
 from vaso import glaze_atlas
 from foto_botanica import finish, point, stage, softbox
 
@@ -50,7 +50,7 @@ def specimen(key):
     try:
         view.use_translate_new_dataname = False
         obj = build('SM_Pianta'+key,MAPS if 'mappe' in args or not (MAPS/f'T_{key}_Tinta.png').exists()
-                    or (key=='Ficus' and not (MAPS/'T_GresFicus_Tinta.png').exists()) else None)
+                    or (key in OWN_POTS and not (MAPS/f'T_Gres{key}_Tinta.png').exists()) else None)
     finally:
         view.use_translate_new_dataname = localize
     if not (MAPS/'T_Gres_Tinta.png').exists():

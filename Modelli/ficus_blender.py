@@ -19,6 +19,7 @@ import chiome
 import ficus
 import vaso_ficus
 import foto_botanica as photo
+from controlli_botanici import check_support
 
 for module in (chiome,ficus,vaso_ficus,photo):
     importlib.reload(module)
@@ -133,81 +134,6 @@ def check_branches():
             if any(crown.parts[a] not in ("petiole","stipule") for a,_ in leaf.overlap(wood)):
                 raise ValueError(f"Lamina contro il fusto {(k,i)}")
     return len(leaves)
-
-
-def check_support(mesh):
-    """Isole geometriche della mesh triangolata, in cm, dal piatto alla cima."""
-    from collections import defaultdict
-    root = list(range(len(mesh.vertices)))
-
-    def find(i):
-        while root[i] != i:
-            root[i] = root[root[i]]
-            i = root[i]
-        return i
-
-    for edge in mesh.edges:
-        a,b = edge.vertices
-        root[find(a)] = find(b)
-
-    pieces = defaultdict(list)
-    for tri in mesh.loop_triangles:
-        a,b,c = tri.vertices
-        pieces[find(a)].append((a,b,c))
-
-    trees, low, high, vertices = [], [], [], []
-    for faces in pieces.values():
-        idx = dict.fromkeys(i for face in faces for i in face)
-        lookup = {i:j for j,i in enumerate(idx)}
-        points = [mesh.vertices[i].co*100 for i in idx]
-        triangles = [tuple(lookup[i] for i in face) for face in faces]
-        trees.append(BVHTree.FromPolygons(points,triangles,all_triangles=True,epsilon=1e-5))
-        low.append(tuple(map(min,zip(*points))))
-        high.append(tuple(map(max,zip(*points))))
-        vertices.append(points)
-
-    # La pianta deve scaricare il proprio peso sul piano del sottovaso.
-    base = min(range(len(low)),key=lambda i: low[i][2])
-    if abs(low[base][2]) > .0001:
-        raise ValueError(f"Sottovaso a quota {low[base][2]}")
-    links = [set() for _ in low]
-    for i,tree in enumerate(trees):
-        for j in range(i):
-            if any(low[i][d]>high[j][d]+.0001 or high[i][d]<low[j][d]-.0001 for d in (2,0,1)):
-                continue
-            if tree.overlap(trees[j]):
-                links[i].add(j)
-                links[j].add(i)
-
-    # Due superfici piane coincidenti possono sfuggire al test di intersezione.
-    for i in range(len(trees)):
-        if i!=base and low[i][2]<high[base][2] and i not in links[base]:
-            if any(trees[base].find_nearest(p)[3] < .0001 for p in vertices[i]):
-                links[base].add(i)
-                links[i].add(base)
-    reached = {base}
-    pending = [base]
-    while pending:
-        i = pending.pop()
-        pending.extend(links[i]-reached)
-        reached.update(links[i])
-    # Un granulo del tutto interrato può non tagliare il profilo della
-    # terra. Per questi volumi verificare tutti i vertici contro la superficie.
-    buried = 0
-    for i in set(range(len(trees)))-reached:
-        def inside(j):
-            if any(low[i][d]<low[j][d] or high[i][d]>high[j][d] for d in range(3)):
-                return False
-            for p in vertices[i]:
-                point,normal,_,_ = trees[j].find_nearest(p)
-                if (p-point).dot(normal)>0:
-                    return False
-            return True
-
-        if not any(inside(j) for j in reached):
-            raise ValueError(f"Parte sospesa {i} fra {low[i]} e {high[i]}")
-        buried += 1
-    return dict(volumi=len(trees),collegati=len(reached),interni=buried)
 
 
 def make():

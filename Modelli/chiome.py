@@ -1,4 +1,4 @@
-"""Chiome degli studi. Un atlante PBR per specie e il gres originale del 042."""
+"""Chiome degli studi. Un atlante PBR per specie e vasi comuni o dedicati."""
 from importlib import import_module
 from math import cos, sin, tau
 from numbers import Real
@@ -17,6 +17,7 @@ from vaso import IVORY, pot, pot_uv
 SIZE = 2048
 PAD = 10
 SPECIES = ("Sansevieria", "Monstera", "Ficus", "Palma")
+OWN_POTS = {"Ficus", "Sansevieria"}
 
 
 def atlas(folder, name, species):
@@ -103,7 +104,7 @@ def build(name, fabric_folder=None, *, materials=None):
     if key not in SPECIES:
         raise ValueError(name)
     species = import_module(key.lower())
-    planter = import_module("vaso_ficus") if key=="Ficus" else None
+    planter = import_module("vaso_"+key.lower()) if key in OWN_POTS else None
     if fabric_folder is not None:
         atlas(fabric_folder,key,species)
         if planter:
@@ -126,7 +127,7 @@ def build(name, fabric_folder=None, *, materials=None):
     data = obj.data
     if not materials:
         data.materials[GREEN].name = "MI_"+key
-        data.materials[IVORY].name = "MI_GresFicus" if planter else "MI_Gres"
+        data.materials[IVORY].name = "MI_Gres"+key if planter else "MI_Gres"
     layer = data.uv_layers.active.data
     coords = np.empty(len(layer)*2,dtype=np.float32)
     layer.foreach_get("uv",coords)

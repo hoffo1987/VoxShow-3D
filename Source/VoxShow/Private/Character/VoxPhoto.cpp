@@ -261,6 +261,7 @@ namespace
 			FName Mesh;
 			FVector Local;
 			double Yaw;
+			bool bFacesEast = false;
 		};
 		const FMount Mounts[] = {
 			{TEXT("SM_Banco"), {-132,-448,.3}, -4.},
@@ -269,9 +270,13 @@ namespace
 			{TEXT("SM_Rack"), {137,-454,.3}, 12.},
 			{TEXT("SM_BaseLeggio"), {135,-45,.9}, 90.},
 			{TEXT("SM_Morsetto"), {108,30,68.5}, 90.},
-			{TEXT("SM_Schermo"), {427,0,62}, 90.}
+			{TEXT("SM_Schermo"), {427,0,62}, 90.},
+			{TEXT("SM_NicchiaStudio"), {-438,0,166}, 0., true},
+			{TEXT("SM_PannelloLuce"), {-438,72.5,145}, 0., true},
+			{TEXT("SM_ManopolaLuce"), {-438,72.5,144.5}, 0., true}
 		};
 		TMap<FName,TArray<FTransform>> Found;
+		TMap<FName,TArray<FVector>> Furniture;
 		for (const FMount& Mount : Mounts) { Found.Add(Mount.Mesh); }
 		for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
 		{
@@ -280,7 +285,12 @@ namespace
 			{
 				Poses->Add(It->GetComponentTransform());
 			}
+			if (It->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/VoxShow/Modelli/Stanze/")))
+			{
+				Furniture.FindOrAdd(It->GetStaticMesh()->GetFName()).Add(It->GetComponentLocation());
+			}
 		}
+		TMap<FName,int32> Reference;
 		for (int32 N=1; N<=8; ++N)
 		{
 			const FString Id = FString::Printf(TEXT("stanza_%d"),N);
@@ -289,10 +299,39 @@ namespace
 			{
 				return FString::Printf(TEXT("centro del pavimento errato in %s"),*Id);
 			}
+			// Dopo l'assestamento della fisica confronta anche gli oggetti liberi.
+			// Solo le cifre della nicchia cambiano da una stanza all'altra.
+			const FBox Bounds(*Floor-FVector(440,450,1),*Floor+FVector(440,450,320));
+			const FName Number(*FString::Printf(TEXT("SM_NumeroStudio%02d"),N));
+			for (const auto& Pair : Furniture)
+			{
+				int32 Count = 0;
+				for (const FVector& P : Pair.Value) { if (Bounds.IsInsideOrOn(P)) { ++Count; } }
+				if (Pair.Key.ToString().StartsWith(TEXT("SM_NumeroStudio")))
+				{
+					if (Count != (Pair.Key==Number ? 1 : 0)) { return TEXT("numero errato in ") + Id; }
+					continue;
+				}
+				if (N==1) { Reference.Add(Pair.Key,Count); }
+				else if (Count != Reference.FindChecked(Pair.Key))
+				{
+					return FString::Printf(TEXT("%s in %s, trovati %d, attesi %d come in 01"),
+						*Pair.Key.ToString(),*Id,Count,Reference.FindChecked(Pair.Key));
+				}
+			}
+			if (!Furniture.Contains(Number)) { return TEXT("numero mancante in ") + Id; }
+			for (TActorIterator<APointLight> It(&World); It; ++It)
+			{
+				if (It->ActorHasTag(TEXT("VoxGenerato")) && Bounds.IsInside(It->GetActorLocation()) &&
+					(It->PointLightComponent->IsVisible() || !It->GetComponentsByTag(ULightComponent::StaticClass(),TEXT("VoxHouseLight")).IsEmpty()))
+				{
+					return TEXT("luce di servizio fuori dal dimmer in ") + Id;
+				}
+			}
 			for (const FMount& Mount : Mounts)
 			{
 				const FVector At = *Floor + StudioPhotoOffset(N,Mount.Local);
-				const double Yaw = N<=4 ? Mount.Yaw : 180.-Mount.Yaw;
+				const double Yaw = N<=4 || Mount.bFacesEast ? Mount.Yaw : 180.-Mount.Yaw;
 				int32 Matches = 0;
 				for (const FTransform& Pose : Found.FindChecked(Mount.Mesh))
 				{
@@ -308,6 +347,13 @@ namespace
 				}
 			}
 		}
+		int32 Types = 0, Instances = 0;
+		for (const auto& Pair : Reference)
+		{
+			if (Pair.Value>0) { ++Types; Instances += Pair.Value; }
+		}
+		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, %d agganci, %d modelli comuni in %d istanze per studio, seconda ala a specchio"),
+			int32(UE_ARRAY_COUNT(Mounts))*8,Types,Instances);
 		return FString();
 	}
 
@@ -351,7 +397,6 @@ namespace
 			PhotoFinish(Tour,TEXT("FALLITO, ") + LayoutError);
 			return;
 		}
-		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, 56 agganci, seconda ala a specchio"));
 		auto Shot = [&](const FString& File, FName Anchor, FVector Eye, FVector Aim, float Fov)
 		{
 			const FVector* Base = Floors.Find(Anchor);
@@ -411,24 +456,49 @@ namespace
 				Shot(TEXT("specchio"),TEXT("stanza_5"),StudioPhotoOffset(5,{-358,94,152}),
 					StudioPhotoOffset(5,{-435,61,145}),66);
 				Sequence.Add(FVoxLightSetting{});
+				// Una tinta e una posizione diverse per ogni manopola. Dopo ogni
+				// conferma ricontrolliamo anche gli altri sette studi.
+				const int32 FirstVisit = Sequence.Num();
+				auto VisitColor = [](int32 N) { return FVector2f(float((N-1)*45),.88f); };
+				for (int32 N=2; N<=8; ++N)
+				{
+					Shot(FString::Printf(TEXT("sala-%02d"),N),FName(*FString::Printf(TEXT("stanza_%d"),N)),
+						StudioPhotoOffset(N,{-290,36,157}),StudioPhotoOffset(N,{-435,30,153}),63);
+					Sequence.Add(Color(VisitColor(N),N));
+				}
 				if (Tour->Cameras.Num()!=Sequence.Num()) { PhotoFinish(Tour,TEXT("FALLITO, mancano viste colore")); return; }
-				Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),Floor]
+				Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),FirstVisit,Floors]
 					(APlayerController& Controller,int32 Index,bool bVerify)
 				{
 					auto* Local = Cast<AVoxPlayerController>(&Controller);
 					APawn* Body = Controller.GetPawn();
 					if (!Local || !Body || !House.IsValid()) { return false; }
+					const int32 Number = Index>=FirstVisit ? 2+Index-FirstVisit : Index==10 ? 5 : 1;
 					if (bVerify)
 					{
-						const auto Actual = House->GetStudioLight(Index==10 ? 4 : 0);
-						UE_LOG(LogVoxShow,Display,TEXT("colore: %s %d%% %06X, richiesto %d%% %06X"),
-							Actual.Name(),Actual.Level*10,Actual.RGB,Sequence[Index].Level*10,Sequence[Index].RGB);
-						return Actual.Pack()==Sequence[Index].Pack() && Local->GetLightPicker().IsValid()==(Index==1)
-							&& (Index!=10 || House->GetStudioLight(0).Pack()==Sequence[9].Pack())
-							&& House->GetStudioLight(1).Pack()==FVoxLightSetting{}.Pack();
+						const auto Actual = House->GetStudioLight(Number-1);
+						UE_LOG(LogVoxShow,Display,TEXT("colore: studio %02d %s %d%% %06X, richiesto %d%% %06X"),
+							Number,Actual.Name(),Actual.Level*10,Actual.RGB,Sequence[Index].Level*10,Sequence[Index].RGB);
+						if (Local->GetLightPicker().IsValid()!=(Index==1)) { return false; }
+						for (int32 N=1; N<=8; ++N)
+						{
+							const int32 Visit = FirstVisit+N-2;
+							const FVoxLightSetting Expected = N==1 ? Sequence[FMath::Min(Index,9)]
+								: Visit<=Index ? Sequence[Visit] : FVoxLightSetting{};
+							if (House->GetStudioLight(N-1).Pack()!=Expected.Pack())
+							{
+								UE_LOG(LogVoxShow,Display,TEXT("colore: variazione inattesa nello studio %02d"),N);
+								return false;
+							}
+						}
+						return true;
 					}
-					Controller.SetControlRotation((Floor+StudioPhotoOffset(1,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation());
-					if (Index==0 || Index==5 || Index==10) { return true; }
+					if (Index==10) { return true; }
+					const FVector Here = Floors.FindChecked(FName(*FString::Printf(TEXT("stanza_%d"),Number)));
+					if (Index>=FirstVisit && !Body->SetActorLocation(Here+StudioPhotoOffset(Number,{-312,72.5,92}),
+						false,nullptr,ETeleportType::TeleportPhysics)) { return false; }
+					Controller.SetControlRotation((Here+StudioPhotoOffset(Number,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation());
+					if (Index==0 || Index==5) { return true; }
 					if (Index==2)
 					{
 						auto Picker = Local->GetLightPicker();
@@ -441,11 +511,22 @@ namespace
 					Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
 					return true;
 				};
-				Tour->SetPicker = [Ocean,Jade,Rose](APlayerController& Controller,int32 Index)
+				// Il controller legge C al fotogramma successivo. Usiamo il selettore
+				// solo dopo l'elaborazione del tasto, anche negli studi da 02 a 08.
+				Tour->SetPicker = [Ocean,Jade,Rose,FirstVisit,VisitColor](APlayerController& Controller,int32 Index)
 				{
 					if (Index==0 || Index==2 || Index==5 || Index==8 || Index==10) { return true; }
 					auto Picker = CastChecked<AVoxPlayerController>(&Controller)->GetLightPicker();
 					if (!Picker) { return false; }
+					if (Index>=FirstVisit)
+					{
+						const int32 N = 2+Index-FirstVisit;
+						const FVector2f Tint = VisitColor(N);
+						Picker->Pick(Tint.X,Tint.Y);
+						Picker->SetLevel(N);
+						Picker->Finish(true);
+						return true;
+					}
 					const FVector2f HS = Index==1 ? Ocean : Index==3 ? Jade : Index==4 ? Rose : FVector2f::ZeroVector;
 					if (Index!=9) { Picker->Pick(HS.X,HS.Y); }
 					Picker->SetLevel(Index==1 ? 7 : Index==3 ? 3 : Index==4 ? 8 : Index==7 ? 10 : 1);

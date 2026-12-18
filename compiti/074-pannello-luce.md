@@ -3,7 +3,7 @@
 Di Astra · M1 · ramo locale `astra/074-pannello-luce` da `058071e`
 
 ## Domande
-Nessuna. Il giocatore chiede di portare il pannello di selezione di tinta e intensità allo stesso livello degli arredi della sala.
+Nessuna. Il giocatore chiede di portare il pannello di selezione di tinta e intensità allo stesso livello degli arredi della sala e di avere gli stessi modelli e comandi in tutte e otto le stanze di registrazione.
 
 ## Direzione
 Uno strumento da regia in miniatura. Cassa di noce oliato, piastra petrolio scuro, ottone lavorato, indice chiaro. Gli elementi luminosi obbediscono alla stessa regolazione della sala. Leggibilità al buio sia da vicino che a distanza. Astra segue il modello Blender, le verifiche di geometria e resa, l’integrazione UE, il controller e le prove.
@@ -27,6 +27,18 @@ La formula delle posizioni è stata controllata su 180 punti distribuiti su sei 
 - Compilati editor e gioco Windows Development con UE 5.9. Superati tutti i 71 test di VoxShow, inclusa la prova del pannello con anteprima, regolazione combinata, rifiuto di valori non validi e annullamento dopo una variazione esterna. Rilasciati i blocchi Git LFS al termine del lavoro sui due file.
 
 In partita locale il controllo ha verificato l’anteprima, una conferma combinata, la regolazione della sola intensità, l’annullamento e il ritorno a Tramonto. Con lo studio 01 al 10% lo studio 05 è rimasto al 50%. Nel confronto finale si leggono le legende anche a specchio. Undici catture 2560 × 1440 nel profilo Epic e sei render Blender sono in `Saved/074/Pannello-Luce.zip`. La verifica usa il tasto C simulato e i metodi del selettore. Non è stata eseguita una sessione con un secondo giocatore.
+
+## Estensione agli otto studi
+
+Gli otto studi usano lo stesso allestimento di `FVoxDemoRoom::BuildStudio`. Ogni regia ha il proprio numero. Gli studi 05–08 hanno la pianta a specchio, con il fronte della nicchia e del dimmer verso +X e i comandi leggibili nello stesso ordine.
+
+Il sottosistema di casa sostituiva i punti di servizio degli studi 02–08 con quattordici sorgenti rettangolari fuori dal controllo delle manopole. Ora lascia l’illuminazione di tutti gli studi arredati alle sorgenti locali. La luce di riempimento conserva lo stesso contributo indiretto della 01 e le sorgenti sfumano alla stessa distanza nelle due ali.
+
+In `L_Casa` il confronto ha contato in ciascuno studio 52 modelli comuni della cartella `Stanze`, distribuiti su 114 istanze, più la numerazione specifica. Ha verificato anche gli 80 agganci di regia, leggio, microfono, schermo, nicchia e pannello, inclusa la manopola. I 19 oggetti mobili per sala sono compresi nell’allestimento.
+
+La prova locale apre il selettore con C in ogni sala. Con la 01 al minimo, assegna alle altre una tinta diversa e un livello dal 20% all’80%. A ogni passaggio confronta gli otto stati con quelli attesi. Tutte le verifiche sono passate. Le 18 immagini UE a 2560 × 1440 nel profilo Epic sono in `Saved/074/Otto-studi-UE.zip`. Ogni nuova partita inizia con Tramonto al 50% in tutte le sale.
+
+Compilati editor e gioco Windows Development e superati i 71 test di VoxShow. In lettura `Tools/verifica_studi.py` ha controllato 64 mesh di catalogo e 508 slot di materiali. Sia in `L_Casa` sia in `L_Bivio` ha confermato otto porte con telaio, otto finestre e 32 falde di tenda. Nessuna riscrittura di asset o mappe.
 
 ## Riproduzione
 

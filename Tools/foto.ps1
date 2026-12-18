@@ -162,6 +162,7 @@ if ($testo -like 'FATTO*') {
         if ($ColoreStudio) {
             $serie = 'ColoreStudio'
             $viste = 'pannello','selettore','oceano','giada','rosa','personale','annulla','bianco','ripristino','minimo','specchio'
+            $viste += 2..8 | ForEach-Object { 'sala-{0:D2}' -f $_ }
         } elseif ($LuciStudio) {
             $serie = 'LuciStudio'
             $viste = 'tramonto-50','pannello','parete','salotto','regia','lettura-10','tramonto-10',

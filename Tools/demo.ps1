@@ -307,9 +307,9 @@ try {
             $viste = 0..134 | ForEach-Object { 'seduta-{0:D3}' -f $_ }
         }
         if ($ControllaCasa -and -not $CasaPrima) {
-            $sorgenti = if ($Bivio) { 7 } else { 17 }
-            $pannelli = if ($Bivio) { 14 } elseif ($Leggera) { 68 } else { 36 }
-            if (-not (Select-String -Path $log -SimpleMatch "luce: casa, $sorgenti sorgenti sostituite, $pannelli pannelli, demo=1" -Quiet)) {
+            # Sia L_Casa sia L_Bivio usano il dimmer degli arredi negli otto studi.
+            if (!(Select-String -Path $log -SimpleMatch 'studio: otto regie complete' -Quiet) -or
+                !(Select-String -Path $log -SimpleMatch 'luce: casa, 0 sorgenti sostituite, 0 pannelli, demo=1' -Quiet)) {
                 throw "Illuminazione della casa incompleta. Vedi $log"
             }
         }

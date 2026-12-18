@@ -251,8 +251,9 @@ void UVoxHouseLighting::OnWorldBeginPlay(UWorld& World)
 		{
 			const FBox Space=Room->GetSpaceBounds();
 			if (!Space.IsInside(P)) { continue; }
-			// Lo studio, la cabina e il ristoro del bivio usano i punti luce dei propri arredi.
-			if (bDressed && (Room->RoomId==TEXT("stanza_1") || Room->Kind==TEXT("projector") ||
+			// Ogni studio arredato ha già le sue sorgenti sotto il dimmer.
+			// Una coppia di luci di servizio resterebbe accesa anche al minimo.
+			if (bDressed && (Room->Kind==TEXT("dubbing") || Room->Kind==TEXT("projector") ||
 				(bWings && Room->RoomId==TEXT("ristoro")))) { break; }
 			P.Z=Space.Min.Z;
 			UPointLightComponent* Bulb=It->PointLightComponent;

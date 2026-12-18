@@ -209,9 +209,12 @@ struct FVoxRoomDresser
 	bool bHouseAccents = false;
 	void Accent(ULocalLightComponent* Source) const
 	{
-		if (!bHouseAccents) { return; }
+		if (!StudioBounds.IsValid && !bHouseAccents) { return; }
 		Source->SetMaxDrawDistance(2150.f);
 		Source->SetMaxDistanceFadeRange(610.f);
+		// In tutti gli studi conserviamo il rimbalzo della luce e il controllo
+		// locale di piantana e ON AIR. Il cinema gestisce solo gli spazi comuni.
+		if (!bHouseAccents) { return; }
 		Source->SetIndirectLightingIntensity(0.f);
 		Source->ComponentTags.Add(TEXT("VoxHouseAccent"));
 	}

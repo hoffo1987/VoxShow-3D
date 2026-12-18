@@ -56,7 +56,6 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	FVoxRoomDresser Set;
 	Set.bPreview = bPreview;
 	Set.bMirror = bMirror;
-	Set.bHouseAccents = !bPrimary;
 	const FString NumberModel = TEXT("SM_NumeroStudio") + Number;
 	if (!Set.Prepare(World, Origin, *NumberModel))
 	{

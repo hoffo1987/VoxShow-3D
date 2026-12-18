@@ -23,14 +23,22 @@ Il vaso ha 36 coste smaltate, fascia avorio puntinata, piede in pasta rossa, for
 
 | Controllo | Esito |
 |---|---|
-| Ingombro alla scala di origine | Altezza 170,94 cm, raggio massimo 47,36 cm |
-| Mesh chiusa | 301.322 triangoli, di cui 107.306 per vaso, piatto e substrato. Nessun bordo aperto, nessuna adiacenza invertita |
+| Ingombro alla scala di origine | Altezza 170,92 cm, raggio massimo 47,36 cm |
+| Mesh chiusa | 301.498 triangoli, di cui 107.306 per vaso, piatto e substrato. Nessun bordo aperto, nessuna adiacenza invertita |
 | Intersezioni a riposo | Confronto delle 54 foglie a coppie in Blender e delle lamine con i rami. Nessuna intersezione rilevata |
-| Interazione | 18 gruppi di flessione, 4.419 sonde rilevate in UE, collisione unica di 31 × 31 × 35 cm |
-| Importazione | `SM_PiantaFicus`, Nanite attivo, 45.198 triangoli di riserva, `MI_Ficus` e `MI_GresFicus` agganciati |
+| Interazione | 18 gruppi di flessione, 4.241 sonde rilevate in UE, collisione unica di 31 × 31 × 35 cm |
+| Importazione | `SM_PiantaFicus`, Nanite attivo, 45.224 triangoli di riserva, `MI_Ficus` e `MI_GresFicus` agganciati |
 | Posizioni esistenti | Vetrata 01 e 07, regia 02 e 06, angolo 03 e 08, lampada 05. La 04 mantiene la sua combinazione senza ficus |
 
 Le misure sull'esportazione nelle pose del gioco lasciano circa 85 cm fra chioma a riposo e vetrata nel punto più stretto, oltre 109 cm considerando il solo ingombro solido. Nello studio 05 restano più di 31 cm fra chioma e paralume alla sua altezza. Verifiche geometriche e automatiche senza avviare una partita.
+
+## Ripresa degli innesti
+
+Nella macro del getto una lamina sembrava staccata. Il vecchio picciolo si inseriva per 2 mm in un guscio separato. Per la nuova base ovale e il passaggio alla nervatura seguire la [foto di QP Seedlings](https://www.qpseedlings.com.au/products/ficus-rubber-tree-burgundy) e il [dettaglio delle foglie nuove](https://plantehjelp.ceeia.net/2015/01/gummifiken.html). Ogni picciolo e la sua foglia ora condividono 42 vertici. I due apici fogliari principali si aprono ai lati della guaina rossa. La piega conserva il proprio spessore anche dopo la triangolazione.
+
+Il controllo in Blender via MCP richiede il contatto fra ciascun picciolo e il suo ramo e verifica anche le 46 gemme. Le gemme e le nove cicatrici seguono l'inclinazione del legno. Per ogni foglia provare in più la flessione di 23 cm sui sei versi degli assi con i pesi del materiale. In tutte le 324 pose di prova il picciolo resta a contatto con il ramo. Il controllo sull'FBX ha confermato che ciascuna delle 54 foglie forma un unico pezzo con il picciolo.
+
+Sulla mesh triangolata 1.248 volumi risultano collegati al sottovaso tramite superfici in contatto. Gli altri tre sono granuli interni al terriccio. Verificati anche i sei contrafforti radicali, le quattro ramificazioni delle radici, il foro e i rilievi della ceramica. Il vaso appoggia sul piatto a 1,49 cm. Il piatto parte da quota zero locale. Nella stanza si conserva la posa comune degli arredi a 0,3 cm, 0,15 mm sopra la finitura del [parquet](parquet-studio.md), come previsto dalla prova sulle piante.
 
 ## Fotografie
 

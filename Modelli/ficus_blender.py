@@ -59,6 +59,24 @@ photo.point(lights[0],(0,0,.96))
 
 def check_branches():
     """Confronta le lamine effettive a riposo, comprese le superfici inferiori."""
+    from math import pi, sin
+
+    def check_bend(crown, petiole, branch, identity):
+        # Come FSample::Position e Step in VoxFoliage.cpp, in centimetri.
+        faces = [f for f,kind in zip(crown.model.faces,crown.parts) if kind=="petiole"]
+        points = list(crown.model.vertices)
+        for axis in range(3):
+            for amplitude in (-23.,23.):
+                offset = Vector()
+                offset[axis] = amplitude
+                for j in petiole:
+                    _,weight,t,side = crown.flex[j]
+                    motion = offset*float(weight)
+                    motion.z += side*sin(pi*t)*(.15*motion.x-.13*motion.y)
+                    points[j] = crown.model.vertices[j]+motion
+                if not branch.overlap(BVHTree.FromPolygons(points,faces)):
+                    raise ValueError(f"Picciolo separato in flessione {identity}, asse {axis}, {amplitude}")
+
     class TrackedCrown(chiome.Crown):
         # Il materiale è condiviso da tutte le parti della chioma. Conservare
         # la regione dell'atlante per distinguere il picciolo dalla lamina.
@@ -73,8 +91,12 @@ def check_branches():
     def tree(crown):
         return BVHTree.FromPolygons(crown.model.vertices,crown.model.faces,epsilon=.001)
 
+    stems=[]
     frame=chiome.Crown(ficus)
     for k,(bare,nodes) in enumerate(ficus.LEADERS):
+        stem=chiome.Crown(ficus)
+        ficus._wood(stem,k,bare+nodes)
+        stems.append(tree(stem))
         ficus._wood(frame,k,bare+nodes)
         ficus._spire(frame,k,nodes[-1]-.12,ficus.radians((205,299,58,224)[k]),(17.7,13.3,9.2,11.8)[k])
     wood=tree(frame)
@@ -84,6 +106,25 @@ def check_branches():
             crown=TrackedCrown()
             ficus._leaf(crown,k,i,1,spec)
             leaf=tree(crown)
+            # Ogni lamina è cucita per l'intero perimetro del collo.
+            faces=crown.model.faces
+            petiole=set()
+            blade=set()
+            for face,kind in zip(faces,crown.parts):
+                if kind=="petiole":
+                    petiole.update(face)
+                elif kind!="stipule":
+                    blade.update(face)
+            if len(blade & petiole)!=2*len(ficus.SIDES):
+                raise ValueError(f"Lamina separata dal picciolo {(k,i)}")
+            hits={crown.parts[a] for a,_ in leaf.overlap(stems[k])}
+            if "petiole" not in hits or ("stipule" in crown.parts and "stipule" not in hits):
+                raise ValueError(f"Innesto incompleto sul ramo {(k,i)}")
+            check_bend(crown,petiole,stems[k],(k,i))
+            for a,b in leaf.overlap(leaf):
+                if a<b and "stipule" not in (crown.parts[a],crown.parts[b]):
+                    if set(faces[a]).isdisjoint(faces[b]):
+                        raise ValueError(f"Ripiegamento nella foglia {(k,i)}")
             for pair,other in leaves:
                 if leaf.overlap(other):
                     raise ValueError(f"Contatto fra foglie {pair}, {(k,i)}")
@@ -92,6 +133,81 @@ def check_branches():
             if any(crown.parts[a] not in ("petiole","stipule") for a,_ in leaf.overlap(wood)):
                 raise ValueError(f"Lamina contro il fusto {(k,i)}")
     return len(leaves)
+
+
+def check_support(mesh):
+    """Isole geometriche della mesh triangolata, in cm, dal piatto alla cima."""
+    from collections import defaultdict
+    root = list(range(len(mesh.vertices)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    for edge in mesh.edges:
+        a,b = edge.vertices
+        root[find(a)] = find(b)
+
+    pieces = defaultdict(list)
+    for tri in mesh.loop_triangles:
+        a,b,c = tri.vertices
+        pieces[find(a)].append((a,b,c))
+
+    trees, low, high, vertices = [], [], [], []
+    for faces in pieces.values():
+        idx = dict.fromkeys(i for face in faces for i in face)
+        lookup = {i:j for j,i in enumerate(idx)}
+        points = [mesh.vertices[i].co*100 for i in idx]
+        triangles = [tuple(lookup[i] for i in face) for face in faces]
+        trees.append(BVHTree.FromPolygons(points,triangles,all_triangles=True,epsilon=1e-5))
+        low.append(tuple(map(min,zip(*points))))
+        high.append(tuple(map(max,zip(*points))))
+        vertices.append(points)
+
+    # La pianta deve scaricare il proprio peso sul piano del sottovaso.
+    base = min(range(len(low)),key=lambda i: low[i][2])
+    if abs(low[base][2]) > .0001:
+        raise ValueError(f"Sottovaso a quota {low[base][2]}")
+    links = [set() for _ in low]
+    for i,tree in enumerate(trees):
+        for j in range(i):
+            if any(low[i][d]>high[j][d]+.0001 or high[i][d]<low[j][d]-.0001 for d in (2,0,1)):
+                continue
+            if tree.overlap(trees[j]):
+                links[i].add(j)
+                links[j].add(i)
+
+    # Due superfici piane coincidenti possono sfuggire al test di intersezione.
+    for i in range(len(trees)):
+        if i!=base and low[i][2]<high[base][2] and i not in links[base]:
+            if any(trees[base].find_nearest(p)[3] < .0001 for p in vertices[i]):
+                links[base].add(i)
+                links[i].add(base)
+    reached = {base}
+    pending = [base]
+    while pending:
+        i = pending.pop()
+        pending.extend(links[i]-reached)
+        reached.update(links[i])
+    # Un granulo del tutto interrato può non tagliare il profilo della
+    # terra. Per questi volumi verificare tutti i vertici contro la superficie.
+    buried = 0
+    for i in set(range(len(trees)))-reached:
+        def inside(j):
+            if any(low[i][d]<low[j][d] or high[i][d]>high[j][d] for d in range(3)):
+                return False
+            for p in vertices[i]:
+                point,normal,_,_ = trees[j].find_nearest(p)
+                if (p-point).dot(normal)>0:
+                    return False
+            return True
+
+        if not any(inside(j) for j in reached):
+            raise ValueError(f"Parte sospesa {i} fra {low[i]} e {high[i]}")
+        buried += 1
+    return dict(volumi=len(trees),collegati=len(reached),interni=buried)
 
 
 def make():
@@ -117,6 +233,7 @@ def make():
                raggio_cm=round(max(p.co.xy.length for p in mesh.vertices)*100,2),
                uv=[u.name for u in mesh.uv_layers])
     bm.free()
+    stats.update(check_support(mesh))
     (OUT/'misure.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
     if stats['bordi_aperti'] or stats['orientamento']:
         raise RuntimeError(stats)
@@ -140,8 +257,15 @@ def shoot(name,shot):
     scene.camera,size=shot
     scene.render.resolution_x,scene.render.resolution_y=size
     scene.render.filepath=str(OUT/(('prova-' if quick else '')+name+'.png'))
-    bpy.context.view_layer.update()
-    bpy.ops.render.render(write_still=True,scene=scene.name)
+    # La vista radente dell'innesto oltrepassa il bordo destro del fondale.
+    previous = back.rotation_euler.z
+    try:
+        if name=="Innesto":
+            back.rotation_euler.z = -.63
+        bpy.context.view_layer.update()
+        bpy.ops.render.render(write_still=True,scene=scene.name)
+    finally:
+        back.rotation_euler.z = previous
 
 
 def album():
@@ -150,10 +274,12 @@ def album():
     front=camera('Intero',(.19,-4.17,1.31),(0,0,.85),74,(1440,1800))
     detail=camera('Lamine',(.33,-1.06,1.46),(-.065,-.047,1.23),81,(1600,1200))
     top=camera('Getto',(-.40,-.435,1.69),(.013,.117,1.564),75,(1456,1456),11)
+    collar=camera('Innesto',(-.256,.026,1.565),(.078,.125,1.523),85,(1536,1380))
     pot=camera('Gres',(.123,-.936,.595),(0,0,.23),62,(1440,1440))
     foot=camera('Radici',(-.308,.371,.657),(.004,-.005,.353),78,(1600,1200),16)
     quarter=camera('Profilo',(-2.87,-2.62,1.69),(0.,0.,.865),68,(1440,1800))
-    for label,shot in [('Burgundy',front),('Gres',pot),('Getto',top),('Radici',foot),('Lamine',detail),('Profilo',quarter)]:
+    for label,shot in [('Getto',top),('Innesto',collar),('Burgundy',front),('Lamine',detail),
+                       ('Gres',pot),('Radici',foot),('Profilo',quarter)]:
         shoot(label,shot)
         yield label
     scene.render.use_persistent_data=False

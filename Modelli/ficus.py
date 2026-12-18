@@ -202,7 +202,8 @@ def _wood(c, k, nodes):
         for h, bulge, scar in ((-1.6, 1., None), (-.82, 1.067, None), (-.69, 1.105, 0.),
                                (-.58, 1.111, .55), (-.48, 1.062, 1.), (0., 1.04, None)):
             stops.append((z+h, bulge, scar))
-    stops.append((z1, 1., None))
+    # Il legno si restringe dentro la guaina senza lasciare un taglio piano.
+    stops.extend(((z1, .84, None), (z1+.41, .32, None)))
     rings, labels = [], []
     for z, bulge, scar in stops:
         radius = bulge*_axis_radius(k, z)
@@ -333,7 +334,9 @@ def _pose(k, i, az, pitch, roll, length, width, sweep, sag):
     # tira i bordi in basso, con una piega più marcata da un lato.
     opening = (1. if young==1 else .49 if young==2 else .0)
     angle = opening*(.84+.26*np.sin(phase+t*5))*(1-.46*t)
-    w *= np.cos(angle*d)
+    # Proiezione dell'arco ripiegato per lunghezza, mantenendo i bordi
+    # separati anche quando la foglia giovane è ancora avvolta.
+    w *= np.sinc(1.19*angle*d/pi)
     arc = (.14+.075*sin(phase))*d**1.19 - (.39+.068*cos(phase))*d**2.95
     arc = arc + (angle+.065*np.sin(3*t+phase)*s)*d**1.58
     flute = np.exp(-(d/(.054-.028*t))**2)
@@ -343,7 +346,66 @@ def _pose(k, i, az, pitch, roll, length, width, sweep, sag):
     thick = (.058-.022*t)*(1-.23*d**3)
     top = h+(thick+(.076-.064*t)*flute)[:,:,None]*raised[:,None,:]
     back = h-(thick+(.22-.209*t)*flute)[:,:,None]*raised[:,None,:]
+    # Collo ovale al ginocchio, che si appiattisce e si allarga nella
+    # lamina. La costa inferiore continua il profilo carnoso del picciolo.
+    phase = (np.arange(len(SIDES))[::-1]+.5)*pi/len(SIDES)
+    spread = np.clip(t*length/1.26,0.,1.)
+    blend = (spread*spread*(3.-2.*spread))[:,:,None]
+    for surface,sign in ((top,1.),(back,-1.)):
+        neck = mid[:,None,:]+(.285+.44*spread)[:,:,None]*np.cos(phase)[None,:,None]*across[:,None,:]
+        neck += (sign*.244*np.sin(phase)-.026)[None,:,None]*raised[:,None,:]
+        surface[:] = neck+(surface-neck)*blend
     return petiole, top, back
+
+
+def _petiole(c, path, group, seam, fixed):
+    """Profilo continuo dalla parte interrata nel ramo alla costa fogliare."""
+    # Risaliamo dal bordo della lamina trasportando i suoi assi fino al nodo.
+    # Il primo anello della lamina è anche l'ultimo del picciolo.
+    n = len(seam)//3
+    axis = np.asarray(c.model.vertices[seam[0]]) - path[-1]
+    count = len(path)-1
+    rings = []
+    for j in reversed(range(count)):
+        v = j/count
+        tangent = _unit(path[j+1]-path[max(j-1,0)])
+        axis = _unit(axis-tangent*np.dot(axis,tangent))
+        cross = np.cross(tangent, axis)
+        radius = .34-.067*v+.084*exp(-((v-.81)/.131)**2)+.09*(1-v)**5
+        # I punti all'interno del legno restano fermi quando la foglia si piega.
+        weight = .23*max(0.,(v-fixed)/(1-fixed))**1.65
+        ring = []
+        for l in range(n):
+            angle = tau*l/n
+            p = path[j]+radius*(axis*cos(angle)+cross*sin(angle)*(1-.105*v**3))
+            ring.append(c.vertex(tuple(p),group,weight))
+        rings.append(ring)
+    rings.reverse()
+    c.face(rings[0][::-1],"petiole",[(.5+.14*cos(tau*j/n),.1+.06*sin(tau*j/n))
+                                    for j in range(n)],False)
+    for j,last in enumerate(rings):
+        v,w = j/count,(j+1)/count
+        for l,x in enumerate(last):
+            h = (l+1)%n
+            a,b = l/n,(l+1)/n
+            y = last[h]
+            if j+1<count:
+                ring = rings[j+1]
+                c.face((x,y,ring[h],ring[l]),"petiole",((a,v),(b,v),(b,w),(a,w)))
+            else:
+                # Quattordici settori raccordati ai 21 vertici per pagina.
+                p,q,r,s = [seam[(3*l+k)%len(seam)] for k in range(4)]
+                u,t = (l+1/3)/n,(l+2/3)/n
+                c.face((x,q,p),"petiole",((a,v),(u,w),(a,w)))
+                c.face((x,y,r,q),"petiole",((a,v),(b,v),(t,w),(u,w)))
+                c.face((y,s,r),"petiole",((b,v),(b,w),(t,w)))
+
+
+def _node(k, z, az):
+    # L'innesto segue il piano perpendicolare al ramo anche nelle forcelle.
+    x,y,tangent = _frame(k,z)
+    radial = cos(az)*x+sin(az)*y
+    return _axis(k,z)+_axis_radius(k,z)*radial, radial, tangent
 
 
 def _leaf(c, k, i, group, spec):
@@ -355,19 +417,12 @@ def _leaf(c, k, i, group, spec):
         field = "wine"
     else:
         field = "jade" if (k+i)%4==0 else "forest"
-    path = np.linspace(0, 1, len(petiole))
-    width = (.34-.117*path+.115*np.exp(-((path-.89)/.104)**2)+.09*(1-path)**5)
-    # Il ginocchio entra di 2 mm nella lamina, con lo stesso peso alla radice.
-    joint = petiole[-1]+.20*_unit(petiole[-1]-petiole[-2])
-    c.tube("petiole", [tuple(p) for p in petiole]+[tuple(joint)], width.tolist()+[.139],
-           group, (.23*path**2).tolist()+[.23], sides=12)
     if i < len(LEADERS[k][1])-2:
         # Una gemma dormiente rossastra emerge dall'ascella del picciolo.
         z = LEADERS[k][1][i]
-        direction = _ray(radians(spec[0]))
-        origin = _axis(k, z)+_axis_radius(k, z)*direction
-        points = [tuple(origin+UP*h+direction*r) for h,r in
-                  ((.53, -.13), (.84, .04), (1.064, .127), (1.28, .174), (1.39, .186))]
+        origin,direction,tangent = _node(k,z,radians(spec[0]))
+        points = [tuple(origin+tangent*h+direction*r) for h,r in
+                  ((.53, -.22), (.84, .065), (1.064, .15), (1.28, .22), (1.39, .24))]
         c.tube("stipule", points, [.165,.174,.149,.085,.023], 0, 0., sides=10)
 
     # La costa cresce in rilievo soprattutto sotto la lamina. La cucitura
@@ -379,17 +434,23 @@ def _leaf(c, k, i, group, spec):
         band = [[c.vertex(tuple(point), group, weight, float(t), float(s))
                  for point, s in zip(surface[row], SIDES)] for surface in (top, back)]
         a, b = band
+        if row == 0:
+            z = LEADERS[k][1][i]
+            fixed = min(.63,1.53*_axis_radius(k,z)/np.linalg.norm(petiole[-1]-petiole[0]))
+            _petiole(c,petiole,group,a[::-1]+b,fixed)
         for j in range(n-1):
             u, end = .5+.5*SIDES[j], .5+.5*SIDES[j+1]
             if previous:
                 pa, pb = previous
                 coords = ((u, v), (u, t), (end, t), (end, v))
-                c.face((pa[j], a[j], a[j+1], pa[j+1]), field, coords)
-                c.face((pb[j+1], b[j+1], b[j], pb[j]), "reverse", coords[::-1])
-            if row==0:
-                c.face((b[j], a[j], a[j+1], b[j+1]), field,
-                       ((u, 0), (u, .006), (end, .006), (end, 0)), False)
-            elif row==len(POSITIONS)-1:
+                # Il lembo si torce. Stessa diagonale sulle due facce per
+                # conservare lo spessore anche dopo la triangolazione FBX.
+                p,q,r,s = coords
+                c.face((pa[j],a[j],a[j+1]),field,(p,q,r))
+                c.face((pa[j],a[j+1],pa[j+1]),field,(p,r,s))
+                c.face((b[j+1],b[j],pb[j]),"reverse",(r,q,p))
+                c.face((pb[j+1],b[j+1],pb[j]),"reverse",(s,r,p))
+            if row==len(POSITIONS)-1:
                 c.face((a[j], b[j], b[j+1], a[j+1]), field,
                        ((u, .994), (u, 1), (end, 1), (end, .994)), False)
         if previous:
@@ -419,8 +480,8 @@ BLADES = (
         (193.92, -0.97, -26.12, 29.48, 15.35, -0.29, 68.56),
         (339.17, 3.18, 30.34, 26.94, 14.63, 1.61, 61.19),
         (118.32, 15.88, -15.95, 25.38, 12.94, -1.23, 49.94),
-        (272.81, 26.73, 20.03, 23.98, 12.71, 0.92, 31.49),
-        (44.77, 46.28, 30.88, 20.97, 10.91, -0.7, 30.25),
+        (303.81, 26.73, -12.03, 23.98, 12.71, 0.92, 31.49),
+        (89.77, 46.28, -6.88, 20.97, 10.91, -0.7, 30.25),
     ),
     (
         (80.12, -39.24, 12.99, 28.54, 14.76, -1.6, 58.49),
@@ -525,9 +586,8 @@ def grow(c):
         _wood(c, k, bare+nodes)
         for i, z in enumerate(bare):
             az = radians(BLADES[k][0][0]-137.5*(len(bare)-i))
-            axis = _ray(az)
-            point = _axis(k, z)+_axis_radius(k, z)*axis
-            c.tube("scar", [tuple(point+r*axis+h*UP) for r,h in
+            point,axis,tangent = _node(k,z,az)
+            c.tube("scar", [tuple(point+r*axis+h*tangent) for r,h in
                             ((-.28, -.24), (.028, -.045), (.115, .055), (.15, .12))],
                    [.39, .382, .314, .182], 0, 0., sides=14)
         for i, spec in enumerate(BLADES[k]):

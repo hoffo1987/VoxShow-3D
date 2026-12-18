@@ -7,7 +7,10 @@ import bpy
 from mathutils import Vector
 
 OUT = Path(__file__).resolve().parents[1]/'Saved'/'076'
-hero = bpy.data.scenes['076 · Ficus Burgundy']
+# Se sono aperte più revisioni usare quella attiva, conservando la precedente.
+hero = bpy.context.scene
+if not hero.name.startswith('076 · Ficus Burgundy'):
+    hero = bpy.data.scenes['076 · Ficus Burgundy']
 corner = bpy.data.scenes['VoxShow · Angolo lettura 02']
 plant = next(o for o in hero.objects if o.name.startswith('SM_PiantaFicus'))
 if bpy.context.mode != 'OBJECT':

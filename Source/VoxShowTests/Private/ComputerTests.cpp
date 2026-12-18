@@ -300,14 +300,18 @@ bool FVoxComputerPagePhasesTest::RunTest(const FString& Parameters)
 	SetScene(View);
 	View.Claims = { { TEXT("Uno"), Guest }, { TEXT("Due"), Host } };
 	View.Phase = EVoxEveningPhase::Doppiaggio;
-	View.TimerEnd = 1234.5;
+	View.Timer.Duration = 300;
+	View.Timer.EndSeconds = 1234.5;
 	View.Players[0].Lines = 1;
 	View.Players[1].Lines = 2;
 	View.Players[1].Takes = 1;
 
 	FVoxComputerPage Page = VoxComputer::MakePage(Input(View, Guest, TEXT("stanza_2")));
 	CheckShape(*this, TEXT("doppiaggio, ospite"), Page);
-	TestEqual(TEXT("il timer"), Page.TimerEnd, 1234.5);
+	TestEqual(TEXT("il timer"), Page.Timer.EndSeconds, 1234.5);
+	TestEqual(TEXT("orologio indietro di un secondo al via"), Page.Timer.SecondsLeft(933.5), 300);
+	TestEqual(TEXT("ultima frazione visibile"), Page.Timer.SecondsLeft(1234.4), 1);
+	TestEqual(TEXT("alla scadenza si ferma"), Page.Timer.SecondsLeft(1234.6), 0);
 	TestTrue(TEXT("«ho finito» in ambra"), Has(Page, TEXT("finito")) && Page.FindButton(TEXT("finito"))->bPrimary);
 	TestFalse(TEXT("l'ospite non chiude"), Has(Page, TEXT("chiudi")));
 	TestEqual(TEXT("i suoi personaggi"), Page.Left.Rows.Num(), 1);
@@ -330,7 +334,7 @@ bool FVoxComputerPagePhasesTest::RunTest(const FString& Parameters)
 	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
 	CheckShape(*this, TEXT("montaggio, host"), Page);
 	TestEqual(TEXT("nel montaggio non si aspetta più"), Page.FindButton(TEXT("chiudi"))->Label, FString(TEXT("Non aspettare più")));
-	TestEqual(TEXT("nel montaggio niente timer"), Page.TimerEnd, 0.0);
+	TestEqual(TEXT("nel montaggio niente timer"), Page.Timer.EndSeconds, 0.0);
 	TestFalse(TEXT("nel montaggio la conferma è automatica"), Has(Page, TEXT("finito")));
 
 	View.Phase = EVoxEveningPhase::Rullo;

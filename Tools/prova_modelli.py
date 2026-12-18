@@ -18,14 +18,54 @@ class ModelImportTests(unittest.TestCase):
         settings.set_editor_property.assert_any_call("generate_lightmap_u_vs", False)
         settings.set_editor_property.assert_any_call("auto_generate_collision", True)
 
-    def run_import(self, names, materials, importer):
+    def run_import(self, names, materials, importer, *options):
         with tempfile.TemporaryDirectory() as tmp:
             source, result = Path(tmp) / "lista.json", Path(tmp) / "esito.json"
-            source.write_text(json.dumps([{"nome": name} for name in names]), encoding="utf-8")
+            source.write_text(json.dumps([{"nome": name, "fbx": f"fbx/{name}.fbx"} for name in names]), encoding="utf-8")
             with patch.dict(sys.modules, {"unreal": Mock(), "materiali": materials}), \
                     patch.object(sys, "path", sys.path.copy()), patch.object(modelli, "import_one", importer):
-                code = modelli.main(["--lista", str(source), "--esito", str(result)])
+                code = modelli.main(["--lista", str(source), "--esito", str(result), *options])
             return code, json.loads(result.read_text(encoding="utf-8"))
+
+    def test_plant_rebuilds_its_own_atlases(self):
+        engine = Mock()
+        with patch.dict(sys.modules, {"unreal": engine}):
+            plant = modelli._options(False, "SM_Pianta")
+        data = plant.get_editor_property("static_mesh_import_data")
+        data.set_editor_property.assert_any_call("normal_import_method", engine.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+        materials = Mock()
+        importer = Mock(return_value={"nome": "SM_Pianta", "ok": True})
+        code, _ = self.run_import(["SM_Pianta"], materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        materials.prepare.assert_not_called()
+        materials.strelitzia.assert_called_once_with(Path("fbx"))
+        importer.assert_called_once()
+        self.assertEqual(modelli.STUDIO_UCX["SM_Pianta"], 1)
+
+    def test_lamp_keeps_its_shade_and_cable(self):
+        materials = Mock()
+        importer = Mock(return_value={"nome": "SM_Lettura", "ok": True})
+        code, _ = self.run_import(["SM_Lettura"], materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        materials.prepare.assert_not_called()
+        materials.piantana.assert_called_once_with(Path("fbx"))
+        self.assertEqual(modelli.STUDIO_UCX["SM_Lettura"], 2)
+        fraction = modelli.fallback_fraction("SM_Lettura", 176000)
+        self.assertEqual(fraction, .25)
+        self.assertFalse(modelli.use_explicit_tangents("SM_Lettura", fraction))
+
+    def test_control_room_and_screen_finishes(self):
+        names = ["SM_Archivio", "SM_Bobina", "SM_Schermo", "SM_OnAir"]
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, results = self.run_import(names, materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual([item["nome"] for item in results], names)
+        materials.prepare.assert_not_called()
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "Canaletto", "Catalogo", "TelaArchivio", "Sughero",
+                               "Cartellino", "Flangia", "Nastro", "TramaTelo", "TargaTelo", "OpalinaSpia", "TargaSpia"])
+        self.assertEqual([modelli.STUDIO_UCX.get(name) for name in names], [12, 1, None, None])
 
     def test_isolated_failures(self):
         def import_one(item):
@@ -55,12 +95,19 @@ class ModelImportTests(unittest.TestCase):
     def test_cinema_tangents(self):
         self.assertEqual(len(set(modelli.CINEMA_MODELS)), 29)
         self.assertFalse(modelli.use_explicit_tangents("SM_Fauteuil", .55))
+        self.assertFalse(modelli.use_explicit_tangents("SM_Pianta", .15))
+        self.assertTrue(modelli.use_explicit_tangents("SM_Pianta", 1.))
         self.assertTrue(modelli.use_explicit_tangents("SM_FoderaCabina", 1.))
-        self.assertTrue(modelli.use_explicit_tangents("SM_Microfono", .75))
+        for model in modelli.AUTHORED_NORMALS:
+            self.assertFalse(modelli.use_explicit_tangents(model, .75), model)
+            self.assertTrue(modelli.use_explicit_tangents(model, 1.), model)
 
     def test_repeated_meshes(self):
         for name, source, target in (("SM_Piega", 13028, 3500), ("SM_Finestra", 9168, 5000),
-                                     ("SM_Leggio", 19736, 5000), ("SM_Porta", 3500, 3500),
+                                     ("SM_Leggio", 97200, 62000), ("SM_Porta", 3500, 3500),
+                                     ("SM_Computer", 193240, 78000), ("SM_Fogli", 35660, 22000),
+                                     ("SM_Archivio", 249248, 114000), ("SM_Bobina", 172264, 172264),
+                                     ("SM_Schermo", 216656, 64000), ("SM_OnAir", 84944, 18400),
                                      ("SM_Fauteuil", 52864, 35600), ("SM_FronteFila", 12288, 11000),
                                      ("SM_Corsia", 23544, 14800), ("SM_PassatoiaSala", 50624, 47600),
                                      ("SM_Ribalta", 43698, 24000), ("SM_DiffusoreSala", 30912, 24400),
@@ -72,7 +119,7 @@ class ModelImportTests(unittest.TestCase):
                                      ("SM_ParquetCabina", 40140, 36000), ("SM_BoiserieCabina", 44020, 41000),
                                      ("SM_FoderaCabina", 17080, 17080), ("SM_PareteBanco", 135286, 109000),
                                      ("SM_CieloSala", 84464, 25500), ("SM_AppliqueSala", 43106, 23200),
-                                     ("SM_Pianta", 291350, 43702.5)):
+                                     ("SM_Pianta", 290932, 43639.8)):
             self.assertAlmostEqual(source * modelli.fallback_fraction(name, source), target)
         with self.assertRaises(ValueError):
             modelli.fallback_fraction("SM_Porta", 0)

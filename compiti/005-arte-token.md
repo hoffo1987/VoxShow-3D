@@ -63,3 +63,10 @@ di testo sono più grandi per la prova a 1080p.
 - Sul leggio usare `ink` su `paper` con `fonts.script`. Il JSON indica la famiglia del carattere, da integrare in UE.
 - Testo, spazi e raggi sono in unità logiche del widget. Verificare la leggibilità alla scrivania e dal divano.
   Se serve, ingrandire il testo con un unico fattore per schermo. Le durate sono in millisecondi.
+
+### Verifica negli studi del 057
+
+La [galleria Unreal](../docs/arte/modelli/index.html) documenta i sei ambienti,
+le due ali, i controlli in regia e l'inchiostro sui fogli. Il 027 distribuisce
+Courier Prime Regular e Bold per il leggio. Gli scatti di gioco restano separati
+dalle tavole originali di Nano Banana 3 ancora da ricevere.

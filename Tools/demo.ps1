@@ -264,6 +264,7 @@ try {
         }
         $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SalaLeggera' } else { 'Foto\Sala' })
         $viste = '46-pianta','47-foglia','48-vaso','49-terra','50-rovere','51-corsia','52-foyer','53-innesti'
+        if ($FilmFoglie) { $viste += 'strelitzia','strelitzia-fiore','strelitzia-profilo' }
         if ($SoloMicrofono) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\MicrofonoLeggera' } else { 'Foto\Microfono' })
             $viste = '1-ingresso','2-microfono','6-microfono','lettura','antipop','capsula','sospensione','lato'

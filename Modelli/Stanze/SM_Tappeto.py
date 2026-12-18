@@ -1,160 +1,160 @@
-"""Tappeto da studio con un'onda a due lobi che gira attorno a un sole di lana."""
+"""Tappeto dello studio. Vello scolpito, testate a tela, cimose avvolte e frange."""
 
 import sys
-from math import asin, cos, pi, sin, tau
+from math import cos, sin, pi
 from pathlib import Path
 
+import bpy
+import numpy as np
+from mathutils import Vector
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from comune import Model, export_static
+from comune import Model, export_model, material
+from annodatura import generate
+from frange import COTTON, LINEN, HONEY, fringe
+from telaio import LEVELS, chart
 
 
-TEAL = "MI_Petrolio"
-RUST = "MI_Parete"
-OCHRE = "MI_Ocra"
-CREAM = "MI_Avorio"
-HALF_WIDTH = 156
-CORNER_X = HALF_WIDTH-15
+PILE, SEA, RUST, BACK = "MI_Tappeto", "MI_OrditoMare", "MI_OrditoRame", "MI_Rovescio"
+WIDTH, DEPTH, RADIUS = 154.84, 129.75, 9.5
+TINTS = {
+    PILE:(1.,1.,1.), SEA:(.022,.114,.121), RUST:(.509,.114,.038),
+    COTTON:(.81,.666,.443), LINEN:(.46,.30,.162), HONEY:(.64,.278,.043), BACK:(.31,.191,.087),
+}
 
 
-def border(m, slot, inset, width, height):
-    """Segue gli angoli stondati, con la stessa distanza dall'orlo sui due lati."""
-    section = ((0, .34), (0, height-.04), (.06, height),
-               (width-.06, height), (width, height-.04), (width, .34))
-    rings = []
-    for side, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-        for k in range(25):
-            a = (side + k/24)*pi/2
-            rings.append([(sx*CORNER_X + (15-inset-d)*cos(a), sy*115 + (15-inset-d)*sin(a), h)
-                          for d, h in section])
-    # La tangente lungo il perimetro punta in senso antiorario.
-    m.loft(slot, [list(reversed(ring)) for ring in rings], False, closed=True)
-
-
-def stitch(m):
-    """Impuntura a cavallo dei due fili del bordo. Un punto ogni due centimetri."""
-    for side, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-        for k in range(11):
-            a = (side + (k+.5)/11)*pi/2
-            b = a+.034
-            m.rod(OCHRE, (CORNER_X*sx + 14.29*cos(a), 115*sy + 14.29*sin(a), .497),
-                  (CORNER_X*sx + 13.05*cos(b), 115*sy + 13.05*sin(b), .497), .089, 7)
-        if side % 2:
-            for k in range(115):
-                y = -114+k*2
-                m.rod(OCHRE, ((HALF_WIDTH-.71)*sx, y, .497),
-                      ((HALF_WIDTH-1.95)*sx, y+.42*sx, .497), .089, 7)
-        else:
-            for k in range(CORNER_X):
-                x = 1-CORNER_X+k*2
-                m.rod(OCHRE, (x, 129.29*sy, .497), (x-.42*sy, 128.05*sy, .497), .089, 7)
-
-
-def fringe(m):
-    """Frangia corta a nodi doppi, con una cimosa color miele ogni otto nodi."""
-    for s in (-1, 1):
+def cloth(m):
+    # Campionare più fitto sulle fasce rasate. Negli angoli il reticolo si
+    # chiude su un quarto di cerchio senza tagliare o sovrapporre i quadranti.
+    a = np.r_[np.arange(1,111)*1.34,np.linspace(148.,151.2,5),151.57,151.8,152.,153.,154.,154.54,WIDTH]
+    b = np.r_[np.arange(1,96)*1.34,128.35,129.06,129.50,DEPTH]
+    x,y = np.meshgrid(np.r_[-a[::-1],0.,a],np.r_[-b[::-1],0.,b])
+    u = np.maximum(0,(np.abs(x)-WIDTH+RADIUS)/RADIUS)
+    v = np.maximum(0,(np.abs(y)-DEPTH+RADIUS)/RADIUS)
+    x -= np.sign(x)*u*RADIUS*(1-np.sqrt(1-.5*v*v))
+    y -= np.sign(y)*v*RADIUS*(1-np.sqrt(1-.5*u*u))
+    # I bagni più chiari vengono rasati un po' più alti.
+    rng = np.random.default_rng(465)
+    z = LEVELS[chart(x,y)]+.006*np.sin(x*.52+y*.32)+.007*np.cos(y*.96)
+    z += .005*rng.standard_normal(x.shape)
+    z = np.clip(z,.455,.60)
+    ramp = np.clip((np.abs(x)-151.50)/.51,0,1)
+    z += (.302+.016*np.sin(y*2.7)-z)*ramp
+    z -= .11*np.clip((np.abs(y)-129.03)/.72,0,1)
+    z -= .053*np.clip((np.abs(x)-154.5)/.34,0,1)
+    ny,nx = x.shape
+    m.vertices.extend(Vector(p) for p in zip(x.flat,y.flat,z.flat))
+    for j in range(ny-1):
+        for i in range(j*nx,(j+1)*nx-1):
+            m.face((i,i+1,i+1+nx,i+nx),PILE,True)
+    rim = np.arange(nx*ny).reshape(ny,nx)
+    perimeter = np.r_[rim[0,:-1],rim[:-1,-1],rim[-1,:0:-1],rim[:0:-1,0]].tolist()
+    # La costa si ritira verso il fondo. Il rovescio conserva il disegno sotto
+    # le catenelle trasversali. Il ventaglio chiude solo la superficie piana.
+    for factor,h,slot in ((1.00045,.186,SEA),(.9998,.065,SEA),(.9991,.048,BACK)):
         start = len(m.vertices)
-        for i in range(147):
-            y = (i-73)*1.55
-            phase = i*2.39+s
-            slant = .22*sin(.19*i)+.1*cos(phase)
-            length = 3.59+.24*sin(phase)+.13*sin(3*phase)
-            slot = OCHRE if i%8 == 1 else CREAM
-            for strand in (-1,1):
-                m.tube(slot, [((HALF_WIDTH+x)*s, y+offset, h, r) for x,offset,h,r in (
-                    (-.31, .45*strand, .21, .19), (.31, .23*strand, .24, .225),
-                    (.84, .14*strand, .31+.07*strand, .21),
-                    (1.45, .22*strand, .23, .216),
-                    (length+.13*strand*cos(phase), .38*strand+slant, .184, .178))], 5)
-        # La punta resta all'interno dei 320 cm anche con l'ultimo filo obliquo.
-        edge = max(abs(v.x) for v in m.vertices[start:])
-        for v in m.vertices[start:]:
-            v.x = s*(HALF_WIDTH + (abs(v.x)-HALF_WIDTH)*4/(edge-HALF_WIDTH))
+        for k in perimeter:
+            px,py,_ = m.vertices[k]
+            m.vertices.append(Vector((factor*px,factor*py,h)))
+        ring = list(range(start,len(m.vertices)))
+        for i,k in enumerate(perimeter):
+            m.face((k,perimeter[i-1],ring[i-1],ring[i]),slot,True)
+        perimeter = ring
+    center = len(m.vertices)
+    m.vertices.append(Vector((0,0,.048)))
+    for i,k in enumerate(perimeter):
+        m.face((k,perimeter[i-1],center),PILE)
 
 
-def wave(m, slot, offset, width, height, tail):
-    """Due archi di verso opposto, raccordati con la stessa tangente al flesso."""
-    radius = 62
-    # A ogni aumento del raggio a sinistra corrisponde la stessa riduzione a destra.
-    half = width/2
-    cross = ((-half, .32), (half, .32), (half, .44), (half-.125, height-.045),
-             (half-.28, height-.013), (0, height), (-half+.28, height-.013),
-             (-half+.125, height-.045), (-half, .44))
-    # La ciuffatura termina in una calotta, come un punto girato.
-    # Il raggio è limitato sulle fasce larghe per non accorciare troppo la coda.
-    def end(sign):
-        r = min(half, 3.8)
-        rings = []
-        for i in range(9):
-            # Testata appena piatta per chiudere il filo senza vertici sovrapposti.
-            a = (.05+.95*i/8)*pi/2
-            y = sign*(tail-r+r*cos(a))
-            rings.append([(sign*2*radius-offset-d*sin(a), y, z) for d,z in cross])
-        return rings
+def binding(m):
+    # Percorso continuo da un angolo all'altro. Il filo obliquo stringe la costa
+    # e cambia colore a intervalli regolari.
+    end = WIDTH-RADIUS
+    arc = RADIUS*pi/2
+    distance = end+arc
 
-    rings = end(-1)
-    for sign in (1, -1):
-        for i in range(0 if sign > 0 else 1, 97):
-            a = pi-sign*i*pi/96
-            # La stessa imperfezione percorre ogni fila, senza aprire fessure fra le fibre.
-            shift = (.1*sin(a*22+offset)+.12*sin(a*9))*sin(a)
-            rings.append([(-sign*radius + (radius+sign*(offset+d+shift))*cos(a),
-                           (radius+sign*(offset+d+shift))*sin(a), z) for d, z in cross])
-    rings.extend(reversed(end(1)))
-    m.loft(slot, rings)
+    def profile(t,inset):
+        a = min(pi/2,max(0,(abs(t)-end)/RADIUS))
+        x = min(end,abs(t))+(RADIUS-inset)*sin(a)
+        return (-x if t<0 else x),DEPTH-RADIUS+(RADIUS-inset)*cos(a)
 
-
-def sun(m):
-    def disc(x, y, r, slot):
-        m.loft(slot, [[(x+radius*cos(a), y+radius*sin(a), z) for a in (i*tau/96 for i in range(96))]
-                      for radius, z in ((r,.32), (r,.5), (r-.08,.58))], False)
-
-    # Il tramonto delle stampe si riflette sull'acqua. Ogni fascia
-    # è intarsiata nel fondo, così la lana resta alla stessa quota.
-    for low, high, slot in ((-33,-25,OCHRE), (-21,-14,OCHRE),
-                            (-11,-4,RUST), (-2,33,RUST)):
-        def segment(radius, z):
-            bottom = asin(max(-1, low/radius))
-            top = asin(min(1, high/radius))
-            steps = 32 if high == 33 else 12
-            edge = [(62+radius*cos(a), 55+radius*sin(a), z)
-                    for a in (bottom+(top-bottom)*j/steps for j in range(steps+1))]
-            # Un solo vertice alle due tangenti orizzontali.
-            reflected = edge[int(low == -33):len(edge)-int(high == 33)]
-            return edge+[(124-x, y, z) for x,y,z in reversed(reflected)]
-
-        m.loft(slot, [segment(33,.32), segment(33,.5), segment(32.92,.58)], False)
-    for k in range(4):
-        # Echi concentrici intorno al sole.
-        r = 37.5+4.1*k
-        rings = []
-        for j in range(65):
-            a = pi*(.13+j*.74/64)
-            rings.append([(62+(r-d)*cos(a), 55+(r-d)*sin(a), z)
-                          for d, z in ((0,.34), (0,.485), (.066,.555), (1.32,.555), (1.386,.485), (1.386,.34))])
-        m.loft(CREAM, [list(reversed(ring)) for ring in rings], False)
-    for k, r in enumerate((2.1, 3.35, 5.18, 8.6)):
-        disc(-86 + 15*k, -54, r, CREAM if k < 3 else OCHRE)
+    for sign in (-1,1):
+        # Cordoni sotto i punti che avvolgono il bordo.
+        for color,inset,z,r in ((SEA,-.067,.257,.183),(RUST,.56,.446,.09),(HONEY,.91,.494,.066)):
+            path = []
+            for t in np.linspace(-distance,distance,387):
+                x,y = profile(t,inset)
+                h = min(z,.244) if abs(x)>151.8 else z
+                path.append((x,sign*y,h,r))
+            m.tube(color,path,7)
+        for i,t in enumerate(np.linspace(-distance+.19,distance-.19,696)):
+            color = (COTTON if i%16 in (0,1) else HONEY if i%8==4 else RUST if i%8 in (2,6) else SEA)
+            path = []
+            for u,inside,z,r in ((-.141,.62,.345,.061),(-.081,.336,.486,.086),
+                                  (.0,-.076,.422,.089),(.067,-.163,.226,.083),
+                                  (.13,-.057,.115,.076),(.165,.23,.112,.066)):
+                x,y = profile(t+u,inside)
+                z -= max(0,z-.2)*.71*min(1,max(0,(abs(x)-151.41)/.48))
+                path.append((x,sign*y,z,r))
+            m.tube(color,path,4)
+        # La fine del vello lascia tre centimetri alla fascia d'ordito.
+        for x,z,r,slot in ((151.94,.322,.09,HONEY),(153.73,.315,.062,LINEN),
+                           (154.33,.291,.109,SEA),(154.74,.248,.13,SEA)):
+            m.tube(slot,[(sign*x,y,z+.009*sin(y*1.1),r) for y in range(-120,121,2)],7)
+        for i in range(480):
+            y = -119.75+i*.5
+            slot = HONEY if i%12 in (0,1) else COTTON if i%3 else LINEN
+            m.tube(slot,[(154.04*sign,y-.164,.263,.052),(154.4*sign,y-.088,.416,.066),
+                         (154.78*sign,y,.389,.072),(154.918*sign,y+.087,.192,.068),
+                         (154.57*sign,y+.14,.105,.054)],4)
 
 
-def build(name):
+def reverse(m):
+    # Passate in cotone grezzo, filo più chiaro alle due estremità.
+    for j in range(985):
+        x = (j-492)*.3125
+        end = 129.36-max(0,abs(x)-144.)**2*.070
+        m.rod(LINEN if abs(x)>151 or j%4 else BACK,(x,-end,.051),(x,end,.051),.043,5)
+    # Piccola etichetta ripiegata e cucita. Il segno delle sette barre è quello degli altri arredi.
+    x,y = 139.,-115.
+    m.box(COTTON,(x,y,.019),(11.8,6.6,.03),.20,.008)
+    for sign in (-1,1):
+        for offset in (4.72,4.96):
+            m.rod(RUST,(x+sign*offset,y-3.27,.01),(x+sign*offset,y+3.27,.01),.009,5)
+        for i in range(19):
+            v = y-2.99+i*.33
+            m.rod(LINEN,(x+sign*5.45,v,.014),(x+sign*5.46,v+.21,.014),.014,5)
+    for i,h in enumerate((.59,1.30,1.93,1.13,1.65,1.22,.42)):
+        m.box(RUST if i==3 else SEA,(x+(i-3)*.84,y,.005),(.43,2*h,.01),.135)
+
+
+def build(name, fabric_folder=None):
+    if fabric_folder:
+        generate(fabric_folder)
+    for slot,tint in TINTS.items():
+        if slot not in bpy.data.materials:
+            mat = material("MI_Avorio").copy()
+            mat.name = slot
+            mat.diffuse_color = (*tint,1.)
     m = Model()
-    # Da pavimento a cresta della lana sono 6 mm, inclusa la ricamatura.
-    m.box(TEAL, (0, 0, .205), (2*HALF_WIDTH, 260, .41), 15, .16, 24)
-    border(m, TEAL, .21, 2.67, .5)
-    border(m, RUST, 3.12, 1.74, .55)
-    border(m, CREAM, 5.71, .58, .55)
-    stitch(m)
+    cloth(m)
+    binding(m)
+    reverse(m)
     fringe(m)
-
-    # Il campo resta libero per poter appoggiare i piedi del leggio e del microfono.
-    wave(m, CREAM, 18.3, 1.56, .55, 16)
-    wave(m, OCHRE, 12.5, 6.1, .56, 20)
-    wave(m, RUST, .6, 14.4, .6, 25.5)
-    wave(m, CREAM, -10.8, 3.08, .58, 31)
-    wave(m, OCHRE, -15.75, 1.45, .55, 35)
-    sun(m)
-    return m.finish(name, 80000)
+    obj = m.finish(name,615000)
+    data = obj.data
+    uv = data.uv_layers.active.data
+    face_slot = data.materials.find(PILE)
+    for face in data.polygons:
+        if face.material_index == face_slot:
+            for i in face.loop_indices:
+                p = data.vertices[data.loops[i].vertex_index].co
+                uv[i].uv = (.5+p.x/3.1,.5+p.y/2.6)
+        else:
+            for i in face.loop_indices:
+                uv[i].uv *= 5.
+    return obj
 
 
 if __name__ == "__main__":
-    export_static(__file__, build)
+    export_model(__file__, build, with_textures=True)

@@ -160,7 +160,10 @@ namespace
 					Other = Cast<AVoxPlayerState>(State);
 				}
 			}
-			if (!Other)
+			// Il server crea il corpo già all'ingresso. Sul client la casa può impiegare
+			// più dei due secondi del primo passo a caricarsi. Attendi la sua conferma.
+			const APlayerController* GuestPC = Other ? Cast<APlayerController>(Other->GetPawn()->GetController()) : nullptr;
+			if (!GuestPC || GuestPC->AcknowledgedPawn != Other->GetPawn())
 			{
 				return true;
 			}

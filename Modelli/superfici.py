@@ -31,7 +31,7 @@ def field(w, h, seed):
     return x, y, noise
 
 
-def write(folder, name, rgb, height, roughness, wrap=True):
+def write(folder, name, rgb, height, roughness, wrap=True, transmission=None):
     """Rilievo in texel. Il verde DirectX cresce nel verso opposto alla V di Blender."""
     def save(kind, data):
         png(folder / f"T_{name}_{kind}.png", data)
@@ -44,7 +44,10 @@ def write(folder, name, rgb, height, roughness, wrap=True):
     normal = np.stack((u,v,np.ones_like(u)),axis=-1) / np.sqrt(1+u*u+v*v)[:,:,None]
     save("Rilievo", np.rint(127.5+127.5*normal).astype('u1'))
     tone = np.rint(255*np.clip(roughness,0,1)).astype('u1')
-    save("Ruvido", np.repeat(tone[:,:,None],3,axis=-1))
+    masks = np.repeat(tone[:,:,None],3,axis=-1)
+    if transmission is not None:
+        masks[:,:,1] = np.rint(255*np.clip(transmission,0,1)).astype('u1')
+    save("Ruvido", masks)
 
 
 def ridge(phase, scale):

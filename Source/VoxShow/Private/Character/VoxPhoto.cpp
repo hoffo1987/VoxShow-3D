@@ -35,6 +35,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Paths.h"
 #include "ShaderCompiler.h"
+#include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
 #include "World/VoxRoom.h"
@@ -218,6 +219,72 @@ namespace
 	}
 
 #if !UE_BUILD_SHIPPING
+	// Coordinate dello studio 01 rispetto al centro del pavimento. Le due ali hanno il telo a est.
+	FVector StudioPhotoOffset(int32 Number, FVector Local)
+	{
+		Local.Y = (Local.Y + 60.) * (Number <= 4 ? 1. : -1.);
+		return Local;
+	}
+
+	// Verifichiamo le mesh effettivamente montate. Il morsetto e la base del leggio restano fermi
+	// anche se il braccio o il piano di lettura cambiano posizione.
+	FString CheckPhotoStudios(UWorld& World, const TMap<FName,FVector>& Floors)
+	{
+		struct FMount
+		{
+			FName Mesh;
+			FVector Local;
+			double Yaw;
+		};
+		const FMount Mounts[] = {
+			{TEXT("SM_Banco"), {-132,-448,.3}, -4.},
+			{TEXT("SM_Scrivania"), {10,-450,0}, 0.},
+			{TEXT("SM_Computer"), {10,-459,75}, 0.},
+			{TEXT("SM_Rack"), {137,-454,.3}, 12.},
+			{TEXT("SM_BaseLeggio"), {135,-45,.9}, 90.},
+			{TEXT("SM_Morsetto"), {108,30,68.5}, 90.},
+			{TEXT("SM_Schermo"), {427,0,62}, 90.}
+		};
+		TMap<FName,TArray<FTransform>> Found;
+		for (const FMount& Mount : Mounts) { Found.Add(Mount.Mesh); }
+		for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+		{
+			if (!IsValid(*It) || !It->IsRegistered() || It->GetWorld()!=&World || !It->GetStaticMesh()) { continue; }
+			if (auto* Poses = Found.Find(It->GetStaticMesh()->GetFName()))
+			{
+				Poses->Add(It->GetComponentTransform());
+			}
+		}
+		for (int32 N=1; N<=8; ++N)
+		{
+			const FString Id = FString::Printf(TEXT("stanza_%d"),N);
+			const FVector* Floor = Floors.Find(FName(*Id));
+			if (!Floor || !Floor->Equals(FVector(500+900*((N-1)%4),N<=4 ? -1110 : 1110,0),1.))
+			{
+				return FString::Printf(TEXT("centro del pavimento errato in %s"),*Id);
+			}
+			for (const FMount& Mount : Mounts)
+			{
+				const FVector At = *Floor + StudioPhotoOffset(N,Mount.Local);
+				const double Yaw = N<=4 ? Mount.Yaw : 180.-Mount.Yaw;
+				int32 Matches = 0;
+				for (const FTransform& Pose : Found.FindChecked(Mount.Mesh))
+				{
+					if (Pose.GetLocation().Equals(At,1.) && FMath::Abs(FMath::FindDeltaAngleDegrees(Pose.Rotator().Yaw,Yaw)) < 1.)
+					{
+						++Matches;
+					}
+				}
+				if (Matches!=1)
+				{
+					return FString::Printf(TEXT("%s in %s, trovati %d a %s con angolo %.0f"),
+						*Mount.Mesh.ToString(),*Id,Matches,*At.ToCompactString(),Yaw);
+				}
+			}
+		}
+		return FString();
+	}
+
 	// Partita singola reale. Nessun arredamento o punto luce aggiunto dalla prova.
 	void HousePhotoRun(const TArray<FString>& Args, UWorld* World)
 	{
@@ -252,6 +319,13 @@ namespace
 			PhotoFinish(Tour,TEXT("FALLITO, casa di gioco incompleta"));
 			return;
 		}
+		const FString LayoutError = CheckPhotoStudios(*World,Floors);
+		if (!LayoutError.IsEmpty())
+		{
+			PhotoFinish(Tour,TEXT("FALLITO, ") + LayoutError);
+			return;
+		}
+		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, 56 agganci, seconda ala a specchio"));
 		auto Shot = [&](const FString& File, FName Anchor, FVector Eye, FVector Aim, float Fov)
 		{
 			const FVector* Base = Floors.Find(Anchor);
@@ -271,19 +345,27 @@ namespace
 		{
 			Shot(Id,Id,{-1160,12,162},{800,0,138},84);
 		}
-		Shot(TEXT("stanza_1"),TEXT("stanza_1"),{-197,195,160},{220,22,141},87);
-		for (int32 N=2; N<=8; ++N)
+		for (int32 N=1; N<=8; ++N)
 		{
 			const FString Id = FString::Printf(TEXT("stanza_%d"),N);
-			const double Side = N%2==0 ? 1. : -1.;
-			const double Sign = N<5 ? -1. : 1.;
-			Shot(Id,FName(*Id),{-225*Side,-167*Sign,157},{148*Side,42*Sign,121},90);
+			const auto StudioShot = [&](const FString& File, FVector Eye, FVector Aim, float Fov)
+			{
+				Shot(File,FName(*Id),StudioPhotoOffset(N,Eye),StudioPhotoOffset(N,Aim),Fov);
+			};
+			StudioShot(Id,{-197,135,160},{220,-38,141},87);
+			if (N==1 || N==5)
+			{
+				// Oltre il divisorio (Y -230), sopra lo schienale, tra il mixer e il monitor.
+				StudioShot(FString::Printf(TEXT("regia_%d"),N),{-35,-253,183},{-19,-447,87},96);
+				// Dal tappeto verso i fogli e la capsula, con lo schermo in secondo piano.
+				StudioShot(FString::Printf(TEXT("leggio_%d"),N),{8,-14,159},{129,0,127},76);
+			}
 		}
 		Shot(TEXT("ristoro"),TEXT("ristoro"),{-350,0,162},{38,147,114},95);
 		Shot(TEXT("proiettore"),TEXT("proiettore"),{-226,130,162},{83,-60,127},89);
 		Shot(TEXT("cinema"),TEXT("proiettore"),FVector(4620,0,-288)-VoxAuditorium::PlanBooth,
 			FVector(2400,0,-395)-VoxAuditorium::PlanBooth,88);
-		if (Tour->Cameras.Num()!=15)
+		if (Tour->Cameras.Num()!=19)
 		{
 			PhotoFinish(Tour,TEXT("FALLITO, inquadrature della partita incomplete"));
 			return;
@@ -293,7 +375,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HousePhotoCommand(TEXT("Vox.FotoCasa"),
-		TEXT("Vox.FotoCasa esci fotografa i quattordici luoghi e il portone nella partita singola."),
+		TEXT("Vox.FotoCasa esci verifica gli otto studi e fotografa i quattordici luoghi, il portone e le postazioni delle due ali."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&HousePhotoRun));
 #endif
 

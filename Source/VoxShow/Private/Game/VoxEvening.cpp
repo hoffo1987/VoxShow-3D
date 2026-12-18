@@ -261,6 +261,8 @@ void FVoxEvening::Leave(const FString& Key, double Now)
 	}
 	Player->bHere = false;
 	Player->bHasScene = false;
+	// I pezzi restano sul PC dell'ospite. Al rientro sarà lui a comunicare il progresso effettivo.
+	Player->SceneLoad = -1;
 	// Al rientro il suo PC dice di nuovo a che punto è il rullo.
 	Player->ReelLoad = -1;
 	LeftAt.Add(Key, Now);
@@ -315,6 +317,7 @@ FString FVoxEvening::SelectScene(const FString& By, const FVoxEveningScene& Scen
 	for (FVoxEveningPlayer& Player : State.Players)
 	{
 		Player.bHasScene = false;
+		Player.SceneLoad = -1;
 	}
 	Say(FString::Printf(TEXT("l'host ha scelto «%s»: %d battute, %d personaggi"), *Scene.Title, Scene.Clips.Num(), Scene.Characters.Num()));
 	Changed();
@@ -443,7 +446,8 @@ FString FVoxEvening::Start(const FString& By, int32 Minutes, double Now)
 	}
 	State.Assign = MoveTemp(Assign);
 	State.Reel.Reset();
-	State.TimerEnd = Minutes > 0 ? Now + Minutes * 60.0 : 0.0;
+	State.Timer.Duration = Minutes * 60;
+	State.Timer.EndSeconds = Minutes > 0 ? Now + State.Timer.Duration : 0.0;
 	++State.Round;
 	Takes.Reset();
 	int32 Dubbers = 0;
@@ -521,7 +525,7 @@ FString FVoxEvening::BackToWaiting(const FString& By)
 	State.Assign.Reset();
 	State.Reel.Reset();
 	State.ReelPrint.Reset();
-	State.TimerEnd = 0.0;
+	State.Timer = FVoxRoundTimer();
 	ClearShow();
 	Takes.Reset();
 	for (FVoxEveningPlayer& Player : State.Players)
@@ -620,7 +624,7 @@ void FVoxEvening::Update(double Now)
 	};
 	if (State.Phase == EVoxEveningPhase::Doppiaggio)
 	{
-		if (State.TimerEnd > 0.0 && Now >= State.TimerEnd)
+		if (State.Timer.EndSeconds > 0.0 && Now >= State.Timer.EndSeconds)
 		{
 			EnterMontage(TEXT("tempo scaduto"), Now);
 		}
@@ -654,7 +658,7 @@ void FVoxEvening::Update(double Now)
 void FVoxEvening::EnterMontage(const FString& Why, double Now)
 {
 	State.Phase = EVoxEveningPhase::Montaggio;
-	State.TimerEnd = 0.0;
+	State.Timer = FVoxRoundTimer();
 	MontageStart = Now;
 	Say(FString::Printf(TEXT("fine del doppiaggio (%s): %d take su %d battute, aspetto le ultime"), *Why, Takes.Num(), State.Assign.Num()));
 	Changed();

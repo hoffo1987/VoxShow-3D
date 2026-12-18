@@ -22,7 +22,7 @@
 #                                                                          Vox.ProvaComputer foto): da lontano, il
 #                                                                          cast, pronti per il via e nel doppiaggio,
 #                                                                          in Saved\Foto\Computer\
-#   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 15 viste in Saved\Foto\Partita
+#   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 19 viste in Saved\Foto\Partita
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
@@ -134,6 +134,21 @@ if (-not $finale) {
 }
 $testo = ($finale.Line -replace '^.*?foto:\s*', '').Trim()
 if ($testo -like 'FATTO*') {
+    if ($Stanza -or $Computer) {
+        $serie = if ($Stanza) { 'Stanza' } else { 'Computer' }
+        $nomi = if ($Stanza) {
+            '1-al-microfono','2-dall-ingresso','3-porta','4-registra','5-take-pronta','6-copione','7-copione-dopo'
+        } else {
+            '1-lontano','2-cast','3-pronti','4-doppiaggio'
+        }
+        foreach ($nome in $nomi) {
+            $scatto = Get-Item -LiteralPath (Join-Path $Saved "Foto\$serie\$nome.png") -ErrorAction SilentlyContinue
+            if (!$scatto -or !$scatto.Length -or $scatto.LastWriteTime -lt $inizio) {
+                Write-Output "foto: manca lo scatto aggiornato di $serie, $nome. Registro in $log"
+                exit 1
+            }
+        }
+    }
     if ($Casa) {
         if (!(Select-String -Path $log -SimpleMatch 'casa: allestimento pronto, 14 luoghi' -Quiet)) {
             Write-Output "foto: manca l'allestimento della partita in $log"
@@ -141,6 +156,7 @@ if ($testo -like 'FATTO*') {
         }
         $viste = 'foyer','portone','corridoio_sx','corridoio_dx','ristoro','proiettore','cinema'
         $viste += 1..8 | ForEach-Object { "stanza_$_" }
+        $viste += 'regia_1','regia_5','leggio_1','leggio_5'
         $tempi = Select-String -Path $log -Pattern 'foto: partita ' -Encoding UTF8
         foreach ($vista in $viste) {
             $png = Get-Item -LiteralPath (Join-Path $Saved "Foto\Partita\$vista.png") -ErrorAction SilentlyContinue

@@ -1,173 +1,282 @@
-"""Tastiera compatta senza fili. Il poggiapolsi rimane sul banco."""
+"""Tastiera senza fili ISO italiana, tasti scolpiti e comando di montaggio."""
 
 import sys
 from math import cos, radians, sin, tau
 from pathlib import Path
-from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from comune import Model, export_static
+from comune import export_model
+from regia import AMBER, COPPER, DARK, GOLD, PAPER, RUBBER, STEEL, TEAL
+from tasti import LEFT, RIGHT, ROWS, UNIT, WHEEL, keys, uv
+from terminale import CAPS, Terminal, generate
 
 
-def legend(m, slot, local, x, y, glyph, height=1.255, scale=1):
-    # Stampa dei tasti su griglia 3 × 5. Ogni tratto è una striscia di inchiostro
-    # nello stesso spazio inclinato del copritasto, 0,25 mm sopra la superficie.
-    # I punti sono numerati da sinistra a destra, a partire dall'angolo in basso.
-    lines = {
-        "Q": "02ec0 42", "W": "c042e", "E": "ec02 68", "R": "0ce86 72",
-        "T": "ce d1", "Y": "c7e 71", "U": "c02e", "I": "d1", "O": "02ec0",
-        "P": "0ce86", "A": "09db2 68", "S": "ec6820", "D": "0cdb510", "F": "0ce 68",
-        "G": "ec0287", "H": "c0 e2 68", "J": "e213", "K": "c0 e62", "L": "c02",
-        "Z": "ce02", "X": "c2 e0", "C": "ec02", "V": "c1e", "B": "0cdb7510 67",
-        "N": "0c2e", "M": "0c7e2", "1": "9d1", "2": "ce8602", "3": "ce20 68",
-        "4": "c68 e2", "5": "ec6820", "6": "ec0286", "7": "ce0", "8": "ce20c 68",
-        "9": "86ce20", "0": "ce20c",
-        "<": "86 963", "^": "1d 9db", ">": "68 b85", "v": "d1 315",
-        "+": "68 a4", "-": "68", "/": "0e", ",": "40", ".": "14", "'": "da",
-        "[": "dc01", "]": "de21", "=": "9b 35", ";": "da 40",
-    }
-
-    def point(label):
-        row, col = divmod(int(label, 16), 3)
-        return (col-1)*.243, (row-2)*.185
-
-    for path in lines[glyph].split():
-        for a, b in zip(path, path[1:]):
-            u, v = point(a)
-            p, q = point(b)
-            k = .052/((p-u)**2 + (q-v)**2)**.5
-            dx, dy = (p-u)*k, (q-v)*k
-            start = len(m.vertices)
-            for i, j in ((u-dx+dy, v-dy-dx), (p+dx+dy, q+dy-dx),
-                         (p+dx-dy, q+dy+dx), (u-dx-dy, v-dy+dx)):
-                m.vertices.append(Vector(local(x+i*scale, y+j*scale, height)))
-            m.face(range(start, start+4), slot)
+PITCH = 2.5
+C, S = cos(radians(PITCH)), sin(radians(PITCH))
+AXIS = (0, -S, C)
+BASE = 1.159
+TILT = (PITCH, 0, 0)
 
 
-def keyboard(m, dark, steel, brass):
-    # Scocca a cuneo, fianchi in alluminio. Il bordo basso guarda il doppiatore.
-    tilt = 4
-    c, s = cos(radians(tilt)), sin(radians(tilt))
+def point(x, y, z):
+    return x, C*y-S*z, BASE+S*y+C*z
 
-    def local(x, y, z):
-        return (x, y*c-z*s, 1.13+y*s+z*c)
 
-    m.box(dark, local(0, 0, 0), (36.8, 13.4, 1.12), 1.2, .28, 5, (tilt, 0, 0))
-    m.box("MI_Tela", local(0, 0, .54), (35.23, 12.35, .079), .74, steps=5, rotation=(tilt, 0, 0))
-    for side in (-1, 1):
-        m.box(steel, local(side*18.1, 0, 0), (.65, 12.2, 1.15), .29, .1, 1, (tilt, 0, 0))
-        m.box("MI_Tela", (side*13.4, -5.31, .12), (4.4, 1.3, .24), .47, .09, 4)
-        m.box(dark, (side*13.4, 5, .57), (4.4, 1.3, .84), .45, .16, 5)
-        m.box("MI_Tela", (side*13.4, 5, .11), (4.23, 1.15, .22), .45, .07, 4)
-        m.box(brass, local(side*18.1, 0, .57), (.18, 11.6, .052), .075, rotation=(tilt, 0, 0))
-    # I tasti si allargano alla base e hanno una vera fuga tra le file.
-    rows = (
-        [1.4, 1.25, 1.25, 6, 1.25, 1.25, 1.1, 1, 1, 1],
-        [2.4] + [1]*10 + [2.1, 1, 1.5],
-        [1.8] + [1]*11 + [2.2, 1, 1],
-        [1.5] + [1]*12 + [1.5, 1, 1],
-        [1]*13 + [2, 1, 1],
-    )
-    labels = (
-        {0:"CTRL", 1:"FN", 2:"ALT", 4:"ALT", 5:"FN", 6:"CTRL"},
-        {0:"MAIUSC", 8:",", 9:".", 10:"/", 11:"MAIUSC", 13:"MUTO"},
-        {0:"BLOC", 10:";", 11:"'", 12:"INVIO", 13:"INS", 14:"DEL"},
-        {0:"TAB", 11:"[", 12:"]", 13:"=", 14:"PG+", 15:"PG-"},
-        {0:"ESC", 14:"INIZ", 15:"FINE"},
-    )
-    for row, widths in enumerate(rows):
-        letters = ("", " ZXCVBNM", " ASDFGHJKL", " QWERTYUIOP", " 1234567890")[row]
-        x = -sum(widths)*.98
-        y = (row-2)*1.98-.7
-        for key, width in enumerate(widths):
-            w = width*.98
-            printed = key < len(letters) and letters[key] != " "
-            slot = "MI_Avorio" if printed else "MI_Petrolio"
-            if row == 2 and width == 2.2 or row == 0 and width == 6:
-                slot = brass
-            if row == 0 and key >= 7:
-                slot = steel
-            # Spigoli morbidi e profilo rastremato dei copritasti.
-            rings = []
-            for d, h in ((.07, .51), (.085, .68), (.21, 1.16), (.25, 1.21), (.31, 1.23)):
-                ring = []
-                for corner, (i, j) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-                    for step in range(4):
-                        a = (corner+step/3)*tau/4
-                        ring.append(local(x+w+i*(w-d-.18)+.18*cos(a), y+j*(.81-d)+.18*sin(a), h))
-                rings.append(ring)
-            m.loft(slot, rings)
-            if printed:
-                legend(m, dark, local, x+w-.13, y+.08, letters[key])
-                if letters[key] in ("F", "J"):
-                    m.box(dark, local(x+w, y-.49, 1.255), (.52, .086, .073), rotation=(tilt, 0, 0))
-            elif row == 0 and key >= 7:
-                legend(m, dark, local, x+w, y, "<v>"[key-7])
-            elif row == 1 and key == 12:
-                legend(m, "MI_Avorio", local, x+w, y, "^")
-            elif row == 4 and key in (11, 12):
-                legend(m, "MI_Avorio", local, x+w, y, "-+"[key-11])
-            elif key in labels[row]:
-                word = labels[row][key]
-                scale = min(1., (2*w-.76)/(.79*len(word)))
-                for j, char in enumerate(word):
-                    legend(m, dark if slot == brass else "MI_Avorio", local,
-                           x+w+(j-(len(word)-1)*.5)*.79*scale, y, char, scale=scale)
-            elif row == 4 and key == 13:
-                # Scorciatoie di montaggio e tasti di ritorno.
-                length = 1.18
-                m.box("MI_Avorio", local(x+w, y, 1.25), (length, .13, .065), rotation=(tilt, 0, 0))
-                for sign in (-1, 1):
-                    m.rod("MI_Avorio", local(x+w-.58, y, 1.26), local(x+w-.19, y+sign*.31, 1.26), .064, 5)
-            x += 2*w
+class Keyboard(Terminal):
+    def __init__(self):
+        super().__init__()
+        self.printed = {}
+
+    def sticker(self, first, projection):
+        for i in range(first, len(self.vertices)):
+            self.printed[i] = uv(*projection(*self.vertices[i]))
+
+    def complete(self, name, limit):
+        obj = super().complete(name, limit)
+        mesh = obj.data
+        layer = mesh.uv_layers.active.data
+        for loop in mesh.loops:
+            pos = self.printed.get(loop.vertex_index)
+            if pos is not None:
+                layer[loop.index].uv = pos
+        return obj
+
+
+def arc(x, y, r, quarter, steps=5):
+    for j in range(steps+1):
+        a = (quarter+j/steps)*tau/4
+        yield x+r*cos(a), y+r*sin(a)
+
+
+def round_rect(w, d, r, steps=5):
+    for i, (sx, sy) in enumerate(((1,1), (-1,1), (-1,-1), (1,-1))):
+        yield from arc(sx*(w-r), sy*(d-r), r, i, steps)
+
+
+def return_shape(w, d, r, inset):
+    """Le due file condividono un solo stampo con la rientranza accanto a ù."""
+    yield from arc(w-r, d-r, r, 0)
+    yield from arc(-w+r, d-r, r, 1)
+    yield from arc(-w+r, inset+r, r, 2)
+    inner = -w+UNIT*.25
+    yield from reversed(list(arc(inner-.114, inset-.114, .114, 0)))
+    yield from arc(inner+r, -d+r, r, 2)
+    yield from arc(w-r, -d+r, r, 3)
+
+
+def cap(m, x, y, row, units, text, base):
+    is_return = text == "Invio"
+    space = text == "spazio"
+    width = units*UNIT/2
+    depth = UNIT if is_return else UNIT/2
+    # Fila numerica e barra hanno un angolo proprio. La sommità si scava
+    # nel mezzo sulla normale del tasto. La barra ha invece dorso convesso.
+    slope = 0 if is_return else (.076, .042, .014, -.013, -.056, -.076)[row]
+    top = (1.092, 1.095, 1.056, 1.069, 1.093, 1.113)[row]
+    if is_return:
+        top = 1.073
+    if space:
+        top = 1.041
+    rings = []
+    for gap, radius, h, k in ((.086,.164,.361,0), (.062,.176,.385,0),
+                              (.065,.177,.462,.03), (.189,.23,top-.115,.88),
+                              (.224,.221,top-.049,.96), (.266,.175,top-.012,1),
+                              (.317,.137,top,1)):
+        w, d = width-gap, depth-gap
+        outline = list(return_shape(w,d,radius,gap) if is_return else round_rect(w,d,radius))
+        rings.append([point(x+u,y+v,h+slope*v*k) for u, v in outline])
+    cx, cy = (.167, .484) if is_return else (0.,0.)
+    for scale in (.874,.683,.471,.255,.111):
+        h = top+(.081 if space else -.086)*(1-scale**2)
+        pts = [(cx+scale*(u-cx),cy+scale*(v-cy)) for u, v in outline]
+        rings.append([point(x+u,y+v,h+slope*v) for u, v in pts])
+    start = len(m.vertices)
+    m.loft(CAPS, rings)
+    m.surface[-2] = (RUBBER, False)
+    m.surface[-1] = (CAPS, True)
+    m.sticker(start, lambda a,b,c: (a, b*C+(c-BASE)*S))
+    if text in ("F", "J"):
+        # Il rilievo si afferra sul labbro anteriore della conca.
+        m.tube(PAPER,[(*point(x+u,y-.497,top-.034),r)
+                      for u,r in ((-.267,.012),(-.239,.041),(.239,.041),(.267,.012))],10)
+    # Sedi e steli. Sotto i copritasti larghi si vedono anche gli stabilizzatori.
+    m.box(DARK, point(x,y,.294), (1.424,1.395,.281), .126, .053, 2, TILT)
+    if units >= 2 or is_return:
+        for side in (-1,1):
+            u,v = (x+.126,y+side*.988) if is_return else (x+side*(4.97 if space else 1.196),y)
+            m.box(RUBBER, point(u,v,.314), (.648,.744,.246), .126, .054, 2, TILT)
+            m.rod(STEEL,point(u-.209,v-.24,.254),point(u+.209,v-.24,.254),.049,8)
+
+
+def chassis(m):
+    # La metà inferiore è un cuneo. Lo spessore dei due piedi rimane identico.
+    shell = []
+    for w,d,r,z,tilted in ((17.78,5.91,.612,.134,False), (17.903,6.033,.735,.174,False),
+                           (18.178,6.308,.819,.372,False), (18.205,6.335,.821,.437,False),
+                           (18.205,6.335,.821,-.276,True), (18.139,6.269,.755,-.224,True)):
+        shell.append([(a,b,BASE+b*S/C+z/C if tilted else z)
+                      for a,b in round_rect(w,d,r,10)])
+    m.loft(DARK, shell)
+    m.box(RUBBER,point(0,0,-.191), (36.22,12.41,.138), .749,.04,9,TILT)
+    m.box(GOLD,point(0,0,-.131), (36.624,12.81,.079), .831,.026,10,TILT)
+    m.box(TEAL,point(0,0,.036), (36.806,13.07,.293), .868,.081,10,TILT)
+    m.box(RUBBER,point(0,0,.168), (35.56,12.36,.104), .503,.044,8,TILT)
+    # Finestra fresata. Il bordo lascia libero il fondo della matrice.
+    rim = ((18.391,6.526,.873,.131), (18.41,6.55045,.885,.199),
+           (18.41,6.55045,.885,.361), (18.386,6.512,.861,.407),
+           (18.329,6.455,.804,.441), (18.29,6.416,.765,.449),
+           (17.763,6.138,.444,.449), (17.683,6.058,.364,.396),
+           (17.671,6.046,.352,.344), (17.671,6.046,.352,.131))
+    walls = [[point(u,v,z) for u,v in round_rect(w,d,r,12)] for w,d,r,z in rim]
+    start = len(m.faces)
+    m.loft(TEAL, walls, closed=True)
+    for k in range(len(rim)):
+        for edge in range(len(walls[0])):
+            m.surface[start+k*len(walls[0])+edge] = (GOLD if k == 4 else TEAL,k not in (5,9))
+    def rail(x,y,w,d):
+        m.box(TEAL,point(x,y,.307),(w,d,.279),.102,.04,3,TILT)
+    rail(LEFT+15.19*UNIT,0,.537,12.22)
+    rail(-3.167,3.81,29.194,.377)
+    rail(RIGHT+1.5*UNIT,3.81,6.079,.377)
+    rail(LEFT+1.2*UNIT,5.044,.631,2.118)
+    for i in (5.55,9.85):
+        rail(LEFT+i*UNIT,5.044,.429,2.118)
+    for j in (.5, 2.5):
+        rail(RIGHT+j*UNIT,-3.08,1.79,1.82)
+    # Il bordo posteriore rientra sotto la presa. Rimane uno spazio reale
+    # fra i cursori sporgenti e il limite della collisione originale.
+    for p in m.vertices:
+        if p[1] > 6.12:
+            p[1] = 6.12+.48*(p[1]-6.12)
+
+
+def dial(m):
+    """Manopola di ricerca con zigrinatura in rilievo."""
+    x,y = WHEEL, ROWS[5]
+    m.collar(DARK,point(x,y,.365),AXIS,.978,.846,.219,72)
+    m.collar(GOLD,point(x,y,.482),AXIS,.969,.883,.046,72)
+    m.rod(RUBBER,point(x,y,.2),point(x,y,.611),.807,64)
+    # La diagonale di ogni quadrilatero unisce i due punti bassi. Ciascun
+    # picco ora ha quattro faccette, fra loro si leggono i tagli incrociati.
+    sides = 88
+    rings = []
+    for j in range(10):
+        ring = []
+        for i in range(sides):
+            a = i*tau/sides
+            r = .819 if (i+j)%2 and j not in (0,9) else .772
+            ring.append(point(x+r*cos(a), y+r*sin(a), .513+.054*j))
+        rings.append(ring)
+    first = len(m.faces)
+    m.loft(GOLD,rings,False)
+    for k in range(sides*9):
+        a,b,c,d = m.faces[first+k]
+        if (k+k//sides)%2:
+            a,b,c,d = b,c,d,a
+        m.faces[first+k] = (a,b,c)
+        m.face((a,c,d),GOLD)
+    m.tube(GOLD,[(*point(x,y,z),r) for z,r in
+                 ((.986,.748),(1.017,.789),(1.063,.786),(1.113,.74),(1.13,.685))],64)
+    m.rod(DARK,point(x,y,1.123),point(x,y,1.144),.644,64)
+    m.collar(STEEL,point(x,y,1.147),AXIS,.58,.561,.017,64)
+    m.rod(TEAL,point(x,y,1.137),point(x,y,1.157),.538,64)
+    m.rod(PAPER,point(x-.099,y+.218,1.158),point(x-.211,y+.439,1.158),.047,12)
+    for j in range(13):
+        a = (j-6)*.398
+        m.rod(PAPER,point(x+.926*sin(a),y+.926*cos(a),.499),
+              point(x+.926*sin(a),y+.926*cos(a),.522), .031 if j%3 else .042,8)
+
+
+def indicators(m):
+    x,y = RIGHT+1.5*UNIT, ROWS[2]
+    m.box(TEAL,point(x,y,.309),(6.13,1.841,.27),.196,.06,4,TILT)
+    m.box(GOLD,point(x,y,.439),(5.49,1.416,.137),.278,.056,6,TILT)
+    start = len(m.vertices)
+    m.box(CAPS,point(x,y,.503),(5.29,1.263,.084),.235,.032,5,TILT)
+    m.sticker(start, lambda a,b,c: (a, b*C+(c-BASE)*S))
+    for j in range(3):
+        p = x+1.128+j*.505
+        m.collar(STEEL,point(p,y+.174,.561),AXIS,.149,.112,.053,16)
+        m.tube(AMBER if j==0 else TEAL,[(*point(p,y+.174,z),r) for z,r in
+                                       ((.522,.116),(.573,.112),(.604,.081),(.615,.046))],16)
+
+
+def socket(m):
+    # I due selettori e la presa guardano il monitor. L'asse X si inverte
+    # quando si legge dal retro, la scritta rimane rivolta verso l'alto.
+    start = len(m.vertices)
+    x0 = -12.64
+    rear = (90,0,180)
+    m.box(GOLD,(x0,6.454,1.21),(6.81,1.343,.195),.274,.035,6,rear)
+    first = len(m.vertices)
+    m.box(CAPS,(x0,6.543,1.21),(6.661,1.202,.09),.26,.036,5,rear)
+    m.sticker(first,lambda a,b,c: (x0-a,7.813+c-1.21))
+    for x,shift in ((x0+2.172,.475),(x0,.38)):
+        m.box(RUBBER,(x,6.598,1.071),(1.538,.484,.063),.183,.027,4,rear)
+        m.box(DARK,(x+shift,6.661,1.071),(.663,.407,.162),.116,.065,4,rear)
+        for i in (-1,0,1):
+            m.box(STEEL,(x+shift+i*.131,6.745,1.071),(.056,.297,.036),.023,.011,2,rear)
+    x = x0-2.124
+    m.box(RUBBER,(x,6.595,1.071),(1.277,.594,.095),.276,.028,5,rear)
+    # Le quattro sezioni chiudono la parete del connettore, lasciando
+    # in vista la linguetta e i contatti dorati nel vano.
+    m.loft(STEEL,[[(x+u,y,1.071-v) for u,v in round_rect(w,d,r,8)]
+                  for w,d,r,y in ((.52,.211,.201,6.635),(.52,.211,.201,6.708),
+                                  (.477,.17,.16,6.708),(.477,.17,.16,6.635))],closed=True)
+    m.box(DARK,(x,6.661,1.071),(.712,.092,.084),.039,.021,4,rear)
     for i in range(12):
-        x = (i-5.5)*2.12-4
-        m.box(brass if i == 0 else dark, local(x, 5.1, .77),
-              (1.84, 1.26, .6), .18, .07, 3, (tilt, 0, 0))
-        label = "F"+str(i+1)
-        for j, char in enumerate(label):
-            legend(m, dark if i == 0 else "MI_Avorio", local,
-                   x+(j-(len(label)-1)*.5)*.43, 5.1, char, 1.097, .51)
-    for i in range(3):
-        m.box("MI_Opale" if i == 0 else steel, local(11+i*1.6, 5.15, .58), (1, .24, .12),
-              rotation=(tilt, 0, 0))
-    # Jog a filo dell'ultima fila per cercare un punto della registrazione.
-    # Ghiera zigrinata e incavo per il dito restano nel profilo del tasto.
-    axis = (0,-s,c)
-    m.collar(brass,local(16,5.08,.674),axis,.89,.76,.211,36)
-    m.rod(dark,local(16,5.08,.58),local(16,5.08,1.062),.712,36)
-    for i in range(16):
-        a = i*tau/16
-        x,y = 16+.71*cos(a),5.08+.71*sin(a)
-        m.rod(steel,local(x,y,.779),local(x,y,1.028),.039,6)
-    m.collar(steel,local(16.34,5.01,1.066),axis,.215,.151,.076,16)
+        m.box(GOLD,(x+(i-5.5)*.05,6.672,1.119),(.029,.044,.014))
+    for p in m.vertices[start:]:
+        p[1] -= .203
+
+
+def underside(m):
     for sign in (-1,1):
-        x = 9.36+sign*.21
-        m.loft("MI_Avorio", [[local(x-sign*.14,5.15-sign*.27,h),local(x+sign*.18,5.15,h),
-                              local(x-sign*.14,5.15+sign*.27,h)] for h in (.552,.632)],False)
-    # Fondo apribile, viti di assemblaggio e indicatore per l'associazione.
-    m.box(steel, local(0, 2.98, -.554), (14.32, 4.1, .08),
-          .74, steps=6, rotation=(tilt, 0, 0))
-    m.box(dark, local(0, 2.98, -.58), (14.06, 3.84, .09),
-          .63, steps=6, rotation=(tilt, 0, 0))
-    for side in (-1, 1):
-        for y in (-3, 0, 3):
-            x = side*16.5
-            m.rod(steel, local(x, y, -.53), local(x, y, -.639), .222, 14)
-            m.rod("MI_Tela", local(x, y, -.63), local(x, y, -.65), .097, 6)
-    m.rod(brass, local(9, 3, -.53), local(9, 3, -.661), .58, 24)
-    m.rod("MI_Tela", local(9, 3, -.65), local(9, 3, -.69), .41, 24)
-    for j in range(4):
-        m.box(steel, local(0, 3.41+j*.238, -.627), (2.32, .114, .049),
-              rotation=(tilt, 0, 0))
+        for side in (-1,1):
+            x,y = side*13.9,sign*5.12
+            m.box(GOLD,(x,y,.121),(4.85,1.16,.093),.509,.033,6)
+            m.box(RUBBER,(x,y,.067),(4.61,.995,.134),.465,.056,7)
+            for i in range(-9,10):
+                m.box(DARK,(x+i*.204,y,.005),(.074,.686,.009),.033,steps=2)
+        for row in (-1,1):
+            # Teste delle viti incassate sul fondo.
+            for x in (sign*16.981,sign*8.46):
+                y = row*4.77
+                m.rod(RUBBER,(x,y,.157),(x,y,.101),.27,24)
+                m.tube(STEEL,[(x,y,h,r) for h,r in
+                              ((.119,.21),(.089,.218),(.065,.179))],24)
+                m.rod(DARK,(x,y,.074),(x,y,.061),.112,6)
+        for j in range(8):
+            m.box(RUBBER,(sign*(10.42+j*.531),0,.136),(.244,2.03,.076),.119,.035,5)
+    m.box(TEAL,(0,.07,.131),(17.4,6.193,.089),.598,.038,6)
+    m.box(DARK,(0,.07,.105),(17.08,5.886,.086),.521,.038,6)
+    m.box(GOLD,(0,0,.073),(15.14,2.465,.072),.278,.024,6)
+    first = len(m.vertices)
+    m.box(CAPS,(0,0,.047),(14.937,2.266,.069),.226,.022,6)
+    m.sticker(first, lambda x,y,z: (x,-7.89-y))
+    for side in (-1,1):
+        m.box(RUBBER,(side*7.85,-1.92,.067),(.782,.461,.057),.203,steps=5)
+        m.box(TEAL,(side*7.85,-1.92,.035),(.499,.362,.06),.124,.024,4)
+        for i in (-1,0,1):
+            m.box(DARK,(side*7.85+.129*i,-1.92,.006),(.053,.21,.011),.023,steps=2)
+    for i in range(4):
+        m.box(STEEL,(0,1.796+i*.195,.065),(2.81,.107,.079),.044,.023,4)
 
 
-def build(name):
-    m = Model()
-    keyboard(m, "MI_Metallo", "MI_Alluminio", "MI_Ottone")
-    m.collision((0, 0, 1.3), (36.82, 13.12, 2.6))
-    return m.finish(name, 24000)
+def build(name, fabric_folder=None):
+    if fabric_folder:
+        generate(fabric_folder, "keys")
+    m = Keyboard()
+    chassis(m)
+    for button in keys():
+        cap(m,*button)
+    dial(m)
+    indicators(m)
+    socket(m)
+    underside(m)
+    m.collision((0,0,1.3),(36.82,13.12,2.6))
+    return m.complete(name,330000)
 
 
 if __name__ == "__main__":
-    export_static(__file__, build)
+    export_model(__file__,build,with_textures=True)

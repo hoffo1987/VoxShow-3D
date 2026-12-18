@@ -103,7 +103,7 @@ struct VOXSHOW_API FVoxComputerPage
 	FString Phase;
 	EVoxComputerTone PhaseTone = EVoxComputerTone::Normal;
 	/** Fine del timer in secondi del server, zero senza timer: lo schermo conta da solo i secondi che restano. */
-	double TimerEnd = 0.0;
+	FVoxRoundTimer Timer;
 	/** La riga che dice cosa fare adesso. */
 	FString Lead;
 	TArray<FVoxComputerChip> Players;

@@ -19,6 +19,13 @@ namespace VoxComputerScreen
 	constexpr float Outline = 1.f;
 	constexpr float OutlineOn = 2.f;
 
+	// Alcuni titoli usano la barra lunga U+29F8 per i nomi di file Windows.
+	// Il font di Slate ha la barra normale. Titolo originale e chiave restano invariati.
+	FText DisplayText(const FString& Value)
+	{
+		return FText::FromString(Value.Replace(TEXT("\u29F8"), TEXT("/")));
+	}
+
 	FButtonStyle MakeStyle(const FSlateBrush& Normal, const FSlateBrush& Hovered, const FSlateBrush& Pressed, const FSlateBrush& Disabled)
 	{
 		return FButtonStyle()
@@ -86,7 +93,7 @@ FLinearColor SVoxComputerScreen::ToneColor(EVoxComputerTone Tone) const
 TSharedRef<SWidget> SVoxComputerScreen::MakeText(const FString& Text, float Pixels, const FLinearColor& Color, bool bBold, bool bWrap) const
 {
 	return SNew(STextBlock)
-		.Text(FText::FromString(Text))
+		.Text(VoxComputerScreen::DisplayText(Text))
 		.Font(FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FVoxUiTokens::FontPoints(Pixels)))
 		.ColorAndOpacity(FSlateColor(Color))
 		.AutoWrapText(bWrap);
@@ -340,7 +347,7 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 			SNew(SBorder).BorderImage(&PaperBrush).Padding(FMargin(T.Lg, T.Sm))
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(Page.SceneTitle))
+				.Text(VoxComputerScreen::DisplayText(Page.SceneTitle))
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", FVoxUiTokens::FontPoints(T.Dialogue)))
 				.ColorAndOpacity(FSlateColor(T.Ink))
 				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
@@ -353,7 +360,7 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 		Header->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, T.Lg, 0.f)
 			[MakeText(TEXT("E o Esc per tornare in stanza"), T.Caption, T.TextSecondary)];
 	}
-	if (Page.TimerEnd > 0.0)
+	if (Page.Timer.EndSeconds > 0.0)
 	{
 		Header->AddSlot().AutoWidth().VAlign(VAlign_Center)
 		[

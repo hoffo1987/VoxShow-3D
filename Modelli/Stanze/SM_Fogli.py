@@ -1,85 +1,100 @@
-"""Coppia di pagine A4 solidali ai fermagli incernierati. La stampa le segue durante il giro."""
+"""Copione mobile con carta, pinze in ottone, gommini e molle di torsione."""
 
 import sys
 from math import cos, radians, sin
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from comune import Model, export_static
-from leggio import HINGE, board_part, finish, local, rect
+from comune import Model
+from fascicolo import top_sheet
+from leggio import HINGE, PITCH, board_part, export_lectern, finish, local, rect
 
 
-def script_sheet(m, local, center):
-    """Il ricciolo si alza all'esterno, lontano dalla battuta e dall'area di stampa."""
-    side = 1 if center > 0 else -1
-    columns = sorted(side*x for x in (-10.5, 3.8, 5.3, 6.7, 8.1, 9.2, 10.1, 10.5))
-    # L'angolo del foglio si arriccia in diagonale sotto il numero di pagina.
-    rows = (-18.05, -17.87, -17.56, -17.14, -16.58, -15.8, -15.1, -14.6, 11.65)
+BRASS, STEEL = "MI_Tornito", "MI_Cromo"
+RUBBER, DARK, BLUE = "MI_Gomma", "MI_Ghisa", "MI_SmaltoPetrolio"
+
+
+def pressure_clip(m, x):
+    """Il tondino lavora sui due piedini in gomma. La linguetta libera il foglio."""
+    box = board_part(m)
+    y0,z0 = HINGE
+
+    def sleeve(slot, dx, radius, length, bore=.261):
+        m.collar(slot,local(x+dx,y0,z0),(1,0,0),radius,bore,length,36)
+
+    # La boccola scorre sul perno fisso. I due rasamenti si fermano prima delle spalle.
+    sleeve(DARK,0,.395,4.81)
+    sleeve(BRASS,0,.435,1.96,.381)
+    for sign in (-1,1):
+        sleeve(STEEL,sign*2.39,.458,.106,.267)
+        sleeve(BRASS,sign*2.126,.475,.416,.374)
+        sleeve(DARK,sign*2.196,.478,.043,.461)
+        sleeve(STEEL,sign*.969,.445,.087,.385)
+        sleeve(BRASS,sign*1.847,.443,.078,.385)
+
+    # La barra anteriore e i fianchi si raccordano con una piega a raggio costante.
+    def path(sign):
+        arm = [(2.099,12.25,6.12),(2.099,11.38,5.906),(2.099,10.93,5.815)]
+        for k in range(1,10):
+            a = radians(10*k)
+            arm.append((1.745+.354*cos(a),10.93-.354*sin(a),5.813-.022*sin(a)))
+        return [(*local(x+sign*u,y,z),.106) for u,y,z in arm]
+
+    m.tube(BRASS,path(-1)+path(1)[::-1],14)
+    m.collar(BRASS,local(x,10.576,5.791),(1,0,0),.147,.105,1.12,28)
+    for sign in (-1,1):
+        # I gommini si appoggiano alla carta a quota 5,63. La bocca del fermaglio
+        # si restringe un poco vicino agli orli di acciaio.
+        def grip(slot, profile):
+            m.tube(slot,[(*local(x+sign*u,10.576,5.791),radius) for u,radius in profile],22)
+        grip(RUBBER,((.896,.112),(.918,.148),(.951,.161),(1.682,.161),(1.73,.14),(1.748,.112)))
+        for dx in (.956,1.676):
+            grip(STEEL,((dx-.03,.145),(dx-.022,.164),(dx+.022,.164),(dx+.03,.145)))
+        for dx in (1.072,1.158,1.244,1.33,1.416,1.502,1.588):
+            grip(DARK,((dx-.014,.156),(dx,.163),(dx+.014,.156)))
+
+        # Cinque spire, con filo da 1 mm e passo da 1,27 mm. Il terminale lungo
+        # si posa sulla barra, quello corto rientra sotto la boccola.
+        spring = [(*local(x+sign*1.22,10.61,5.912),.052),
+                  (*local(x+sign*1.135,10.82,6.021),.052)]
+        for k in range(112):
+            a = radians(116.-18*k)
+            spring.append((*local(x+sign*(1.072+.00635*k),y0+.49*cos(a),z0+.49*sin(a)),.052))
+        spring.append((*local(x+sign*1.927,12.34,5.793),.052))
+        m.tube(STEEL,spring,9)
+
+    # Leva in lamiera stampata. La sezione si incurva fino a fasciare il corpo
+    # della cerniera. L'impronta sulla presa segue la pendenza del dorso.
+    sections = ((10.344,5.893,.463),(10.372,5.925,.57),(10.429,5.967,.636),
+                (10.538,5.991,.669),(10.77,6.021,.651),(11.152,6.085,.613),
+                (11.558,6.18,.603),(11.801,6.264,.66),(12.04,6.402,.78),
+                (12.252,6.494,.804),(12.457,6.49,.79))
     rings = []
-    for y in rows:
-        edge = []
-        for x in columns:
-            fold = max(0, 1-(10.5-side*x)/5.2-(18.05+y)/3.45)
-            lift = fold*fold*(1.56 if center > 0 else .79)
-            edge.append((center+x-side*.24*lift, y+.41*lift, 5.63+lift))
-        rings.append([local(*p) for p in edge] + [local(x, y, z-.054) for x, y, z in reversed(edge)])
-    # I bordi tagliati hanno normali distinte dalle due facce della carta.
-    start = len(m.faces)
-    m.loft("MI_Avorio", rings)
-    for i in range(len(rings)-1):
-        for k in (1, 2):
-            m.surface[start+(2*i+k)*len(columns)-1] = ("MI_Avorio", False)
-    # Anche gli spessori terminali sono a quad, senza ventagli di triangoli allineati.
-    for i in range(len(m.faces)-2, len(m.faces)):
-        cap = m.faces[i]
-        # Entrambe le testate hanno gli stessi indici speculari sul verso inferiore.
-        m.faces[i] = (cap[0], cap[1], cap[-2], cap[-1])
-        for j in range(1, len(columns)-1):
-            m.face((cap[j], cap[j+1], cap[-2-j], cap[-1-j]), "MI_Avorio")
+    for y,z,w in sections:
+        rings.append([local(x+u,y,z+t) for u,t in (
+            (-w,.008),(-w+.012,.041),(-w+.041,.055),(0,.074),(w-.041,.055),
+            (w-.012,.041),(w,.008),(w,-.033),(w-.02,-.067),(w-.068,-.089),
+            (-w+.068,-.089),(-w+.02,-.067),(-w,-.033))])
+    m.loft(BRASS,rings)
+    # Inserto smaltato di presa con sottili nervature trasversali e ribattino.
+    m.box(BLUE,local(x,11.117,6.151),(1.087,1.11,.115),.207,.035,6,(PITCH+11.5,0,0))
+    for j in range(5):
+        y = 10.798+j*.152
+        z = 6.22+.204*(y-11.117)
+        m.rod(BRASS,local(x-.379,y,z),local(x+.379,y,z),.027,10)
+    m.tube(STEEL,[(*local(x,11.893,h),r) for h,r in
+                   ((6.338,.151),(6.449,.145),(6.47,.128),(6.491,.085))],22)
+    box(DARK,x,11.893,6.488,(.171,.038,.023),.012)
 
 
 def build(name):
     m = Model()
-    dark, steel, brass = "MI_Metallo", "MI_Alluminio", "MI_Ottone"
-    board = board_part(m)
-    for x in (-11, 11):
-        script_sheet(m, local, x)
-        # Filetti tipografici, numerazione nel margine e piccolo simbolo sonoro.
-        # Le basi dei testi in Unreal restano a quota 5,73.
-        board(brass, x, 4.45, 5.64, (17.8, .094, .04), .036)
-        for side in (-1, 1):
-            board(brass, x+side*5.82, -13.8, 5.64, (6.12, .066, .04), .025)
-        for i, size in enumerate((.29, .63, 1.01, .54, 1.19, .74, .31)):
-            board(dark, x+(i-3)*.41, 8.29, 5.66, (.21, size, .09), .09)
-        # Segni di respiro a matita e richiami alla battuta sul margine.
-        for y in ((-6.25,) if x < 0 else (.23, -6.21)):
-            m.tube(dark, [(*local(x+u, y+v, 5.645), .054)
-                          for u, v in ((-9.25, .71), (-9.76, .64), (-9.8, -.63), (-9.26, -.66))], 6)
-            for dx in (9.21, 9.54):
-                m.rod(dark, local(x+dx, y-.36, 5.645), local(x+dx+.22, y+.33, 5.645), .046, 6)
-        # La pinza e la carta girano insieme. Il bordo del foglio arriva a v=11,65.
-        # La lamella lo prende per 13 mm e risale verso la boccola dal lato mobile.
-        board(brass, x, 11.31, 5.716, (4.2, 1.94, .19), .35, .074)
-        board(dark, x, 10.77, 5.835, (3.42, .37, .1), .16, .04)
-        m.collar(dark, local(x, *HINGE), (1, 0, 0), .45, .263, 4.77, 32)
-        for side in (-1, 1):
-            m.collar(brass, local(x+side*2.19, *HINGE), (1, 0, 0), .49, .274, .28, 28)
-            # Molla di ritegno avvolta sul lato della linguetta. Il terminale
-            # rientra nella pinza senza attraversare il dorso della carta.
-            coil = [(*local(x+side*1.12, 10.76, 5.86), .057),
-                    (*local(x+side*1.20, 11.61, 6.12), .057)]
-            for j in range(49):
-                a = radians(171-j*29)
-                coil.append((*local(x+side*(1.22+.73*j/48), 12.4+.49*cos(a),
-                                    6.18+.49*sin(a)), .057))
-            coil.append((*local(x+side*2.04, 12.15, 5.82), .057))
-            m.tube(steel, coil, 7)
-        # Tratto di presa sulla pinza sopra il filo tipografico.
-        for i in range(-2, 3):
-            board(steel, x+i*.34, 11.30, 5.826, (.14, .45, .091), .066, .032)
-    hulls = [rect((x, -3.2, 5.60), (21, 29.7, .12)) for x in (-11, 11)]
-    return finish(m, name, hulls, 11500)
+    for side in (-1,1):
+        top_sheet(m,side)
+        pressure_clip(m,11*side)
+    hulls = [rect((x,-3.2,5.60),(21,29.7,.12)) for x in (-11,11)]
+    return finish(m,name,hulls,45000)
 
 
 if __name__ == "__main__":
-    export_static(__file__, build)
+    export_lectern(__file__, build)

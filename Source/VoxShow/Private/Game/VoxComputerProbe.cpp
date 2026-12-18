@@ -309,7 +309,7 @@ namespace VoxComputerProbe
 					return true;
 				}
 				const AGameStateBase* State = World.GetGameState();
-				const int32 Left = State ? FMath::RoundToInt(static_cast<float>(View.TimerEnd - State->GetServerWorldTimeSeconds())) : -1;
+				const int32 Left = State ? View.Timer.SecondsLeft(State->GetServerWorldTimeSeconds()) : -1;
 				Report(FString::Printf(TEXT("host: via dal computer, timer di %d s"), Left));
 				return Next(Now);
 			}
@@ -355,13 +355,14 @@ namespace VoxComputerProbe
 				return Next(Now);
 			case 4:
 			{
-				if (View.Phase != EVoxEveningPhase::Doppiaggio)
+				const FVoxComputerPage& Page = Mine.GetPage();
+				if (View.Phase != EVoxEveningPhase::Doppiaggio || Page.Timer.EndSeconds != View.Timer.EndSeconds)
 				{
 					return true;
 				}
 				const AGameStateBase* State = Me.GetWorld()->GetGameState();
-				const int32 Left = State ? FMath::RoundToInt(static_cast<float>(View.TimerEnd - State->GetServerWorldTimeSeconds())) : -1;
-				Report(FString::Printf(TEXT("ospite: il doppiaggio parte, il computer conta %s (timer di %d s)"), *Mine.GetPage().Phase, Left));
+				const int32 Left = State ? Page.Timer.SecondsLeft(State->GetServerWorldTimeSeconds()) : -1;
+				Report(FString::Printf(TEXT("ospite: il doppiaggio parte, il computer conta %s (timer di %d s)"), *Page.Phase, Left));
 				Me.LeaveComputer();
 				return End(TEXT("FATTO"));
 			}

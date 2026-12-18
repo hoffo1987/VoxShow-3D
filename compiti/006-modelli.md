@@ -294,3 +294,9 @@ le prove del personaggio, la bocca e le deroghe alla prima richiesta. Le tabelle
 descrivono il primo giro. Per le revisioni successive valgono i conteggi del
 [014](014-studio.md) e dei relativi compiti. La [ricognizione](../docs/arte/asset.md)
 propone zero euro di acquisti per M1. La scelta del budget resta dell'utente.
+
+La [galleria locale](../docs/arte/modelli/index.html) mostra le versioni attuali
+in Unreal. La priorità dell'utente è passata alle revisioni 042–059. Plafoniera,
+targa e TV del primo prototipo hanno lasciato il posto ai modelli delle ali e del
+ristoro. Le immagini restano in `Saved` e vengono richiamate dalla galleria,
+senza caricare nuovi binari su Git LFS.

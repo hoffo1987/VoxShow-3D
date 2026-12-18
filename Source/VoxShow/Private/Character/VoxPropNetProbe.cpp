@@ -28,9 +28,12 @@
 #if !UE_BUILD_SHIPPING
 namespace VoxPropProbe
 {
-	constexpr int32 ItemCount = 30 + VoxLoungeItemCount;
-	constexpr int32 LoungeFirst = 26;
+	constexpr int32 StudioCount = 8;
+	constexpr int32 ItemsPerStudio = 19;
+	constexpr int32 LoungeFirst = StudioCount * ItemsPerStudio;
 	constexpr int32 LoungeEnd = LoungeFirst + VoxLoungeItemCount;
+	constexpr int32 CinemaItems = 4;
+	constexpr int32 ItemCount = LoungeEnd + CinemaItems;
 
 	const FVector GuestSpot(600, -460, 94);
 	const FVector StartSpot(690, -460, 22);
@@ -280,8 +283,9 @@ namespace VoxPropProbe
 					Item->Body->GetCollisionResponseToChannel(ECC_PhysicsBody) != ECR_Block ||
 					!InventoryBySlot.IsValidIndex(Item->Slot) || InventoryBySlot[Item->Slot].IsValid()) { return false; }
 				InventoryBySlot[Item->Slot] = Item;
-				const FVector Home = Item->Home.GetLocation();
-				if (Home.X > 60. && Home.X < 940. && Home.Y < -660.)
+				// Si seguono gli indici assegnati dalla casa, anche se cambia la pianta.
+				// Libro e cuscino della contesa sono sempre quelli del primo studio.
+				if (Item->Slot < ItemsPerStudio)
 				{
 					const FName Model = Item->Body->GetStaticMesh()->GetFName();
 					if (Model == TEXT("SM_Libro")) { Book = Item; }
@@ -290,7 +294,19 @@ namespace VoxPropProbe
 			}
 			for (const auto& Ref : InventoryBySlot) { if (!Ref.IsValid()) { return false; } }
 			if (!Book.IsValid() || !Pillow.IsValid()) { return false; }
+			for (int32 I=ItemsPerStudio; I<LoungeFirst; ++I)
+			{
+				const auto Model = InventoryBySlot[I]->Body->GetStaticMesh();
+				if (Model != InventoryBySlot[I % ItemsPerStudio]->Body->GetStaticMesh())
+				{
+					Report(FString::Printf(TEXT("modello diverso nello studio %d, indice %d, %s"),
+						1 + I/ItemsPerStudio, I, *Model->GetName()));
+					return false;
+				}
+			}
 			Report(FString::Printf(TEXT("inventario di %d oggetti distinti, libro %d e cuscino %d"), InventoryBySlot.Num(), Book->Slot, Pillow->Slot));
+			Report(FString::Printf(TEXT("studi %d da %d, ristoro %d-%d, cinema %d-%d"),
+				StudioCount, ItemsPerStudio, LoungeFirst, LoungeEnd-1, LoungeEnd, ItemCount-1));
 			return true;
 		}
 

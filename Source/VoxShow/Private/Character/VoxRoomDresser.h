@@ -18,14 +18,17 @@
 
 enum class EVoxMatter : uint8;
 class AVoxStudioProp;
-struct FVoxLectern;
 
 // L'origine comune è al centro della sala sul pavimento. Le misure sono in cm.
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
 	bool bPreview = true;
-	TFunction<void(FName, const FVoxLectern&)> AddLectern;
+	// Coordinate dell'allestimento 01. Nell'ala destra si ribalta la pianta,
+	// mantenendo diritti i quadranti, le lettere e gli oggetti impugnabili.
+	bool bMirror = false;
+	FVector Place(FVector P) const { return bMirror ? FVector(P.X,-P.Y,P.Z) : P; }
+	float Facing(float Yaw) const { return bMirror ? 180.f - Yaw : Yaw; }
 	// La partita raccoglie gli oggetti liberi nell'ordine di allestimento, dopo quelli dello studio 01.
 	TFunction<AVoxStudioProp*(UStaticMeshComponent*, const TCHAR*, EVoxMatter, float)> AddLoose;
 	bool MakeLoose(UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) const;
@@ -170,7 +173,7 @@ struct FVoxRoomDresser
 		auto* Part = UVoxFixture::Create(Stage, Name);
 		Part->SetupAttachment(Stage->GetRootComponent());
 		Part->SetStaticMesh(Models.FindChecked(Name));
-		Part->SetRelativeTransform(FTransform(FRotator(0, Yaw, 0), Position, Scale));
+		Part->SetRelativeTransform(FTransform(FRotator(0, Facing(Yaw), 0), Place(Position), Scale));
 		Part->SetCanEverAffectNavigation(false);
 		Part->SetGenerateOverlapEvents(false);
 		Part->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
@@ -213,7 +216,7 @@ struct FVoxRoomDresser
 	float FillRadius(FVector Position, float Requested) const
 	{
 		if (!StudioBounds.IsValid) { return Requested; }
-		const FVector P = Stage->GetActorTransform().TransformPosition(Position);
+		const FVector P = Stage->GetActorTransform().TransformPosition(Place(Position));
 		const FVector ToMin = P - StudioBounds.Min;
 		const FVector ToMax = StudioBounds.Max - P;
 		const double Limit = FMath::Min(FMath::Min(ToMin.X,ToMin.Y),FMath::Min(ToMax.X,ToMax.Y));
@@ -225,7 +228,7 @@ struct FVoxRoomDresser
 		Radius = FillRadius(Position,Radius);
 		auto* Bulb = NewObject<UPointLightComponent>(Stage, NAME_None, RF_Transient);
 		Bulb->SetupAttachment(Stage->GetRootComponent());
-		Bulb->SetRelativeLocation(Position);
+		Bulb->SetRelativeLocation(Place(Position));
 		Bulb->SetIntensityUnits(ELightUnits::Lumens);
 		Bulb->SetLightColor(Color);
 		Bulb->SetIntensity(Lumens);
@@ -246,7 +249,7 @@ struct FVoxRoomDresser
 	{
 		auto* Panel = NewObject<URectLightComponent>(Stage, NAME_None, RF_Transient);
 		Panel->SetupAttachment(Stage->GetRootComponent());
-		Panel->SetRelativeLocationAndRotation(Position, (Target - Position).Rotation());
+		Panel->SetRelativeLocationAndRotation(Place(Position), Place(Target - Position).Rotation());
 		Panel->SetIntensityUnits(ELightUnits::Lumens);
 		Panel->SetIntensity(Lumens);
 		Panel->SetLightColor(Color);
@@ -274,7 +277,7 @@ struct FVoxRoomDresser
 	{
 		auto* Text = NewObject<UTextRenderComponent>(Stage, NAME_None, RF_Transient);
 		Text->SetupAttachment(Stage->GetRootComponent());
-		Text->SetRelativeLocationAndRotation(Position, FRotator(0, Yaw, 0));
+		Text->SetRelativeLocationAndRotation(Place(Position), FRotator(0, bMirror ? -Yaw : Yaw, 0));
 		Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Text->SetCastShadow(false);
 		Text->SetHorizontalAlignment(EHTA_Center);

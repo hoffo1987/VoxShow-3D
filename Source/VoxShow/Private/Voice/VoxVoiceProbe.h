@@ -18,7 +18,9 @@ class UVoxVoiceSubsystem;
  * - dal foyer si sente la voce dello studio aperto e a metà di un'ala l'altra è fuori portata;
  * - porta chiusa, porta chiusa a chiave, chi ascolta ON AIR: silenzio;
  * - chi ascolta va ON AIR mentre l'altro parla, senza che nessuno si sposti: dal via libera alla take
- *   (UVoxVoiceSubsystem::IsQuietForTake) non deve uscire più niente.
+ *   (UVoxVoiceSubsystem::IsQuietForTake) non deve uscire più niente;
+ * - il livello per la bocca (compito 032): quello che il gioco legge è il livello della voce mandata, uguale da
+ *   vicino e dalla porta aperta, segue le sillabe, e dove non si sente non c'è.
  * Il registro ha una riga «voce-prova:» per caso e una finale; quello che si è sentito va in Saved/voce-prova.wav, da
  * ascoltare in cuffia. Va lanciata con l'audio vero (-DeterministicAudio va bene, -nosound no).
  */
@@ -57,6 +59,14 @@ private:
 		double LevelDb = -200.0;
 		double Brightness = 0.0;
 		TArray<float> Audio;
+		/**
+		 * Il livello per la bocca letto dal gioco, uno per lettura nuova; in dB il picco delle sillabe, la mediana e
+		 * l'oscillazione. Si confronta il picco: la mediana su poche sillabe dipende da dove cade la finestra.
+		 */
+		TArray<float> Speech;
+		double SpeechPeakDb = -200.0;
+		double SpeechDb = -200.0;
+		double SpeechSwingDb = 0.0;
 	};
 
 	explicit FVoxVoiceProbe(UVoxVoiceSubsystem& InVoice);
@@ -89,5 +99,9 @@ private:
 	bool bDone = false;
 	bool bPanning = false;
 	bool bDiagnosed = false;
+	/** Quante letture del livello per la bocca ha fatto il gioco fin qui, e quello che dovrebbe leggere dal segnale mandato. */
+	int32 LastSpeechReads = 0;
+	double ExpectedPeakDb = -200.0;
+	double ExpectedSwingDb = 0.0;
 	TSharedPtr<float, ESPMode::ThreadSafe> SynthLevel = MakeShared<float, ESPMode::ThreadSafe>(0.f);
 };

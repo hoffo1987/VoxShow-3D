@@ -4,6 +4,7 @@
 #include "GameFramework/OnlineReplStructs.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Voice/VoxAcoustics.h"
+#include "Voice/VoxSpeechLevel.h"
 #include "VoxVoiceSubsystem.generated.h"
 
 class AActor;
@@ -13,6 +14,7 @@ class APlayerState;
 class UAudioComponent;
 class USceneComponent;
 class USoundAttenuation;
+class USoundEffectSourcePresetChain;
 class UVOIPTalker;
 class FVoxVoiceProbe;
 
@@ -51,6 +53,19 @@ struct FVoxRemoteVoice
 	double LastHeard = -100.0;
 	double OnsetHeard = -1.0;
 	double OnsetAnnounced = -1.0;
+
+	/** Il misuratore per la bocca (compito 032): la catena data al motore con la voce, e la cella da cui si legge. */
+	UPROPERTY()
+	TObjectPtr<USoundEffectSourcePresetChain> SpeechChain;
+	TSharedPtr<FVoxSpeechCell, ESPMode::ThreadSafe> SpeechCell;
+	/**
+	 * L'ultimo livello letto (valore efficace, 0..1) e quando il mixer ha misurato il blocco più recente di quella
+	 * lettura (FPlatformTime::Seconds); negativo se mai. SpeechReads conta le letture.
+	 */
+	float SpeechLevel = 0.f;
+	double SpeechTime = -1.0;
+	int32 SpeechReads = 0;
+	bool bSpeechLogged = false;
 };
 
 /**
@@ -100,6 +115,15 @@ public:
 	 */
 	bool IsQuietForTake() const;
 
+	/**
+	 * Quanto forte parla adesso Player, per la sua bocca (compito 032): il valore efficace della sua voce già
+	 * decodificata, a blocchi di 10 ms come FVoxMouthTrack, senza il volume con cui la sente questo PC; il blocco più
+	 * forte arrivato dall'ultimo fotogramma. È già a tempo con quello che si sente: niente ritardo da aggiungere.
+	 * Falso se da un decimo di secondo non arriva la sua voce (non parla, porta chiusa, ON AIR, volume a zero) o se
+	 * Player è chi gioca su questo PC.
+	 */
+	bool GetSpeechLevel(const APlayerState* Player, float& OutLevel) const;
+
 	/** Qualcuno ha bussato a questa porta: il colpo si sente secondo le regole. */
 	void PlayKnock(const AVoxDoor* Door);
 
@@ -140,6 +164,8 @@ private:
 	void UpdateVoice(FVoxRemoteVoice& Voice, const FVoxEar& Listener, float DeltaTime);
 	void UpdateRoomAcoustics(FName Space);
 	void MeasureLatency(FVoxRemoteVoice& Voice);
+	void AddSpeechMeter(FVoxRemoteVoice& Voice);
+	void ReadSpeech(FVoxRemoteVoice& Voice);
 	void OnLocalTalking(bool bTalking);
 	USceneComponent* MakeAnchor();
 	APlayerController* GetLocalController() const;

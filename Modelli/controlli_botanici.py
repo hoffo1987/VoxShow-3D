@@ -4,7 +4,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
-def check_support(mesh, rooted=None, *, vine=False):
+def check_support(mesh, rooted=None, *, vine=False, palm=None):
     """Isole geometriche della mesh triangolata, in cm, dal piatto alla cima."""
     from collections import defaultdict
     root = list(range(len(mesh.vertices)))
@@ -32,7 +32,7 @@ def check_support(mesh, rooted=None, *, vine=False):
         triangles = [tuple(lookup[i] for i in face) for face in faces]
         # La diagonale di un fianco non planare può cambiare quando Blender
         # triangola per l'esportazione. Controllare le facce effettive.
-        if vine and len(trees)<27:
+        if (vine and len(trees)<27) or (palm and len(trees)<len(palm)):
             surface = BVHTree.FromPolygons(points,triangles,all_triangles=True)
             for a,b in surface.overlap(surface):
                 if a<b and set(triangles[a]).isdisjoint(triangles[b]):
@@ -84,7 +84,7 @@ def check_support(mesh, rooted=None, *, vine=False):
             raise ValueError(f"Parte sospesa {i} fra {low[i]} e {high[i]}")
         buried += 1
     stats = dict(volumi=len(trees),collegati=len(reached),interni=buried)
-    if rooted or vine:
+    if rooted or vine or palm:
         if rooted and base!=len(rooted):
             raise ValueError(f"Attese {len(rooted)} lamine intere, trovati {base} pezzi")
         # Il suolo è il disco sopra la conca che attraversa il centro del vaso.
@@ -98,6 +98,19 @@ def check_support(mesh, rooted=None, *, vine=False):
         if loose or deco:
             raise ValueError(f"Granuli sospesi {loose}, decori separati {deco}")
         stats.update(granuli=len(trees)-soil-1,rilievi=soil-pot-1)
+        if palm:
+            if base!=len(palm):
+                raise ValueError(f"Palma in {base} parti, attese {len(palm)}")
+            for j,parent in enumerate(palm):
+                contact=links[j].intersection(range(j))
+                if parent is None:
+                    if soil not in links[j] or pot in links[j] or contact:
+                        raise ValueError(f"Colletto da riposizionare {j}")
+                elif parent not in contact:
+                    raise ValueError(f"Innesto separato {j} da {parent}")
+                elif contact!={parent}:
+                    raise ValueError(f"Contatto inatteso {j} con {contact}")
+            return stats
         if vine:
             # Tre tralci, ciascuno seguito dalle sue due radici, poi 18 foglie.
             if base!=27:

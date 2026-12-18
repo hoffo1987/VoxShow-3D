@@ -118,7 +118,7 @@ def texture(folder, name, normal):
                         "T_Calotta_", "T_Serigrafia_", "T_Quadrante_", "T_Canali_", "T_Ingressi_",
                         "T_Terminale_", "T_Tasti_", "T_Canaletto_", "T_Ascolto_", "T_Acetato_",
                         "T_Catalogo_", "T_Ficus_", "T_GresFicus_", "T_Sansevieria_", "T_GresSansevieria_",
-                        "T_Monstera_", "T_GresMonstera_")):
+                        "T_Monstera_", "T_GresMonstera_", "T_Palma_", "T_GresPalma_")):
         # Atlanti senza ripetizioni. Non filtrare il bordo opposto nelle mip.
         tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP)
         tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)

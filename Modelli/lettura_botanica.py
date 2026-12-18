@@ -11,6 +11,7 @@ portraits = {
     '076 · Ficus Burgundy': ('Ficus','05',359,210,-67,.91),
     '077 · Sansevieria Laurentii': ('Sansevieria','06',368,214,-41,1.02),
     '078 · Monstera Deliciosa': ('Monstera','02',358,207,-71,.91),
+    '079 · Palma Elegans': ('Palma','03',353,204,-48,.90),
 }
 hero = bpy.context.scene
 title = globals().get('ritratto',hero.name.split('.')[0])

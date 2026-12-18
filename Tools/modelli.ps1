@@ -310,15 +310,10 @@ foreach ($numero in 1..8) {
 }
 foreach ($specie in 'Ficus','Monstera','Palma','Sansevieria') {
     $arredi["SM_Pianta$specie"] = @{
-        Parti = 'chiome',$specie.ToLowerInvariant(),'Stanze/SM_Pianta','regina','vaso','superfici'
-        Serie = @($specie)
-        Slot = $specie,'Gres'
+        Parti = 'chiome',$specie.ToLowerInvariant(),'Stanze/SM_Pianta','regina','vaso','superfici',('vaso_' + $specie.ToLowerInvariant())
+        Serie = $specie,"Gres$specie"
+        Slot = $specie,"Gres$specie"
     }
-}
-foreach ($specie in 'Ficus','Sansevieria','Monstera') {
-    $arredi["SM_Pianta$specie"].Parti += 'vaso_' + $specie.ToLowerInvariant()
-    $arredi["SM_Pianta$specie"].Serie += "Gres$specie"
-    $arredi["SM_Pianta$specie"].Slot = $specie,"Gres$specie"
 }
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {

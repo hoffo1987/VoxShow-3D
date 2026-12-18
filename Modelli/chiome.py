@@ -17,7 +17,7 @@ from vaso import IVORY, pot, pot_uv
 SIZE = 2048
 PAD = 10
 SPECIES = ("Sansevieria", "Monstera", "Ficus", "Palma")
-OWN_POTS = {"Ficus", "Sansevieria", "Monstera"}
+OWN_POTS = frozenset(SPECIES)
 
 
 def atlas(folder, name, species):

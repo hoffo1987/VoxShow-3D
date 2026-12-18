@@ -15,7 +15,7 @@ sys.path.insert(0,str(ROOT/'Modelli'))
 gallery = bpy.context.scene
 source = gallery.objects['SM_PiantaMonstera']
 if any(m.name.startswith('MI_') and m.name.split('.')[0] not in
-       {'MI_Gres','MI_GresFicus','MI_GresSansevieria','MI_GresMonstera','MI_Palma','MI_Sansevieria',
+       {'MI_Gres','MI_GresFicus','MI_GresSansevieria','MI_GresMonstera','MI_GresPalma','MI_Palma','MI_Sansevieria',
         'MI_Ficus','MI_Monstera'} for m in bpy.data.materials):
     raise RuntimeError("Partire dalla sola tavola delle specie")
 bpy.ops.scene.new(type='EMPTY')

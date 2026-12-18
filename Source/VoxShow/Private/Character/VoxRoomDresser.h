@@ -67,6 +67,7 @@ struct FVoxRoomDresser
 			TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
 			TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
 			TEXT("SM_ParquetStudio"), TEXT("SM_ParetiStudio"), TEXT("SM_SoffittoStudio"), TEXT("SM_NicchiaStudio"),
+			TEXT("SM_PannelloLuce"), TEXT("SM_ManopolaLuce"),
 			TEXT("SM_Vetrata"), TEXT("SM_LastraRegia"), StudioNumber,
 			TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
 			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),

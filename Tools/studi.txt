@@ -22,6 +22,7 @@ SM_Leggio
 SM_Lettura
 SM_Libro
 SM_Listelli
+SM_ManopolaLuce
 SM_Microfono
 SM_Morsetto
 SM_Mouse
@@ -38,6 +39,7 @@ SM_Nuvola
 SM_Occhiali
 SM_OnAir
 SM_Pannello
+SM_PannelloLuce
 SM_ParetiStudio
 SM_ParquetStudio
 SM_Pianta

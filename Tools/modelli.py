@@ -67,6 +67,8 @@ TABLE_FINISHES = {
 STUDIO_FINISHES = ("Officina", "NoceLeggio")
 ROOM_NUMBERS = tuple(f"SM_NumeroStudio{i:02}" for i in range(1,9))
 LECTERN_FINISHES = {
+    "SM_PannelloLuce": (*STUDIO_FINISHES, "ScrittaNicchia"),
+    "SM_ManopolaLuce": ("Officina", "ScrittaNicchia"),
     "SM_NicchiaStudio": (*STUDIO_FINISHES, "FeltroNicchia", "ScrittaNicchia"),
     **{name: ("Officina", "ScrittaNicchia") for name in ROOM_NUMBERS},
     "SM_BaseLeggio": STUDIO_FINISHES, "SM_SteloLeggio": STUDIO_FINISHES,
@@ -121,7 +123,7 @@ STUDIO_UCX = {
     "SM_Porta": 1, "SM_Telaio": 3,
     "SM_ParquetStudio": 1,
     "SM_SoffittoStudio": 1,
-    "SM_NicchiaStudio": 1,
+    "SM_NicchiaStudio": 1, "SM_PannelloLuce": 1, "SM_ManopolaLuce": 1,
     "SM_PareteBanco": 1,
     "SM_ParetiStudio": 9,
     "SM_ParquetCabina": 1, "SM_BoiserieCabina": 1, "SM_PassatoiaSala": 1, "SM_FoderaCabina": 1,
@@ -154,7 +156,7 @@ FALLBACK_BUDGET = {
     "SM_Vetrata": 24000,
     "SM_ParquetStudio": 32000,
     "SM_SoffittoStudio": 32000,
-    "SM_NicchiaStudio": 30000,
+    "SM_NicchiaStudio": 30000, "SM_PannelloLuce": 26000, "SM_ManopolaLuce": 12000,
     **{name: 19000 for name in ROOM_NUMBERS},
     "SM_ParquetCabina": 36000, "SM_BoiserieCabina": 41000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 17080,
     "SM_Ribalta": 24000, "SM_DiffusoreSala": 24400,
@@ -593,7 +595,11 @@ def main(argv):
                     if item["nome"] == "SM_SoffittoStudio" and "--riusa-materiali" in argv:
                         materiali.ceiling_finishes()
                     # Anche con un solo pezzo in coda, caricare ogni serie necessaria una volta.
-                    for surface in LECTERN_FINISHES[item["nome"]]:
+                    # Sul dimmer si usano esclusivamente le finiture già presenti in sala.
+                    surfaces = LECTERN_FINISHES[item["nome"]]
+                    if "--riusa-materiali" in argv and item["nome"] in ("SM_PannelloLuce", "SM_ManopolaLuce"):
+                        surfaces = ()
+                    for surface in surfaces:
                         if surface not in lectern_ready:
                             materiali.lectern(Path(item["fbx"]).parent, surface, with_pages=with_pages)
                             lectern_ready.add(surface)

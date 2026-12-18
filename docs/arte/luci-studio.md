@@ -15,9 +15,10 @@ Il pannello è accanto al numero della sala, all'altezza degli occhi. Avvicinati
 
 - Premi **C**. Il selettore si apre a sinistra e la visuale si allarga per mostrare subito l’effetto nella sala.
 - Trascina il mirino sul disco. Ruotando cambi tinta, avvicinandoti al centro vai verso il bianco. Puoi anche scegliere uno dei sette campioni. Per affinare la scelta usa le frecce, tenendo premuto Maiusc per i passi piccoli.
-- Conferma con **Applica** o **Invio** per condividere la tinta. **Annulla** o **Esc** chiudono la prova e ripristinano l'ultimo colore della sala.
+- Scegli il livello sulla barra sotto i campioni. Puoi trascinare, fare clic o usare rotella, PagSu e PagGiù. Tutte le regolazioni restano locali durante la prova.
+- Conferma con **Applica** o **Invio** per condividere tinta e intensità. **Annulla** o **Esc** chiudono la prova e ripristinano l'ultimo colore della sala.
 - Con la dicitura **Personale**, premi **E** per tornare all’atmosfera di partenza. Poi **E** alterna Tramonto, Lavanda e Laguna come prima. Nella visita locale usa **F** al posto di E.
-- Una volta chiuso il selettore, guarda il pannello e usa la **rotella**, **PagSu** o **PagGiù** per cambiare l'intensità di dieci punti alla volta. Il valore rimane lo stesso quando cambi atmosfera.
+- Per cambiare soltanto la luminosità puoi anche guardare il pannello chiuso e usare la **rotella**, **PagSu** o **PagGiù** per cambiare l'intensità di dieci punti alla volta. Il valore rimane lo stesso quando cambi atmosfera.
 - La regolazione vale per tutto lo studio, regia compresa. Gli altri sette mantengono le loro impostazioni. Una nuova partita inizia con Tramonto al 50%.
 
 ## Taratura
@@ -26,4 +27,4 @@ La scala fra 10% e 100% indica la posizione della manopola. Una curva progressiv
 
 Le viste di confronto si rigenerano con `Tools/foto.ps1 -LuciStudio -Profilo Epic -Risoluzione 2560x1440`. La fotocamera e l'esposizione usano il profilo della partita. Le immagini sono in `Saved/Foto/LuciStudio`.
 
-Per il selettore usa `Tools/foto.ps1 -ColoreStudio -Profilo Epic -Risoluzione 2560x1440`. La vista `selettore.png` include l'interfaccia sopra l’anteprima. Le altre otto mostrano la targa, le tinte confermate, la regia dopo l'annullamento e il ritorno a Tramonto. Sono in `Saved/Foto/ColoreStudio`.
+Per il selettore usa `Tools/foto.ps1 -ColoreStudio -Profilo Epic -Risoluzione 2560x1440`. La vista `selettore.png` include l'interfaccia sopra l’anteprima. Le altre dieci mostrano la targa, le tinte confermate, la regia dopo l'annullamento, il ritorno a Tramonto, il minimo e il montaggio specchiato. Il [brief del pannello](pannello-luce.md) descrive i due modelli e le finiture. Sono in `Saved/Foto/ColoreStudio`.

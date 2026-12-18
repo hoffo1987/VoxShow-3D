@@ -170,6 +170,23 @@ class ModelImportTests(unittest.TestCase):
         self.assertEqual([modelli.STUDIO_UCX.get(name) for name in names], [None]*8+[1])
         self.assertEqual(modelli.fallback_fraction(names[7], 18832), 1.)
 
+    def test_light_control(self):
+        names = ["SM_PannelloLuce", "SM_ManopolaLuce"]
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, results = self.run_import(names, materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual([item["nome"] for item in results], names)
+        materials.lectern.assert_not_called()
+        materials.prepare.assert_not_called()
+        code, _ = self.run_import(names, materials, importer)
+        self.assertEqual(code, 0)
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "NoceLeggio", "ScrittaNicchia"])
+        self.assertEqual([modelli.STUDIO_UCX[n] for n in names], [1, 1])
+        self.assertAlmostEqual(modelli.fallback_fraction(names[0], 49840)*49840, 26000)
+        self.assertEqual(modelli.fallback_fraction(names[1], 10176), 1.)
+
     def test_isolated_failures(self):
         def import_one(item):
             if item["nome"] == "SM_Porta":

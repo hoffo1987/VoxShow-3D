@@ -519,7 +519,7 @@ bool AVoxPlayerController::TryLightPanel(int32 Step, bool bChooseColor)
 		if (CanUseLightPanel())
 		{
 			if (bChooseColor) { OpenLightPicker(**It, It->StudioLighting(Studio), Studio); }
-			else { ServerAdjustLight(Studio, Step, View, 0); }
+			else { ServerAdjustLight(Studio, Step, View, 0, 0); }
 		}
 		// Se il pannello è inquadrato, E non deve anche aprire la porta accanto.
 		return true;
@@ -527,13 +527,13 @@ bool AVoxPlayerController::TryLightPanel(int32 Step, bool bChooseColor)
 	return false;
 }
 
-void AVoxPlayerController::ServerAdjustLight_Implementation(int32 Studio, int32 Step, FRotator View, uint32 RGB)
+void AVoxPlayerController::ServerAdjustLight_Implementation(int32 Studio, int32 Step, FRotator View, uint32 RGB, int32 Level)
 {
 	if (!CanUseLightPanel()) { return; }
 	for (TActorIterator<AVoxHouse> It(GetWorld()); It; ++It)
 	{
 		uint32 Result = 0;
-		if (It->AdjustLight(*GetPawn(), View, Studio, Step, Result, RGB))
+		if (It->AdjustLight(*GetPawn(), View, Studio, Step, Result, RGB, Level))
 		{
 			ClientLightResult(Result);
 			return;

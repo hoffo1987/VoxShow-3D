@@ -24,6 +24,7 @@ struct FVoxLightPickerSession
 	bool bHideBody = false;
 	int32 Studio = INDEX_NONE;
 	uint32 Draft = 0;
+	int32 DraftLevel = 0;
 	FRotator View = FRotator::ZeroRotator;
 };
 
@@ -77,7 +78,14 @@ void AVoxPlayerController::OpenLightPicker(UObject& RigOwner, FVoxStudioLighting
 		const uint32 RGB = FVoxLightSetting::EncodeTint(Color);
 		if (!FVoxLightSetting::ValidTint(RGB) || RGB == Panel->Draft) { return; }
 		Panel->Draft = RGB;
-		Panel->Rig->Preview(RGB);
+		Panel->Rig->Preview(RGB,Panel->DraftLevel);
+	};
+	auto LevelChanged = [WeakPanel](int32 Level)
+	{
+		const auto Panel = WeakPanel.Pin();
+		if (!Panel || !Panel->Owner.IsValid() || Level < 1 || Level > 10) { return; }
+		Panel->DraftLevel = Level;
+		Panel->Rig->Preview(Panel->Draft,Level);
 	};
 	auto Finish = [WeakPlayer,WeakPanel](bool bAccept)
 	{
@@ -91,6 +99,7 @@ void AVoxPlayerController::OpenLightPicker(UObject& RigOwner, FVoxStudioLighting
 		.StudioNumber(Studio+1)
 		.Percent(Rig.Setting.Level*10)
 		.OnPreview(Preview)
+		.OnLevel(LevelChanged)
 		.OnFinish(Finish);
 
 	GetWorldTimerManager().ClearTimer(HintTimer);
@@ -120,19 +129,19 @@ void AVoxPlayerController::CloseLightPicker(bool bAccept)
 	if (Session->Camera.IsValid()) { Session->Camera->Destroy(); }
 	SetShowMouseCursor(false);
 	SetInputMode(FInputModeGameOnly());
-	if (Session->Owner.IsValid() && Session->Draft)
+	if (Session->Owner.IsValid() && (Session->Draft || Session->DraftLevel))
 	{
-		Session->Rig->Preview({});
+		Session->Rig->Preview();
 		if (!bAccept || !GetPawn() || Session->Body.Get() != GetPawn()) { return; }
 		if (Session->Owner->IsA<AVoxHouse>())
 		{
 			// Una sola richiesta alla conferma. L'host ricontrolla mira e distanza.
-			if (CanUseLightPanel()) { ServerAdjustLight(Session->Studio,0,Session->View,Session->Draft); }
+			if (CanUseLightPanel()) { ServerAdjustLight(Session->Studio,0,Session->View,Session->Draft,Session->DraftLevel); }
 		}
 		else
 		{
 			auto Setting = Session->Rig->Setting;
-			Setting.RGB = Session->Draft;
+			Setting.Edit(Session->Draft,Session->DraftLevel);
 			Session->Rig->Select(Setting);
 		}
 	}

@@ -41,7 +41,7 @@ public:
 	bool IsMenuOpen() const { return bMenuOpen || UsedComputer.IsValid() || ColorPanel.IsValid(); }
 	void SetMenuOpen(bool bOpen);
 	/** C sul pannello. L'anteprima resta locale fino ad Applica. */
-	void OpenLightPicker(UObject& Owner, FVoxStudioLighting& Rig, int32 Studio);
+	void OpenLightPicker(UObject& RigOwner, FVoxStudioLighting& Rig, int32 Studio);
 	TSharedPtr<SVoxLightPicker> GetLightPicker() const;
 	/** Esc: chiude il computer se lo si usa, altrimenti apre o chiude il menu. */
 	void ToggleMenu();
@@ -86,7 +86,7 @@ protected:
 
 	/** Un solo gesto per richiesta. L'host ricalcola il pannello dalla posizione del personaggio. */
 	UFUNCTION(Server, Reliable)
-	void ServerAdjustLight(int32 Studio, int32 Step, FRotator View, uint32 RGB);
+	void ServerAdjustLight(int32 Studio, int32 Step, FRotator View, uint32 RGB, int32 Level);
 
 	UFUNCTION(Client, Unreliable)
 	void ClientLightResult(uint32 Setting);

@@ -161,7 +161,7 @@ if ($testo -like 'FATTO*') {
         }
         if ($ColoreStudio) {
             $serie = 'ColoreStudio'
-            $viste = 'pannello','selettore','oceano','giada','rosa','personale','annulla','bianco','ripristino'
+            $viste = 'pannello','selettore','oceano','giada','rosa','personale','annulla','bianco','ripristino','minimo','specchio'
         } elseif ($LuciStudio) {
             $serie = 'LuciStudio'
             $viste = 'tramonto-50','pannello','parete','salotto','regia','lettura-10','tramonto-10',

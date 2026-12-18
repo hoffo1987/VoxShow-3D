@@ -23,7 +23,7 @@ public:
 	uint8 GetDisplayedStudios() const { return Displayed; }
 	FVoxLightSetting GetStudioLight(int32 Studio) const { return House.GetStudioLight(Studio); }
 	int32 AimedLightPanel(const APawn& User, FRotator View) const;
-	bool AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB=0);
+	bool AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB=0, int32 Level=0);
 	FVoxStudioLighting& StudioLighting(int32 Studio) { return House.StudioLighting(Studio); }
 
 private:

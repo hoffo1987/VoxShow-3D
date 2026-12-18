@@ -127,6 +127,16 @@ $arredi = @{
         Serie = 'Officina','NoceLeggio','ForiStudio'
         Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','Tampografia','NoceLeggio','ForiStudio','GessoStudio','LED','GolaStudio'
     }
+    SM_PannelloLuce = @{
+        Parti = $nicchia.Parti + 'pannello_luce'
+        Serie = $supportoLeggio.Serie
+        Slot = 'Ghisa','Cromo','Tornito','LuceNicchia','Gomma','NoceLeggio','SmaltoPetrolio','Tampografia'
+    }
+    SM_ManopolaLuce = @{
+        Parti = $nicchia.Parti + 'pannello_luce'
+        Serie = @('Officina')
+        Slot = 'Ghisa','Tornito','SmaltoPetrolio','LuceNicchia'
+    }
     SM_NicchiaStudio = @{
         Parti = $nicchia.Parti
         Serie = $supportoLeggio.Serie + 'FeltroNicchia'

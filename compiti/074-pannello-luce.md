@@ -1,0 +1,40 @@
+# 074 Pannello di regolazione della luce
+
+Di Astra · M1 · ramo locale `astra/074-pannello-luce` da `058071e`
+
+## Domande
+Nessuna. Il giocatore chiede di portare il pannello di selezione di tinta e intensità allo stesso livello degli arredi della sala.
+
+## Direzione
+Uno strumento da regia in miniatura. Cassa di noce oliato, piastra petrolio scuro, ottone lavorato, indice chiaro. Gli elementi luminosi obbediscono alla stessa regolazione della sala. Leggibilità al buio sia da vicino che a distanza. Astra segue il modello Blender, le verifiche di geometria e resa, l’integrazione UE, il controller e le prove.
+
+[Brief, riferimenti fotografici, posizionamento e criteri di accettazione](../docs/arte/pannello-luce.md).
+
+## Interfaccia
+
+Il selettore **Luce ambiente** riunisce ruota e intensità sulla stessa piastra. Profilo noce e ottone, fondo petrolio, fregio a cinque barre, ghiera con 36 tacche, spia della tinta e sette campioni. Il punto sul campione segnala una scelta rapida anche senza distinguere i colori. Vicino al centro del disco è più facile agganciare il bianco. I colori e gli spazi seguono `FVoxUiTokens`, con il contrasto fra ambra e fondo scuro della «Sala buia» 2D.
+
+Il riferimento per la pista a segmenti è la [barra tattile Sunnata di Lutron](https://support.lutron.com/us/en/product/homeworks/article/dimmers-and-keypads/app-note-734-sunnata-dimmer-mylevel-personalization). Il clic, il trascinamento, la rotella e PagSu o PagGiù usano tutti `SVoxLightPicker::SetLevel`. Il valore iniziale `Percent` è una percentuale. La funzione `OnLevel` riceve soltanto le variazioni di posizione da 1 a 10. Restano attivi i comandi della tinta, Invio ed Esc.
+
+La formula delle posizioni è stata controllata su 180 punti distribuiti su sei risoluzioni. Nella selezione combinata lo zero identifica un parametro non modificato. La conferma è atomica, l’host convalida i due parametri prima di applicare le variazioni. Il quadrante conserva la percentuale orizzontale a tutte le posizioni.
+
+## Consegna
+
+- In Blender 5.3.1 la sorgente della cassa ha 25.264 vertici, 49.840 triangoli, 195 solidi e otto materiali. La manopola ha 5.108 vertici, 10.176 triangoli, dodici solidi e quattro materiali. Il controllo dei singoli solidi non ha rilevato volumi rovesciati, autointersezioni fra triangoli disgiunti o triangoli UV collassati.
+- Riaperti i due FBX e verificati ingombri, origini, materiali, triangoli, UV e una UCX per oggetto. Importati con Nanite e blocco Git LFS su entrambi i nuovi file locali. La riserva della cassa ha 26.000 triangoli, quella della ghiera è integrale. I dodici slot sono associati ai materiali di sala. Nessuna modifica alle mappe.
+- In `Saved/074` si trovano la scena autonoma `pannello.blend`, con proprietà Livello da 1 a 10, e `galleria.blend` con sei render Cycles incorporati. Il set contiene luci e parete destinate alle fotografie. I soli due oggetti del gioco entrano nell’esportazione tramite `Modelli/Stanze`.
+- Superate le 19 prove di `Tools/prova_modelli.py`, fra cui la verifica che il riuso delle finiture lasci intatti i materiali già presenti.
+- Compilati editor e gioco Windows Development con UE 5.9. Superati tutti i 71 test di VoxShow, inclusa la prova del pannello con anteprima, regolazione combinata, rifiuto di valori non validi e annullamento dopo una variazione esterna. Rilasciati i blocchi Git LFS al termine del lavoro sui due file.
+
+In partita locale il controllo ha verificato l’anteprima, una conferma combinata, la regolazione della sola intensità, l’annullamento e il ritorno a Tramonto. Con lo studio 01 al 10% lo studio 05 è rimasto al 50%. Nel confronto finale si leggono le legende anche a specchio. Undici catture 2560 × 1440 nel profilo Epic e sei render Blender sono in `Saved/074/Pannello-Luce.zip`. La verifica usa il tasto C simulato e i metodi del selettore. Non è stata eseguita una sessione con un secondo giocatore.
+
+## Riproduzione
+
+Dalla radice del progetto, con Blender nel percorso dei comandi. L’importazione selettiva usa i materiali della sala 072 già disponibili. Per una copia senza i materiali si usa la costruzione completa del progetto.
+
+```powershell
+blender -b --factory-startup -t 5 --python-exit-code 1 --python Modelli/pannello_luce_blender.py -- hip
+./Tools/modelli.ps1 -Modello SM_PannelloLuce,SM_ManopolaLuce -EsportazioniParallele 1 -RiusaMateriali
+blender -b --factory-startup -t 5 --python-exit-code 1 --python Modelli/album_pannello_luce.py
+./Tools/foto.ps1 -ColoreStudio -Profilo Epic -Risoluzione 2560x1440
+```

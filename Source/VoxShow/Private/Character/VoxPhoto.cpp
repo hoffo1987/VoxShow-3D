@@ -394,19 +394,23 @@ namespace
 				// Apri davvero il pannello con C. Il drag cambia soltanto la luce
 				// locale, Applica cambia lo stato e Annulla lascia il valore di prima.
 				const FVector2f Ocean(214.f,.99f), Jade(159.f,.96f), Rose(329.f,.935f);
-				auto Color = [](FVector2f HS)
+				auto Color = [](FVector2f HS, int32 Level)
 				{
-					return FVoxLightSetting{2,5,FVoxLightSetting::EncodeTint(FLinearColor(HS.X,HS.Y,1.f).HSVToLinearRGB())};
+					return FVoxLightSetting{2,Level,FVoxLightSetting::EncodeTint(FLinearColor(HS.X,HS.Y,1.f).HSVToLinearRGB())};
 				};
 				Studio(TEXT("pannello"),{-381,79,148},{-435,72.5,145},79);
 				Studio(TEXT("selettore"),Eye,Aim,83);
-				Studio(TEXT("oceano"),Eye,Aim,83,Color(Ocean));
-				Studio(TEXT("giada"),Eye,Aim,83,Color(Jade));
-				Studio(TEXT("rosa"),Eye,Aim,83,Color(Rose));
-				Studio(TEXT("personale"),{-381,79,148},{-435,72.5,145},79,Color(Rose));
-				Studio(TEXT("annulla"),{248,-292,145},{-36,-448,108},81,Color(Rose));
-				Studio(TEXT("bianco"),Eye,Aim,83,{2,5,0xffffffu});
-				Studio(TEXT("ripristino"),Eye,Aim,83);
+				Studio(TEXT("oceano"),Eye,Aim,83,Color(Ocean,7));
+				Studio(TEXT("giada"),Eye,Aim,83,Color(Jade,3));
+				Studio(TEXT("rosa"),Eye,Aim,83,Color(Rose,8));
+				Studio(TEXT("personale"),{-385,93,150},{-435,72.5,145},80,Color(Rose,8));
+				Studio(TEXT("annulla"),{248,-292,145},{-36,-448,108},81,Color(Rose,8));
+				Studio(TEXT("bianco"),Eye,Aim,83,{2,10,0xffffffu});
+				Studio(TEXT("ripristino"),Eye,Aim,83,{2,10});
+				Studio(TEXT("minimo"),{-385,74,145},{-435,72.5,145},80,{2,1});
+				Shot(TEXT("specchio"),TEXT("stanza_5"),StudioPhotoOffset(5,{-358,94,152}),
+					StudioPhotoOffset(5,{-435,61,145}),66);
+				Sequence.Add(FVoxLightSetting{});
 				if (Tour->Cameras.Num()!=Sequence.Num()) { PhotoFinish(Tour,TEXT("FALLITO, mancano viste colore")); return; }
 				Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),Floor]
 					(APlayerController& Controller,int32 Index,bool bVerify)
@@ -416,14 +420,15 @@ namespace
 					if (!Local || !Body || !House.IsValid()) { return false; }
 					if (bVerify)
 					{
-						const auto Actual = House->GetStudioLight(0);
-						UE_LOG(LogVoxShow,Display,TEXT("colore: %s %d%% %06X, richiesto %06X"),
-							Actual.Name(),Actual.Level*10,Actual.RGB,Sequence[Index].RGB);
+						const auto Actual = House->GetStudioLight(Index==10 ? 4 : 0);
+						UE_LOG(LogVoxShow,Display,TEXT("colore: %s %d%% %06X, richiesto %d%% %06X"),
+							Actual.Name(),Actual.Level*10,Actual.RGB,Sequence[Index].Level*10,Sequence[Index].RGB);
 						return Actual.Pack()==Sequence[Index].Pack() && Local->GetLightPicker().IsValid()==(Index==1)
+							&& (Index!=10 || House->GetStudioLight(0).Pack()==Sequence[9].Pack())
 							&& House->GetStudioLight(1).Pack()==FVoxLightSetting{}.Pack();
 					}
 					Controller.SetControlRotation((Floor+StudioPhotoOffset(1,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation());
-					if (Index==0 || Index==5) { return true; }
+					if (Index==0 || Index==5 || Index==10) { return true; }
 					if (Index==2)
 					{
 						auto Picker = Local->GetLightPicker();
@@ -438,11 +443,12 @@ namespace
 				};
 				Tour->SetPicker = [Ocean,Jade,Rose](APlayerController& Controller,int32 Index)
 				{
-					if (Index==0 || Index==2 || Index==5 || Index==8) { return true; }
+					if (Index==0 || Index==2 || Index==5 || Index==8 || Index==10) { return true; }
 					auto Picker = CastChecked<AVoxPlayerController>(&Controller)->GetLightPicker();
 					if (!Picker) { return false; }
 					const FVector2f HS = Index==1 ? Ocean : Index==3 ? Jade : Index==4 ? Rose : FVector2f::ZeroVector;
-					Picker->Pick(HS.X,HS.Y);
+					if (Index!=9) { Picker->Pick(HS.X,HS.Y); }
+					Picker->SetLevel(Index==1 ? 7 : Index==3 ? 3 : Index==4 ? 8 : Index==7 ? 10 : 1);
 					if (Index!=1) { Picker->Finish(Index!=6); }
 					return true;
 				};

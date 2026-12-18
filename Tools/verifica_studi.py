@@ -42,6 +42,8 @@ def check_model(name):
         slots.add(slot)
     check(slots, f"{name} senza materiali")
     dynamic = {"SM_SoffittoStudio": {"MI_GolaStudio", "MI_LED"}, "SM_ParetiStudio": {"MI_TramaPareti"},
+               "SM_PannelloLuce": {"MI_LuceNicchia", "MI_SmaltoPetrolio", "MI_NoceLeggio", "MI_Tornito"},
+               "SM_ManopolaLuce": {"MI_LuceNicchia", "MI_Tornito"},
                "SM_NicchiaStudio": {"MI_LuceNicchia"}, "SM_LastraRegia": {"MI_VetroRegia"},
                "SM_Stampe": {"MI_Schermo"}, "SM_Vetrata": {"MI_Opale"}}
     required = {"MI_LuceNicchia"} if name.startswith("SM_NumeroStudio") else dynamic.get(name, set())

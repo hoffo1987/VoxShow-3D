@@ -35,6 +35,17 @@ struct FVoxLightSetting
 		return Colors[Mode];
 	}
 
+	// Lo zero lascia intatto quel canale, anche se un altro giocatore lo ha
+	// regolato durante l'anteprima. Le due variazioni sono una sola operazione.
+	bool Edit(uint32 Color, int32 Position)
+	{
+		if ((Color && !ValidTint(Color)) || Position < 0 || Position > 10 || (!Color && !Position)) { return false; }
+		if (Color) { RGB = Color; }
+		if (Position) { Level = Position; }
+		return true;
+	}
+	float Amount() const { return .078f + 1.02f*FMath::Pow(Level*.1f,1.52f); }
+
 	bool Adjust(int32 Step)
 	{
 		if (Step == 0 && RGB) { RGB = 0; return true; }
@@ -86,7 +97,7 @@ struct FVoxStudioLighting
 		ULightComponent* Lamp, const TArray<ULightComponent*>& Washes, const TArray<ULightComponent*>& Ambient);
 	void Select(FVoxLightSetting Next, bool bInitial = false);
 	void Tick(float Delta);
-	void Preview(TOptional<uint32> RGB);
+	void Preview(uint32 RGB=0, int32 Level=0);
 	void Paint(int32 Index);
 	void UpdateShade();
 	bool Near(const FVector& Eye) const;
@@ -94,14 +105,18 @@ struct FVoxStudioLighting
 
 private:
 	void Apply(float Amount, FLinearColor Hue, float Mix);
-	TOptional<uint32> PreviewRGB;
+	bool bPreviewing = false;
+	float StartLevel = 5.f;
+	float CurrentLevel = 5.f;
+	void ShowSetting(FVoxLightSetting Display);
+	void RotateDial(float Position);
 	float StartMix = 0.f;
 	float CurrentMix = 0.f;
 	void MountPanel(const FVoxRoomDresser& Set);
 	TWeakObjectPtr<UMaterialInstanceDynamic> Indicator;
 	TWeakObjectPtr<UTextRenderComponent> Title;
 	TWeakObjectPtr<UTextRenderComponent> Percent;
-	TWeakObjectPtr<USceneComponent> Needle;
+	TWeakObjectPtr<USceneComponent> Dial;
 	TWeakObjectPtr<USceneComponent> LevelBar;
 	float Elapsed = 0.f;
 	float StartAmount = 0.f;

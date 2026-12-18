@@ -137,14 +137,15 @@ int32 AVoxHouse::AimedLightPanel(const APawn& User, FRotator View) const
 	return Studio;
 }
 
-bool AVoxHouse::AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB)
+bool AVoxHouse::AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB, int32 Level)
 {
 	if (!HasAuthority() || !LightSettings.IsValidIndex(Studio) || Step < -1 || Step > 1
-		|| (RGB && (Step != 0 || !FVoxLightSetting::ValidTint(RGB))) || AimedLightPanel(User, View) != Studio) { return false; }
+		|| AimedLightPanel(User, View) != Studio) { return false; }
 	FVoxLightSetting Setting = FVoxLightSetting::Unpack(LightSettings[Studio]);
-	// Confermare una tinta non deve sovrascrivere il livello nel frattempo
-	// scelto da un altro giocatore davanti allo stesso pannello.
-	if (RGB) { Setting.RGB = RGB; }
+	if (RGB || Level)
+	{
+		if (Step != 0 || !Setting.Edit(RGB,Level)) { return false; }
+	}
 	else { Setting.Adjust(Step); }
 	if (Setting.Pack() != LightSettings[Studio])
 	{

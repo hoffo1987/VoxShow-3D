@@ -7,28 +7,67 @@
 #include "Engine/World.h"
 #include "Game/VoxCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
 #include "Misc/AutomationTest.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#include "Voice/VoxVoiceSubsystem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxRemoteLipTest, "VoxShow.Giocatori.BoccaInRete",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FVoxRemoteLipTest::RunTest(const FString& Parameters)
 {
-	FVoxRemoteLipSync Sync;
-	TestFalse(TEXT("silenzio iniziale"), Sync.Poll(0, .1f, 0).IsSet());
-	TestFalse(TEXT("il pacchetto aspetta il suono"), Sync.Poll(.01, .1f, .4f).IsSet());
-	TestFalse(TEXT("secondo pacchetto in coda"), Sync.Poll(.06, .1f, .2f).IsSet());
-	TestEqual(TEXT("arriva il primo"), Sync.Poll(.12, .1f, .2f).Get(-1.f), .4f);
-	TestEqual(TEXT("arriva il secondo"), Sync.Poll(.17, .1f, .2f).Get(-1.f), .2f);
-	TestFalse(TEXT("il dato vecchio di VOIP non tiene la bocca aperta"), Sync.Poll(.8, .1f, .2f).IsSet());
-	TestFalse(TEXT("anche lo zero segue il ritardo"), Sync.Poll(.85, .1f, 0).IsSet());
-	TestEqual(TEXT("il segnale è tornato a zero"), Sync.Poll(.96, .1f, 0).Get(-1.f), 0.f);
-	Sync.Poll(1, .1f, .1f);
-	TestEqual(TEXT("ripresa dopo una pausa lunga"), Sync.Poll(1.7, .1f, .1f).Get(-1.f), 0.f);
-	Sync.Poll(2, .1f, .2f);
-	Sync = FVoxRemoteLipSync();
-	TestFalse(TEXT("cambio di giocatore, coda azzerata"), Sync.Poll(2.12, .1f, 0).IsSet());
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("VoxProvaBoccaInRete"));
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	UVoxVoiceSubsystem* Voice = World->GetSubsystem<UVoxVoiceSubsystem>();
+	AVoxCharacter* Player = World->SpawnActor<AVoxCharacter>();
+	APlayerState* Speaker = World->SpawnActor<APlayerState>();
+	APlayerState* Other = World->SpawnActor<APlayerState>();
+	auto* Mouth = Player ? Player->FindComponentByClass<UVoxMouthComponent>() : nullptr;
+	if (TestTrue(TEXT("voce, personaggio e due giocatori"), Voice && Mouth && Speaker && Other))
+	{
+		Player->DispatchBeginPlay();
+		Player->SetPlayerState(Speaker);
+		// Inietta la misura all'uscita del mixer, senza microfono o identità Steam.
+		FVoxRemoteVoice& Sample = Voice->AddProbeVoice(FVector::ZeroVector);
+		Sample.bFixedMouth = false;
+		Sample.PlayerState = Speaker;
+		auto Frame = [&](float Level, double Age = 0.)
+		{
+			Sample.SpeechLevel = Level;
+			Sample.SpeechTime = FPlatformTime::Seconds() - Age;
+			Player->Tick(1.f / 30.f);
+			Mouth->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+		};
+		Frame(.2f, .2);
+		TestEqual(TEXT("il picco prima della pausa è scaduto"), Mouth->GetOpening(), 0.f);
+		Frame(.2f);
+		const float Open = Mouth->GetOpening();
+		TestTrue(TEXT("la sillaba apre la bocca nel primo fotogramma"), Open > .65f);
+		if (Player->GetMesh()->GetSkeletalMeshAsset())
+		{
+			TestEqual(TEXT("la forma riceve l'apertura"), Player->GetMesh()->GetMorphTarget(TEXT("BoccaAperta")), Open);
+		}
+		Frame(.01f);
+		TestEqual(TEXT("la voce bassa arriva senza un secondo ritardo"), Mouth->GetLevel(), .01f);
+		TestTrue(TEXT("la bocca si richiude tra due sillabe"), Mouth->GetOpening() < Open - .2f);
+		Frame(.2f);
+		Mouth->SetLevel(0.f);
+		Frame(.2f);
+		TestEqual(TEXT("anche un valore identico viene rinnovato"), Mouth->GetLevel(), .2f);
+		Player->SetPlayerState(Other);
+		Frame(.2f);
+		TestEqual(TEXT("chi subentra non eredita la voce"), Mouth->GetLevel(), 0.f);
+		Sample.PlayerState = Other;
+		Frame(.2f);
+		TestEqual(TEXT("chi subentra ha la propria voce"), Mouth->GetLevel(), .2f);
+		Frame(0.f);
+		TestEqual(TEXT("il silenzio arriva subito"), Mouth->GetLevel(), 0.f);
+		Sample.bFixedMouth = true;
+		Voice->RemoveProbeVoice();
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }
 

@@ -444,6 +444,26 @@ namespace VoxDubbingProbe
 					return !bFailed;
 				}
 				FirstHash = HashOf(Dubbing.FindTake(FirstLine));
+				Dubbing.SetDoneFromComputer(true);
+				if (Dubbing.GetDesk().IsDone())
+				{
+					return End(TEXT("FALLITO: il computer chiude il doppiaggio con una take da inviare"));
+				}
+				Dubbing.Next();
+				Dubbing.Enter();
+				if (Dubbing.GetDesk().GetIndex() != 0 || Dubbing.GetDesk().IsDone())
+				{
+					return End(TEXT("FALLITO: Invio ha perso la take saltata con la freccia"));
+				}
+				Dubbing.PlayOriginal();
+				Dubbing.PlayOriginal();
+				Dubbing.PlayMine();
+				Dubbing.PlayMine();
+				if (Dubbing.GetPlaying() != EVoxDubPlay::Nothing)
+				{
+					return End(TEXT("FALLITO: il secondo tocco non ferma il riascolto"));
+				}
+				Report(TEXT("ospite: il computer aspetta, Invio recupera la take saltata, O e P fermano il riascolto"));
 				Dubbing.GetScreen()->GetSound()->TakePeak();
 				Dubbing.PlayOriginal();
 				Next(TEXT("ospite: riascolto l'originale (O)"));

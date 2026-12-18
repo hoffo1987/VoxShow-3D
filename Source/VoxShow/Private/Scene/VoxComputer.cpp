@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/VoxDubbing.h"
 #include "Game/VoxEveningClient.h"
 #include "Game/VoxPlayerController.h"
 #include "GameFramework/GameStateBase.h"
@@ -29,11 +30,9 @@ namespace VoxComputerLook
 	 */
 	constexpr float GlassHeight = 31.f;
 	constexpr float GlassFront = 3.225f;
-	/**
-	 * L'interfaccia sta mezzo centimetro davanti al vetro, che resta dietro col suo materiale: copre anche le scritte
-	 * che VoxDemoRoom mette a 0,275 cm dal vetro nello studio 1 (domanda per Astra nel compito 026).
-	 */
+	/** L'interfaccia sta mezzo centimetro davanti al vetro. */
 	constexpr float ScreenGap = 0.5f;
+	const FName ScreenSocket(TEXT("Schermo"));
 	/** La vista quando si usa: campo orizzontale e quanto spazio intorno allo schermo. */
 	constexpr float ViewFov = 50.f;
 	constexpr float ViewMargin = 1.08f;
@@ -181,7 +180,8 @@ AVoxComputer* AVoxComputer::FindLookedAt(const APlayerController& Controller)
 		const FVector Normal = It->GetScreenNormal();
 		const float Distance = FVector::Dist(Eye, Center);
 		const float Facing = FVector::DotProduct(Dir, Normal);
-		if (Distance > BestDistance || FVector::DotProduct(Eye - Center, Normal) <= 0.f || Facing > -0.2f)
+		if (Distance > BestDistance || FVector::DotProduct(Eye - Center, Normal) <= 0.f || Facing > -0.2f
+			|| !It->RoomBounds.IsInsideOrOn(Controller.GetPawn()->GetActorLocation()))
 		{
 			continue;
 		}
@@ -210,12 +210,12 @@ void AVoxComputer::Fit(const UStaticMeshComponent& Computer, const AVoxRoom& Roo
 {
 	using namespace VoxComputerLook;
 	RoomId = Room.RoomId;
+	RoomBounds = Room.GetSpaceBounds();
 	const FTransform Model = Computer.GetComponentTransform();
-	const FVector Center = Model.TransformPosition(FVector(0.f, GlassFront + ScreenGap, GlassHeight));
-	const FVector Normal = Model.TransformVectorNoScale(FVector::YAxisVector).GetSafeNormal();
-	const FVector Up = Model.TransformVectorNoScale(FVector::ZAxisVector).GetSafeNormal();
-	// L'attore guarda fuori dallo schermo (X), con l'alto del modello (Z): il widget disegna verso +X.
-	SetActorLocationAndRotation(Center, FRotationMatrix::MakeFromXZ(Normal, Up).Rotator());
+	// +X del socket esce dal vetro. Nei modelli precedenti lo stesso punto è sulla faccia +Y del monitor.
+	const FTransform Glass = Computer.DoesSocketExist(ScreenSocket) ? Computer.GetSocketTransform(ScreenSocket)
+		: FTransform(FRotator(0.f, 90.f, 0.f), FVector(0.f, GlassFront, GlassHeight)) * Model;
+	SetActorLocationAndRotation(Glass.TransformPosition(FVector(ScreenGap, 0.f, 0.f)), Glass.GetRotation());
 	Screen->SetRelativeScale3D(FVector(ScreenWidth * Model.GetScale3D().X / PixelsX));
 	const TWeakObjectPtr<AVoxComputer> Weak(this);
 	Widget = SNew(SVoxComputerScreen)
@@ -252,7 +252,7 @@ FString AVoxComputer::Begin(AVoxPlayerController& Controller)
 	{
 		return Page.Lead;
 	}
-	if (!Body || FVector::Dist(Body->GetPawnViewLocation(), GetScreenCenter()) > Reach + LeaveDistance)
+	if (!Body || !RoomBounds.IsInsideOrOn(Body->GetActorLocation()) || FVector::Dist(Body->GetPawnViewLocation(), GetScreenCenter()) > Reach)
 	{
 		return TEXT("Avvicinati al computer.");
 	}
@@ -265,6 +265,7 @@ FString AVoxComputer::Begin(AVoxPlayerController& Controller)
 		return TEXT("Il computer è già in uso.");
 	}
 	User = &Controller;
+	LastRefresh = 0.0;
 	Pointer->SetComponentTickEnabled(true);
 	SetRedraw(true);
 	Controller.EnterComputer(*this);
@@ -279,6 +280,8 @@ void AVoxComputer::Finish()
 		return;
 	}
 	User.Reset();
+	LastRefresh = 0.0;
+	Pointer->ReleasePointerKey(EKeys::LeftMouseButton);
 	PointAt(GetScreenCenter() + GetScreenNormal(), GetScreenCenter(), false);
 	if (ClickId.IsEmpty())
 	{
@@ -301,25 +304,57 @@ void AVoxComputer::Refresh()
 	In.View = Client ? Client->GetView() : nullptr;
 	In.Me = Client && In.View ? Client->GetMyKey() : FString();
 	In.Room = RoomId.ToString();
-	if (In.View && !In.View->Scene.HasCharacter(Selected))
+	In.bInUse = IsInUse();
+	In.bFitRoom = bFitRoom;
+	if (In.View && (In.View->Phase != EVoxEveningPhase::Attesa || Page.SceneKey != In.View->Scene.Key || !In.View->Scene.HasCharacter(Selected)))
 	{
 		Selected.Reset();
 	}
 	In.Selected = Selected;
 	In.Minutes = Minutes;
 	const FVoxEveningPlayer* Me = In.View ? In.View->FindPlayer(In.Me) : nullptr;
-	if (Me && Me->bHost)
+	// Solo lo schermo dell'host in attesa usa l'archivio. Evita otto scansioni a ogni aggiornamento.
+	if (Me && Me->bHost && Me->Room == In.Room && In.View->Phase == EVoxEveningPhase::Attesa)
 	{
 		if (const UVoxPackSubsystem* Packs = UVoxPackSubsystem::Get(this))
 		{
 			for (const FVoxDubPack& Pack : Packs->GetPacks())
 			{
-				In.Packs.Add({ Pack.Key, Pack.Title, Pack.Clips.Num(), Pack.Characters.Num() });
+				int32 Voices = 0;
+				if (In.bFitRoom)
+				{
+					for (const FVoxPackCharacter& Speaker : Pack.Characters)
+					{
+						Voices += Speaker.Lines > 0 ? 1 : 0;
+					}
+				}
+				In.Packs.Add({ Pack.Key, Pack.Title, Pack.Clips.Num(), Pack.Characters.Num(), Voices });
 			}
 		}
-		if (const FVoxDubPack* ScenePack = Client->FindScenePack())
+		In.ScenePackKey = In.View->Scene.Key;
+	}
+	if (Me && Me->Room == In.Room && Me->Lines > 0 && !Me->bDone)
+	{
+		if (const UVoxDubbing* Dubbing = UVoxDubbing::Get(this))
 		{
-			In.ScenePackKey = ScenePack->Key;
+			const FVoxDubDesk& Desk = Dubbing->GetDesk();
+			if (Desk.IsBusy())
+			{
+				In.WaitForTake = TEXT("Aspetta la fine della registrazione.");
+			}
+			else if (Desk.HasUnsent())
+			{
+				In.WaitForTake = TEXT("Aspetta che le take arrivino all'host.");
+				const TArray<FVoxDubLine>& Lines = Desk.GetLines();
+				const int32 Missing = Lines.IndexOfByPredicate([](const FVoxDubLine& Line)
+				{
+					return Line.State == EVoxDubTake::Pending || Line.State == EVoxDubTake::Failed;
+				});
+				if (Missing != INDEX_NONE)
+				{
+					In.WaitForTake = FString::Printf(TEXT("Torna alla battuta %d e premi Invio per mandare la take."), Missing + 1);
+				}
+			}
 		}
 	}
 	SeenRev = In.View ? In.View->Rev : -1;
@@ -343,6 +378,11 @@ FText AVoxComputer::GetTimeLeft() const
 
 void AVoxComputer::Press(const FVoxComputerButton& Button)
 {
+	const FVoxComputerButton* Active = Page.FindButton(Button.Id);
+	if (!IsInUse() || !Page.bUsable || !Active || !Active->bEnabled || Button.N != Active->N)
+	{
+		return;
+	}
 	UE_LOG(LogVoxShow, Display, TEXT("computer: clic su «%s» (%s) nella stanza %s"), *Button.Label, *Button.Id, *RoomId.ToString());
 	switch (Button.Do)
 	{
@@ -352,16 +392,34 @@ void AVoxComputer::Press(const FVoxComputerButton& Button)
 	case EVoxComputerDo::Timer:
 		Minutes = Button.N;
 		break;
+	case EVoxComputerDo::FitRoom:
+		bFitRoom = !bFitRoom;
+		break;
+	case EVoxComputerDo::Distribute:
+		if (UVoxEveningClient* Client = UVoxEveningClient::Get(this))
+		{
+			// Il calcolo precede le richieste perché sull'host ogni assegnazione aggiorna subito lo stato.
+			const FVoxEveningView* Current = Client->GetView();
+			const FVoxEveningPlayer* Me = Current ? Current->FindPlayer(Client->GetMyKey()) : nullptr;
+			if (Me && Me->bHost && Current->Scene.Key == Page.SceneKey)
+			{
+				for (const FVoxEveningPair& Pair : VoxComputer::Distribute(*Current))
+				{
+					Client->Ask(EVoxEveningAsk::Assegna, Pair.A, Pair.B);
+				}
+				Selected.Reset();
+			}
+		}
+		break;
 	case EVoxComputerDo::Ask:
 		if (UVoxEveningClient* Client = UVoxEveningClient::Get(this))
 		{
-			if (Button.Ask == EVoxEveningAsk::Finito)
+			if (Button.Ask == EVoxEveningAsk::Finito || Button.Ask == EVoxEveningAsk::NonFinito)
 			{
-				Client->RequestDone();
-			}
-			else if (Button.Ask == EVoxEveningAsk::NonFinito)
-			{
-				Client->RequestNotDone();
+				if (UVoxDubbing* Dubbing = UVoxDubbing::Get(this))
+				{
+					Dubbing->SetDoneFromComputer(Button.Ask == EVoxEveningAsk::Finito);
+				}
 			}
 			else
 			{
@@ -425,6 +483,7 @@ void AVoxComputer::FollowMouse()
 	FVector Dir;
 	if (!Controller || !Controller->DeprojectMousePositionToWorld(From, Dir))
 	{
+		Pointer->ReleasePointerKey(EKeys::LeftMouseButton);
 		return;
 	}
 	const FVector Center = GetScreenCenter();
@@ -439,7 +498,7 @@ void AVoxComputer::FollowMouse()
 		bOn = FMath::Abs(Local.Y) <= ScreenWidth / 2.f && FMath::Abs(Local.Z) <= ScreenHeight / 2.f;
 	}
 	PointAt(From, At, bOn);
-	if (Controller->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+	if (bOn && Controller->WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
 		Pointer->PressPointerKey(EKeys::LeftMouseButton);
 	}
@@ -457,7 +516,8 @@ void AVoxComputer::FollowMouse()
 
 bool AVoxComputer::Click(const FString& Id)
 {
-	if (!ClickId.IsEmpty() || !Widget.IsValid() || !Page.FindButton(Id))
+	const FVoxComputerButton* Button = Page.FindButton(Id);
+	if (!IsInUse() || !ClickId.IsEmpty() || !Widget.IsValid() || !Button || !Button->bEnabled)
 	{
 		return false;
 	}
@@ -537,7 +597,8 @@ void AVoxComputer::Tick(float DeltaSeconds)
 	else if (AVoxPlayerController* Controller = User.Get())
 	{
 		const APawn* Body = Controller->GetPawn();
-		if (!Body || FVector::Dist(Body->GetPawnViewLocation(), GetScreenCenter()) > Reach + LeaveDistance * 2.f)
+		if (!Body || !Page.bUsable || !RoomBounds.IsInsideOrOn(Body->GetActorLocation())
+			|| FVector::Dist(Body->GetPawnViewLocation(), GetScreenCenter()) > Reach + LeaveDistance)
 		{
 			Controller->LeaveComputer();
 			return;

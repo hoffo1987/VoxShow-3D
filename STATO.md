@@ -9,9 +9,9 @@ la serata su invito è stata provata con un amico su due PC.
 | 002 Steam in sviluppo e lobby su invito | Claude | chiuso: provato con un amico su due PC, in `main` dal 15 dicembre ([#6](https://github.com/hoffo1987/VoxShow-3D/pull/6)) |
 | 003 Build e test automatici sul PC | Claude, utente | chiuso: rivisto da Astra, in `main` dal 15 dicembre ([#2](https://github.com/hoffo1987/VoxShow-3D/pull/2)) |
 | 004 Prototipo della voce spaziale | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#8](https://github.com/hoffo1987/VoxShow-3D/pull/8)); restano le prove con le persone |
-| 005 Direzione artistica e token dell'interfaccia | Astra | in corso; il ramo `astra/005-arte-token` è in `main` dal 15 dicembre ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)). Ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006 |
-| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso; il ramo `astra/006-modelli` è in `main` dal 15 dicembre, con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). 17 statici rifiniti e il doppiatore 03, ora anche in Unreal; poi rifinito con collo continuo, palpebre, mani articolate e 32 forme facciali (bocca in profondità, visemi). La simulazione del cardigan resta in Blender |
-| 007 Modelli da Blender a Unreal | Astra (da Claude) | in `main` con la [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12). Materiali e tessuti rigenerabili, scala verificata, bocca sul PCM prima del mixer. Consegna iniziale di Claude in [#11](https://github.com/hoffo1987/VoxShow-3D/pull/11) |
+| 005 Direzione artistica e token dell'interfaccia | Astra | in corso; il ramo `astra/005-arte-token` è in `main` dal 15 dicembre ([#4](https://github.com/hoffo1987/VoxShow-3D/pull/4)). Ricevuti i quattro concept iniziali, poi l’utente ha scelto la variante artigianale 03 per il 006. |
+| 006 Modelli: stanze, oggetti, personaggi | Astra | in corso; il ramo `astra/006-modelli` è in `main` dal 15 dicembre, con il 007 ([#11](https://github.com/hoffo1987/VoxShow-3D/pull/11)). 17 statici rifiniti e il doppiatore 03, ora anche in Unreal; poi rifinito con collo continuo, palpebre, mani articolate e 32 forme facciali (bocca in profondità, visemi). La simulazione del cardigan resta in Blender. [Inventario](docs/arte/asset.md). |
+| 007 Modelli da Blender a Unreal | Astra (da Claude) | in `main` con la [#12](https://github.com/hoffo1987/VoxShow-3D/pull/12). Materiali e tessuti rigenerabili, scala verificata, bocca collegata al mixer nel 056. Consegna iniziale di Claude in [#11](https://github.com/hoffo1987/VoxShow-3D/pull/11) |
 | 008 Pack di The Choicer Voicer: lettura e video convertito | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#9](https://github.com/hoffo1987/VoxShow-3D/pull/9)) |
 | 009 Schermo della scena: video e suono a tempo | Claude | rivisto da Astra e corretto, in `main` dal 15 dicembre ([#10](https://github.com/hoffo1987/VoxShow-3D/pull/10)) |
 | 010 La take: registrare una battuta a 48 kHz | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#14](https://github.com/hoffo1987/VoxShow-3D/pull/14)); il microfono vero lo prova l'utente (`Tools\take.ps1 -Vero`) |
@@ -28,16 +28,16 @@ la serata su invito è stata provata con un amico su due PC.
 | 021 Il rullo e il cinema: le take a tutti e la proiezione insieme | Claude | rivisto da Astra e corretto, in `main` dal 16 dicembre ([#25](https://github.com/hoffo1987/VoxShow-3D/pull/25)); il cinema nella mappa e il proiettore sono di Astra, su Steam tra due PC si prova con la prossima serata con un amico |
 | 022 Cuffie | Astra | in `main` con la [#26](https://github.com/hoffo1987/VoxShow-3D/pull/26). C collega le cuffie al rack o all'asta. Verificati sgancio, flessione dell'archetto, lancio e appoggio di taglio nei due profili. |
 | 023 Luci dello studio | Astra | in `main` con la [#27](https://github.com/hoffo1987/VoxShow-3D/pull/27). Stabilizzato il passaggio dalla regia alla lettura. Verificati due profili, tre atmosfere e due posizioni della tenda. |
-| [024 La casa della prima serata](compiti/024-casa-prima-serata.md) | Astra | [#39](https://github.com/hoffo1987/VoxShow-3D/pull/39). La versione Windows 0.0.3 usa `L_Casa` a due ali per host e ospiti. Portone e spie ON AIR replicati, proiezione in platea. Gli agganci aggiuntivi per 025–029 restano aperti. |
+| [024 La casa della prima serata](compiti/024-casa-prima-serata.md) | Astra | [#39](https://github.com/hoffo1987/VoxShow-3D/pull/39). La versione Windows 0.0.3 usa `L_Casa` a due ali per host e ospiti. Portone e spie ON AIR replicati, proiezione in platea. Agganci di monitor, TV, proiettore e rullo nel 056. |
 | 024 Arredi della sala | Astra | in `main` con la [#28](https://github.com/hoffo1987/VoxShow-3D/pull/28). Otto modelli, dieci viste di dettaglio. Giro completo nei due profili con 19 oggetti mobili. |
-| [025 Il doppiaggio nella stanza: registra, riascolta, rifai, invia](compiti/025-doppiaggio-stanza.md) | Claude | in `main` con la [#44](https://github.com/hoffo1987/VoxShow-3D/pull/44), che contiene la [#35](https://github.com/hoffo1987/VoxShow-3D/pull/35); Astra lo rivede e lo migliora (sotto). Stanza a testa; dal 17 dicembre negli studi della casa a due ali usa schermo e microfono di Astra, con il video sul telo e una striscia con i tasti del momento sotto lo schermo. Test 55/55, rete della stanza 15/15. |
-| [026 Il computer della stanza: scena, cast, via e timer](compiti/026-computer-stanza.md) | Claude | in `main` con la [#44](https://github.com/hoffo1987/VoxShow-3D/pull/44); Astra lo rivede e lo migliora (sotto). Il computer di ogni studio, con E: scena, cast, timer e via per l'host, prendo e lascio per gli altri, il tempo e le take nel doppiaggio, con i colori dei token. Test 59/59, rete del computer 13/13 con clic veri sugli schermi, rete completa 107/113 (i 6 della voce aspettano i modelli del ristoro). |
-| 027 Il copione sul leggio | Astra | da fare: Claude ha scartato la sua prova, lo fa Astra da capo (sotto). |
-| 028 Il rullo e il proiettore | Claude | da fare |
-| 029 Le visite e la lampada ON AIR | Claude | da fare |
-| 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
+| [025 Il doppiaggio nella stanza: registra, riascolta, rifai, invia](compiti/025-doppiaggio-stanza.md) | Claude | in `main` con la [#44](https://github.com/hoffo1987/VoxShow-3D/pull/44), che contiene la [#35](https://github.com/hoffo1987/VoxShow-3D/pull/35). Revisione e correzioni nel 056. Stanza a testa; dal 17 dicembre negli studi della casa a due ali usa schermo e microfono di Astra, con il video sul telo e una striscia con i tasti del momento sotto lo schermo. Test 55/55, rete della stanza 15/15. |
+| [026 Il computer della stanza: scena, cast, via e timer](compiti/026-computer-stanza.md) | Claude | in `main` con la [#44](https://github.com/hoffo1987/VoxShow-3D/pull/44). Revisione e correzioni nel 056. Il computer di ogni studio, con E: scena, cast, timer e via per l'host, prendo e lascio per gli altri, il tempo e le take nel doppiaggio, con i colori dei token. Il 056 corregge la lettura del catalogo del ristoro che bloccava sei controlli di rete. |
+| 027 Il copione sul leggio | Astra | In lavorazione sul ramo di Astra. |
+| 028 Il rullo e il proiettore | Astra | assegnato dall’utente il 18 dicembre (decisione 26) |
+| 029 Le visite e la lampada ON AIR | Astra | assegnato dall’utente il 18 dicembre (decisione 26) |
+| 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Prova della tenda isolata dai comandi fisici nel 056. Guasto storico non riprodotto. |
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
-| [032 Il livello della voce per la bocca degli altri giocatori](compiti/032-livello-voce-bocca.md) | Claude | in `main` con la [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) dal 18 dicembre, rivisto da Astra e corretto. Ora Astra lo collega alla bocca nel 011 (`GetSpeechLevel`). |
+| [032 Il livello della voce per la bocca degli altri giocatori](compiti/032-livello-voce-bocca.md) | Claude | in `main` con la [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) dal 18 dicembre, rivisto da Astra e corretto. Collegato alla bocca nel 056 (`GetSpeechLevel`). |
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 | [035 Cinema e cabina di proiezione](compiti/035-cinema.md) | Astra | integrato con la [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Sala da 280 posti, 17 modelli per la platea e 12 per cabina e salita. Volta a costole, pannelli fonoassorbenti, moquette e parquet a spina, nuova scala e anta rivestita. Proiettore da 35 mm, banco di montaggio con attrezzi appesi e cartelle a molla, soffitto con tre bocche a pale curve e due sospensioni a lamelle. Sette finiture della cabina, orologio funzionante e consolle con indicatori della luminosità del video. Luce riflessa dal film, pausa e focus a tutto schermo. Avvio locale con `Prova-Cinema.cmd` e `Prova-Cabina.cmd`. |
 | 036 Ingresso e due corridoi | Astra | integrato con la [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Ingresso nello stile dello studio 01 con intarsi di pietra a filo, marchio in ottone nel sopraluce e vetrata piombata. Le ali hanno otto soffitti diversi, due pavimenti continui, sei soste e pareti libere davanti agli studi 06 e 07. Interfono rifinito e quattro nicchie con strumenti tridimensionali. 28 modelli e nove materiali dedicati. La prova locale comprende il cinema del 035. |
@@ -46,39 +46,27 @@ la serata su invito è stata provata con un amico su due PC.
 | [039 Integrazione degli ambienti](compiti/039-integrazione-ambienti.md) | Astra | In `main` con la [#38](https://github.com/hoffo1987/VoxShow-3D/pull/38). Dal foyer alle due ali, al ristoro, alla cinepresa, alla cabina e alla platea del 035. Verificati entrambi i profili, cinema, cabina e 51 test. Avvio da `Prova-Corridoi.cmd`. |
 | [040 Oggetti in rete](compiti/040-oggetti-in-rete.md) | Astra | [#40](https://github.com/hoffo1987/VoxShow-3D/pull/40). Windows 0.0.4. Presa, rotazione, rilascio, lancio e posa del braccio per host e ospiti. 30 oggetti negli otto studi e in platea. Verificati prese simultanee, contesa, rientro, ritardo simulato e 90 controlli di rete con video. |
 | [041 Ristoro interattivo](compiti/041-ristoro-interattivo.md) | Astra | Windows 0.0.5. Separati 275 pezzi dagli arredi del ristoro. Verificati 305 punti di presa e 305 lanci tra host e ospite. Sul distributore, in vetrina, al banco, sul tavolino e allo stereo provati anche ritardo e perdita di pacchetti. |
-| [044 Il gioco 2D per gli agenti](compiti/044-agenti-gioco-2d.md) | Claude | da rivedere: `AGENTS.md` dice dove sono sul PC il codice e il gioco di VoxShow 2D, da guardare prima di inventare come funziona una cosa. |
+| [044 Il gioco 2D per gli agenti](compiti/044-agenti-gioco-2d.md) | Claude | rivisto da Astra. `AGENTS.md` dice dove sono sul PC il codice e il gioco di VoxShow 2D, da guardare prima di inventare come funziona una cosa. |
+| [056 Integrazione degli studi](compiti/056-integrazione-studi.md) | Astra | Editor e 67 test automatici superati insieme al 027. Voce dei personaggi, agganci, take, computer, importazione del ristoro e prova della tenda. |
 
 Dal 15 dicembre (decisione 23) ad Astra vanno tutti i compiti più complessi su modelli, animazioni, personaggi e
-grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata.
+grafica, anche dentro Unreal; Claude resta sul codice dei sistemi della serata, con l'eccezione del 028 e del 029 (decisione 26).
 
 I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) appartengono alla prova locale.
 [La casa della prima serata](compiti/024-casa-prima-serata.md) riguarda la mappa condivisa e i sistemi di rete.
 Il 032 di Claude riguarda il livello della voce per la bocca ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)).
 La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnalava un picco che poteva
 restare valido dopo una pausa: è corretto, e le risposte sono nel [compito](compiti/032-livello-voce-bocca.md).
-La #31 è in `main` dal 18 dicembre: nel 011 si può collegare la bocca a `GetSpeechLevel` (il «Cosa resta» del compito
-032 dice come).
+Il 056 collega il 011 a questa misura senza un secondo ritardo della voce.
 
-Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
-Si prende il primo numero libero. Il 042 e il 043 sono già occupati dalle richieste aperte
-[#41](https://github.com/hoffo1987/VoxShow-3D/pull/41) e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42), il 044
-è di Claude. Si riparte dal 045, controllando anche le richieste successive.
+I numeri 042 e 043 sono occupati dalle [#41](https://github.com/hoffo1987/VoxShow-3D/pull/41)
+e [#42](https://github.com/hoffo1987/VoxShow-3D/pull/42). Anche i rami locali fino al 055 sono occupati. Il 044 del divano e il 044 del 2D sono distinti.
 
-## Per Astra: rivedi e migliora le integrazioni di Claude
+## Integrazione degli studi
 
-Richiesta dell'utente del 18 dicembre. Ora che il 2D si può guardare (`AGENTS.md`), Astra rivede e migliora le ultime
-integrazioni di Claude nelle stanze di doppiaggio:
-
-- [025 Il doppiaggio nella stanza](https://github.com/hoffo1987/VoxShow-3D/pull/35), ramo `claude/025-doppiaggio-stanza`:
-  microfono, schermo, tasti, cartello della battuta, take mandate all'host.
-- [026 Il computer della stanza](https://github.com/hoffo1987/VoxShow-3D/pull/44), ramo `claude/026-computer-stanza`
-  (contiene il 025): scena, cast, timer e via dallo schermo del computer.
-- 027 Il copione sul leggio: Claude l'ha scartato, lo fa Astra da capo.
-
-Cosa guardare: come si usano davvero nella stanza, confrontati con VoxShow 2D; se i modelli servono al gioco o sono solo
-decorazione; l'aspetto («Sala buia», token di `Data/ui-token.json`); che reggano in rete (`Tools/rete.ps1 -SoloStanza`,
-`-SoloComputer`). La revisione si scrive nel file del compito, sul ramo della PR. I miglioramenti si fanno in un compito
-di Astra (`astra/NNN-…`) che parte da `main`, dove il 025 e il 026 sono entrati il 18 dicembre.
+Le revisioni del [025](compiti/025-doppiaggio-stanza.md) e del [026](compiti/026-computer-stanza.md)
+sono nei rispettivi compiti. Le PR originali sono già confluite in `main`. Il
+[056](compiti/056-integrazione-studi.md) raccoglie le correzioni di Astra.
 
 ## Aspetta l'utente
 
@@ -88,14 +76,10 @@ di Astra (`astra/NNN-…`) che parte da `main`, dove il 025 e il 026 sono entrat
   PC, eco con le casse, bussare e chiave.
 - Steam Audio 4.8.1 di Valve (proposta 22): per ora la voce usa Resonance Audio, che c'è già nel motore.
 
-- Il PC dell'utente si è bloccato del tutto due volte con un errore hardware (23 novembre e 15 dicembre). Consigliati
-  il BIOS 1846 della scheda madre e la RAM senza XMP, poi riprovare il gioco a schermo intero.
+- Il PC dell'utente si è bloccato del tutto due volte con un errore hardware (23 novembre e 15 dicembre). Il 18 dicembre il PC riporta BIOS 1825 e RAM a 6000 MT/s. Stato di XMP e causa dei blocchi da verificare.
 - Il modello del PC più debole del gruppo.
 - Il genere della musica per corridoio e ristoro.
-- Le proposte 1–11, 13–18 e 22 in `DECISIONI.md`. Confermate la 20 e la 21, che sostituisce la 12.
-- Il budget per gli asset pronti, o tutto gratuito (compito 006).
-- Facoltativo, Visual Studio 2026: in Visual Studio Installer, «Modifica», «Singoli componenti», aggiungere
-  «MSVC v14.50» per x64/x86 e la sua ATL. Toglie l'avviso «compilatore non preferito» di UE 5.9 (la 14.52 che c'è
-  compila lo stesso). L'installer segna Visual Studio come incompleto: un «Ripristina» lo sistema.
+- Le proposte 1–5, 7–11, 13–18 e 22 in `DECISIONI.md`. La 25 sostituisce la 6 e la 21 sostituisce la 12.
+- Il budget per gli asset pronti del 006. [Proposta per M1](docs/arte/asset.md) di 0 €.
 - Dove stanno i file binari: la quota gratuita di Git LFS su GitHub è piccola per un progetto UE5. Va controllata
   prima di caricare gli asset.

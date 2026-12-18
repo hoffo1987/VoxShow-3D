@@ -42,7 +42,7 @@ private:
 	TSharedRef<SWidget> MakeButton(const FVoxComputerButton& Button, const TSharedPtr<SScrollBox>& Scroll);
 	TSharedRef<SWidget> MakeChip(const FVoxComputerButton& Button, const TSharedPtr<SScrollBox>& Scroll);
 	TSharedRef<SWidget> MakeRow(const FVoxComputerRow& Row, const TSharedPtr<SScrollBox>& Scroll);
-	TSharedRef<SWidget> MakeList(const FVoxComputerList& List);
+	TSharedRef<SWidget> MakeList(const FVoxComputerList& List, TWeakPtr<SScrollBox>& Previous);
 	TSharedRef<SWidget> MakePlayers(const FVoxComputerPage& Page) const;
 	TSharedRef<SWidget> MakeFooter(const FVoxComputerPage& Page);
 	TSharedRef<SWidget> Clickable(const FVoxComputerButton& Button, const FButtonStyle& Style, const FMargin& Padding,
@@ -54,6 +54,11 @@ private:
 	TAttribute<FText> TimeText;
 	/** FVoxComputerPage::Describe della pagina che si vede. */
 	FString Shown;
+	FString ShownScene;
+	FString ShownPhase;
+	FString ExpandedRole;
+	TWeakPtr<SScrollBox> LeftScroll;
+	TWeakPtr<SScrollBox> RightScroll;
 	TMap<FString, TWeakPtr<SWidget>> ButtonWidgets;
 	TMap<FString, TWeakPtr<SScrollBox>> ButtonScrolls;
 
@@ -69,4 +74,5 @@ private:
 	FSlateRoundedBoxBrush RowOnBrush = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
 	FSlateRoundedBoxBrush NoBrush = FSlateRoundedBoxBrush(FLinearColor::Transparent, 0.f);
 	FSlateRoundedBoxBrush PhaseBrush = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
+	FSlateRoundedBoxBrush PaperBrush = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
 };

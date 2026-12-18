@@ -338,14 +338,17 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 	Desk = Origin + FVector(10, -439, 105);
 	SetVoxDemoSlot(Furnish(TEXT("SM_Scrivania"), {10, -450, 0}, 0, true), TEXT("MI_LED"), Led);
 	auto* Monitor = Furnish(TEXT("SM_Computer"), {10, -459, 75});
-	Bind(Monitor, EVoxControl::Lights);
 	SetVoxDemoSlot(Monitor, TEXT("MI_Schermo"), Set.ScreenUI);
-	// Interfaccia diegetica. Il computer mostra la tinta effettivamente applicata.
-	Set.Label(TEXT("STUDIO   01"), {-8.5, -455.5, 118}, 90, 2.45f, 15);
-	Set.Label(TEXT("ATMOSFERA"), {27, -455.5, 118}, 90, 2.05f, 17);
-	MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -455.5, 109.2}, 90, 5.85f, 35);
-	Set.Block({10, -455.5, 104.1}, {15, .075, .19}, Led);
-	Set.Label(TEXT("F     Cambia luce"), {10, -455.5, 93.8}, 90, 2.4f, 23);
+	// Solo nella visita F controlla l'atmosfera. In partita il vetro è tutto del 026.
+	if (bPreview)
+	{
+		Bind(Monitor, EVoxControl::Lights);
+		Set.Label(TEXT("STUDIO   01"), {-8.5, -455.5, 118}, 90, 2.45f, 15);
+		Set.Label(TEXT("ATMOSFERA"), {27, -455.5, 118}, 90, 2.05f, 17);
+		MonitorTheme = Set.Label(TEXT("Tramonto"), {10, -455.5, 109.2}, 90, 5.85f, 35);
+		Set.Block({10, -455.5, 104.1}, {15, .075, .19}, Led);
+		Set.Label(TEXT("F     Cambia luce"), {10, -455.5, 93.8}, 90, 2.4f, 23);
+	}
 	Bind(Furnish(TEXT("SM_Sedia"), {-38, -364, .3}, 155, true), EVoxControl::Chair);
 	for (double Side : {-1.,1.})
 	{

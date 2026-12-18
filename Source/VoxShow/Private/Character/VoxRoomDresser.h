@@ -13,6 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "ProceduralMeshComponent.h"
+#include "Scene/VoxFixture.h"
 #include "VoxShow.h"
 
 enum class EVoxMatter : uint8;
@@ -164,7 +165,7 @@ struct FVoxRoomDresser
 	UStaticMeshComponent* Prop(FName Name, FVector Position, float Yaw = 0, bool bSolid = false,
 		FVector Scale = FVector::OneVector, UMaterialInterface* Mat = nullptr) const
 	{
-		auto* Part = NewObject<UStaticMeshComponent>(Stage, NAME_None, RF_Transient);
+		auto* Part = UVoxFixture::Create(Stage, Name);
 		Part->SetupAttachment(Stage->GetRootComponent());
 		Part->SetStaticMesh(Models.FindChecked(Name));
 		Part->SetRelativeTransform(FTransform(FRotator(0, Yaw, 0), Position, Scale));

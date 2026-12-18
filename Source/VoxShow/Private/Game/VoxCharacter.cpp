@@ -18,10 +18,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
-#include "Interfaces/VoiceInterface.h"
-#include "Net/VoiceConfig.h"
-#include "OnlineSubsystem.h"
-#include "OnlineSubsystemUtils.h"
+#include "Voice/VoxVoiceSubsystem.h"
 #include "VoxShow.h"
 
 namespace
@@ -97,10 +94,6 @@ void AVoxCharacter::BeginPlay()
 		Lighting->SetCamera(*Camera);
 	}
 	bReportRemote = FParse::Param(FCommandLine::Get(), TEXT("VoxLan"));
-	if (IOnlineSubsystem* System = Online::GetSubsystem(GetWorld()))
-	{
-		RemoteVoice = System->GetVoiceInterface();
-	}
 	NamePlate->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 	if (UMaterialInterface* Background = LoadObject<UMaterialInterface>(nullptr,
 		TEXT("/Game/VoxShow/Materiali/MI_Schermo.MI_Schermo"), nullptr, LOAD_NoWarn | LOAD_Quiet))
@@ -234,50 +227,19 @@ void AVoxCharacter::SetNameLabel(const FText& Label)
 	NamePlate->SetRelativeScale3D(FVector(.003, (FMath::Min(Width, 65.) + 9.) / 100., .18));
 }
 
-TOptional<float> FVoxRemoteLipSync::Poll(double Now, float BufferSeconds, float Level)
-{
-	Level = FMath::IsFinite(Level) ? FMath::Clamp(Level, 0.f, 1.f) : 0.f;
-	if (Level != Previous)
-	{
-		Queue.Add(FSample{ Now + FMath::Max(0.f, BufferSeconds), Level });
-		Previous = Level;
-	}
-	int32 Count = 0;
-	while (Count < Queue.Num() && Queue[Count].Due <= Now)
-	{
-		++Count;
-	}
-	if (!Count)
-	{
-		return {};
-	}
-	// Al rientro da una pausa scarta il ritardo accumulato, anche se l'ultimo pacchetto era sonoro.
-	const FSample Last = Queue[Count - 1];
-	Queue.RemoveAt(0, Count, EAllowShrinking::No);
-	return Now - Last.Due <= .1 ? Last.Level : 0.f;
-}
-
 void AVoxCharacter::UpdateRemoteVoice()
 {
-	const APlayerState* State = GetPlayerState();
-	const FUniqueNetIdRepl Id = State && !IsLocallyControlled() ? State->GetUniqueId() : FUniqueNetIdRepl();
-	if (Speaker != Id)
+	APlayerState* State = IsLocallyControlled() ? nullptr : GetPlayerState();
+	if (Speaker.Get() != State)
 	{
-		Speaker = Id;
-		Lips = FVoxRemoteLipSync();
+		Speaker = State;
 		Mouth->SetLevel(0.f);
 	}
-	if (!Id.IsValid())
+	// Il mixer misura la voce già decodificata. Anche due sillabe di pari livello sono dati validi.
+	const UVoxVoiceSubsystem* Voice = State ? UVoxVoiceSubsystem::Get(this) : nullptr;
+	float Level = 0.f;
+	if (Voice && Voice->GetSpeechLevel(State, Level))
 	{
-		return;
-	}
-	if (IOnlineVoicePtr Voice = RemoteVoice.Pin())
-	{
-		// Valore trasmesso dal microfono nello stesso pacchetto della voce, prima del mixer locale.
-		const float Level = Voice->GetAmplitudeOfRemoteTalker(*Id);
-		if (const TOptional<float> Ready = Lips.Poll(FPlatformTime::Seconds(), UVOIPStatics::GetBufferingDelay(), Level))
-		{
-			Mouth->SetLevel(Ready.GetValue());
-		}
+		Mouth->SetLevel(Level);
 	}
 }

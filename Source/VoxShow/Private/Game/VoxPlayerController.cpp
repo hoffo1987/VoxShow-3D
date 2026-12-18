@@ -232,7 +232,9 @@ void AVoxPlayerController::EnterComputer(AVoxComputer& Computer)
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
 	SetMouseLocation(FMath::RoundToInt(Size.X / 2.0), FMath::RoundToInt(Size.Y / 2.0));
-	ShowHint(TEXT("Clicca sullo schermo. E o Esc per tornare a camminare."), 4.f);
+	// I tasti di uscita sono ora sulla cornice della pagina. Un avviso coprirebbe il timer e il via.
+	GetWorldTimerManager().ClearTimer(HintTimer);
+	HideHint();
 }
 
 void AVoxPlayerController::LeaveComputer()

@@ -276,15 +276,13 @@ if ($SoloEsportazione) {
     Write-Output "modelli: esportati $($esportati.Count) gruppi in $fbx"
     exit 0
 }
+. "$PSScriptRoot\pezzi_ristoro.ps1"
 $figli = @{}
 foreach ($padre in @($esportati)) {
     $nome = $padre.nome
     if (!($daFare | Where-Object { $_.Nome -eq $nome -and $_.Separa })) { continue }
     $listaPezzi = Join-Path $fbx "$nome.pieces.json"
-    $pezzi = @(Get-Content -LiteralPath $listaPezzi -Raw -Encoding UTF8 | ConvertFrom-Json)
-    if (!$catalogo[$nome] -or ($pezzi.nome -join ',') -ne ($catalogo[$nome] -join ',')) {
-        throw "Catalogo diverso per $nome. Eseguire Tools/ristoro_pezzi.py --scrivi e ricompilare."
-    }
+    $pezzi = @(Read-VoxLoungeItems $listaPezzi $nome $catalogo[$nome])
     foreach ($p in $pezzi) {
         $figli[$p.nome] = $p
         $esportati += [pscustomobject]@{ nome = $p.nome; area = 'Ristoro'; fbx = (($fbx -replace '\\','/') + '/' + $p.nome + '.fbx'); triangoli_fonte = $p.triangoli_fonte }
@@ -309,7 +307,7 @@ if ($esportati.Count -gt 0 -or $finiture) {
     $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script $opzioni--lista $($lista -replace '\\', '/') " +
             "--esito $($esito -replace '\\', '/') --esci`" `"-abslog=$log`" -unattended -nullrhi -nosplash -nosound -NoP4"
     $codice = Invoke-VoxComando $riga (Join-Path $Logs 'modelli-console.log')
-    $risultati = if (Test-Path $esito) { @(Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json) } else { @() }
+    $risultati = if (Test-Path $esito) { Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json } else { @() }
     if ($finiture) {
         if ($codice -eq 0 -and @($risultati | Where-Object { $_.ok }).Count -gt 0) {
             $impronte['Finiture'] = $improntaFiniture

@@ -10,6 +10,7 @@
 class AVoxCharacter;
 class AVoxPlayerController;
 class UCameraComponent;
+class UGameViewportClient;
 class USpringArmComponent;
 class UAudioComponent;
 class STextBlock;
@@ -162,6 +163,7 @@ private:
 	bool bScreen = true;
 	bool bSpeaking = false;
 	bool bChecking = false;
+	TWeakObjectPtr<UGameViewportClient> MutedViewport;
 	bool bFinished = false;
 	bool bShowControls = true;
 	bool bCinemaGuide = false;

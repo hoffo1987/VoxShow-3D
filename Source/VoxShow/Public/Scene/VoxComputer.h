@@ -108,6 +108,8 @@ private:
 	FVoxComputerPage Page;
 	/** Il personaggio aperto dall'host e i minuti scelti, solo su questo schermo. */
 	FString Selected;
+	bool bFitRoom = false;
+	FBox RoomBounds = FBox(ForceInit);
 	int32 Minutes = 0;
 	int32 SeenRev = -1;
 	double LastRefresh = 0.0;

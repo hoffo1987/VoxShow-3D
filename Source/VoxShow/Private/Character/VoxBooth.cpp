@@ -326,7 +326,8 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	Stock->SetScalarParameterValue(TEXT("Roughness"),.477f);
 	for (int32 I=0;I<2;++I)
 	{
-		const FVector Center=Machine+FVector(I ? 4. : -2.,-43,I ? 64. : 188.);
+		const FVector Center=I ? Machine+FVector(4,-43,64)
+			: Unit->GetSocketTransform(TEXT("Rullo"),RTS_Actor).GetLocation()-Booth;
 		const double Radius=I ? 13 : 18;
 		// L'origine del modello è sul bordo. Il perno fisso porta sia le
 		// flange sia il rotolo di pellicola, senza spostare il mozzo.
@@ -338,7 +339,8 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 		Spindle->SetRelativeRotation(FRotator(0,90,0));
 		Spindle->ComponentTags.Add(TEXT("BoothSpindle"));
 		Spindle->RegisterComponent();
-		auto* Reel=Part(TEXT("SM_Rullo"),Center-FVector(0,0,23),0);
+		auto* Reel=Part(TEXT("SM_Rullo"),Center,0);
+		Reel->AddLocalOffset(-Reel->GetSocketTransform(TEXT("Presa"),RTS_Component).GetLocation());
 		Reel->AttachToComponent(Spindle,FAttachmentTransformRules::KeepWorldTransform);
 		Reel->ComponentTags.Add(I==0 ? TEXT("BoothFeed") : TEXT("BoothTakeup"));
 		// Collider stabile sul perno. Il nastro passa tra le due flange.

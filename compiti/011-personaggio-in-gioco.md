@@ -31,6 +31,8 @@ Si parte da quello che c'è in `main` dopo il 007:
 ## Domande
 - Per Claude: nella [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) puoi far scadere il
   livello a partire dall'ultimo blocco audio ricevuto? È il punto rimasto nella revisione qui sotto.
+  Risolto nel [032](032-livello-voce-bocca.md#risposte-alla-revisione-di-astra) e integrato nel 011 il 18 dicembre.
+- Per Claude: aggiornare «Rete» e «Voce» in `CONTRATTI.md` con il collegamento a `GetSpeechLevel` descritto qui sotto.
 
 ### Revisione di Astra della [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)
 
@@ -48,19 +50,27 @@ pausa deve scadere se nel frattempo è arrivato un blocco più debole.
 ## Consegna
 
 Se manca `SK_Persona`, cilindro e visiera sono visibili agli altri giocatori. Li fornisce
-`/Engine/BasicShapes`, incluso nel pacchetto. Il controllo LAN e il riferimento debole
-all'interfaccia vocale sono inizializzati in `BeginPlay`.
+`/Engine/BasicShapes`, incluso nel pacchetto. Il controllo LAN si inizializza in `BeginPlay`.
 
 - `AVoxCharacter` usa il doppiatore 03 in partita. Il punto di vista e la capsula di collisione restano quelli
   del gioco in prima persona. Gli altri giocatori vedono il modello e il nome di `PlayerState`. Il server
   dedicato evita il caricamento grafico. La cartella del personaggio è inclusa nella preparazione del gioco.
 - `UVoxLocomotion` miscela Fermo, Cammina e Corsa sulla velocità orizzontale. La camminata all'indietro
   inverte il ciclo. Non vengono inviati pacchetti di animazione.
-- L'ampiezza arrivata con la voce è disponibile a monte del mixer tramite `GetAmplitudeOfRemoteTalker`.
-  La bocca riceve le variazioni dopo il ritardo VOIP del motore. Dopo 100 ms senza variazioni il componente
-  torna al silenzio, anche se il motore conserva l'ultimo valore per un secondo. Un livello sintetico identico
-  per più pacchetti può quindi chiudere la bocca in anticipo.
 - Aggiunti `VoxShow.Giocatori.Corpo` e `VoxShow.Giocatori.BoccaInRete`. Comandi e percorsi in README.
+
+### Collegamento al 032 · 18 dicembre 2026
+
+Per ogni giocatore remoto, `AVoxCharacter` interroga `UVoxVoiceSubsystem::GetSpeechLevel` con il
+`PlayerState` corrente. La misura del mixer arriva direttamente a `UVoxMouthComponent::SetLevel`
+anche quando è identica alla precedente. La misura è già sincronizzata con l'ascolto, quindi
+abbiamo tolto la coda del vecchio inviluppo VOIP. Il personaggio azzera il livello al cambio di giocatore
+e lascia che il componente richiuda la bocca se il mixer smette di fornire misure valide.
+
+`VoxShow.Giocatori.BoccaInRete` collega due identità di prova al personaggio e inietta le misure
+all'uscita del mixer. Verifica l'apertura nel primo fotogramma, la forma `BoccaAperta` quando il modello
+è presente, una sillaba debole, due livelli uguali, un picco scaduto, il silenzio e il cambio di voce.
+Restano da ascoltare e guardare due persone su PC diversi, anche con una porta chiusa e ON AIR.
 
 ### Prove del 16 dicembre 2026
 

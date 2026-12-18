@@ -1,6 +1,6 @@
 # 024 La casa della prima serata: i luoghi, il cinema e gli oggetti dei sistemi
 
-Di: Astra · Stato: mappa integrata, agganci degli oggetti ancora aperti · Tappa: M1
+Di: Astra · Stato: mappa integrata, agganci nel 056 · Tappa: M1
 Brief: «La mappa», «La serata», «Obiettivo di fine dicembre»; decisione 23
 
 ## Cosa
@@ -41,7 +41,7 @@ conflitto è `STATO.md`.
   - Lo schermo grande ha il tag `VoxCinemaSchermo`. Ci sono le poltrone.
   - Le luci si spengono durante la proiezione e si riaccendono quando finisce (da `GetEvening()`).
   - Con `Tools/rete.ps1 -SoloCinema -ConVideo` il video va sullo schermo del cinema e la prova resta verde.
-- [ ] **Gli oggetti dei sistemi.** Ogni modello ha il suo script in `Modelli/`, con i punti d'aggancio come socket.
+- [x] **Gli oggetti dei sistemi.** Vedi i nomi definitivi in fondo. Ogni modello ha il suo script in `Modelli/`, con i punti d'aggancio come socket.
   - `SM_Computer` (il computer della stanza): socket `Schermo` al centro dello schermo, che guarda fuori. Lo schermo
     è una superficie a parte, perché ci va l'interfaccia.
   - `SM_LampadaOnAir` (la lampada sopra la porta): slot `MI_OnAir` con un parametro di luce da accendere.
@@ -189,3 +189,24 @@ nella cartella di prova. Il rullo ha ricevuto le quattro take. Il video di «Pro
   La prova misura il video sull'host e l'orologio e il suono su entrambe le istanze.
 
 Restano da provare gli inviti Steam da PC diversi con la 0.0.3 e il carico con otto giocatori.
+
+## Agganci degli arredi · 18 dicembre 2026
+
+Risposta per i compiti dal 025 al 029. `UVoxFixture` espone i socket sui componenti
+montati da `FVoxRoomDresser` senza reimportare i modelli. Un eventuale socket nativo
+della mesh ha precedenza. Le posizioni sono locali, in cm Unreal. X del socket
+esce dal vetro o segue il perno, Z punta in alto.
+
+| Modello in casa | Socket | Centro | Imbardata |
+|---|---|---|---|
+| `SM_Computer` | `Schermo` | (0, 3.225, 31) | 90° |
+| `SM_RadioVisione` nel ristoro | `Schermo` | (0, 21, 170) | 90° |
+| `SM_TV` della libreria | `Schermo` | (0, 7.675, 47) | 90° |
+| `SM_Rullo` | `Presa` | (0, 0, 23) | 90° |
+| `SM_Proiettore` | `Rullo` | (43, −2, 188) | 180° |
+
+Lo schermo del computer resta largo 60 cm e alto 33,75 cm. La bobina ha diametro
+46 cm. Il monitor e il perno superiore della cabina usano già gli agganci.
+La spia è `SM_OnAir`, slot `MI_InOnda` con `Tint` e `Glow`. In partita il comando
+replicato passa da `AVoxHouse` a `SetLiveStudios`. Il 028 e il 029 riguardano ancora
+le azioni dell'host e la riproduzione per i visitatori.

@@ -14,6 +14,10 @@ struct FVoxLectern
 	// Una pagina troppo lunga o un cambio già in corso lasciano intatto il foglio.
 	bool SetLines(TConstArrayView<FText> Page);
 	bool BeginTurn(TConstArrayView<FText> Page);
+	// In partita le due superfici sono stampate in Slate e girano sullo stesso perno.
+	UStaticMeshComponent* Sheet(bool bTop) const;
+	static FTransform PrintPose(bool bTop);
+	bool BeginSheetTurn();
 	bool IsPrinted(TConstArrayView<FText> Page) const;
 	void Adjust(int32 Wheel, int32 Tilt, double Seconds);
 	void Step(double Seconds);

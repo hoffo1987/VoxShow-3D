@@ -465,6 +465,8 @@ try {
         $passiD = @(
             @($hostD, 'serata: .+ prende la stanza stanza_2', "l'ospite prende la stanza in cui entra"),
             @($hostD, 'stanza-prova: host: la targhetta dice «.+»', 'la targhetta della porta dice di chi è'),
+            @($ospiteD, 'copione: stanza_2, battuta 1/2, 01_Uno,', 'sul leggio la prima battuta di Uno'),
+            @($ospiteD, 'copione: stanza_2, battuta 2/2, 03_Uno,', 'il leggio salta la battuta di Due'),
             @($hostD, 'serata: no a .+: la stanza stanza_2 è di ', "l'host non può prendere la stanza dell'ospite"),
             @($ospiteD, 'stanza: scena pronta in .+: 2 mie battute mute, 2 originali letti', "l'ospite prepara la scena senza le sue battute"),
             @($ospiteD, 'stanza: lo schermo della stanza stanza_2 è acceso', 'lo schermo della sua stanza si accende'),

@@ -217,26 +217,30 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 		FVoxLectern Script;
 		if (!Script.Assemble(*Furniture(TEXT("SM_SteloLeggio"),Foot,Yaw,true),
 			*Furniture(TEXT("SM_Leggio"),Foot,Yaw,true),*Furniture(TEXT("SM_Fogli"),Foot,Yaw))) { return false; }
-		auto Line = [&](double X, double Y, const TCHAR* Words,float Size)
+		if (Set.bPreview)
 		{
-			auto* Front = Set.Label(Words,Foot,0,Size,17.8f);
-			auto* BackPage = Set.Label(Words,Foot,0,Size,17.8f);
-			Front->SetCullDistance(680.f);
-			BackPage->SetCullDistance(680.f);
-			Front->SetTextRenderColor(FColor(5,4,3));
-			Script.AddLine(X,Y,*Front,*BackPage);
-		};
-		Line(-11,6,*FString::Printf(TEXT("VOXSHOW    /    %02d"),N),1.15f);
-		Line(-11,2.1,TEXT("Il traghetto"),2.35f);
-		Line(-11,-1.4,TEXT("EST.  PORTO    -    SERA"),1.15f);
-		Line(-11,-6.3,TEXT("Un fischio nella nebbia."),1.24f);
-		Line(-11,-8.5,TEXT("La luce si allontana."),1.24f);
-		Line(11,6,TEXT("SCENA    01"),1.15f);
-		Line(11,2.5,TEXT("MARTA"),1.24f);
-		Line(11,.3,TEXT("Ci sei ancora?"),1.9f);
-		Line(11,-4,TEXT("LEO"),1.24f);
-		Line(11,-6.2,TEXT("Guarda il molo."),1.71f);
-		Line(11,-8.5,TEXT("Sono qui."),1.71f);
+			auto Line = [&](double X, double Y, const TCHAR* Words,float Size)
+			{
+				auto* Front = Set.Label(Words,Foot,0,Size,17.8f);
+				auto* BackPage = Set.Label(Words,Foot,0,Size,17.8f);
+				Front->SetCullDistance(680.f);
+				BackPage->SetCullDistance(680.f);
+				Front->SetTextRenderColor(FColor(5,4,3));
+				Script.AddLine(X,Y,*Front,*BackPage);
+			};
+			Line(-11,6,*FString::Printf(TEXT("VOXSHOW    /    %02d"),N),1.15f);
+			Line(-11,2.1,TEXT("Il traghetto"),2.35f);
+			Line(-11,-1.4,TEXT("EST.  PORTO    -    SERA"),1.15f);
+			Line(-11,-6.3,TEXT("Un fischio nella nebbia."),1.24f);
+			Line(-11,-8.5,TEXT("La luce si allontana."),1.24f);
+			Line(11,6,TEXT("SCENA    01"),1.15f);
+			Line(11,2.5,TEXT("MARTA"),1.24f);
+			Line(11,.3,TEXT("Ci sei ancora?"),1.9f);
+			Line(11,-4,TEXT("LEO"),1.24f);
+			Line(11,-6.2,TEXT("Guarda il molo."),1.71f);
+			Line(11,-8.5,TEXT("Sono qui."),1.71f);
+		}
+		else if (Set.AddLectern) { Set.AddLectern(Id, Script); }
 		Furniture(TEXT("SM_Nuvola"),Center+FVector(0,0,316));
 		Set.Block(Center+Back+FVector(0,-2*Sign,283),{865,7,9},Oak);
 		Set.Block(Center+Back+FVector(0,-6*Sign,281),{858,2,2},Mark);

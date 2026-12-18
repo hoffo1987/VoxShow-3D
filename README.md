@@ -323,6 +323,30 @@ In fondo alla cabina aggira il parapetto dal lato dell'archivio e scendi la scal
 Le spie ON AIR seguono chi registra in ciascuno studio. In proiezione il film della serata
 appare sullo schermo da 11,20 m e la platea si oscura. Le luci tornano a fine proiezione.
 
+### Doppiare una scena nella casa
+
+Entra in uno studio libero. Il tuo nome compare sulla porta. Guarda il computer da vicino
+e premi **E**. L'host sceglie la scena e il timer, ciascuno può prendere una voce.
+L'host può anche assegnare i ruoli o distribuire quelli liberi. Quando tutti hanno la scena
+e il cast è pronto, l'host preme **Via**. Con **E** o **Esc** lasci il computer.
+
+Vai al microfono e guarda il leggio. A sinistra trovi la battuta da dire e il suo tempo
+nel film, a destra la prossima che spetta a te. Il cartello sotto lo schermo indica
+quando entrare e quali comandi puoi usare.
+
+| Tasto | Azione in partita |
+|---|---|
+| **R** | Registra, ferma o rifai la battuta. Allontanarti dal microfono interrompe la registrazione. |
+| **O** e **P** | Ascolta l'originale o la tua take. Premi di nuovo per fermare l'ascolto. |
+| **←** e **→** | Sfoglia le tue battute. |
+| **Backspace** | Scarta la take nuova. Se avevi già inviato una versione, resta quella dell'host. |
+| **Invio** | Manda la take e passa oltre. All'ultima torni agli eventuali invii da completare. |
+
+Il timbro **Buona** sul copione indica che l'host ha ricevuto la take. Puoi provare lo
+studio con due istanze locali e voce sintetica tramite `Tools/rete.ps1 -SoloStanza`.
+Per il computer usa `Tools/rete.ps1 -SoloComputer`. Le visite avviate da `Prova-Sala.cmd`
+mantengono il copione di esempio e i loro comandi.
+
 Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla volta.
 
 ```powershell

@@ -23,6 +23,7 @@
 #include "Scene/VoxSceneMix.h"
 #include "Scene/VoxSceneSound.h"
 #include "Scene/VoxScreen.h"
+#include "Scene/VoxScriptPage.h"
 #include "Take/VoxMic.h"
 #include "Take/VoxTakeRecording.h"
 #include "UI/VoxUiTokens.h"
@@ -98,19 +99,6 @@ namespace VoxDubbing
 		const FBox Space = Room.GetSpaceBounds();
 		return Where.X >= Space.Min.X && Where.X <= Space.Max.X && Where.Y >= Space.Min.Y && Where.Y <= Space.Max.Y
 			&& Where.Z >= Space.Min.Z - RoomSlack && Where.Z <= Space.Max.Z + RoomSlack;
-	}
-
-	/**
-	 * La battuta senza il «[Nome] » davanti, che i pack mettono nei sottotitoli: sul cartello il nome è già nel titolo.
-	 */
-	FString WithoutName(const FString& Caption)
-	{
-		int32 Close = INDEX_NONE;
-		if (Caption.StartsWith(TEXT("[")) && Caption.FindChar(TEXT(']'), Close) && Close + 1 < Caption.Len())
-		{
-			return Caption.Mid(Close + 1).TrimStart();
-		}
-		return Caption;
 	}
 
 	/** Il giocatore presente che ha questa stanza, se c'è. */
@@ -638,8 +626,9 @@ void UVoxDubbing::Prepare(const FVoxDubPack& Pack, const TArray<FString>& Lines,
 		Request.Muted.Add(Clip);
 		FLineAudio& Line = Audio.Add(Clip);
 		Line.At = Found->Timestamps.Num() > 0 ? Found->Timestamps[0] : 0.0;
-		Line.Caption = Found->Caption;
-		Line.Character = Found->Characters.Num() > 0 ? Found->Characters[0] : FString();
+		const auto Cue = FVoxScriptPage::Split(Found->Caption, Found->Characters, Line.At);
+		Line.Caption = Cue.Words;
+		Line.Character = Cue.Name;
 		Files.Emplace(Clip, Found->AudioPath);
 	}
 	UE_LOG(LogVoxShow, Display, TEXT("stanza: preparo «%s» senza le mie %d battute"), *Pack.Title, Files.Num());
@@ -1253,7 +1242,7 @@ void UVoxDubbing::UpdateSign(const FVoxEveningView* View)
 		TArray<FString> Body;
 		if (Audio && !Audio->Caption.IsEmpty())
 		{
-			Body.Add(VoxDubbing::Wrap(TEXT("«") + VoxDubbing::WithoutName(Audio->Caption) + TEXT("»"), VoxDubbing::SignWidth));
+			Body.Add(VoxDubbing::Wrap(TEXT("«") + Audio->Caption + TEXT("»"), VoxDubbing::SignWidth));
 		}
 		const AGameStateBase* Game = GetWorld()->GetGameState();
 		if (View->TimerEnd > 0.0 && Game)

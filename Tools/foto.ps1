@@ -15,7 +15,8 @@
 #   ... -Stanza                                                            la stanza di doppiaggio com'è per chi doppia
 #                                                                          (compito 025, Vox.ProvaStanza foto): al
 #                                                                          microfono, dall'ingresso, la porta, mentre
-#                                                                          registra e con la take pronta, con i messaggi
+#                                                                          registra, con la take pronta e sul copione
+#                                                                          prima e dopo il giro di pagina, con i messaggi
 #                                                                          a schermo, in Saved\Foto\Stanza\
 #   ... -Computer                                                          il computer della stanza (compito 026,
 #                                                                          Vox.ProvaComputer foto): da lontano, il

@@ -497,31 +497,39 @@ bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 	auto* Board = Bind(Set.Prop(TEXT("SM_Leggio"),Foot,90,true),EVoxControl::Script);
 	auto* Sheets = Bind(Set.Prop(TEXT("SM_Fogli"),Foot,90),EVoxControl::Script);
 	if (!Lectern.Assemble(*Column,*Board,*Sheets)) { return false; }
-	auto Script = [&](double X, double Y, const TCHAR* First, const TCHAR* Second, float Size, bool bMark = false)
+	if (bPreview)
 	{
-		Lectern.Scenes[0].Add(FText::FromString(First));
-		Lectern.Scenes[1].Add(FText::FromString(Second));
-		auto* Front = Set.Label(TEXT(""),Foot,180,Size,17.8f);
-		auto* Backup = Set.Label(TEXT(""),Foot,180,Size,17.8f);
-		const FColor Color = bMark ? FColor(39,7,3) : FColor(3,3,4);
-		Front->SetTextRenderColor(Color);
-		Backup->SetTextRenderColor(Color);
-		Lectern.AddLine(X,Y-3.2,*Front,*Backup);
-	};
-	Script(-11, 9.2, TEXT("VOXSHOW    /    01"), TEXT("VOXSHOW    /    01"), 1.15f, true);
-	Script(-11, 5.3, TEXT("Il traghetto"), TEXT("Il ritorno"), 2.35f);
-	Script(-11, 1.8, TEXT("EST.  PORTO    -    SERA"), TEXT("INT.  CABINA  -  NOTTE"), 1.15f);
-	Script(-11, -3.1, TEXT("Un fischio nella nebbia."), TEXT("La sirena tace."), 1.24f);
-	Script(-11, -5.3, TEXT("La luce si allontana."), TEXT("Si accende il faro."), 1.24f);
-	Script(-11, -10.6, TEXT("1   /   2"), TEXT("1   /   2"), 1.f, true);
-	Script(11, 9.2, TEXT("SCENA    01"), TEXT("SCENA    02"), 1.15f, true);
-	Script(11, 5.7, TEXT("MARTA"), TEXT("LEO"), 1.24f, true);
-	Script(11, 3.5, TEXT("Ci sei ancora?"), TEXT("Vedi la luce?"), 1.9f);
-	Script(11, -.8, TEXT("LEO"), TEXT("MARTA"), 1.24f, true);
-	Script(11, -3, TEXT("Guarda il molo."), TEXT("Sì. Ti vedo."), 1.71f);
-	Script(11, -5.3, TEXT("Sono qui."), TEXT("Bentornato."), 1.71f);
-	Script(11, -10.6, TEXT("2   /   2"), TEXT("2   /   2"), 1.f, true);
-	if (!Lectern.SetLines(Lectern.Scenes[0])) { return false; }
+		auto Script = [&](double X, double Y, const TCHAR* First, const TCHAR* Second, float Size, bool bMark = false)
+		{
+			Lectern.Scenes[0].Add(FText::FromString(First));
+			Lectern.Scenes[1].Add(FText::FromString(Second));
+			auto* Front = Set.Label(TEXT(""),Foot,180,Size,17.8f);
+			auto* Backup = Set.Label(TEXT(""),Foot,180,Size,17.8f);
+			const FColor Color = bMark ? FColor(39,7,3) : FColor(3,3,4);
+			Front->SetTextRenderColor(Color);
+			Backup->SetTextRenderColor(Color);
+			Lectern.AddLine(X,Y-3.2,*Front,*Backup);
+		};
+		Script(-11, 9.2, TEXT("VOXSHOW    /    01"), TEXT("VOXSHOW    /    01"), 1.15f, true);
+		Script(-11, 5.3, TEXT("Il traghetto"), TEXT("Il ritorno"), 2.35f);
+		Script(-11, 1.8, TEXT("EST.  PORTO    -    SERA"), TEXT("INT.  CABINA  -  NOTTE"), 1.15f);
+		Script(-11, -3.1, TEXT("Un fischio nella nebbia."), TEXT("La sirena tace."), 1.24f);
+		Script(-11, -5.3, TEXT("La luce si allontana."), TEXT("Si accende il faro."), 1.24f);
+		Script(-11, -10.6, TEXT("1   /   2"), TEXT("1   /   2"), 1.f, true);
+		Script(11, 9.2, TEXT("SCENA    01"), TEXT("SCENA    02"), 1.15f, true);
+		Script(11, 5.7, TEXT("MARTA"), TEXT("LEO"), 1.24f, true);
+		Script(11, 3.5, TEXT("Ci sei ancora?"), TEXT("Vedi la luce?"), 1.9f);
+		Script(11, -.8, TEXT("LEO"), TEXT("MARTA"), 1.24f, true);
+		Script(11, -3, TEXT("Guarda il molo."), TEXT("Sì. Ti vedo."), 1.71f);
+		Script(11, -5.3, TEXT("Sono qui."), TEXT("Bentornato."), 1.71f);
+		Script(11, -10.6, TEXT("2   /   2"), TEXT("2   /   2"), 1.f, true);
+		if (!Lectern.SetLines(Lectern.Scenes[0])) { return false; }
+	}
+	else
+	{
+		Set.AddLectern = [this](FName Id, const FVoxLectern& Stand) { Book.Stands.Add(Id, Stand); };
+		Set.AddLectern(TEXT("stanza_1"), Lectern);
+	}
 	auto* Boom = Set.Prop(TEXT("SM_Microfono"), {108, 30, 68.5}, 90);
 	// Vernice a polvere, abbastanza opaca da leggere il filtro senza riflessi bianchi su ogni filo.
 	auto* Charcoal = Set.Grain(Set.Satin, {.018f,.021f,.026f}, 3.1f, 3.1f);

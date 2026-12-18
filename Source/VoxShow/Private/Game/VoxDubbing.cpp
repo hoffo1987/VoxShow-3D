@@ -249,6 +249,8 @@ void UVoxDubbing::Deinitialize()
 		Mic->Close();
 	}
 	Screen = nullptr;
+	EndVisit();
+	VisitVideo.Reset();
 	Stations.Reset();
 	Super::Deinitialize();
 }
@@ -266,6 +268,9 @@ void UVoxDubbing::Tick(float DeltaTime)
 	if (!View)
 	{
 		StopAll(TEXT("niente serata"));
+		EndVisit();
+		VisitVideo.Reset();
+		VisitRetryAt = 0.0;
 		MyRoom = NAME_None;
 		UpdateSign(nullptr);
 		return;
@@ -277,6 +282,10 @@ void UVoxDubbing::Tick(float DeltaTime)
 	// Nel montaggio chi non ha finito ha ancora le sue battute: le take fatte partono da sole (Follow).
 	const bool bDubbing = Me && (View->Phase == EVoxEveningPhase::Doppiaggio || (View->Phase == EVoxEveningPhase::Montaggio && !Me->bDone));
 	Follow(*View, bDubbing ? Client->GetMyLines() : TArray<FString>());
+	if (!FollowVisit(*View))
+	{
+		EndVisit();
+	}
 	SyncSends();
 	UpdateSign(View);
 	const AVoxPlayerController* Local = Cast<AVoxPlayerController>(World->GetFirstPlayerController());
@@ -533,6 +542,9 @@ void UVoxDubbing::Follow(const FVoxEveningView& View, const TArray<FString>& Lin
 	{
 		// Un giro nuovo: le take di prima non contano più (l'host le ha dimenticate).
 		StopAll(TEXT("giro nuovo"));
+		EndVisit();
+		VisitVideo.Reset();
+		VisitRetryAt = 0.0;
 		++PrepareSerial;
 		bPreparing = false;
 		bReady = false;
@@ -598,7 +610,7 @@ void UVoxDubbing::Follow(const FVoxEveningView& View, const TArray<FString>& Lin
 	{
 		Desk.Finishing(RecordingClip);
 	}
-	if (Playing != EVoxDubPlay::Nothing && Now >= PlayUntil)
+	if (Playing != EVoxDubPlay::Nothing && (Now >= PlayUntil || !IsActive()))
 	{
 		StopPlaying();
 	}
@@ -681,6 +693,21 @@ void UVoxDubbing::Prepare(const FVoxDubPack& Pack, const TArray<FString>& Lines,
 	});
 }
 
+AVoxScreen* UVoxDubbing::MakeScreen(const AVoxDubStation& Station)
+{
+	const FTransform Spot = Station.GetScreenTransform();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AVoxScreen* Result = GetWorld()->SpawnActor<AVoxScreen>(Spot.GetLocation(), Spot.Rotator(), Params);
+	if (Result)
+	{
+		Result->SetWidth(Station.ScreenWidth);
+		// Sul telo di uno studio il video resta dentro il telo anche se è più stretto del 16:9.
+		Result->SetMaxHeight(Station.ScreenMaxHeight);
+	}
+	return Result;
+}
+
 void UVoxDubbing::EnsureScreen()
 {
 	AVoxDubStation* Station = FindStation(MyRoom);
@@ -695,17 +722,11 @@ void UVoxDubbing::EnsureScreen()
 	}
 	if (!Screen)
 	{
-		const FTransform Spot = Station->GetScreenTransform();
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		Screen = GetWorld()->SpawnActor<AVoxScreen>(Spot.GetLocation(), Spot.Rotator(), Params);
+		Screen = MakeScreen(*Station);
 		if (!Screen)
 		{
 			return;
 		}
-		Screen->SetWidth(Station->ScreenWidth);
-		// Sul telo di uno studio il video resta dentro il telo anche se è più stretto del 16:9.
-		Screen->SetMaxHeight(Station->ScreenMaxHeight);
 		if (bMute)
 		{
 			Screen->GetSound()->SetVolumeMultiplier(0.f);
@@ -1233,6 +1254,16 @@ void UVoxDubbing::UpdateSign(const FVoxEveningView* View)
 			Sign.Title = Name.ToUpper();
 			Sign.Body = Pair.Key == MyRoom ? FString(TEXT("La tua stanza"))
 				: Owner ? FString::Printf(TEXT("Di %s"), *Owner->Name) : FString(TEXT("Libera: entra per prenderla"));
+			if (Owner && Pair.Key == VisitRoom)
+			{
+				Sign.Title = TEXT("DAL VIVO");
+				Sign.Body = VisitRole.IsEmpty() ? Owner->Name : Owner->Name + TEXT(" · ") + VisitRole;
+				Sign.State = TEXT("ON AIR");
+				Sign.StateColor = FVoxUiTokens::Get().Recording.ToFColor(true);
+				Sign.Keys = VisitScreen ? TEXT("Chi registra non ti sente")
+					: VisitRetryAt > 0.0 ? TEXT("Video non disponibile · Riprovo tra poco")
+					: TEXT("Preparo il video · Chi registra non ti sente");
+			}
 			Station->SetSign(Sign);
 			continue;
 		}

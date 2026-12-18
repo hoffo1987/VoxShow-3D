@@ -12,6 +12,7 @@ class AVoxScreen;
 class FVoxMic;
 class FVoxSceneMix;
 class FVoxTakeRecording;
+class FVoxVideoJob;
 struct FVoxDubPack;
 struct FVoxDubSign;
 struct FVoxEveningView;
@@ -86,6 +87,7 @@ public:
 	/** La stanza in cui è il personaggio di questo PC, se è di doppiaggio. */
 	AVoxRoom* GetRoomHere() const;
 	AVoxScreen* GetScreen() const { return Screen; }
+	AVoxScreen* GetVisitScreen() const { return VisitScreen; }
 	/** La scena delle proprie battute è pronta (schermo, originali e attacchi). */
 	bool IsReady() const { return bReady; }
 	bool IsRecording() const;
@@ -121,6 +123,9 @@ private:
 	void Follow(const FVoxEveningView& View, const TArray<FString>& Lines);
 	void Prepare(const FVoxDubPack& Pack, const TArray<FString>& Lines, const FString& Key);
 	void EnsureScreen();
+	AVoxScreen* MakeScreen(const AVoxDubStation& Station);
+	bool FollowVisit(const FVoxEveningView& View);
+	void EndVisit();
 	void ShowLine();
 	void StopPlaying();
 	void StopAll(const TCHAR* Why);
@@ -162,6 +167,7 @@ private:
 	TSharedPtr<FVoxTakeRecording> Recording;
 	FString RecordingClip;
 	int32 RecordSerial = 0;
+	int32 AnnouncedRecord = -1;
 	/** Invio durante la registrazione la ferma e manda solo se la rifinitura riesce. */
 	bool bEnterAfterTake = false;
 	TSharedPtr<FVoxMic> Mic;
@@ -172,6 +178,17 @@ private:
 	FString ShownClip;
 	EVoxDubPlay Playing = EVoxDubPlay::Nothing;
 	double PlayUntil = 0.0;
+
+	/** Un solo studio in vista per PC, anche per chi non ha battute né stanza propria. */
+	UPROPERTY(Transient)
+	TObjectPtr<AVoxScreen> VisitScreen;
+	TSharedPtr<FVoxVideoJob, ESPMode::ThreadSafe> VisitVideo;
+	double VisitRetryAt = 0.0;
+	FName VisitRoom;
+	FString VisitRole;
+	double VisitStarted = -1.0;
+	double VisitDelay = 0.0;
+	double VisitCheck = 0.0;
 
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<AVoxDubStation>> Stations;

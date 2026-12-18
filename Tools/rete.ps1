@@ -454,7 +454,7 @@ try {
     $takeHostD = Join-Path $provaStanza 'take-host'
     $takeOspiteD = Join-Path $provaStanza 'take-ospite'
     $mutoD = 'au.LinearGainScalarForFinalOutut 0'
-    $hostD = Start-VoxIstanza 'stanza-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeHostD`" `"-ExecCmds=$mutoD, Vox.Ospita, Vox.ProvaStanza host`"" -ConSuono
+    $hostD = Start-VoxIstanza 'stanza-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeHostD`" `"-ExecCmds=$mutoD, Vox.Ospita, Vox.ProvaStanza host`"" -ConSuono -ConVideo:$ConVideo
     $prontoD = Wait-VoxRiga $hostD 'stanza-prova: (host: pack pronto|FALLITO)'
     $prontoD = if ($prontoD -match 'pack pronto') { $prontoD }
     $apertaD = if ($prontoD) { Wait-VoxRiga $hostD 'rete: serata aperta' 60 }
@@ -465,6 +465,7 @@ try {
         $fineHD = Wait-VoxRiga $hostD 'stanza-prova: (FATTO|FALLITO)' 30
         $null = Test-Passo "stanza: e quella dell'host" ($(if ($fineHD -match 'FATTO') { $fineHD })) $hostD.Log
         $passiD = @(
+            @($hostD, 'stanza-prova: host: visita riuscita, spia 2 poi 0', 'il visitatore segue la clip muta al tempo della voce e le spie si accendono e si spengono'),
             @($hostD, 'serata: .+ prende la stanza stanza_2', "l'ospite prende la stanza in cui entra"),
             @($hostD, 'stanza-prova: host: la targhetta dice «.+»', 'la targhetta della porta dice di chi è'),
             @($ospiteD, 'copione: stanza_2, battuta 1/2, 01_Uno,', 'sul leggio la prima battuta di Uno'),

@@ -349,6 +349,14 @@ studio con due istanze locali e voce sintetica tramite `Tools/rete.ps1 -SoloStan
 Per il computer usa `Tools/rete.ps1 -SoloComputer`. Le visite avviate da `Prova-Sala.cmd`
 mantengono il copione di esempio e i loro comandi.
 
+### Assistere a una registrazione
+
+Se una porta è chiusa, premi **E** per bussare. Se è chiusa a chiave, aspetta
+che ti aprano. Durante una take la spia rossa si accende. Entra nello studio e
+guarda il telo con la scritta **DAL VIVO**. Senti la voce di chi registra e vedi
+la clip con un ritardo che segue quello della voce. Chi è al microfono torna a
+sentirti a fine take. Per registrare le tue battute torna al tuo leggio.
+
 ### Portare il rullo in cabina
 
 Quando il montaggio è finito, il computer indica quali giocatori hanno già il film.

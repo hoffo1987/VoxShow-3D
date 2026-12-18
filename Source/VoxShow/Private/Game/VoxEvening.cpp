@@ -261,6 +261,8 @@ void FVoxEvening::Leave(const FString& Key, double Now)
 	}
 	Player->bHere = false;
 	Player->bHasScene = false;
+	// I pezzi restano sul PC dell'ospite. Al rientro sarà lui a comunicare il progresso effettivo.
+	Player->SceneLoad = -1;
 	// Al rientro il suo PC dice di nuovo a che punto è il rullo.
 	Player->ReelLoad = -1;
 	LeftAt.Add(Key, Now);
@@ -315,6 +317,7 @@ FString FVoxEvening::SelectScene(const FString& By, const FVoxEveningScene& Scen
 	for (FVoxEveningPlayer& Player : State.Players)
 	{
 		Player.bHasScene = false;
+		Player.SceneLoad = -1;
 	}
 	Say(FString::Printf(TEXT("l'host ha scelto «%s»: %d battute, %d personaggi"), *Scene.Title, Scene.Clips.Num(), Scene.Characters.Num()));
 	Changed();

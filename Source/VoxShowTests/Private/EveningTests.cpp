@@ -71,6 +71,19 @@ bool FVoxEveningSceneTest::RunTest(const FString& Parameters)
 
 	// Un pack senza battute non è una scena.
 	TestFalse(TEXT("senza battute"), FVoxEveningScene::FromPack(FVoxDubPack()).IsSet());
+	// Una percentuale appartiene al trasferimento della scena su quella connessione.
+	FEvening E;
+	E.Join(TEXT("h"), TEXT("Host"), true, 0.0);
+	E.Join(TEXT("g"), TEXT("Ospite"), false, 0.0);
+	E.SelectScene(TEXT("h"), Scene);
+	E.SetHasScene(TEXT("g"), FString(), 35);
+	TestEqual(TEXT("la scena arriva"), E.View().FindPlayer(TEXT("g"))->SceneLoad, 35);
+	E.Leave(TEXT("g"), 1.0);
+	E.Join(TEXT("g"), TEXT("Ospite"), false, 2.0);
+	TestEqual(TEXT("il rientro attende la nuova misura"), E.View().FindPlayer(TEXT("g"))->SceneLoad, -1);
+	E.SetHasScene(TEXT("g"), FString(), 60);
+	E.SelectScene(TEXT("h"), FVoxEveningScene::FromPack(Moved));
+	TestEqual(TEXT("la seconda scena non eredita la percentuale"), E.View().FindPlayer(TEXT("g"))->SceneLoad, -1);
 	return true;
 }
 

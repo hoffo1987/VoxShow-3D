@@ -1,5 +1,6 @@
 #include "VoxDemoRoom.h"
 #include "VoxStudioProp.h"
+#include "VoxStudioPlants.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -201,10 +202,9 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		}
 		return Item;
 	};
-	auto Plant = [&](FVector At, float Yaw, double Scale)
+	auto Plant = [&](FVector At, float Yaw, double Scale, FName Model = TEXT("SM_Pianta"))
 	{
-		// La strelitzia ha finiture proprie anche nel modello importato.
-		auto* Pot = Furnish(TEXT("SM_Pianta"), At, Yaw, true, FVector(Scale));
+		auto* Pot = Furnish(Model, At, Yaw, true, FVector(Scale));
 		if (!Pot || (bPreview && bPrimary && !Foliage.Add(*Pot))) { bReady = false; }
 	};
 	// La pianta gestisce i muri e il pavimento per il giocatore. I due
@@ -243,9 +243,11 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 			Loose(TEXT("SM_Bobina"), TEXT("la bobina"), EVoxMatter::Metal, .63f, Roll, 0, Shelf);
 		}
 	}
-	Plant({337,-246,.3},61,1.14);
-	Plant({-338,289,.3},-27,1.);
-	Plant({-293,-450,.3},4,.82);
+	// La chioma lascia libero il passaggio accanto alla spalla della vetrata.
+	for (const auto& Pose : VoxStudioPlants::Layout[Index])
+	{
+		Plant(Pose.Local, Pose.Yaw, Pose.Scale, Pose.Model);
+	}
 
 	// Isole sospese sopra il tappeto e in regia.
 	for (double X : {-232., 0., 232.})
@@ -298,7 +300,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		Set.Block({10, -455.5, 104.1}, {15, .075, .19}, Led);
 		Set.Label(TEXT("F     Cambia luce"), {10, -455.5, 93.8}, 90, 2.4f, 23);
 	}
-	Bind(Furnish(TEXT("SM_Sedia"), {-38, -364, .3}, 155, true), EVoxControl::Chair);
+	Bind(Furnish(TEXT("SM_Sedia"), {1, -353, .3}, 172, true), EVoxControl::Chair);
 	for (double Side : {-1.,1.})
 	{
 		Bind(Furnish(TEXT("SM_Diffusore"), {10.+51*Side,-465,75}, static_cast<float>(Side*9)), EVoxControl::Monitors);
@@ -334,7 +336,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	Loose(TEXT("SM_Occhiali"), TEXT("gli occhiali"), EVoxMatter::Plastic, .043f, {-38,-430,76.4}, 12);
 
 	// Il salotto rimane fuori dalla linea di vista microfono-schermo.
-	auto* Couch = Furnish(TEXT("SM_Divano"), {208,317,.3}, 178, true);
+	auto* Couch = Furnish(TEXT("SM_Divano"), {211,317,.3}, 180, true);
 	SetVoxDemoSlot(Couch, TEXT("MI_Ocra"), Rust);
 	SetVoxDemoSlot(Couch, TEXT("MI_Risvolto"), Gold);
 	SetVoxDemoSlot(Couch, TEXT("MI_Avorio"), Ivory);
@@ -361,7 +363,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	}
 	Loose(TEXT("SM_Cuscino"), TEXT("il cuscino"), EVoxMatter::Fabric, .47f, {-45,14,44.5},-9,Couch);
 	Loose(TEXT("SM_Guanciale"), TEXT("il guanciale"), EVoxMatter::Fabric, .39f, {43,18,44.2},-20,Couch);
-	auto* Table = Furnish(TEXT("SM_Tavolino"),{220,167,.3},-8,true);
+	auto* Table = Furnish(TEXT("SM_Tavolino"),{213,188,.3},-3,true);
 	Loose(TEXT("SM_Rivista"), TEXT("la rivista"), EVoxMatter::Paper, .148f, {-16,-1,42.12},171,Table);
 	Loose(TEXT("SM_Libro"), TEXT("il libro"), EVoxMatter::Paper, .51f, {12,3,42.12},189,Table);
 	Loose(TEXT("SM_Tazza"), TEXT("la tazza"), EVoxMatter::Ceramic, .27f, {33,-6,42.12},-26,Table);
@@ -390,7 +392,6 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	Filament->SetSourceRadius(11.f);
 	Reading.Add(Filament);
 	Reading.Add(Set.Softbox({345,298,119}, {289,281,0}, Warm, 106, 250, 52, 48));
-	Plant({375,212,.3},-64,.89);
 	// Sul lato opposto alla finestra rimane il trattamento acustico.
 	for (int32 I = 0; I < 2; ++I)
 	{

@@ -10,6 +10,7 @@
 #include "Character/VoxPuppet.h"
 #include "World/VoxHouseLighting.h"
 #include "VoxAuditorium.h"
+#include "VoxStudioPlants.h"
 #include "VoxHouse.h"
 #include "UI/SVoxLightPicker.h"
 #include "VoxViewTimings.h"
@@ -266,6 +267,9 @@ namespace
 		const FMount Mounts[] = {
 			{TEXT("SM_Banco"), {-132,-448,.3}, -4.},
 			{TEXT("SM_Scrivania"), {10,-450,0}, 0.},
+			{TEXT("SM_Sedia"), {1,-353,.3}, 172.},
+			{TEXT("SM_Divano"), {211,317,.3}, 180.},
+			{TEXT("SM_Tavolino"), {213,188,.3}, -3.},
 			{TEXT("SM_Computer"), {10,-459,75}, 0.},
 			{TEXT("SM_Rack"), {137,-454,.3}, 12.},
 			{TEXT("SM_BaseLeggio"), {135,-45,.9}, 90.},
@@ -300,9 +304,19 @@ namespace
 				return FString::Printf(TEXT("centro del pavimento errato in %s"),*Id);
 			}
 			// Dopo l'assestamento della fisica confronta anche gli oggetti liberi.
-			// Solo le cifre della nicchia cambiano da una stanza all'altra.
+			// Il numero e la composizione botanica sono specifici di ogni studio.
 			const FBox Bounds(*Floor-FVector(440,450,1),*Floor+FVector(440,450,320));
 			const FName Number(*FString::Printf(TEXT("SM_NumeroStudio%02d"),N));
+			int32 Pots = 0;
+			for (const auto& Pose : VoxStudioPlants::Layout[N-1])
+			{
+				const auto* Locations = Furniture.Find(FName(Pose.Model));
+				const FVector At = *Floor + StudioPhotoOffset(N,Pose.Local);
+				if (!Locations || !Locations->ContainsByPredicate([&](const FVector& P) { return P.Equals(At,1.); }))
+				{
+					return FString::Printf(TEXT("%s mancante in %s a %s"),Pose.Model,*Id,*At.ToCompactString());
+				}
+			}
 			for (const auto& Pair : Furniture)
 			{
 				int32 Count = 0;
@@ -312,6 +326,7 @@ namespace
 					if (Count != (Pair.Key==Number ? 1 : 0)) { return TEXT("numero errato in ") + Id; }
 					continue;
 				}
+				if (Pair.Key.ToString().StartsWith(TEXT("SM_Pianta"))) { Pots += Count; continue; }
 				if (N==1) { Reference.Add(Pair.Key,Count); }
 				else if (Count != Reference.FindChecked(Pair.Key))
 				{
@@ -319,6 +334,7 @@ namespace
 						*Pair.Key.ToString(),*Id,Count,Reference.FindChecked(Pair.Key));
 				}
 			}
+			if (Pots != 4) { return TEXT("numero di vasi errato in ") + Id; }
 			if (!Furniture.Contains(Number)) { return TEXT("numero mancante in ") + Id; }
 			for (TActorIterator<APointLight> It(&World); It; ++It)
 			{
@@ -352,7 +368,7 @@ namespace
 		{
 			if (Pair.Value>0) { ++Types; Instances += Pair.Value; }
 		}
-		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, %d agganci, %d modelli comuni in %d istanze per studio, seconda ala a specchio"),
+		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, %d agganci, 4 piante, %d modelli comuni in %d istanze per studio, seconda ala a specchio"),
 			int32(UE_ARRAY_COUNT(Mounts))*8,Types,Instances);
 		return FString();
 	}

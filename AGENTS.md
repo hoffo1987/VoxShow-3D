@@ -19,6 +19,12 @@ Le regole che non si saltano mai (tutte le altre in `COLLABORAZIONE.md`):
 - Testo prima dei binari. Prima di toccare un `.uasset` o un `.umap`: `git lfs lock`.
 - Documenti e scritte del gioco in italiano; nomi nel codice in inglese.
 
+## Modelli 3D
+
+- Per ogni modello usa sempre Blender tramite MCP, anche per le varianti. Controlla la scena aperta e conserva il lavoro già presente.
+- Prima di modellare consulta sempre riferimenti reali. Scrivi nel brief del modello i link e quali dettagli seguire per forma, proporzioni, materiali e finiture.
+- Riporta entrambe le indicazioni in ogni nuovo compito di modellazione, anche quando lo affidi a una sottosessione.
+
 ## Il gioco 2D: guardalo, non inventarlo
 
 Il gioco 2D da cui si parte è nel repository `hoffo1987/voxshow`, e sul PC dell'utente c'è già, accanto a questo

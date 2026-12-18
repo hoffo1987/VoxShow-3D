@@ -3,6 +3,10 @@
 #include "VoxBoom.h"
 #include "VoxLectern.h"
 #include "VoxStudioLighting.h"
+#include "VoxStudioPlants.h"
+#include "VoxFoliage.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/PackageName.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -177,6 +181,55 @@ bool FVoxLightPanelTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("oltre la portata"),Panel.AimedAt(Eye+FVector(175,0,0),-FVector::XAxisVector));
 	TestFalse(TEXT("dietro il muro"),Panel.AimedAt(Panel.Center-FVector(30,0,0),FVector::XAxisVector));
 	TestFalse(TEXT("sulla targa adiacente"),Panel.AimedAt(Eye,FVector(-100,-70,0).GetSafeNormal()));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxStudioPlantsTest, "VoxShow.Studio.Piante",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxStudioPlantsTest::RunTest(const FString& Parameters)
+{
+	TSet<FString> Rooms;
+	TSet<FName> Species;
+	for (const auto& Layout : VoxStudioPlants::Layout)
+	{
+		TSet<FName> Unique;
+		FString Sequence;
+		for (const auto& Pose : Layout)
+		{
+			Unique.Add(FName(Pose.Model));
+			Species.Add(FName(Pose.Model));
+			Sequence += Pose.Model;
+			const FVector Front = FRotator(0,Pose.Yaw,0).RotateVector(-FVector::YAxisVector);
+			TestTrue(TEXT("chioma orientata verso la sala"),FVector::DotProduct(Front,Pose.Local)<0.);
+			TestTrue(TEXT("vaso sul parquet"),FMath::IsNearlyEqual(Pose.Local.Z,.3) && Pose.Scale > .7);
+		}
+		Rooms.Add(Sequence);
+		TestEqual(TEXT("specie diverse nello studio"),Unique.Num(),4);
+		// Spalla della vetrata a 226 cm. Il corpo rigido del vaso misura 31 x 31.
+		TestTrue(TEXT("un metro libero verso la regia"),Layout[0].Local.X - 226. - 22.*Layout[0].Scale >= 100.);
+		TestTrue(TEXT("spazio attorno alla lampada"),FVector::Dist2D(Layout[3].Local,FVector(347,298,0)) > 80.);
+	}
+	TestEqual(TEXT("composizioni diverse"),Rooms.Num(),8);
+	TestEqual(TEXT("specie utilizzate"),Species.Num(),5);
+
+	// Su una copia con i modelli importati controlliamo anche i 18 gruppi UV
+	// sulla geometria di riserva effettiva di ogni specie, senza avviare la partita.
+	FVoxFoliage Foliage;
+	for (FName Model : Species)
+	{
+		const FString Package = TEXT("/Game/VoxShow/Modelli/Stanze/") + Model.ToString();
+		if (!FPackageName::DoesPackageExist(Package))
+		{
+			AddInfo(TEXT("Verifica sonde rinviata, manca ") + Package);
+			continue;
+		}
+		auto* Mesh = LoadObject<UStaticMesh>(nullptr,*(Package + TEXT(".") + Model.ToString()));
+		if (!TestNotNull(TEXT("modello della pianta"),Mesh)) { return false; }
+		auto* Pot = NewObject<UStaticMeshComponent>();
+		Pot->SetStaticMesh(Mesh);
+		TestTrue(*Model.ToString(),Foliage.Add(*Pot));
+	}
 	return true;
 }
 

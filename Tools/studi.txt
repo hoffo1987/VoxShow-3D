@@ -43,6 +43,10 @@ SM_PannelloLuce
 SM_ParetiStudio
 SM_ParquetStudio
 SM_Pianta
+SM_PiantaFicus
+SM_PiantaMonstera
+SM_PiantaPalma
+SM_PiantaSansevieria
 SM_Piattino
 SM_Piega
 SM_Porta

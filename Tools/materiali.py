@@ -395,7 +395,7 @@ def master(name, maps=None, tiling=False):
                 connect(z, offset, "B")
                 connect(offset, switch, "Previous Frame" if previous else "Current Frame")
             link(switch, prop.MP_WORLD_POSITION_OFFSET)
-        elif name in {"M_VoxLamina", "M_VoxStrelitzia"}:
+        elif name in {"M_VoxLamina", "M_VoxStrelitzia", "M_VoxFicus", "M_VoxPalma", "M_VoxMonstera", "M_VoxSansevieria"}:
             link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
         elif name.startswith("M_VoxArchetto_"):
             # L'apertura è limitata a 0,55 cm da FVoxStudioProp.
@@ -439,7 +439,12 @@ def master(name, maps=None, tiling=False):
 
 def strelitzia(folder):
     """Un atlante mobile per la chioma, uno statico per gres e terriccio."""
-    for surface in ("Strelitzia", "Gres"):
+    foliage(folder, "Strelitzia", "Gres")
+
+
+def foliage(folder, *surfaces):
+    # Le quattro nuove chiome usano il gres del 042 senza riscriverlo.
+    for surface in surfaces:
         maps = [texture(folder, f"T_{surface}_{kind}", kind == "Rilievo")
                 for kind in ("Tinta", "Rilievo", "Ruvido")]
         parent = master("M_Vox"+surface, maps, tiling=True)

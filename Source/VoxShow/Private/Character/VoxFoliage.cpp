@@ -15,7 +15,7 @@ FVector FVoxFoliage::FSample::Position(const FTransform& Frame, const FVector& O
 	return Frame.TransformPosition(Rest) + Motion + FVector(0.,0.,Twist*(.15*Motion.X-.13*Motion.Y));
 }
 
-bool FVoxFoliage::Sample(UStaticMesh* Mesh)
+bool FVoxFoliage::FPlant::Sample(UStaticMesh* Mesh)
 {
 	auto* Render = Mesh ? Mesh->GetRenderData() : nullptr;
 	if (!Render || !Mesh->bAllowCPUAccess || Render->LODResources.IsEmpty()) { return false; }
@@ -36,6 +36,8 @@ bool FVoxFoliage::Sample(UStaticMesh* Mesh)
 		const FIntVector Cell = FIntVector(FMath::FloorToInt(Point.X*.5),FMath::FloorToInt(Point.Y*.5),FMath::FloorToInt(Point.Z*.5));
 		if (Cells[Index].Contains(Cell)) { continue; }
 		Cells[Index].Add(Cell);
+		Radius = FMath::Max(Radius,Point.Size2D());
+		Height = FMath::Max(Height,Point.Z);
 		const auto Tip = UV.GetVertexUV(I,2);
 		Samples.Add({Point,Field.Y,Tip.Y*FMath::Sin(UE_DOUBLE_PI*Tip.X),Index});
 	}
@@ -69,14 +71,14 @@ bool FVoxFoliage::Sample(UStaticMesh* Mesh)
 			Group.Add(Index);
 		}
 	}
-	UE_LOG(LogVoxShow,Display,TEXT("foglie: %d sonde condivise su %d getti"),Samples.Num(),Count);
+	UE_LOG(LogVoxShow,Display,TEXT("foglie: %s, %d sonde su %d getti"),*Mesh->GetName(),Samples.Num(),Count);
 	return true;
 }
 
 bool FVoxFoliage::Add(UStaticMeshComponent& Pot)
 {
-	if (Samples.IsEmpty() && !Sample(Pot.GetStaticMesh())) { return false; }
 	auto& Plant = Plants.AddDefaulted_GetRef();
+	if (!Plant.Sample(Pot.GetStaticMesh())) { Plants.Pop(); return false; }
 	Plant.Frame = Pot.GetComponentTransform();
 	Pot.SetBoundsScale(1.34f);
 	Pot.SetEvaluateWorldPositionOffset(true);
@@ -90,7 +92,8 @@ bool FVoxFoliage::Add(UStaticMeshComponent& Pot)
 		auto* Source = Pot.GetMaterial(I);
 		if (!Source) { continue; }
 		const FName Parent = Source->GetMaterial()->GetFName();
-		const bool bAtlas = Parent == TEXT("M_VoxStrelitzia");
+		const bool bAtlas = Parent == TEXT("M_VoxStrelitzia") || Parent == TEXT("M_VoxFicus")
+			|| Parent == TEXT("M_VoxPalma") || Parent == TEXT("M_VoxMonstera") || Parent == TEXT("M_VoxSansevieria");
 		if (bAtlas || Parent == TEXT("M_VoxLamina"))
 		{
 			AtlasCount += bAtlas ? 1 : 0;
@@ -129,7 +132,7 @@ bool FVoxFoliage::Touch(FVector Eye, FVector Aim, double Range, bool bPush)
 	for (auto& Plant : Plants)
 	{
 		if (FVector::DistSquared2D(Eye,Plant.Frame.GetLocation()) > FMath::Square(Range+80.)) { continue; }
-		for (const auto& S : Samples)
+		for (const auto& S : Plant.Samples)
 		{
 			auto& Stem = Plant.Stems[S.Index];
 			const FVector Delta = S.Position(Plant.Frame,Stem.Offset)-Eye;
@@ -179,16 +182,16 @@ void FVoxFoliage::Sweep(AVoxStudioProp& Prop, FSweep& Path, double Dt)
 		auto& Plant = Plants[P];
 		const double Scale = Plant.Frame.GetScale3D().Z;
 		const FVector Base = Plant.Frame.GetLocation();
-		const double Reach = 44.*Scale+Size.Size()+Distance+25.;
+		const double Reach = Plant.Radius*Scale+Size.Size()+Distance+25.;
 		if (FVector::DistSquared2D(Here, Base) > Reach*Reach || Here.Z < Base.Z+35.*Scale-Size.Size()-Distance ||
-			Here.Z > Base.Z+170.*Scale+Size.Size()+Distance+25.)
+			Here.Z > Base.Z+Plant.Height*Scale+Size.Size()+Distance+25.)
 		{
 			Path.Overlap[P] = 0;
 			continue;
 		}
 		uint32 Contact = 0;
 		double Weights[Count] = {};
-		for (const auto& S : Samples)
+		for (const auto& S : Plant.Samples)
 		{
 			const auto& Stem = Plant.Stems[S.Index];
 			const FVector Point = S.Position(Plant.Frame,Stem.Offset);
@@ -238,11 +241,11 @@ void FVoxFoliage::Separate(FPlant& Plant, double Seconds)
 		const double Range2 = FMath::Square(4.+1.4*Reach/Scale);
 		double Compression = 0.;
 		FVector Normal = FVector::ZeroVector;
-		for (int32 M : Edges[I])
-		for (int32 N : Edges[J])
+		for (int32 M : Plant.Edges[I])
+		for (int32 N : Plant.Edges[J])
 		{
-			const auto& U = Samples[M];
-			const auto& V = Samples[N];
+			const auto& U = Plant.Samples[M];
+			const auto& V = Plant.Samples[N];
 			const double Rest2 = FVector::DistSquared(U.Rest,V.Rest);
 			if (Rest2 > Range2) { continue; }
 			const FVector Gap = U.Position(Plant.Frame,A.Offset)-V.Position(Plant.Frame,B.Offset);

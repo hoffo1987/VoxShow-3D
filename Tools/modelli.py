@@ -106,7 +106,8 @@ LECTERN_FINISHES = {
     "SM_Leggio": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
     "SM_Fogli": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
 }
-AUTHORED_NORMALS = {"SM_Pianta", "SM_Lettura", "SM_Divano", "SM_Seduta", "SM_Cuscino", "SM_Guanciale",
+STUDIO_PLANTS = {"SM_Pianta"+key: key for key in ("Ficus", "Monstera", "Palma", "Sansevieria")}
+AUTHORED_NORMALS = {*STUDIO_PLANTS, "SM_Pianta", "SM_Lettura", "SM_Divano", "SM_Seduta", "SM_Cuscino", "SM_Guanciale",
                     "SM_Tappeto", "SM_Cuffie", "SM_LastraRegia", *TABLE_FINISHES, *LECTERN_FINISHES}
 
 
@@ -119,6 +120,7 @@ def use_explicit_tangents(name, fraction):
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    **dict.fromkeys(STUDIO_PLANTS, 1),
     "SM_Vetrata": 7, "SM_LastraRegia": 1,
     "SM_Porta": 1, "SM_Telaio": 3,
     "SM_ParquetStudio": 1,
@@ -192,7 +194,7 @@ def fallback_fraction(name, triangles):
         raise ValueError(f"{name}: modello senza triangoli")
     if name in FALLBACK_BUDGET:
         return min(1., FALLBACK_BUDGET[name] / triangles)
-    if name == "SM_Pianta":
+    if name == "SM_Pianta" or name in STUDIO_PLANTS:
         # Le sonde sui 18 getti usano le UV1 e UV2 della riserva.
         return .15
     if name == "SM_Microfono":
@@ -360,7 +362,7 @@ def import_one(item):
         settings.set_editor_property("enabled", opaque)
         settings.set_editor_property("explicit_tangents", use_explicit_tangents(name, fraction))
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
-        if name in {"SM_Pianta", "SM_Cuscino", "SM_Guanciale"}:
+        if name in STUDIO_PLANTS or name in {"SM_Pianta", "SM_Cuscino", "SM_Guanciale"}:
             mesh.set_editor_property("allow_cpu_access", True)
         settings.set_editor_property("fallback_percent_triangles", fraction)
         mesh.set_editor_property("nanite_settings", settings)
@@ -585,6 +587,8 @@ def main(argv):
                     materiali.headphones(Path(item["fbx"]).parent)
                 elif item["nome"] == "SM_Pianta":
                     materiali.strelitzia(Path(item["fbx"]).parent)
+                elif item["nome"] in STUDIO_PLANTS:
+                    materiali.foliage(Path(item["fbx"]).parent, STUDIO_PLANTS[item["nome"]])
                 elif item["nome"] == "SM_Lettura":
                     materiali.piantana(Path(item["fbx"]).parent)
                 elif item["nome"] == "SM_Tappeto":

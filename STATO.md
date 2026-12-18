@@ -37,7 +37,7 @@ la serata su invito è stata provata con un amico su due PC.
 | 029 Le visite e la lampada ON AIR | Claude | da fare |
 | 030 Seduta e contatti | Astra | in `main` con la [#29](https://github.com/hoffo1987/VoxShow-3D/pull/29). Due sedute cedevoli con recupero, contatti fra foglie, cavo e presa. Diagnostica della tenda, anomalia del 014 ancora aperta. |
 | 031 Visita della casa nella prova locale | Astra | in `main` con la [#30](https://github.com/hoffo1987/VoxShow-3D/pull/30). Sette studi aggiuntivi, foyer, ristoro, cabina e cinema. Verificati 11 varchi, platea e scala in entrambe le direzioni. Integrazione della partita in rete separata. |
-| 032 Il livello della voce per la bocca degli altri giocatori | Claude | rivisto da Astra e corretto, da unire da `claude/032-livello-voce` ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)); poi Astra lo collega alla bocca nel 011 |
+| [032 Il livello della voce per la bocca degli altri giocatori](compiti/032-livello-voce-bocca.md) | Claude | in `main` con la [#31](https://github.com/hoffo1987/VoxShow-3D/pull/31) dal 18 dicembre, rivisto da Astra e corretto. Ora Astra lo collega alla bocca nel 011 (`GetSpeechLevel`). |
 | [034 Integrazione dei rami Astra](compiti/034-integrazione.md) | Astra | in `main` dal 16 dicembre. Correzioni dopo le revisioni e prove congiunte dei sistemi di gioco, del 03 e della casa. Verificati 54 statici e i due profili della sala. |
 | [035 Cinema e cabina di proiezione](compiti/035-cinema.md) | Astra | integrato con la [#34](https://github.com/hoffo1987/VoxShow-3D/pull/34). Sala da 280 posti, 17 modelli per la platea e 12 per cabina e salita. Volta a costole, pannelli fonoassorbenti, moquette e parquet a spina, nuova scala e anta rivestita. Proiettore da 35 mm, banco di montaggio con attrezzi appesi e cartelle a molla, soffitto con tre bocche a pale curve e due sospensioni a lamelle. Sette finiture della cabina, orologio funzionante e consolle con indicatori della luminosità del video. Luce riflessa dal film, pausa e focus a tutto schermo. Avvio locale con `Prova-Cinema.cmd` e `Prova-Cabina.cmd`. |
 | 036 Ingresso e due corridoi | Astra | integrato con la [#33](https://github.com/hoffo1987/VoxShow-3D/pull/33). Ingresso nello stile dello studio 01 con intarsi di pietra a filo, marchio in ottone nel sopraluce e vetrata piombata. Le ali hanno otto soffitti diversi, due pavimenti continui, sei soste e pareti libere davanti agli studi 06 e 07. Interfono rifinito e quattro nicchie con strumenti tridimensionali. 28 modelli e nove materiali dedicati. La prova locale comprende il cinema del 035. |
@@ -56,7 +56,8 @@ I due compiti 024 hanno consegne distinte. [Gli arredi](compiti/024-arredi.md) a
 Il 032 di Claude riguarda il livello della voce per la bocca ([#31](https://github.com/hoffo1987/VoxShow-3D/pull/31)).
 La [revisione di Astra](compiti/011-personaggio-in-gioco.md#revisione-di-astra-della-31) segnalava un picco che poteva
 restare valido dopo una pausa: è corretto, e le risposte sono nel [compito](compiti/032-livello-voce-bocca.md).
-Il collegamento nel 011 aspetta l'ingresso della #31 in `main`.
+La #31 è in `main` dal 18 dicembre: nel 011 si può collegare la bocca a `GetSpeechLevel` (il «Cosa resta» del compito
+032 dice come).
 
 Per scegliere il numero di un compito si controllano la tabella su `main` e le PR aperte.
 Si prende il primo numero libero. Il 042 e il 043 sono già occupati dalle richieste aperte

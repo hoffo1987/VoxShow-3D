@@ -390,6 +390,8 @@ try {
         $fineKH = Wait-VoxRiga $hostK 'cinema-prova: (FATTO|FALLITO)' 30
         $null = Test-Passo "cinema: e l'host, con la scena a tempo" ($(if ($fineKH -match 'FATTO') { $fineKH })) $hostK.Log
         $passiK = @(
+            @($hostK, 'cinema-prova: preso il rullo al banco e montato sul perno con E', "l'host prende e monta il rullo in cabina"),
+            @($ospiteK, 'cinema-prova: rullo sul perno anche dopo il rientro', 'il rullo rimane sul proiettore al rientro'),
             @($ospiteK, 'scena-rete: del rullo \w+ ho 2 take, le altre 2 le chiedo all''host', "l'ospite ha già le sue take e chiede all'host le altre due"),
             @($hostK, 'scena-rete: a .+ sono arrivate tutte le take del rullo: 2 file su 2', "l'host gli manda le due take"),
             @($hostK, 'la proiezione di «Prova cinema B» parte tra 3\.5 s \(tutti sono pronti\)', 'la proiezione parte quando tutti hanno il rullo'),

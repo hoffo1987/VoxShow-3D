@@ -9,8 +9,10 @@
 #include "GameFramework/GameSession.h"
 #include "Net/VoxFileLink.h"
 #include "Net/VoxSceneMail.h"
+#include "Net/VoxSessionSubsystem.h"
 #include "Net/VoxTakeMail.h"
 #include "Packs/VoxPackSubsystem.h"
+#include "Scene/VoxProjector.h"
 #include "VoxShow.h"
 #include "World/VoxRoom.h"
 
@@ -221,9 +223,25 @@ void AVoxGameMode::HandleEvening(AVoxPlayerController* From, EVoxEveningAsk Ask,
 	case EVoxEveningAsk::HoLaScena:
 		Evening.SetHasScene(By, A, N);
 		break;
+	case EVoxEveningAsk::PrendiRullo:
 	case EVoxEveningAsk::Proietta:
-		Error = Evening.MountReel(By, Now);
+	{
+		const bool bMount = Ask == EVoxEveningAsk::Proietta;
+		const AVoxProjector* Unit = AVoxProjector::Find(GetWorld());
+		if (!From || !From->IsLocalController() || !Unit || !Unit->CanUse(*From, bMount))
+		{
+			Error = TEXT("L'host prende e monta il rullo in cabina, con le mani libere.");
+		}
+		else if (!A.IsEmpty() && A != Evening.View().ReelPrint)
+		{
+			Error = TEXT("Il rullo di quel giro non c'è più.");
+		}
+		else
+		{
+			Error = bMount ? Evening.MountReel(By, Now) : Evening.PickUpReel(By);
+		}
 		break;
+	}
 	case EVoxEveningAsk::Rivedi:
 		Error = Evening.ReplayShow(By);
 		break;
@@ -235,6 +253,9 @@ void AVoxGameMode::HandleEvening(AVoxPlayerController* From, EVoxEveningAsk Ask,
 		break;
 	case EVoxEveningAsk::Stanza:
 		Error = A.IsEmpty() || IsDubbingRoom(FName(*A)) ? Evening.TakeRoom(By, A) : FString::Printf(TEXT("«%s» non è una stanza di doppiaggio"), *A);
+		break;
+	case EVoxEveningAsk::Nome:
+		Evening.Rename(By, A);
 		break;
 	}
 	if (!Error.IsEmpty())
@@ -267,7 +288,11 @@ void AVoxGameMode::PostLogin(APlayerController* NewPlayer)
 		}
 		if (const APlayerState* Player = NewPlayer->PlayerState)
 		{
-			Evening.Join(UVoxTakeMail::PlayerKey(Player), Player->GetPlayerName(), NewPlayer->IsLocalController(), ServerNow());
+			// In LAN GetPlayerName può contenere l'identificativo del PC. L'ospite
+			// invia la propria scelta appena entra in gioco, con ServerEvening.
+			const bool bLocal = NewPlayer->IsLocalController();
+			const auto* Session = bLocal ? UVoxSessionSubsystem::Get(this) : nullptr;
+			Evening.Join(UVoxTakeMail::PlayerKey(Player), Session ? Session->GetPublicName() : FString(), bLocal, ServerNow());
 			PushEvening();
 		}
 	}

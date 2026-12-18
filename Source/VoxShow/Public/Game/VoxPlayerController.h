@@ -37,6 +37,8 @@ public:
 	void SetMenuOpen(bool bOpen);
 	/** Esc: chiude il computer se lo si usa, altrimenti apre o chiude il menu. */
 	void ToggleMenu();
+	/** Il comando E, usato anche dalla prova del cinema in rete. */
+	void Interact();
 
 	/** Il computer della stanza (AVoxComputer::Begin): la vista va sullo schermo, il mouse ci clicca sopra. */
 	void EnterComputer(AVoxComputer& Computer);
@@ -79,7 +81,6 @@ private:
 	void Look(const FInputActionValue& Value);
 	void StartJump();
 	void StopJump();
-	void Interact();
 	void UseKey();
 	void StartTalk();
 	void StopTalk();

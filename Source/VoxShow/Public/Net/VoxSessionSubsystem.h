@@ -68,6 +68,12 @@ public:
 	bool CanInvite() const;
 	int32 GetMaxPlayers() const { return MaxPlayers; }
 
+	/** L'alias facoltativo del menu. Se è vuoto si usa il nome di Steam o «Giocatore». */
+	const FString& GetNickname() const { return Nickname; }
+	FString GetDefaultNickname() const;
+	FString GetPublicName() const { return Nickname.IsEmpty() ? GetDefaultNickname() : Nickname; }
+	void SetNickname(const FString& Text);
+
 	/** Una riga su Steam: chi sei, o che non c'è. */
 	FString GetStatusLine() const;
 	/** L'ultimo avviso per il giocatore (un errore, un invito che parte); vuoto se non c'è niente da dire. */
@@ -100,6 +106,7 @@ private:
 	bool bLan = false;
 	int32 MaxPlayers = 8;
 	FString PlayerName;
+	FString Nickname;
 	FString Notice;
 
 	FDelegateHandle CreateHandle;

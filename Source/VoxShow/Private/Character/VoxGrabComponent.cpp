@@ -8,6 +8,7 @@
 #include "Game/VoxCharacter.h"
 #include "Game/VoxPlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Scene/VoxProjector.h"
 #include "Misc/CommandLine.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -120,6 +121,7 @@ void UVoxGrabComponent::ServerAction_Implementation(EVoxGrabAction Action, int32
 	if (!bActiveInGame || !Player->GetController() || !State || State->GetPlayerId()==INDEX_NONE || !Stage || View.ContainsNaN()) { return; }
 	if (Action == EVoxGrabAction::Take)
 	{
+		if (AVoxProjector::IsCarrying(*Player)) { return; }
 		// In un solo passo sul server si controllano la disponibilità e la prima superficie
 		// visibile dagli occhi reali del personaggio. Non ci sono coordinate di presa nel pacchetto.
 		auto* Item = Stage->Item(Slot);
@@ -202,7 +204,7 @@ void UVoxGrabComponent::TickComponent(float Delta, ELevelTick Type, FActorCompon
 
 void UVoxGrabComponent::ReadInput(AVoxPlayerController& PC)
 {
-	if (PC.IsMenuOpen())
+	if (PC.IsMenuOpen() || AVoxProjector::IsCarrying(*CastChecked<APawn>(GetOwner())))
 	{
 		// La risposta alla presa può essere ancora in viaggio. Il rilascio
 		// affidabile segue la presa sullo stesso canale anche in questo caso.

@@ -262,7 +262,16 @@ namespace VoxComputerProbe
 				Report(TEXT("host: scena scelta dal computer"));
 				return Next(Now);
 			case 4:
-				if (!bPhotos && (!Other || View.ClaimOf(GuestCharacter) != Other->Key))
+				if (bPhotos)
+				{
+					// Da solo l'host vede direttamente «Prendo», come nel 2D.
+					if (!Mine.GetPage().FindButton(FString(TEXT("prendo:")) + HostCharacter) || !Shot(TEXT("2-cast"), Now))
+					{
+						return true;
+					}
+					return Next(Now);
+				}
+				if (!Other || View.ClaimOf(GuestCharacter) != Other->Key)
 				{
 					return true;
 				}
@@ -270,13 +279,10 @@ namespace VoxComputerProbe
 				{
 					return true;
 				}
-				if (bPhotos && !Shot(TEXT("2-cast"), Now))
-				{
-					return true;
-				}
 				return Next(Now);
 			case 5:
-				if (!Press(Mine, FString::Printf(TEXT("dai:%s:%s"), HostCharacter, *MyKey)) || View.ClaimOf(HostCharacter) != MyKey)
+				if (!Press(Mine, bPhotos ? FString(TEXT("prendo:")) + HostCharacter : FString::Printf(TEXT("dai:%s:%s"), HostCharacter, *MyKey))
+					|| View.ClaimOf(HostCharacter) != MyKey)
 				{
 					return true;
 				}

@@ -74,5 +74,7 @@ private:
 	FSlateRoundedBoxBrush RowOnBrush = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
 	FSlateRoundedBoxBrush NoBrush = FSlateRoundedBoxBrush(FLinearColor::Transparent, 0.f);
 	FSlateRoundedBoxBrush PhaseBrush = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
+	FSlateRoundedBoxBrush PilotOn = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
+	FSlateRoundedBoxBrush PilotOff = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
 	FSlateRoundedBoxBrush PaperBrush = FSlateRoundedBoxBrush(FLinearColor::Black, 0.f);
 };

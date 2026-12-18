@@ -56,6 +56,10 @@ enum class EVoxEveningAsk : uint8
 	HoIlRullo,
 	/** A: l'id di una stanza di doppiaggio (AVoxRoom::RoomId), vuoto per lasciare la propria (compito 025). */
 	Stanza,
+	/** L'host prende il rullo dal banco in cabina. A: l'impronta di questo giro. */
+	PrendiRullo,
+	/** A: il proprio nome pubblico. La chiave di rete resta quella di chi invia la richiesta. */
+	Nome,
 };
 
 USTRUCT()
@@ -217,6 +221,10 @@ struct VOXSHOW_API FVoxEveningView
 	UPROPERTY()
 	FString ReelPrint;
 
+	/** Durante Rullo, false sul banco e true nella mano dell'host. In Proiezione è sul perno. */
+	UPROPERTY()
+	bool bReelHeld = false;
+
 	/**
 	 * Quando si sente lo zero della scena al cinema, sull'orologio dell'host (FPlatformTime dell'host, UVoxHostClock);
 	 * zero se la proiezione non va (compito 021).
@@ -305,7 +313,9 @@ public:
 	const FVoxEveningView& View() const { return State; }
 
 	// Chi c'è. Now è in secondi del server.
+	static FString CleanNickname(const FString& Text);
 	void Join(const FString& Key, const FString& Name, bool bHost, double Now);
+	void Rename(const FString& Key, const FString& Requested);
 	void Leave(const FString& Key, double Now);
 	void SetHasScene(const FString& Key, const FString& Print, int32 Load = -1);
 
@@ -317,6 +327,7 @@ public:
 	FString Done(const FString& By, bool bDone, double Now);
 	FString EndDubbing(const FString& By, double Now);
 	FString BackToWaiting(const FString& By);
+	FString PickUpReel(const FString& By);
 	/** Il rullo sul proiettore (compito 021): la proiezione parte quando tutti i PC presenti sono pronti. */
 	FString MountReel(const FString& By, double Now);
 	FString ReplayShow(const FString& By);

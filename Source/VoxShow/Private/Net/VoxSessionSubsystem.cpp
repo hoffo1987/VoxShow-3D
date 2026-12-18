@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
+#include "Game/VoxEvening.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
@@ -13,6 +14,7 @@
 #include "Interfaces/OnlineIdentityInterface.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "Net/VoxNetRules.h"
 #include "OnlineSubsystem.h"
@@ -26,6 +28,7 @@ namespace
 {
 	// Un valore della serata scritto nella lobby: serve solo a riconoscere le serate di VoxShow in rete locale.
 	const FName VoxSessionKey(TEXT("VOXSHOW"));
+	constexpr const TCHAR* ProfileSection = TEXT("VoxShow.Profilo");
 
 	const TCHAR* ModeName(EVoxNetMode Mode)
 	{
@@ -100,6 +103,8 @@ void UVoxSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 
 	bLan = FParse::Param(FCommandLine::Get(), TEXT("VoxLan"));
+	GConfig->GetString(ProfileSection, TEXT("Nome"), Nickname, GGameUserSettingsIni);
+	Nickname = FVoxEvening::CleanNickname(Nickname);
 	FString MaxText;
 	FParse::Value(FCommandLine::Get(), TEXT("VoxMaxGiocatori="), MaxText);
 	MaxPlayers = FVoxNetRules::ParseMaxPlayers(MaxText);
@@ -185,6 +190,21 @@ bool UVoxSessionSubsystem::CanHost() const
 bool UVoxSessionSubsystem::CanInvite() const
 {
 	return bSteam && Mode == EVoxNetMode::Host;
+}
+
+FString UVoxSessionSubsystem::GetDefaultNickname() const
+{
+	const FString SteamName = bSteam && !bLan ? FVoxEvening::CleanNickname(PlayerName) : FString();
+	return SteamName.IsEmpty() ? FString(TEXT("Giocatore")) : SteamName;
+}
+
+void UVoxSessionSubsystem::SetNickname(const FString& Text)
+{
+	const FString Clean = FVoxEvening::CleanNickname(Text);
+	if (Nickname == Clean) { return; }
+	Nickname = Clean;
+	GConfig->SetString(ProfileSection, TEXT("Nome"), *Nickname, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 FString UVoxSessionSubsystem::GetStatusLine() const
@@ -360,7 +380,7 @@ void UVoxSessionSubsystem::HandleInviteAccepted(const bool bWasSuccessful, const
 void UVoxSessionSubsystem::JoinFromResult(const FOnlineSessionSearchResult& Result)
 {
 	Mode = EVoxNetMode::Joining;
-	SetNotice(Result.Session.OwningUserName.IsEmpty()
+	SetNotice(bLan || Result.Session.OwningUserName.IsEmpty()
 		? FString(TEXT("Entro nella serata…"))
 		: FString::Printf(TEXT("Entro nella serata di %s…"), *Result.Session.OwningUserName));
 	UE_LOG(LogVoxShow, Display, TEXT("rete: entro in una serata"));

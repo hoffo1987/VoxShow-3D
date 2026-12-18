@@ -329,12 +329,19 @@ bool FVoxEveningShowTest::RunTest(const FString& Parameters)
 
 	// Montare: solo l'host, una volta.
 	TestEqual(TEXT("l'ospite non monta"), E.MountReel(TEXT("g"), 20.0), FString(TEXT("Il rullo lo monta l'host.")));
+	TestFalse(TEXT("prima si passa dal banco"), E.MountReel(TEXT("h"), 20.0).IsEmpty());
+	TestFalse(TEXT("il rullo rimane al banco se ci prova l'ospite"), E.PickUpReel(TEXT("g")).IsEmpty() || V.bReelHeld);
+	TestTrue(TEXT("l'host prende il rullo"), E.PickUpReel(TEXT("h")).IsEmpty() && V.bReelHeld);
+	TestFalse(TEXT("il banco non consegna un secondo rullo"), E.PickUpReel(TEXT("h")).IsEmpty());
+	TestTrue(TEXT("nessun via finché è in mano"), V.Phase == EVoxEveningPhase::Rullo && !V.bShowWaiting && V.ShowStart == 0.);
 	TestEqual(TEXT("l'host monta"), E.MountReel(TEXT("h"), 20.0), FString());
+	TestFalse(TEXT("la mano è libera"), V.bReelHeld);
 	TestTrue(TEXT("proiezione"), V.Phase == EVoxEveningPhase::Proiezione);
 	TestTrue(TEXT("si aspetta l'ospite"), V.bShowWaiting);
 	TestEqual(TEXT("non parte ancora"), V.ShowStart, 0.0);
 	TestEqual(TEXT("già montato"), E.MountReel(TEXT("h"), 21.0), FString(TEXT("Il rullo è già sul proiettore.")));
 	// Revisione di Astra (#25): rivedere mentre si aspetta non fa partire prima.
+	TestEqual(TEXT("fermare non annulla il caricamento"), E.StopShow(TEXT("h")), FString(TEXT("La proiezione parte quando tutti hanno il rullo.")));
 	TestEqual(TEXT("rivedere non anticipa la prima partenza"), E.ReplayShow(TEXT("h")), FString(TEXT("La proiezione parte quando tutti hanno il rullo.")));
 	TestTrue(TEXT("si aspetta sempre l'ospite"), V.bShowWaiting);
 	TestEqual(TEXT("e non parte"), V.ShowStart, 0.0);
@@ -393,6 +400,7 @@ bool FVoxEveningShowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("un rullo con take diverse ha un'altra impronta"), Other != Print);
 		L.SetReelLoad(TEXT("h"), Other, 100);
 		L.SetReelLoad(TEXT("x"), Other, 100);
+		L.PickUpReel(TEXT("h"));
 		L.MountReel(TEXT("h"), 100.0);
 		L.Leave(TEXT("x"), 101.0);
 		L.Update(100.0 + FVoxEvening::ShowWaitSeconds - 1.0);

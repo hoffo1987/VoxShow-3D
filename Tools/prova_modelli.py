@@ -54,6 +54,19 @@ class ModelImportTests(unittest.TestCase):
         self.assertEqual(fraction, .25)
         self.assertFalse(modelli.use_explicit_tangents("SM_Lettura", fraction))
 
+    def test_archive_and_reel_finishes(self):
+        names = ["SM_Archivio", "SM_Bobina"]
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, results = self.run_import(names, materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual([item["nome"] for item in results], names)
+        materials.prepare.assert_not_called()
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "Canaletto", "Catalogo", "TelaArchivio", "Sughero",
+                               "Cartellino", "Flangia", "Nastro"])
+        self.assertEqual([modelli.STUDIO_UCX[name] for name in names], [12, 1])
+
     def test_isolated_failures(self):
         def import_one(item):
             if item["nome"] == "SM_Porta":
@@ -93,6 +106,7 @@ class ModelImportTests(unittest.TestCase):
         for name, source, target in (("SM_Piega", 13028, 3500), ("SM_Finestra", 9168, 5000),
                                      ("SM_Leggio", 97200, 62000), ("SM_Porta", 3500, 3500),
                                      ("SM_Computer", 193240, 78000), ("SM_Fogli", 35660, 22000),
+                                     ("SM_Archivio", 249248, 114000), ("SM_Bobina", 172264, 172264),
                                      ("SM_Fauteuil", 52864, 35600), ("SM_FronteFila", 12288, 11000),
                                      ("SM_Corsia", 23544, 14800), ("SM_PassatoiaSala", 50624, 47600),
                                      ("SM_Ribalta", 43698, 24000), ("SM_DiffusoreSala", 30912, 24400),

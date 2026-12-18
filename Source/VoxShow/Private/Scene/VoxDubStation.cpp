@@ -102,6 +102,8 @@ AVoxDubStation::AVoxDubStation()
 	// Il pannello: un cubo schiacciato contro la parete, grande quanto il testo (LayOutSign).
 	SignBoard = MakePart(TEXT("Pannello"), Cube.Object, FVector(ScreenGap, -(ScreenWidth / 2.f + SignGap), SignTop), FVector(0.01f, 1.f, 1.f), SignPivot);
 	SignBoard->SetVisibility(false);
+	// La scritta è luminosa anche quando il film o la luce della stanza cambiano.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Letters(TEXT("/Engine/EngineMaterials/UnlitText.UnlitText"));
 	const auto MakeText = [this](const TCHAR* Name)
 	{
 		UTextRenderComponent* Text = CreateDefaultSubobject<UTextRenderComponent>(Name);
@@ -109,6 +111,7 @@ AVoxDubStation::AVoxDubStation()
 		// Il testo si legge dal suo +X, cioè dalla stanza; scorre verso -Y, la destra di chi guarda lo schermo.
 		Text->SetHorizontalAlignment(EHTA_Left);
 		Text->SetVerticalAlignment(EVRTA_TextTop);
+		if (Letters.Succeeded()) { Text->SetTextMaterial(Letters.Object); }
 		Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Text->SetCastShadow(false);
 		return Text;
@@ -181,19 +184,10 @@ FVector AVoxDubStation::GetCapsule() const
 FTransform AVoxDubStation::GetDubberSpot() const
 {
 	using namespace VoxDubStation;
-	if (bStudio)
+	if (bStudio && StudioMic.IsValid())
 	{
-		// Dietro la capsula, sulla linea che va allo schermo, rivolto allo schermo.
-		const FVector Capsule = GetCapsule();
-		FVector Toward = ScreenCenter - Capsule;
-		Toward.Z = 0.f;
-		Toward = Toward.GetSafeNormal();
-		if (Toward.IsNearlyZero())
-		{
-			Toward = -ScreenFacing;
-		}
-		const FVector Spot(Capsule.X - Toward.X * DubberBehind, Capsule.Y - Toward.Y * DubberBehind, GetActorLocation().Z);
-		return FTransform(Toward.Rotation(), Spot);
+		const FVector Spot = FVoxBoom::ReaderMark(*StudioMic.Get(), GetActorLocation().Z);
+		return FTransform((ScreenCenter - Spot).GetSafeNormal2D().Rotation(), Spot);
 	}
 	// Rivolto alla parete: yaw di 180 gradi nello spazio della postazione.
 	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(MicDistance + DubberBehind, 0.f, 0.f)) * GetActorTransform();
@@ -224,9 +218,10 @@ void AVoxDubStation::LayOutSign()
 	}
 	const FVoxUiTokens& Tokens = FVoxUiTokens::Get();
 	const float Scale = bStudio ? StripScale : BoardScale;
-	SignTitle->SetWorldSize(Scale * Tokens.Dialogue);
+	const float Heading = bStudio && !SignText.State.IsEmpty() ? Tokens.Title : Tokens.Dialogue;
+	SignTitle->SetWorldSize(Scale * Heading);
 	SignBody->SetWorldSize(Scale * (bStudio ? Tokens.Dialogue : Tokens.Body));
-	SignState->SetWorldSize(Scale * Tokens.Dialogue);
+	SignState->SetWorldSize(Scale * Heading);
 	SignKeys->SetWorldSize(Scale * Tokens.Caption);
 	SignState->SetTextRenderColor(SignText.StateColor);
 	if (bStudio)
@@ -309,8 +304,9 @@ void AVoxDubStation::LayOutStrip()
 	};
 	const float Tall = FMath::Max(Column(LowerTitle, Body), Column(LowerState, Keys));
 	SignBoard->SetVisibility(Tall > 0.f);
-	// Alta quanto serve, ma con il bordo in alto sotto il telo (la striscia è inclinata: conta la sua altezza vera).
-	const float Height = FMath::Clamp(Tall + 2.f * StripMargin, StripMinHeight, Highest);
+	// Durante il doppiaggio il bordo superiore resta fisso sotto il video. Così la prima riga
+	// della battuta supera il leggio e i tasti non saltano quando il testo cambia lunghezza.
+	const float Height = bCue ? Highest : FMath::Clamp(Tall + 2.f * StripMargin, StripMinHeight, Highest);
 	const float Width = ScreenWidth;
 	const float Top = Height - StripMargin;
 	// Il testo si legge dal +X del perno e scorre verso -Y: a sinistra di chi guarda (+Y) il titolo e la battuta, a
@@ -338,7 +334,8 @@ void AVoxDubStation::LayOutStrip()
 		const FVector Center = ScreenCenter + FVector::UpVector * (ScreenMaxHeight * 0.5f + 20.f);
 		const FVector Left = GetActorRightVector();
 		SignTitle->SetWorldLocationAndRotation(Center + Left * LeftStart + FVector::UpVector * (Title.Z * 0.5), GetActorRotation());
-		SignState->SetWorldLocationAndRotation(Center - Left * (LeftStart - State.Y) + FVector::UpVector * (State.Z * 0.5), GetActorRotation());
+		// Inizio fisso anche quando le cifre cambiano larghezza, per evitare scie sulla scritta.
+		SignState->SetWorldLocationAndRotation(Center - Left * (Inset + StripMargin) + FVector::UpVector * (State.Z * 0.5), GetActorRotation());
 	}
 }
 

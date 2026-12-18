@@ -374,11 +374,11 @@ void AVoxComputer::Refresh()
 FText AVoxComputer::GetTimeLeft() const
 {
 	const AGameStateBase* State = GetWorld() ? GetWorld()->GetGameState() : nullptr;
-	if (!State || Page.TimerEnd <= 0.0)
+	if (!State || Page.Timer.EndSeconds <= 0.0)
 	{
 		return FText::GetEmpty();
 	}
-	const int32 Left = FMath::Max(0, FMath::CeilToInt(static_cast<float>(Page.TimerEnd - State->GetServerWorldTimeSeconds())));
+	const int32 Left = Page.Timer.SecondsLeft(State->GetServerWorldTimeSeconds());
 	return FText::FromString(FString::Printf(TEXT("%02d:%02d"), Left / 60, Left % 60));
 }
 

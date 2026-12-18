@@ -87,6 +87,13 @@ $braccio = @{
     Slot = $supportoLeggio.Slot
 }
 $arredi = @{
+    SM_Archivio = @{
+        Parti = $supportoLeggio.Parti + @('regia','archivio','volumi_archivio','catalogo_archivio',
+                                         'serigrafia','finiture_scrivania','stampa_archivio')
+        Serie = 'Officina','Canaletto','Catalogo','TelaArchivio','Sughero'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','Tampografia','Opale','Canaletto',
+               'Catalogo','TelaLaguna','TelaMattone','TelaMiele','TelaBlu','TelaLino','TelaPino','Sughero'
+    }
     SM_Scrivania = @{
         Parti = $supportoLeggio.Parti + @('regia','terminale','telaio_pc','prese_pc','Stanze\SM_Computer',
                                          'serigrafia','finiture_pc','banco_regia','accessori_scrivania','finiture_scrivania')
@@ -118,6 +125,11 @@ $arredi = @{
     SM_SteloLeggio = $supportoLeggio
     SM_Leggio = $pianoLeggio
     SM_Fogli = $pianoLeggio
+    SM_Bobina = @{
+        Parti = $supportoLeggio.Parti + @('regia','flange','avvolgimento','serigrafia','finiture_bobina')
+        Serie = 'Officina','Cartellino','Flangia','Nastro'
+        Slot = 'Ghisa','Cromo','Gomma','Tornito','SmaltoPetrolio','LaccaRame','Flangia','Nastro','Guida','Cartellino'
+    }
     SM_Sedia = @{
         Parti = $supportoLeggio.Parti + @('regia','selleria','schienale','basamento_sedia','braccioli_sedia','pelle_sedia')
         Serie = $supportoLeggio.Serie + @('PelleSedia')

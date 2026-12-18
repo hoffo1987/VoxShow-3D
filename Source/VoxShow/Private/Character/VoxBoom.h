@@ -22,6 +22,8 @@ struct FVoxBoom
 	FVector2D Setting() const { return Position; }
 	FVector VoiceTarget() const;
 	static FVector VoiceTarget(const UStaticMeshComponent& Microphone);
+	/** Posizione di lettura sul tappeto, nella direzione del leggio. */
+	static FVector ReaderMark(const UStaticMeshComponent& Microphone, double Floor);
 	FVector Elbow() const;
 	double CableLength() const { return Length; }
 

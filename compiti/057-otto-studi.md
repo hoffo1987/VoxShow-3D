@@ -20,8 +20,9 @@ Si leggono nello stesso verso lettere, numeri, quadranti, leggio e schermi.
   platea. I primi 152 oggetti corrispondono a 19 oggetti per studio. Seguono
   275 oggetti del ristoro e quattro secchielli del cinema. La prova della sala
   continua a esercitare i 19 corpi del primo studio.
-- I modelli provengono dai rami degli arredi 042–055. Il 054 comprende il 052
-  e il 055 comprende il 053. I due rami hanno in comune il 051. I loro script
+- I modelli provengono dai rami degli arredi 042–057. Il 056 della libreria
+  comprende il 054 e il 052. Il 057 della bobina comprende il 055 e il 053.
+  I due rami hanno in comune il 051. I loro script
   di importazione sono integrati con il catalogo dei pezzi del ristoro del 041.
   Il supporto da tavolo del 049 è disponibile per gli allestimenti che lo
   richiedono. Le cuffie partono dal rack come nel 022 e nel 049.
@@ -59,15 +60,32 @@ Quella degli oggetti verifica che ogni studio abbia la stessa sequenza di modell
 
 ## Prove del 18 dicembre
 
-- Importati in Unreal tutti e 34 i modelli con i materiali assegnati e Nanite
-  attivo. Gli originali hanno 5.108.664 triangoli, le mesh di riserva 1.980.347.
+- Importati in Unreal tutti e 36 i modelli con i materiali assegnati e Nanite
+  attivo. Verificati 290 slot e 109 corpi di collisione. Gli originali hanno 5.530.176 triangoli, le mesh di riserva 2.266.611.
+  Ogni regia ha due librerie nuove e sei bobine magnetiche. Sono distinte
+  dal rullo cinematografico del 028. L’archivio ha 12 corpi di collisione,
+  la bobina uno. Le 16 librerie e le 48 bobine usano le stesse due mesh.
   Rigenerate entrambe le mappe. Rilasciati i blocchi di modelli, materiali e mappe.
 - In partita a 1920 × 1080 con profilo Medium, 19 foto e 56 agganci verificati.
-  Nelle otto viste degli studi le mediane vanno da 9,27 a 12,64 ms per fotogramma.
+  Nelle otto viste degli studi le mediane vanno da 7,12 a 8,05 ms per fotogramma.
   È una misura a camera ferma su questo PC. Resta la prova con otto giocatori.
 - Controllo della sala in modalità leggera riuscito. Provati presa, lancio,
   recupero delle imbottiture, tenda, luce, copione, banco, rack, seduta, cuffie,
   bobina e contatti con la strelitzia. Voce sintetica locale, 12 prove su 12.
 - Il nuovo braccio copriva parte delle istruzioni sul pavimento. Ora il numero
   della battuta e il conto alla rovescia affiancano la spia sopra il telo.
-  I tasti e la battuta restano sulla striscia sotto il video.
+  I tasti e la battuta restano sulla striscia sotto il video. Il bordo alto
+  rimane fisso a 6 cm dal telo per tenere visibile l’inizio della battuta sopra
+  il leggio. Nella prova a 1080p si leggono le due righe e tutti i tasti.
+  Una T sul tappeto segna la posizione di lettura 40 cm dietro la capsula e
+  36 cm verso il leggio, specchiata con la postazione. Il test del braccio
+  controlla la linea di vista fino al bordo del telo in entrambe le ali.
+- Prova base degli oggetti in rete superata, 21 controlli. Host, ospite e
+  ospite rientrato hanno ritrovato lo stesso inventario di 431 oggetti.
+  Il lancio del libro è stato misurato su entrambi i lati della connessione.
+- Prova del computer con due istanze. In un giro da cinque minuti l’ospite
+  leggeva 301 secondi appena ricevuto il via. Ora la serata comunica anche
+  la durata. Il computer e il telo arrotondano la frazione di secondo con la
+  stessa funzione, limitata alla durata scelta dall’host. La prova legge il
+  tempo dalla pagina dell’ospite. L’intervallo di accettazione resta 280–300 s.
+  Verificati in automatico l’orologio in ritardo, l’ultima frazione e lo zero.

@@ -341,7 +341,8 @@ L'host può anche assegnare i ruoli o distribuire quelli liberi. Quando tutti ha
 e il cast è pronto, l'host preme **Via**. Se sei da solo, **Prendo tutti** assegna tutte
 le voci in un clic. Con **E** o **Esc** lasci il computer.
 
-Vai al microfono e guarda il leggio. A sinistra trovi la battuta da dire e il suo tempo
+Mettiti sulla T chiara del tappeto per vedere tutto il film dal microfono.
+Guarda il leggio. A sinistra trovi la battuta da dire e il suo tempo
 nel film, a destra la prossima che spetta a te. Ai lati della spia ON AIR leggi
 il numero della battuta, quando entrare e quanto tempo ti resta. Il cartello
 sotto lo schermo riporta il testo e i comandi disponibili.

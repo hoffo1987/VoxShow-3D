@@ -609,6 +609,14 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	auto* Rocker = Bind(Link(TEXT("SM_Bilanciere")),EVoxControl::Arm);
 	auto* Forearm = Bind(Link(TEXT("SM_Avambraccio")),EVoxControl::Arm);
 	Arm.Assemble(*Clamp,*Rocker,*Forearm,*Boom,*Rubber);
+	if (!bPreview)
+	{
+		// Due pezzi di nastro sulla lana indicano dove stare per vedere il telo
+		// libero dall'antipop. La T segue il microfono della singola postazione.
+		const FVector Mark = Set.Place(FVoxBoom::ReaderMark(*Boom, Origin.Z + 1.01) - Origin);
+		Set.Block(Mark + FVector(7,0,0), {3,27,.16}, Ivory);
+		Set.Block(Mark - FVector(2,0,0), {15,3,.16}, Ivory);
+	}
 
 	// Il piatto tornito parte a quota tappeto e incontra il morsetto a 75,7 cm.
 	auto* Stand = Furnish(TEXT("SM_Asta"), {110.5,81,.8}, 0, true);

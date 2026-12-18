@@ -190,6 +190,25 @@ struct VOXSHOW_API FVoxEveningPlayer
 	FString Room;
 };
 
+/** Il conto alla rovescia sul computer e sul telo usa lo stesso orologio dell'host. */
+USTRUCT()
+struct VOXSHOW_API FVoxRoundTimer
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	double EndSeconds = 0.0;
+
+	UPROPERTY()
+	int32 Duration = 0;
+
+	int32 SecondsLeft(double ServerTime) const
+	{
+		// Subito dopo il via la stima dell'ora sul client può essere ancora indietro.
+		return FMath::CeilToInt32(FMath::Clamp(EndSeconds - ServerTime, 0.0, static_cast<double>(Duration)));
+	}
+};
+
 /** Tutto lo stato della serata: AVoxGameState lo replica così com'è. */
 USTRUCT()
 struct VOXSHOW_API FVoxEveningView
@@ -242,7 +261,7 @@ struct VOXSHOW_API FVoxEveningView
 
 	/** Fine del timer, in secondi del server (GetServerWorldTimeSeconds); zero se non c'è. */
 	UPROPERTY()
-	double TimerEnd = 0.0;
+	FVoxRoundTimer Timer;
 
 	/** Quante volte si è dato il via in questa serata. */
 	UPROPERTY()

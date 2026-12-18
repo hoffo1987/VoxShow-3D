@@ -225,7 +225,8 @@ bool FVoxEveningEndTest::RunTest(const FString& Parameters)
 	{
 		FEvening E;
 		TestEqual(TEXT("via con il timer"), Ready(E, 2), FString());
-		TestEqual(TEXT("fine del timer"), E.View().TimerEnd, 100.0 + 120.0);
+		TestEqual(TEXT("fine del timer"), E.View().Timer.EndSeconds, 100.0 + 120.0);
+		TestEqual(TEXT("due minuti anche con orologio in ritardo"), E.View().Timer.SecondsLeft(99.1), 120);
 		E.Update(219.0);
 		TestTrue(TEXT("prima della fine"), E.View().Phase == EVoxEveningPhase::Doppiaggio);
 		E.Update(220.0);

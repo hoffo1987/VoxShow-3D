@@ -338,7 +338,7 @@ namespace
 	void Dubbing(FVoxComputerPage& Page, const FVoxComputerInput& In, const FVoxEveningView& View, const FVoxEveningPlayer& Me)
 	{
 		const bool bMontage = View.Phase == EVoxEveningPhase::Montaggio;
-		Page.TimerEnd = bMontage ? 0.0 : View.TimerEnd;
+		Page.Timer = bMontage ? FVoxRoundTimer() : View.Timer;
 		Page.Left.Title = TEXT("I tuoi personaggi");
 		Page.Left.Empty = TEXT("Nessuno: in questo giro guardi.");
 		for (const FVoxEveningCharacter& Character : View.Scene.Characters)
@@ -714,7 +714,8 @@ FString FVoxComputerPage::Describe() const
 		}
 		return Text;
 	};
-	FString Text = FString::Printf(TEXT("%s|%s|%d|%.3f|%s|%d\n"), *Heading, *Phase, static_cast<int32>(PhaseTone), TimerEnd, *Lead, bUsable);
+	FString Text = FString::Printf(TEXT("%s|%s|%d|%.3f|%d|%s|%d\n"), *Heading, *Phase, static_cast<int32>(PhaseTone),
+		Timer.EndSeconds, Timer.Duration, *Lead, bUsable);
 	Text += FString::Printf(TEXT("%s|%s|%d\n"), *SceneTitle, *SceneKey, bInUse);
 	for (const FVoxComputerChip& Chip : Players)
 	{

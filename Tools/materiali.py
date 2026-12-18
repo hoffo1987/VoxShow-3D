@@ -102,8 +102,10 @@ def texture(folder, name, normal):
         tex.set_editor_property("flip_green_channel", False)
     if name.startswith(("T_Plaid_", "T_Tappeto_", "T_Rivista_", "T_Libro_", "T_Copione_", "T_NoceLeggio_",
                         "T_LinoDiffusore_", "T_PiastraDiffusore_",
+                        "T_Nastro_", "T_Flangia_", "T_Cartellino_",
                         "T_Calotta_", "T_Serigrafia_", "T_Quadrante_", "T_Canali_", "T_Ingressi_",
-                        "T_Terminale_", "T_Tasti_", "T_Canaletto_", "T_Ascolto_", "T_Acetato_")):
+                        "T_Terminale_", "T_Tasti_", "T_Canaletto_", "T_Ascolto_", "T_Acetato_",
+                        "T_Catalogo_")):
         # Atlanti senza ripetizioni. Non filtrare il bordo opposto nelle mip.
         tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP)
         tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
@@ -205,9 +207,11 @@ def master(name, maps=None, tiling=False):
                 "M_VoxSerigrafia", "M_VoxQuadrante", "M_VoxCalzaRack",
                 "M_VoxLinoDiffusore", "M_VoxPiastraDiffusore",
                 "M_VoxPelleSedia",
+                "M_VoxCartellino", "M_VoxFlangia", "M_VoxNastro",
                 "M_VoxCanali", "M_VoxIngressi",
                 "M_VoxTerminale", "M_VoxTasti", "M_VoxCuoioOttanio",
                 "M_VoxCanaletto", "M_VoxAscolto", "M_VoxAcetato",
+                "M_VoxCatalogo", "M_VoxTelaArchivio", "M_VoxSughero",
                 "M_VoxRadica", "M_VoxFrolla", "M_VoxRivista", "M_VoxLibro",
                 "M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco",
                 "M_VoxMoquetteCinema", "M_VoxFonoCinema", "M_VoxNoceCinema", "M_VoxSmaltoCinema"}:
@@ -504,6 +508,10 @@ def lectern(folder, surface, *, with_pages):
         "NoceLeggio": (("MI_NoceLeggio", white, .36, 0.),),
         "Serigrafia": (("MI_Serigrafia", white, .368, .265),),
         "Quadrante": (("MI_Quadrante", white, .505, .015),),
+        "Cartellino": (("MI_Cartellino", white, .719, 0.),
+                       ("MI_Guida", white, .486, 0.)),
+        "Flangia": (("MI_Flangia", white, .348, .79),),
+        "Nastro": (("MI_Nastro", white, .432, .027),),
         "PelleSedia": (("MI_PelleSedia", (.009, .088, .103), .431, 0.),
                        ("MI_BordoSedia", (.008, .046, .054), .39, 0.),
                        ("MI_FiloSedia", (.665, .424, .185), .654, 0.)),
@@ -515,6 +523,16 @@ def lectern(folder, surface, *, with_pages):
         "Tasti": (("MI_Tasti", white, .515, .025),),
         "CuoioOttanio": (("MI_CuoioOttanio", (.014, .078, .084), .59, 0.),),
         "Canaletto": (("MI_Canaletto", white, .354, 0.),),
+        "Catalogo": (("MI_Catalogo", white, .543, .017),),
+        "Sughero": (("MI_Sughero", white, .758, 0.),),
+        "TelaArchivio": (
+            ("MI_TelaLaguna", (.016, .134, .139), .666, 0.),
+            ("MI_TelaMattone", (.409, .077, .034), .666, 0.),
+            ("MI_TelaMiele", (.661, .325, .061), .666, 0.),
+            ("MI_TelaBlu", (.03, .055, .092), .666, 0.),
+            ("MI_TelaLino", (.693, .531, .346), .666, 0.),
+            ("MI_TelaPino", (.052, .13, .087), .666, 0.),
+        ),
         "Ascolto": (("MI_Ascolto", white, .364, .317),),
         "Acetato": (("MI_Acetato", white, .211, 0.),),
         "CalzaRack": (("MI_CavoGrafite", (.019, .022, .025), .56, 0.),

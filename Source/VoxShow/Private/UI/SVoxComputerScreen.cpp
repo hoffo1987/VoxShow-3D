@@ -360,7 +360,7 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 		Header->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, T.Lg, 0.f)
 			[MakeText(TEXT("E o Esc per tornare in stanza"), T.Caption, T.TextSecondary)];
 	}
-	if (Page.TimerEnd > 0.0)
+	if (Page.Timer.EndSeconds > 0.0)
 	{
 		Header->AddSlot().AutoWidth().VAlign(VAlign_Center)
 		[

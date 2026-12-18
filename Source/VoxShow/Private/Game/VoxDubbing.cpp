@@ -88,9 +88,8 @@ namespace VoxDubbing
 		return Out;
 	}
 
-	FString Minutes(double Seconds)
+	FString Minutes(int32 Whole)
 	{
-		const int32 Whole = FMath::Max(0, FMath::CeilToInt32(Seconds));
 		return FString::Printf(TEXT("%d:%02d"), Whole / 60, Whole % 60);
 	}
 
@@ -295,8 +294,9 @@ void UVoxDubbing::Tick(float DeltaTime)
 		bWelcomed = true;
 		const AVoxDubStation* Station = FindStation(MyRoom);
 		const FString Count = Desk.Num() == 1 ? TEXT("Una battuta") : FString::Printf(TEXT("%d battute"), Desk.Num());
-		Say(FString::Printf(TEXT("%s da doppiare. I comandi sono %s. Al microfono premi R per registrare."),
-			*Count, Station && Station->IsInStudio() ? TEXT("sotto lo schermo") : TEXT("accanto allo schermo")), VoxDubbing::WelcomeSeconds);
+		Say(FString::Printf(TEXT("%s da doppiare. %s"), *Count, Station && Station->IsInStudio()
+			? TEXT("Sulla T del tappeto vedi tutto il film. Premi R per registrare.")
+			: TEXT("I comandi sono accanto allo schermo. Al microfono premi R per registrare.")), VoxDubbing::WelcomeSeconds);
 		QuietUntil = FPlatformTime::Seconds() + VoxDubbing::WelcomeSeconds;
 	}
 	bWasActive = bActive;
@@ -1276,9 +1276,9 @@ void UVoxDubbing::UpdateSign(const FVoxEveningView* View)
 			Body.Add(VoxDubbing::Wrap(TEXT("«") + Audio->Caption + TEXT("»"), VoxDubbing::SignWidth));
 		}
 		const AGameStateBase* Game = GetWorld()->GetGameState();
-		if (View->TimerEnd > 0.0 && Game)
+		if (View->Timer.EndSeconds > 0.0 && Game)
 		{
-			Body.Add(TEXT("Tempo: ") + VoxDubbing::Minutes(View->TimerEnd - Game->GetServerWorldTimeSeconds()));
+			Body.Add(TEXT("Tempo: ") + VoxDubbing::Minutes(View->Timer.SecondsLeft(Game->GetServerWorldTimeSeconds())));
 		}
 		Sign.Body = FString::Join(Body, TEXT("\n"));
 		FillSign(Sign, *Line, Audio, View->Phase == EVoxEveningPhase::Montaggio);

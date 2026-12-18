@@ -19,6 +19,7 @@ guarda il perno superiore e preme di nuovo **E**. Gli altri scendono in platea.
 - Con la bobina montata, partenza automatica appena sono pronti i presenti
   o allo scadere dei 60 secondi del [021](021-rullo-cinema.md). I ritardatari
   raggiungono il punto giusto. Durante l'attesa «Riguarda» rimane disabilitato.
+  Il computer offre «Ferma» solo dopo la partenza e l'host applica la stessa regola.
 - A fine film o dopo «Ferma», il rullo rimane sul proiettore. **E** al perno o
   «Riguarda» dal computer riavviano la stessa scena per tutti. «Un altro giro»
   svuota il banco, la mano e il perno.
@@ -68,3 +69,13 @@ dal computer alla conferma di caricamento del rullo.
   per entrambe le operazioni. Verifica gli agganci sull'host e sull'ospite rientrato.
   Restano da verificare a mano il percorso dalla stanza, la leggibilità del banco
   in prima persona e la visione da due PC su Steam.
+
+## Prova locale del 18 dicembre
+
+Due istanze in rete locale, con il video attivo sull'host. La prima proiezione
+è partita dopo il trasferimento delle due take e il 100% di entrambe le
+postazioni. L'ospite è uscito a 8,1 s ed è rientrato durante la scena. Dopo
+il riavvio ha seguito il nuovo giro. Scarto massimo dell'orologio della scena
+di 10,6 ms sull'host e 17,6 ms sull'ospite, senza riallineamenti. Per il
+video della prima proiezione lo scarto medio sull'host è stato di 33 ms e
+il massimo di 58 ms.

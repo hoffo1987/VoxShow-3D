@@ -8,6 +8,7 @@ void AVoxPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AVoxPlayerState, bOnAir);
+	DOREPLIFETIME(AVoxPlayerState, Visit);
 	DOREPLIFETIME(AVoxPlayerState, Takes);
 }
 
@@ -47,6 +48,16 @@ void AVoxPlayerState::SetOnAir(bool bInOnAir)
 	if (HasAuthority() && bOnAir != bInOnAir)
 	{
 		bOnAir = bInOnAir;
+		if (bOnAir)
+		{
+			Visit = FVoxVisitCue();
+		}
+		else
+		{
+			// Conserva l'ultima frazione anche dopo lo stop manuale, come il «dal vivo» del 2D.
+			Visit.Ends = FMath::Min(Visit.Ends, FPlatformTime::Seconds());
+		}
+		ForceNetUpdate();
 		UE_LOG(LogVoxShow, Display, TEXT("voce: un giocatore %s"), bOnAir ? TEXT("è ON AIR e non sente nessuno") : TEXT("non è più ON AIR"));
 		OnRep_OnAir();
 	}

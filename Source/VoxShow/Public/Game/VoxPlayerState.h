@@ -4,6 +4,38 @@
 #include "GameFramework/PlayerState.h"
 #include "VoxPlayerState.generated.h"
 
+struct FVoxEveningView;
+
+/** Un solo annuncio per registrazione. Il filmato rimane sul PC di chi guarda, la voce arriva via VOIP. */
+USTRUCT()
+struct VOXSHOW_API FVoxVisitCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Round = -1;
+
+	UPROPERTY()
+	FName Room;
+
+	UPROPERTY()
+	FString Clip;
+
+	/** Attacco e fine della registrazione in secondi dell'orologio dell'host, incluso il pre-roll. */
+	UPROPERTY()
+	double Started = 0.0;
+
+	UPROPERTY()
+	double Ends = 0.0;
+
+	static constexpr double LiveDelay = 0.4;
+	bool Start(const FVoxEveningView& View, const FString& Key, FName AtRoom, int32 InRound,
+		const FString& InClip, double StartTime, double Length, double HostNow);
+	/** Zero è l'istante sull'host che corrisponde al fotogramma zero della scena per questo visitatore. */
+	bool Sample(const FVoxEveningView& View, const FString& Key, FName Here, bool bRecording,
+		double HostNow, double Delay, double& Zero) const;
+};
+
 /** Una take arrivata all'host (compito 012): la battuta, l'impronta del WAV e la sua misura. */
 USTRUCT()
 struct VOXSHOW_API FVoxTakeArrived
@@ -22,9 +54,8 @@ struct VOXSHOW_API FVoxTakeArrived
 };
 
 /**
- * Il giocatore come lo vedono tutti. Per ora dice solo se è ON AIR: mentre registra una take non sente nessuno, gli
- * altri lo sentono (brief, «La stanza di doppiaggio»). Lo accende la stanza di doppiaggio quando arriva (compito 010);
- * per provarlo: Vox.InOnda.
+ * ON AIR protegge chi registra. Chi è in visita in quello studio riceve i tempi del video e sente la voce
+ * dalla chat. Le take arrivate all'host restano separate dal segnale dal vivo.
  */
 UCLASS()
 class VOXSHOW_API AVoxPlayerState : public APlayerState
@@ -48,6 +79,11 @@ public:
 	/** Dal PC del giocatore: chiede all'host di andare in onda o di smettere. */
 	UFUNCTION(Server, Reliable)
 	void ServerSetOnAir(bool bInOnAir);
+
+	UFUNCTION(Server, Reliable)
+	void ServerStartVisit(int32 InRound, const FString& InClip, double InHostStart, double Length);
+
+	const FVoxVisitCue& GetVisit() const { return Visit; }
 
 	/** Quando ha cominciato a parlare, in secondi del server: per misurare il ritardo della voce (Vox.Voce). */
 	UFUNCTION(Server, Unreliable)
@@ -73,6 +109,9 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_OnAir)
 	bool bOnAir = false;
+
+	UPROPERTY(Replicated)
+	FVoxVisitCue Visit;
 
 	UPROPERTY(Replicated)
 	TArray<FVoxTakeArrived> Takes;

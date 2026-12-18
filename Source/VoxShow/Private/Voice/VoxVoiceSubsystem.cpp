@@ -7,6 +7,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/VoxGameState.h"
 #include "Game/VoxPlayerController.h"
 #include "Game/VoxPlayerState.h"
 #include "GameFramework/GameStateBase.h"
@@ -140,7 +141,9 @@ namespace
 
 	FString NameOf(const APlayerState* PlayerState)
 	{
-		return PlayerState ? PlayerState->GetPlayerName() : FString(TEXT("la prova"));
+		if (!PlayerState) { return TEXT("la prova"); }
+		const FString SpeakerName = AVoxGameState::GetPublicName(PlayerState);
+		return SpeakerName.IsEmpty() ? FString(TEXT("Giocatore")) : SpeakerName;
 	}
 
 	FString Decibels(float Gain)
@@ -878,6 +881,11 @@ void UVoxVoiceSubsystem::MeasureLatency(FVoxRemoteVoice& Voice)
 		if (Delay >= 0.0 && Delay < 3.0)
 		{
 			Voice.OnsetAnnounced = Announced;
+			if (Delay >= 0.04 && Delay <= 1.0)
+			{
+				Voice.SpeechDelay = Delay;
+				Voice.MeasuredAt = FPlatformTime::Seconds();
+			}
 			const float Ping = State->GetPingInMilliseconds();
 			const FString Line = FString::Printf(TEXT("%s: %.0f ms (ping %.0f ms)"), *NameOf(State), Delay * 1000.0, Ping);
 			UE_LOG(LogVoxShow, Display, TEXT("voce: ritardo misurato da %s"), *Line);
@@ -915,6 +923,18 @@ void UVoxVoiceSubsystem::ReadSpeech(FVoxRemoteVoice& Voice)
 		UE_LOG(LogVoxShow, Display, TEXT("voce: %s, la bocca segue la voce (%.0f dB)"), *NameOf(Voice.PlayerState.Get()),
 			20.f * FMath::LogX(10.f, Level));
 	}
+}
+
+double UVoxVoiceSubsystem::GetSpeechDelay(const APlayerState* Player) const
+{
+	for (const FVoxRemoteVoice& Voice : Voices)
+	{
+		if (Voice.PlayerState.Get() == Player && FPlatformTime::Seconds() - Voice.MeasuredAt <= 30.0)
+		{
+			return Voice.SpeechDelay;
+		}
+	}
+	return -1.0;
 }
 
 bool UVoxVoiceSubsystem::GetSpeechLevel(const APlayerState* Player, float& OutLevel) const

@@ -20,6 +20,7 @@ public:
 	AVoxStudioProp* Item(int32 Slot) const;
 	AVoxStudioProp* CarriedBy(int32 PlayerId) const;
 	const FVoxScriptBook& GetBook() const { return House.Book; }
+	uint8 GetDisplayedStudios() const { return Displayed; }
 
 private:
 	void ReadPlayers();

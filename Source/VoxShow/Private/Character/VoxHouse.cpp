@@ -122,6 +122,7 @@ void AVoxHouse::ReadPlayers()
 void AVoxHouse::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (GetNetMode() != NM_DedicatedServer) { House.Book.Update(GetWorld(), DeltaSeconds); }
 	if (HasAuthority()) { ReadPlayers(); }
 	for (int32 I=0; I<House.Items.Num(); ++I)
 	{

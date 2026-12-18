@@ -5,6 +5,7 @@
 #include "VoxFoliage.h"
 #include "VoxHeadphoneCable.h"
 #include "VoxLectern.h"
+#include "VoxScriptBook.h"
 
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -55,6 +56,7 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioProp>> Items;
 
 	FVoxBoom Arm;
+	FVoxScriptBook Book;
 	struct FDemoLectern : FVoxLectern
 	{
 		TArray<FText> Scenes[2];

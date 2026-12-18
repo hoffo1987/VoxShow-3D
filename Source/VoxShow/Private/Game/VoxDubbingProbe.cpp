@@ -42,6 +42,7 @@
 #include "VoxShow.h"
 #include "World/VoxDoor.h"
 #include "World/VoxRoom.h"
+#include "Character/VoxHouse.h"
 
 namespace VoxDubbingProbe
 {
@@ -697,13 +698,23 @@ namespace VoxDubbingProbe
 				PendingAt = PendingAt > 0.0 ? PendingAt : Now;
 				return Now - PendingAt > 1.5 ? Shoot(TEXT("5-take-pronta")) : true;
 			}
+			case 9:
+				Waiting = TEXT("il copione della prima battuta");
+				return Stand(*World, *Dubbing, EWhere::Book) ? Shoot(TEXT("6-copione")) : true;
+			case 10:
+				Dubbing->Next();
+				Next(TEXT("foto: volto pagina"));
+				return true;
+			case 11:
+				Waiting = TEXT("il copione della seconda battuta");
+				return Stand(*World, *Dubbing, EWhere::Book) ? Shoot(TEXT("7-copione-dopo")) : true;
 			default:
 				return Finish(FString::Printf(TEXT("FATTO, %d foto in %s: %s"), Shot.Num(), *Folder(), *FString::Join(Shot, TEXT(", "))));
 			}
 		}
 
 	private:
-		enum class EWhere { Mic, Entrance, Corridor };
+		enum class EWhere { Mic, Entrance, Corridor, Book };
 
 		int32 Step = 0;
 		double StepStart = FPlatformTime::Seconds();
@@ -780,6 +791,14 @@ namespace VoxDubbingProbe
 				FVector LookAt = Screen;
 				switch (Where)
 				{
+				case EWhere::Book:
+				{
+					TActorIterator<AVoxHouse> House(&World);
+					if (!House || House->GetBook().GetPage().Number != (Step == 9 ? 1 : 2)) { return false; }
+					LookAt = House->GetBook().Center();
+					Feet = Station->GetDubberSpot().GetLocation();
+					break;
+				}
 				case EWhere::Mic:
 					Feet = Station->GetDubberSpot().GetLocation();
 					break;

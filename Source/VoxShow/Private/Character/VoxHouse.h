@@ -19,6 +19,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	AVoxStudioProp* Item(int32 Slot) const;
 	AVoxStudioProp* CarriedBy(int32 PlayerId) const;
+	const FVoxScriptBook& GetBook() const { return House.Book; }
 
 private:
 	void ReadPlayers();

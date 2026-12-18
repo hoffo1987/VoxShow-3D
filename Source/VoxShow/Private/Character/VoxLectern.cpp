@@ -99,6 +99,23 @@ void FVoxLectern::Pose(bool bReset)
 bool FVoxLectern::BeginTurn(TConstArrayView<FText> Page)
 {
 	if (!Print(Page, false)) { return false; }
+	return BeginSheetTurn();
+}
+
+UStaticMeshComponent* FVoxLectern::Sheet(bool bTop) const
+{
+	return bTop ? Paper.Get() : Board.Get();
+}
+
+FTransform FVoxLectern::PrintPose(bool bTop)
+{
+	const double W = (bTop ? VoxLectern::Top : VoxLectern::Under) + VoxLectern::Clearance;
+	return FTransform(FRotator(90.-VoxLectern::Rest,90.,0.), VoxLectern::Local(0.,-3.2,W));
+}
+
+bool FVoxLectern::BeginSheetTurn()
+{
+	if (IsTurning() || !Paper.IsValid() || !Board.IsValid() || !Stem.IsValid()) { return false; }
 	Target = Position;
 	Time = 0.;
 	return true;

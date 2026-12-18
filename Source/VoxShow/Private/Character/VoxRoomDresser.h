@@ -18,12 +18,14 @@
 
 enum class EVoxMatter : uint8;
 class AVoxStudioProp;
+struct FVoxLectern;
 
 // L'origine comune è al centro della sala sul pavimento. Le misure sono in cm.
 struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
 	bool bPreview = true;
+	TFunction<void(FName, const FVoxLectern&)> AddLectern;
 	// La partita raccoglie gli oggetti liberi nell'ordine di allestimento, dopo quelli dello studio 01.
 	TFunction<AVoxStudioProp*(UStaticMeshComponent*, const TCHAR*, EVoxMatter, float)> AddLoose;
 	bool MakeLoose(UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) const;

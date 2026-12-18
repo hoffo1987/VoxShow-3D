@@ -23,7 +23,7 @@ struct VOXSHOW_API FVoxUiTokens
 	FLinearColor Paper;
 	FLinearColor Ink;
 
-	/** Il carattere delle battute (Courier Prime): il gioco non lo ha ancora, si usa quello di base. */
+	/** Famiglia dei caratteri delle battute in Content/VoxShow/Interfaccia/Fonts. */
 	FString ScriptFont;
 
 	/** Misure del testo in pixel. */

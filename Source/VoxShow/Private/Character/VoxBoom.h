@@ -21,6 +21,7 @@ struct FVoxBoom
 
 	FVector2D Setting() const { return Position; }
 	FVector VoiceTarget() const;
+	static FVector VoiceTarget(const UStaticMeshComponent& Microphone);
 	FVector Elbow() const;
 	double CableLength() const { return Length; }
 

@@ -134,7 +134,12 @@ void FVoxBoom::Pose(bool bReset)
 
 FVector FVoxBoom::VoiceTarget() const
 {
-	return Head.IsValid() ? Head->GetComponentTransform().TransformPosition({-29.1,-2.5,86}) : FVector::ZeroVector;
+	return Head.IsValid() ? VoiceTarget(*Head.Get()) : FVector::ZeroVector;
+}
+
+FVector FVoxBoom::VoiceTarget(const UStaticMeshComponent& Microphone)
+{
+	return Microphone.GetComponentTransform().TransformPosition({-29.1,-2.5,86});
 }
 
 FVector FVoxBoom::Elbow() const

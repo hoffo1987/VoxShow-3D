@@ -46,6 +46,7 @@ void SVoxComputerScreen::Construct(const FArguments& InArgs)
 	const float Control = T.RadiusControl;
 	PageBrush = FSlateColorBrush(T.Background);
 	PanelBrush = FSlateRoundedBoxBrush(T.Surface, T.RadiusPanel);
+	PaperBrush = FSlateRoundedBoxBrush(T.Paper, T.RadiusTag);
 	PlayerBrush = FSlateRoundedBoxBrush(T.Surface, Control);
 	RowOnBrush = FSlateRoundedBoxBrush(T.Raised, Control, T.Focus, Outline);
 	PhaseBrush = FSlateRoundedBoxBrush(T.Surface, T.RadiusTag, T.Outline, Outline);
@@ -158,7 +159,7 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 		Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(T.Md, 0.f, 0.f, 0.f)[MakeButton(Button, Scroll)];
 	}
 	const FMargin Inside(T.Md, T.Sm);
-	TSharedRef<SWidget> Top = !Row.Click.Id.IsEmpty()
+	TSharedRef<SWidget> Top = !Row.Click.Id.IsEmpty() && Row.Click.bEnabled
 		? Clickable(Row.Click, Row.bOn ? RowOnStyle : RowStyle, Inside, Line, Scroll)
 		: StaticCastSharedRef<SWidget>(SNew(SBorder).BorderImage(Row.bOn ? &RowOnBrush : &NoBrush).Padding(Inside)[Line]);
 	if (Row.Choices.Num() == 0)
@@ -166,7 +167,7 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 		return Top;
 	}
 	TSharedRef<SWrapBox> Choices = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(T.Sm, T.Sm));
-	Choices->AddSlot().VAlign(VAlign_Center)[MakeText(TEXT("Dai a:"), T.Caption, T.TextSecondary)];
+	Choices->AddSlot().VAlign(VAlign_Center)[MakeText(TEXT("Interprete"), T.Caption, T.TextSecondary)];
 	for (const FVoxComputerButton& Choice : Row.Choices)
 	{
 		Choices->AddSlot()[MakeChip(Choice, Scroll)];
@@ -176,12 +177,18 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, T.Sm, T.Md, T.Md)[Choices];
 }
 
-TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List)
+TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List, TWeakPtr<SScrollBox>& Previous)
 {
 	const FVoxUiTokens& T = *Look;
+	TSharedRef<SHorizontalBox> Heading = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeText(List.Title.ToUpper(), T.Caption, T.TextSecondary, true)];
+	for (const FVoxComputerButton& Tool : List.Tools)
+	{
+		Heading->AddSlot().AutoWidth().VAlign(VAlign_Center)[MakeChip(Tool, nullptr)];
+	}
 	TSharedPtr<SScrollBox> Scroll;
 	TSharedRef<SVerticalBox> Panel = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, 0.f, 0.f, T.Sm)[MakeText(List.Title.ToUpper(), T.Label, T.TextSecondary, true)]
+		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, 0.f, 0.f, T.Sm)[Heading]
 		+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Scroll, SScrollBox).ScrollBarThickness(FVector2D(T.Xs, T.Xs))];
 	if (List.Rows.Num() == 0)
 	{
@@ -191,6 +198,12 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List)
 	{
 		Scroll->AddSlot().Padding(0.f, 0.f, 0.f, T.Xs)[MakeRow(Row, Scroll)];
 	}
+	// Durante i download arrivano molti aggiornamenti percentuali. Si resta sul punto che si stava leggendo.
+	if (const TSharedPtr<SScrollBox> Old = Previous.Pin())
+	{
+		Scroll->SetScrollOffset(Old->GetScrollOffset());
+	}
+	Previous = Scroll;
 	return SNew(SBorder).BorderImage(&PanelBrush).Padding(T.Lg)[Panel];
 }
 
@@ -254,6 +267,14 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 		return;
 	}
 	Shown = Description;
+	if (Page.SceneKey != ShownScene || Page.Phase != ShownPhase)
+	{
+		LeftScroll.Reset();
+		RightScroll.Reset();
+		ShownScene = Page.SceneKey;
+		ShownPhase = Page.Phase;
+		ExpandedRole.Reset();
+	}
 	ButtonWidgets.Reset();
 	ButtonScrolls.Reset();
 	const FVoxUiTokens& T = *Look;
@@ -272,7 +293,31 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 			]
 		];
 	}
-	Header->AddSlot().FillWidth(1.f)[SNew(SSpacer)];
+	if (Page.SceneTitle.IsEmpty())
+	{
+		Header->AddSlot().FillWidth(1.f)[SNew(SSpacer)];
+	}
+	else
+	{
+		// La scheda di carta del 2D diventa un'etichetta leggibile anche a elenco scorso.
+		Header->AddSlot().FillWidth(1.f).Padding(T.Xl, 0.f).VAlign(VAlign_Center)
+		[
+			SNew(SBorder).BorderImage(&PaperBrush).Padding(FMargin(T.Lg, T.Sm))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Page.SceneTitle))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", FVoxUiTokens::FontPoints(T.Dialogue)))
+				.ColorAndOpacity(FSlateColor(T.Ink))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Clipping(EWidgetClipping::ClipToBounds)
+			]
+		];
+	}
+	if (Page.bInUse)
+	{
+		Header->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, T.Lg, 0.f)
+			[MakeText(TEXT("E o Esc per tornare in stanza"), T.Caption, T.TextSecondary)];
+	}
 	if (Page.TimerEnd > 0.0)
 	{
 		Header->AddSlot().AutoWidth().VAlign(VAlign_Center)
@@ -289,11 +334,11 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 	TSharedRef<SHorizontalBox> Body = SNew(SHorizontalBox);
 	if (bLeft)
 	{
-		Body->AddSlot().FillWidth(bRight ? LeftShare : 1.f).Padding(0.f, 0.f, bRight ? T.Lg : 0.f, 0.f)[MakeList(Page.Left)];
+		Body->AddSlot().FillWidth(bRight ? LeftShare : 1.f).Padding(0.f, 0.f, bRight ? T.Lg : 0.f, 0.f)[MakeList(Page.Left, LeftScroll)];
 	}
 	if (bRight)
 	{
-		Body->AddSlot().FillWidth(bLeft ? RightShare : 1.f)[MakeList(Page.Right)];
+		Body->AddSlot().FillWidth(bLeft ? RightShare : 1.f)[MakeList(Page.Right, RightScroll)];
 	}
 
 	TSharedRef<SVerticalBox> Screen = SNew(SVerticalBox)
@@ -312,6 +357,13 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 	[
 		SNew(SBorder).BorderImage(&PageBrush).Padding(FMargin(T.Xxl, T.Xl))[Screen]
 	];
+	// Se il personaggio è in fondo alla parte visibile, porta in vista anche gli interpreti.
+	const FVoxComputerRow* Expanded = Page.Right.Rows.FindByPredicate([](const FVoxComputerRow& Row) { return !Row.Choices.IsEmpty(); });
+	if (Expanded && Expanded->Click.Id != ExpandedRole)
+	{
+		Reveal(Expanded->Choices.Last().Id);
+	}
+	ExpandedRole = Expanded ? Expanded->Click.Id : FString();
 }
 
 TSharedPtr<SWidget> SVoxComputerScreen::FindButton(const FString& Id) const

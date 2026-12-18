@@ -71,11 +71,11 @@ bool FVoxDubDesk::Next()
 
 bool FVoxDubDesk::Prev()
 {
-	if (IsBusy() || Index <= 0)
+	if (IsBusy() || (Index <= 0 && !bDone))
 	{
 		return false;
 	}
-	--Index;
+	Index = FMath::Max(0, Index - 1);
 	bDone = false;
 	return true;
 }
@@ -88,7 +88,11 @@ bool FVoxDubDesk::StartRecording()
 	}
 	FVoxDubLine& Line = Lines[Index];
 	Line.Before = Line.State;
-	Line.BeforeHash = Line.Hash;
+	if (Line.State != EVoxDubTake::Pending)
+	{
+		Line.Submitted = Line.State;
+		Line.SubmittedHash = Line.Hash;
+	}
 	Line.State = EVoxDubTake::Recording;
 	Line.Note.Reset();
 	bDone = false;
@@ -122,22 +126,23 @@ void FVoxDubDesk::RecordFailed(const FString& Clip, const FString& Why)
 	if (Line && (Line->State == EVoxDubTake::Recording || Line->State == EVoxDubTake::Finishing))
 	{
 		Line->State = Line->Before;
-		Line->Hash = Line->BeforeHash;
 		Line->Note = Why;
 	}
 }
 
 bool FVoxDubDesk::Drop()
 {
-	if (!Lines.IsValidIndex(Index) || Lines[Index].State != EVoxDubTake::Pending)
+	if (!Lines.IsValidIndex(Index) ||
+		(Lines[Index].State != EVoxDubTake::Pending && Lines[Index].State != EVoxDubTake::Failed))
 	{
 		return false;
 	}
 	FVoxDubLine& Line = Lines[Index];
-	// Torna quello che c'era prima: una take già mandata resta (VoxShow 2D: dropTake non tocca quella inviata).
-	const bool bKeep = Line.Before == EVoxDubTake::Sent || Line.Before == EVoxDubTake::Sending;
-	Line.State = bKeep ? Line.Before : EVoxDubTake::None;
-	Line.Hash = bKeep ? Line.BeforeHash : FString();
+	// La take precedente può essere ancora in viaggio. SyncSends ne rilegge l'esito.
+	const bool bNew = Line.State == EVoxDubTake::Pending;
+	Line.State = bNew ? Line.Submitted : EVoxDubTake::None;
+	Line.Hash = bNew ? Line.SubmittedHash : FString();
+	Line.Percent = Line.State == EVoxDubTake::Sent ? 100 : 0;
 	Line.Note.Reset();
 	return true;
 }
@@ -155,6 +160,15 @@ EVoxDubEnter FVoxDubDesk::Enter(bool& bOutSend)
 	{
 		++Index;
 		return EVoxDubEnter::Next;
+	}
+	for (int32 Earlier = 0; Earlier < Index; ++Earlier)
+	{
+		if (Lines[Earlier].State == EVoxDubTake::Pending || Lines[Earlier].State == EVoxDubTake::Failed)
+		{
+			Index = Earlier;
+			bDone = false;
+			return EVoxDubEnter::Review;
+		}
 	}
 	bDone = true;
 	return EVoxDubEnter::Done;
@@ -198,6 +212,12 @@ void FVoxDubDesk::SetSendFailed(const FString& Clip, const FString& Why)
 	{
 		Line->State = EVoxDubTake::Failed;
 		Line->Note = Why;
+		if (bDone)
+		{
+			// «Ho finito» attendeva l'ultima conferma. Invio deve riprovare la battuta giusta.
+			bDone = false;
+			Index = static_cast<int32>(Line - Lines.GetData());
+		}
 	}
 }
 
@@ -245,7 +265,7 @@ FString FVoxDubDesk::StateText(const FVoxDubLine& Line)
 	case EVoxDubTake::Sent:
 		return TEXT("Inviata");
 	case EVoxDubTake::Failed:
-		return TEXT("Invio fallito: Invio per riprovare");
+		return TEXT("Invio fallito");
 	default:
 		return TEXT("Nessuna take");
 	}

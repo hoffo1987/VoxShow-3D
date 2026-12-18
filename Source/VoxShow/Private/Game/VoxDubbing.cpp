@@ -25,6 +25,7 @@
 #include "Scene/VoxScreen.h"
 #include "Take/VoxMic.h"
 #include "Take/VoxTakeRecording.h"
+#include "UI/VoxUiTokens.h"
 #include "VoxShow.h"
 #include "World/VoxDoor.h"
 #include "World/VoxRoom.h"
@@ -117,83 +118,110 @@ namespace VoxDubbing
 	{
 		return View.Players.FindByPredicate([&Room](const FVoxEveningPlayer& Player) { return Player.bHere && Player.Room == Room; });
 	}
+}
 
-	/** I colori dello stato della take sul cartello. */
-	const FColor StateRecording(236, 82, 64);
-	const FColor StateWaiting(240, 176, 72);
-	const FColor StateSent(132, 204, 140);
-	const FColor StateQuiet(168, 160, 148);
-
-	/**
-	 * Lo stato della take e i tasti che servono adesso, come i pulsanti del registratore di VoxShow 2D: chi doppia non
-	 * deve leggere tutti i tasti ogni volta, solo quelli che fanno qualcosa.
-	 */
-	void FillSign(FVoxDubSign& Sign, const FVoxDubDesk& Desk, const FVoxDubLine& Line, bool bReady, bool bAtMic)
+/** Sul cartello restano i comandi validi in questo momento, come sul registratore del 2D. */
+void UVoxDubbing::FillSign(FVoxDubSign& Sign, const FVoxDubLine& Line, const FLineAudio* Audio, bool bMontage) const
+{
+	const FVoxUiTokens& Colors = FVoxUiTokens::Get();
+	Sign.StateColor = Colors.TextSecondary.ToFColor(true);
+	if (!bReady || !Audio || !Screen)
 	{
-		TArray<FString> Keys;
-		if (!bReady)
-		{
-			Sign.State = TEXT("Preparo la scena...");
-			Sign.StateColor = StateQuiet;
-			return;
-		}
-		Sign.State = FVoxDubDesk::StateText(Line);
-		switch (Line.State)
-		{
-		case EVoxDubTake::Recording:
-			Sign.StateColor = StateRecording;
-			Keys.Add(TEXT("R  ferma"));
-			break;
-		case EVoxDubTake::Finishing:
-			Sign.StateColor = StateWaiting;
-			break;
-		case EVoxDubTake::Pending:
-			Sign.StateColor = StateWaiting;
-			Keys.Add(TEXT("P  riascolta la take"));
-			Keys.Add(Desk.IsLast() ? TEXT("Invio  mandala e finisci") : TEXT("Invio  mandala e vai avanti"));
-			Keys.Add(TEXT("R  rifalla     Backspace  scartala"));
-			break;
-		case EVoxDubTake::Failed:
-			Sign.StateColor = StateRecording;
-			Keys.Add(TEXT("Invio  riprova a mandarla"));
-			Keys.Add(TEXT("P  riascolta     R  rifalla"));
-			break;
-		case EVoxDubTake::Sending:
-		case EVoxDubTake::Sent:
-			Sign.StateColor = Line.State == EVoxDubTake::Sent ? StateSent : StateWaiting;
-			Keys.Add(TEXT("P  riascolta     R  rifalla"));
-			break;
-		default:
-			Sign.StateColor = StateQuiet;
-			Keys.Add(bAtMic ? TEXT("R  registra") : TEXT("Vai al microfono per registrare"));
-			Keys.Add(TEXT("O  ascolta l'originale"));
-			break;
-		}
-		if (!Line.Note.IsEmpty())
-		{
-			Sign.State += TEXT("\n") + Wrap(Line.Note, SignWidth);
-		}
-		if (Line.State != EVoxDubTake::Recording && Line.State != EVoxDubTake::Finishing)
-		{
-			if (Desk.IsDone())
-			{
-				Sign.State += TEXT("\nHai finito: aspettiamo gli altri.");
-				Keys.Add(TEXT("Freccia sinistra  torna indietro"));
-			}
-			else
-			{
-				if (Line.State != EVoxDubTake::Pending && Line.State != EVoxDubTake::Failed)
-				{
-					Keys.Add(Desk.IsLast() ? TEXT("Invio  ho finito") : TEXT("Invio  battuta dopo"));
-				}
-				if (Desk.Num() > 1)
-				{
-					Keys.Add(TEXT("Frecce  battuta prima e dopo"));
-				}
-			}
-		}
-		Sign.Keys = FString::Join(Keys, TEXT("\n"));
+		Sign.State = TEXT("Preparo la scena...");
+		return;
 	}
+	Sign.State = FVoxDubDesk::StateText(Line);
+	if (Recording.IsValid())
+	{
+		Sign.StateColor = Colors.Action.ToFColor(true);
+		if (Recording->IsWaiting())
+		{
+			Sign.State = TEXT("Attendo il silenzio");
+			Sign.Keys = TEXT("R  annulla");
+		}
+		else if (Recording->IsRecording())
+		{
+			// Il momento dell'attacco è quello della voce originale, anche se la clip comincia in silenzio.
+			const double Until = Audio->At + Audio->Reference.Attack - Screen->GetScenePosition();
+			const double Left = FMath::Max(0.0, Recording->GetLength() - Recording->GetElapsed());
+			Sign.State = Until > 0.0 ? FString::Printf(TEXT("Attacco tra %.1f s"), Until)
+				: FString::Printf(TEXT("REGISTRO    %.1f s rimasti"), Left);
+			Sign.StateColor = Until > 0.0 ? Colors.Focus.ToFColor(true) : Colors.Recording.ToFColor(true);
+			Sign.Keys = TEXT("R  ferma     Invio  ferma e invia");
+		}
+		return;
+	}
+
+	const bool bNew = Line.State == EVoxDubTake::Pending;
+	const bool bRetry = Line.State == EVoxDubTake::Failed;
+	if (Line.State == EVoxDubTake::Sent)
+	{
+		Sign.StateColor = Colors.Ready.ToFColor(true);
+	}
+	else if (bRetry)
+	{
+		Sign.StateColor = Colors.Recording.ToFColor(true);
+	}
+	else if (bNew || Line.State == EVoxDubTake::Sending)
+	{
+		Sign.StateColor = Colors.Action.ToFColor(true);
+	}
+	if (bMontage)
+	{
+		Sign.Keys = bRetry ? TEXT("Invio  riprova") : TEXT("Montaggio in corso");
+		return;
+	}
+	if (!Line.Note.IsEmpty())
+	{
+		Sign.State += TEXT("\n") + VoxDubbing::Wrap(Line.Note, VoxDubbing::SignWidth);
+	}
+	if (Desk.IsDone())
+	{
+		Sign.State = Desk.HasUnsent() ? TEXT("Aspetto le conferme") : TEXT("Hai finito");
+		Sign.Keys = TEXT("Freccia sinistra  torna a doppiare");
+		return;
+	}
+	TArray<FString> Keys;
+	const TCHAR* RecordKey = Line.State == EVoxDubTake::None ? TEXT("R  registra") : TEXT("R  rifai");
+	Keys.Add(IsAtMyMic() ? RecordKey : TEXT("Avvicinati al microfono"));
+	FString Listen;
+	if (Audio->Original.IsValid())
+	{
+		Listen = Playing == EVoxDubPlay::Original ? TEXT("O  ferma l'originale") : TEXT("O  originale");
+	}
+	if (FindTake(Line.Clip))
+	{
+		if (!Listen.IsEmpty())
+		{
+			Listen += TEXT("     ");
+		}
+		Listen += Playing == EVoxDubPlay::Mine ? TEXT("P  ferma la take") : TEXT("P  tua take");
+	}
+	if (!Listen.IsEmpty())
+	{
+		Keys.Add(Listen);
+	}
+	if (bRetry)
+	{
+		Keys.Add(TEXT("Invio  riprova"));
+	}
+	else if (bNew)
+	{
+		Keys.Add(Desk.IsLast() ? TEXT("Invio  invia e finisci") : TEXT("Invio  invia e continua"));
+	}
+	else
+	{
+		Keys.Add(Desk.IsLast() ? TEXT("Invio  finisci") : TEXT("Invio  avanti"));
+	}
+	if (bNew || bRetry)
+	{
+		Keys.Add(TEXT("Backspace  scarta"));
+	}
+	if (Desk.Num() > 1)
+	{
+		Keys.Add(TEXT("Frecce  cambia battuta"));
+	}
+	Sign.Keys = FString::Join(Keys, TEXT("\n"));
 }
 
 UVoxDubbing* UVoxDubbing::Get(const UObject* WorldContext)
@@ -263,13 +291,15 @@ void UVoxDubbing::Tick(float DeltaTime)
 	Follow(*View, bDubbing ? Client->GetMyLines() : TArray<FString>());
 	SyncSends();
 	UpdateSign(View);
-	const bool bActive = IsActive();
-	if (bActive && !bWasActive && Desk.Current() && !bWelcomed)
+	const AVoxPlayerController* Local = Cast<AVoxPlayerController>(World->GetFirstPlayerController());
+	const bool bActive = IsActive() && Local && !Local->IsMenuOpen() && View->Phase == EVoxEveningPhase::Doppiaggio;
+	if (bActive && !bWasActive && Desk.Current() && !bWelcomed && !Desk.IsDone())
 	{
 		bWelcomed = true;
 		const AVoxDubStation* Station = FindStation(MyRoom);
-		Say(FString::Printf(TEXT("Questa è la tua stanza: %d battute da doppiare. Vai al microfono, i tasti sono sul cartello %s."),
-			Desk.Num(), Station && Station->IsInStudio() ? TEXT("sotto lo schermo") : TEXT("accanto allo schermo")), VoxDubbing::WelcomeSeconds);
+		const FString Count = Desk.Num() == 1 ? TEXT("Una battuta") : FString::Printf(TEXT("%d battute"), Desk.Num());
+		Say(FString::Printf(TEXT("%s da doppiare. I comandi sono %s. Al microfono premi R per registrare."),
+			*Count, Station && Station->IsInStudio() ? TEXT("sotto lo schermo") : TEXT("accanto allo schermo")), VoxDubbing::WelcomeSeconds);
 		QuietUntil = FPlatformTime::Seconds() + VoxDubbing::WelcomeSeconds;
 	}
 	bWasActive = bActive;
@@ -280,7 +310,7 @@ void UVoxDubbing::Tick(float DeltaTime)
 		&& Line && Line->State == EVoxDubTake::None && !Desk.IsDone() && !Recording.IsValid())
 	{
 		LastMicHint = Now;
-		Say(TEXT("Sei al microfono: R per registrare, O per sentire l'originale."));
+		Say(TEXT("Premi R per registrare e O per sentire l'originale."));
 	}
 	// Chi arriva al microfono durante il benvenuto lo vede dopo, se è ancora lì.
 	bWasAtMic = bAtMic && Now >= QuietUntil;
@@ -448,7 +478,10 @@ void UVoxDubbing::Say(const FString& Text, float Seconds)
 	UE_LOG(LogVoxShow, Display, TEXT("stanza: «%s»"), *Text);
 	if (AVoxPlayerController* Controller = GetWorld() ? Cast<AVoxPlayerController>(GetWorld()->GetFirstPlayerController()) : nullptr)
 	{
-		Controller->ShowHint(Text, Seconds);
+		if (!Controller->IsMenuOpen())
+		{
+			Controller->ShowHint(Text, Seconds);
+		}
 	}
 }
 
@@ -511,26 +544,35 @@ void UVoxDubbing::Follow(const FVoxEveningView& View, const TArray<FString>& Lin
 	if (View.Round != DeskRound)
 	{
 		// Un giro nuovo: le take di prima non contano più (l'host le ha dimenticate).
+		StopAll(TEXT("giro nuovo"));
+		++PrepareSerial;
+		bPreparing = false;
+		bReady = false;
+		FailedAt = -1000.0;
+		PreparedKey.Reset();
+		LineAudio.Reset();
+		BaseMix.Reset();
 		DeskRound = View.Round;
 		Desk.Clear();
 		Fresh.Reset();
 		Kept.Reset();
 		bWelcomed = false;
 	}
-	if (Lines.Num() == 0 || MyRoom.IsNone())
+	if (Lines.Num() == 0)
 	{
-		StopAll(Lines.Num() == 0 ? TEXT("niente battute") : TEXT("nessuna stanza"));
-		if (Lines.Num() > 0)
-		{
-			Desk.SetLines(Lines);
-		}
+		StopAll(TEXT("niente battute"));
 		return;
 	}
 	Desk.SetLines(Lines);
+	// L'allontanamento non deve lasciare accesi il microfono e ON AIR fuori dalla stanza.
+	if (Recording.IsValid() && !Recording->IsFinishing() && !IsAtMyMic())
+	{
+		Recording->Stop();
+	}
 	if (View.Phase == EVoxEveningPhase::Montaggio)
 	{
 		// Il tempo è finito (VoxShow 2D, onTimeUp): la registrazione si ferma e le take fatte partono.
-		if (Recording.IsValid() && Recording->IsRecording())
+		if (Recording.IsValid() && !Recording->IsFinishing())
 		{
 			Recording->Stop();
 		}
@@ -542,6 +584,14 @@ void UVoxDubbing::Follow(const FVoxEveningView& View, const TArray<FString>& Lin
 				SendCurrent(Line.Clip);
 			}
 		}
+	}
+	if (MyRoom.IsNone())
+	{
+		if (!Recording.IsValid())
+		{
+			StopAll(TEXT("nessuna stanza"));
+		}
+		return;
 	}
 	UVoxEveningClient* Client = UVoxEveningClient::Get(GetWorld());
 	const FVoxDubPack* Pack = Client ? Client->FindScenePack() : nullptr;
@@ -713,6 +763,7 @@ void UVoxDubbing::StopPlaying()
 
 void UVoxDubbing::StopAll(const TCHAR* Why)
 {
+	bEnterAfterTake = false;
 	if (Recording.IsValid())
 	{
 		UE_LOG(LogVoxShow, Display, TEXT("stanza: lascio perdere la take (%s)"), Why);
@@ -748,6 +799,11 @@ void UVoxDubbing::Play(EVoxDubPlay What)
 		Say(TEXT("Aspetta la fine della take."));
 		return;
 	}
+	if (Playing == What)
+	{
+		StopPlaying();
+		return;
+	}
 	const double Original = Audio->Reference.bValid ? Audio->Reference.Duration : (Audio->Original.IsValid() ? Audio->Original->Duration() : 3.0);
 	double Length = Original;
 	TSharedRef<FVoxSceneMix, ESPMode::ThreadSafe> Mix = MakeShared<FVoxSceneMix, ESPMode::ThreadSafe>(*BaseMix);
@@ -755,8 +811,7 @@ void UVoxDubbing::Play(EVoxDubPlay What)
 	Track.At = Audio->At;
 	if (What == EVoxDubPlay::Mine)
 	{
-		const TArray<float>* Take = Fresh.Find(Line->Clip);
-		Take = Take ? Take : Kept.Find(Line->Clip);
+		const TArray<float>* Take = FindTake(Line->Clip);
 		if (!Take)
 		{
 			Say(TEXT("Nessuna take da riascoltare: R per registrarla."));
@@ -808,6 +863,26 @@ void UVoxDubbing::UndoDone()
 		Client->RequestNotDone();
 	}
 	UE_LOG(LogVoxShow, Display, TEXT("stanza: non ho più finito"));
+}
+
+void UVoxDubbing::SetDoneFromComputer(bool bDone)
+{
+	UVoxEveningClient* Client = UVoxEveningClient::Get(GetWorld());
+	const FVoxEveningView* View = Client ? Client->GetView() : nullptr;
+	if (!View || View->Phase != EVoxEveningPhase::Doppiaggio || (bDone && HasWorkForRound(View->Round)))
+	{
+		return;
+	}
+	Desk.SetDone(bDone);
+	if (bDone)
+	{
+		StopPlaying();
+		Client->RequestDone();
+	}
+	else
+	{
+		UndoDone();
+	}
 }
 
 void UVoxDubbing::Record()
@@ -913,6 +988,13 @@ void UVoxDubbing::OnTake(const FString& Clip, int32 Serial, const FVoxTakeResult
 	}
 	++RecordSerial;
 	Recording.Reset();
+	// Il flusso della take non serve più. La chat ha il proprio ingresso indipendente.
+	if (Mic.IsValid())
+	{
+		Mic->Close();
+	}
+	const bool bSubmit = bEnterAfterTake;
+	bEnterAfterTake = false;
 	ShownClip.Reset();
 	if (!Result.bOk)
 	{
@@ -928,7 +1010,19 @@ void UVoxDubbing::OnTake(const FString& Clip, int32 Serial, const FVoxTakeResult
 	Desk.Recorded(Clip, Result.Advice);
 	UE_LOG(LogVoxShow, Display, TEXT("stanza: take di %s pronta: %.2f s, ritardo %+.0f ms, spostata di %+.0f ms%s"),
 		*Clip, Result.Duration, Result.Lag * 1000.0, Result.Fix * 1000.0, Result.Advice.IsEmpty() ? TEXT("") : *(TEXT(" («") + Result.Advice + TEXT("»)")));
-	Say(Result.Advice.IsEmpty() ? FString(TEXT("Take pronta: P per riascoltarla, Invio per mandarla, R per rifarla."))
+	const UVoxEveningClient* Client = UVoxEveningClient::Get(GetWorld());
+	const FVoxEveningView* View = Client ? Client->GetView() : nullptr;
+	if (View && View->Phase == EVoxEveningPhase::Montaggio)
+	{
+		// Follow invia la take al prossimo fotogramma, anche se la stanza è cambiata.
+		return;
+	}
+	if (bSubmit && Desk.Current() && Desk.Current()->Clip == Clip && IsActive())
+	{
+		Enter();
+		return;
+	}
+	Say(Result.Advice.IsEmpty() ? FString(TEXT("Take pronta. P per riascoltarla, Invio per mandarla, R per rifarla."))
 		: Result.Advice + TEXT(" P per riascoltarla, R per rifarla."), 6.f);
 }
 
@@ -959,7 +1053,16 @@ void UVoxDubbing::Enter()
 	}
 	if (Recording.IsValid())
 	{
-		Say(TEXT("Aspetta la fine della take."));
+		if (Recording->IsRecording())
+		{
+			// Come goNext nel 2D, attendiamo la nuova take prima di mandarla.
+			bEnterAfterTake = true;
+			Recording->Stop();
+		}
+		else
+		{
+			Say(TEXT("Aspetta la fine della take."));
+		}
 		return;
 	}
 	const FVoxDubLine* Line = Desk.Current();
@@ -979,6 +1082,12 @@ void UVoxDubbing::Enter()
 		StopPlaying();
 		ShownClip.Reset();
 		Say(FString::Printf(TEXT("Battuta %d di %d."), Desk.GetIndex() + 1, Desk.Num()));
+	}
+	else if (Step == EVoxDubEnter::Review)
+	{
+		StopPlaying();
+		ShownClip.Reset();
+		Say(FString::Printf(TEXT("Resta da mandare la battuta %d. Premi Invio per inviarla."), Desk.GetIndex() + 1));
 	}
 	else if (Step == EVoxDubEnter::Done)
 	{
@@ -1045,12 +1154,18 @@ void UVoxDubbing::Drop()
 	}
 	const FVoxDubLine* Line = Desk.Current();
 	const FString Clip = Line ? Line->Clip : FString();
+	const bool bFailed = Line && Line->State == EVoxDubTake::Failed;
 	if (!Desk.Drop())
 	{
 		Say(TEXT("Non c'è una take nuova da scartare."));
 		return;
 	}
 	Fresh.Remove(Clip);
+	if (bFailed)
+	{
+		// L'invio fallito stava già fra le take mandate. L'eventuale take all'host torna con SyncSends.
+		Kept.Remove(Clip);
+	}
 	StopPlaying();
 	UE_LOG(LogVoxShow, Display, TEXT("stanza: scartata la take nuova di %s"), *Clip);
 	Say(TEXT("Take scartata."));
@@ -1082,8 +1197,19 @@ void UVoxDubbing::SyncSends()
 				}
 				else if ((Sent->State == EVoxSendState::Refused || Sent->State == EVoxSendState::Failed) && (Sent->Hash.IsEmpty() || Sent->Hash == Line.Hash))
 				{
+					const bool bWasDone = Desk.IsDone();
 					Desk.SetSendFailed(Line.Clip, Sent->Error);
-					Say(FString::Printf(TEXT("La take non è arrivata all'host: %s. Invio per riprovare."), *Sent->Error), 6.f);
+					if (bWasDone)
+					{
+						StopPlaying();
+						const UVoxEveningClient* Client = UVoxEveningClient::Get(GetWorld());
+						const FVoxEveningView* View = Client ? Client->GetView() : nullptr;
+						if (View && View->Phase == EVoxEveningPhase::Doppiaggio)
+						{
+							UndoDone();
+						}
+					}
+					Say(FString::Printf(TEXT("Invio fallito per %s. %s. Torna alla battuta e premi Invio."), *Line.Clip, *Sent->Error), 6.f);
 				}
 			}
 		}
@@ -1111,7 +1237,8 @@ void UVoxDubbing::UpdateSign(const FVoxEveningView* View)
 		const FVoxEveningPlayer* Owner = View ? VoxDubbing::OwnerOf(*View, Pair.Key.ToString()) : nullptr;
 		const FVoxDubLine* Line = Desk.Current();
 		FVoxDubSign Sign;
-		if (!View || Pair.Key != MyRoom || !Line)
+		if (!View || Pair.Key != MyRoom || !Line ||
+			(View->Phase != EVoxEveningPhase::Doppiaggio && View->Phase != EVoxEveningPhase::Montaggio))
 		{
 			// Per chi passa: di chi è la stanza.
 			Sign.Title = Name.ToUpper();
@@ -1134,7 +1261,7 @@ void UVoxDubbing::UpdateSign(const FVoxEveningView* View)
 			Body.Add(TEXT("Tempo: ") + VoxDubbing::Minutes(View->TimerEnd - Game->GetServerWorldTimeSeconds()));
 		}
 		Sign.Body = FString::Join(Body, TEXT("\n"));
-		VoxDubbing::FillSign(Sign, Desk, *Line, bReady, IsAtMyMic());
+		FillSign(Sign, *Line, Audio, View->Phase == EVoxEveningPhase::Montaggio);
 		Station->SetSign(Sign);
 	}
 }

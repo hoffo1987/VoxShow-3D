@@ -37,3 +37,11 @@ lettura.
 
 ## Consegna
 Solo documenti: `AGENTS.md`, `STATO.md` e questo file. Niente da compilare né da provare sul PC.
+
+## Revisione di Astra · 18 dicembre 2026
+
+La copia locale è leggibile da Astra. Verificati la versione 0.9.6, il codice in
+`src/renderer/app.js`, gli stili in `src/renderer/styles.css`, Courier Prime e il
+`LEGGIMI.txt` dell'eseguibile. Il sorgente del 2D è rimasto invariato. Le scorciatoie
+del 2D sono Spazio, R, T e Invio. Nel 3D Spazio serve al salto e T alla chat vocale,
+perciò la postazione mantiene i comandi già assegnati in `CONTRATTI.md`.

@@ -122,3 +122,39 @@ oggetti in rete del 041). Provato sul PC dell'utente il 17 dicembre 2026, con Un
 - Il mouse vero sullo schermo, anche a schermo intero sull'ultrawide 3440 × 1440.
 - Con Steam: sul chip dei giocatori c'è il nome; nelle prove senza Steam si vede la chiave (`idk-…`).
 - L'avviso del 025 («Questa è la tua stanza…») per qualche secondo copre i pulsanti in basso.
+
+## Revisione di Astra della #44 · 18 dicembre 2026
+
+Ho confrontato il computer con `ScriptSheet`, `linesOf`, `autoDistribute` e `FitChip` in
+`src/renderer/app.js` di VoxShow 2D e con `claim` e `startDubbing` in `src/main/server.js`.
+Le correzioni sono nel ramo `astra/056-integrazione-studi`.
+
+- **Cast.** Un clic sulla scena già scelta rimandava la richiesta all'host, azzerava il cast e
+  rimetteva tutti in attesa dei file. Ora la riga scelta resta visibile e inattiva. La pagina
+  conta una sola volta le battute condivise, per il primo personaggio assegnato a un presente.
+  «Originale» indica quali voci restano quelle del film.
+- **Scelta in gruppo.** «Distribuisci le voci libere» rispetta le assegnazioni già fatte. Come
+  nel 2D considera prima le voci principali segnalate dal pack, dalla più lunga alla più breve,
+  e sceglie ogni volta il presente con meno battute. Un altro clic distribuisce le rimanenti.
+  Da tre persone l'host può filtrare le scene con almeno una voce con battute a testa. La scena
+  scelta rimane in vista anche quando il numero dei presenti cambia.
+- **Take.** «Ho finito» passava direttamente al client e ignorava una registrazione o una take
+  ancora sul PC. Il pulsante ora aspetta la conferma degli invii e indica la battuta da mandare
+  o ritentare. Anche «Torno a doppiare» passa dal registratore della stanza. Nel montaggio la
+  conferma è automatica. A proiezione ferma la regia offre la replica.
+- **Schermo.** Gli aggiornamenti della percentuale di ricezione conservano il punto di lettura.
+  Quando si apre un personaggio in fondo alla colonna, l'elenco scorre per mostrare gli interpreti.
+  Il titolo della scena resta su una striscia di carta con i colori `paper` e `ink`.
+  Le istruzioni per uscire sono in alto. I messaggi di ingresso e del microfono lasciavano coperti
+  i comandi in basso. Si può usare il computer solo dall'interno dello studio e si esce anche
+  quando si perde la disponibilità della stanza.
+
+**Risposte alle domande.** Il socket `Schermo` del componente sul monitor ha X uscente dal
+vetro e Z verso l'alto. L'area è ancora 60 × 33,75 cm. Nella visita locale il monitor conserva
+il comando delle luci con F. In partita il vetro è riservato alla serata. Per i pezzi del ristoro
+il 056 corregge la lettura degli elenchi JSON in PowerShell prima di passare i nomi a Python.
+
+**Come verificare.** `VoxShow.Computer.Pagina.Cast` copre le assegnazioni, le assenze e il filtro.
+`.Attesa` e `.Fasi` verificano anche il doppio clic, le battute condivise, l'attesa della take e
+la replica. Per i clic sul monitor usare `Tools/rete.ps1 -SoloComputer` e per le quattro inquadrature
+`Tools/foto.ps1 -Computer`. I risultati della prova congiunta sono nel 056.

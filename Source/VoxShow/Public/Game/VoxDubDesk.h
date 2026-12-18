@@ -28,7 +28,9 @@ struct FVoxDubLine
 	EVoxDubTake State = EVoxDubTake::None;
 	/** Lo stato prima di registrare: se la take nuova non si fa, si torna lì (la take di prima resta). */
 	EVoxDubTake Before = EVoxDubTake::None;
-	FString BeforeHash;
+	/** L'ultima take mandata, che Backspace deve ritrovare anche dopo più rifacimenti. */
+	EVoxDubTake Submitted = EVoxDubTake::None;
+	FString SubmittedHash;
 	/** Quanto ne è arrivato all'host, da 0 a 100, durante l'invio. */
 	int32 Percent = 0;
 	/** L'impronta della take mandata (UVoxTakeMail::TakeHash). */
@@ -44,6 +46,8 @@ enum class EVoxDubEnter : uint8
 	Wait,
 	/** Alla battuta dopo. */
 	Next,
+	/** All'ultima si è saltata una take da inviare o riprovare. Ritorna a quella battuta. */
+	Review,
 	/** Era l'ultima: «ho finito». */
 	Done,
 };
@@ -87,8 +91,8 @@ public:
 	bool Drop();
 
 	/**
-	 * Invio: bOutSend dice se la take di adesso va mandata (allora è già segnata in viaggio), poi la battuta dopo, o
-	 * «ho finito» all'ultima.
+	 * Invio: bOutSend dice se mandare la take di adesso, poi si passa alla battuta dopo.
+	 * All'ultima, prima di «ho finito», si torna alle take saltate con le frecce.
 	 */
 	EVoxDubEnter Enter(bool& bOutSend);
 	/** La take di Clip parte (Invio, o Riprova dopo un invio fallito). */

@@ -13,6 +13,7 @@ class FVoxMic;
 class FVoxSceneMix;
 class FVoxTakeRecording;
 struct FVoxDubPack;
+struct FVoxDubSign;
 struct FVoxEveningView;
 struct FVoxPcm;
 struct FVoxTakeRecordingStats;
@@ -67,6 +68,10 @@ public:
 	void Prev();
 	void Next();
 	void Drop();
+	/** Sul computer e al microfono vale lo stesso «Ho finito». */
+	void SetDoneFromComputer(bool bDone);
+	/** Il montaggio deve aspettare anche la rifinitura e le conferme dell'host. */
+	bool HasWorkForRound(int32 Round) const { return DeskRound == Round && (Desk.IsBusy() || Desk.HasUnsent()); }
 
 	/** Chiede all'host una stanza (vuoto: la lascia). */
 	void AskRoom(const FString& RoomId);
@@ -121,6 +126,7 @@ private:
 	void StopAll(const TCHAR* Why);
 	void SyncSends();
 	void UpdateSign(const FVoxEveningView* View);
+	void FillSign(FVoxDubSign& Sign, const FVoxDubLine& Line, const FLineAudio* Audio, bool bMontage) const;
 	void Play(EVoxDubPlay What);
 	void SendCurrent(const FString& Clip);
 	void OnTake(const FString& Clip, int32 Serial, const FVoxTakeResult& Result, const FVoxTakeRecordingStats& Stats);
@@ -156,6 +162,8 @@ private:
 	TSharedPtr<FVoxTakeRecording> Recording;
 	FString RecordingClip;
 	int32 RecordSerial = 0;
+	/** Invio durante la registrazione la ferma e manda solo se la rifinitura riesce. */
+	bool bEnterAfterTake = false;
 	TSharedPtr<FVoxMic> Mic;
 
 	UPROPERTY(Transient)

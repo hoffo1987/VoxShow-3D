@@ -108,6 +108,59 @@ bool FVoxDubDeskTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxDubRecoveryTest, "VoxShow.Doppiaggio.TakeInSospeso",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxDubRecoveryTest::RunTest(const FString& Parameters)
+{
+	FVoxDubDesk Desk;
+	const FString First = TEXT("01_Uno");
+	const FString Last = TEXT("02_Uno");
+	bool bSend = false;
+	Desk.SetLines({First, Last});
+	Desk.StartRecording();
+	Desk.Recorded(First, FString());
+	Desk.Next();
+	Desk.StartRecording();
+	Desk.Recorded(Last, FString());
+	TestEqual(TEXT("Invio ritrova la battuta saltata"), Desk.Enter(bSend), EVoxDubEnter::Review);
+	TestTrue(TEXT("l'ultima take parte comunque"), bSend);
+	Desk.Sending(Last, TEXT("due"));
+	TestFalse(TEXT("non finisco con una take mai inviata"), Desk.IsDone());
+	TestEqual(TEXT("torno alla prima"), Desk.Current()->Clip, First);
+	TestEqual(TEXT("la confermo e torno alla seconda"), Desk.Enter(bSend), EVoxDubEnter::Next);
+	Desk.Sending(First, TEXT("uno"));
+	Desk.SetSent(Last, TEXT("due"));
+	TestEqual(TEXT("finisco mentre la prima è in viaggio"), Desk.Enter(bSend), EVoxDubEnter::Done);
+	TestTrue(TEXT("l'host deve ancora aspettare"), Desk.HasUnsent());
+	Desk.SetSendFailed(First, TEXT("caduta la linea"));
+	TestFalse(TEXT("il fallimento ritira il finito"), Desk.IsDone());
+	TestEqual(TEXT("torno alla take che ha fallito"), Desk.Current()->Clip, First);
+	Desk.Next();
+	TestEqual(TEXT("non si perde un fallimento usando le frecce"), Desk.Enter(bSend), EVoxDubEnter::Review);
+	TestTrue(TEXT("si può scartare la take fallita"), Desk.Drop());
+	TestEqual(TEXT("si torna all'originale"), Desk.Current()->State, EVoxDubTake::None);
+	Desk.StartRecording();
+	Desk.Recorded(First, FString());
+	Desk.Sending(First, TEXT("uno"));
+	Desk.StartRecording();
+	Desk.Recorded(First, FString());
+	Desk.StartRecording();
+	Desk.Recorded(First, FString());
+	Desk.StartRecording();
+	Desk.RecordFailed(First, TEXT("Annullata"));
+	TestTrue(TEXT("dopo due rifacimenti e un annullamento si può scartare"), Desk.Drop());
+	TestEqual(TEXT("torna la take in viaggio"), Desk.Current()->State, EVoxDubTake::Sending);
+	Desk.SetSent(First, TEXT("uno"));
+	TestEqual(TEXT("due take confermate"), Desk.CountSent(), 2);
+	TestFalse(TEXT("via libera al montaggio"), Desk.HasUnsent());
+	Desk.SetLines({First});
+	Desk.Enter(bSend);
+	TestTrue(TEXT("una sola battuta, sinistra ritira ho finito"), Desk.Prev() && !Desk.IsDone());
+	TestEqual(TEXT("resta sulla sola battuta"), Desk.Current()->Clip, First);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxEveningRoomsTest, "VoxShow.Serata.Stanze",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

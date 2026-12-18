@@ -55,7 +55,8 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	Player = Character;
 	Lens = Player->FindComponentByClass<UCameraComponent>();
 	Mouth = Player->FindComponentByClass<UVoxMouthComponent>();
-	if (!Lens.IsValid() || !Mouth.IsValid() || !GetWorld()->GetGameViewport() || !Player->GetMesh()->GetSkeletalMeshAsset())
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Lens.IsValid() || !Mouth.IsValid() || !Viewport || !Player->GetMesh()->GetSkeletalMeshAsset())
 	{
 		return false;
 	}
@@ -98,7 +99,17 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	}
 #endif
 	Hands.Create(Character);
+	// La chiusura del menu riattiva gli eventi della finestra.
+	const bool bWasIgnoring = Viewport->IgnoreInput();
 	PC->SetMenuOpen(false);
+	if (bChecking)
+	{
+		// Fuori schermo mouse e tastiera del PC possono ancora cambiare la mira,
+		// il posto o la guida. Il copione manda i tasti direttamente al controller.
+		if (!bWasIgnoring) { MutedViewport = Viewport; }
+		Viewport->SetIgnoreInput(true);
+		Controller->FlushPressedKeys();
+	}
 	ReturnToStart();
 	CreateOverlay();
 	StartCinema();
@@ -476,11 +487,9 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 			FinishCheck(false, TEXT("verificare stanza_1 e modelli generati"));
 			return;
 		}
-		// In -game fuori schermo il mouse del PC condiviso può ancora spostare
-		// la mira. Solo nelle verifiche le rotazioni arrivano dal copione.
-		if (bChecking) { Controller->SetIgnoreLookInput(true); }
 		bStarted = true;
 		StartedAt = Since = FPlatformTime::Seconds();
+		if (bChecking) { return; } // Scarta anche le pressioni già elaborate in questo fotogramma.
 	}
 	if (!Player.IsValid() || !PC.IsValid() || !Lens.IsValid() || !Mouth.IsValid())
 	{
@@ -564,6 +573,11 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 
 void UVoxStudioPreview::Deinitialize()
 {
+	if (UGameViewportClient* Viewport = MutedViewport.Get())
+	{
+		Viewport->SetIgnoreInput(false);
+		MutedViewport.Reset();
+	}
 	CloseCinema();
 	if (MicSamples && GEngine) { GEngine->RemovePerformanceDataConsumer(MicSamples); }
 	if (Overlay && GetWorld() && GetWorld()->GetGameViewport())
@@ -1204,9 +1218,14 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 56:
 		if (Time < 1.) { return; }
+		if (!bShowControls) { FinishCheck(false, TEXT("tenda: H non ha riaperto la guida")); return; }
 		TestWindow = AimedWindow();
-		if (!TestWindow.IsValid() || !Prompt->GetText().ToString().Contains(TEXT("Abbassa")))
-		{ FinishCheck(false, TEXT("comando tenda davanti al divano")); return; }
+		if (!TestWindow.IsValid()) { FinishCheck(false, TEXT("tenda: mira fuori portata davanti al divano")); return; }
+		if (!Prompt->GetText().ToString().Contains(TEXT("Abbassa")))
+		{
+			FinishCheck(false, *FString::Printf(TEXT("tenda: suggerimento inatteso «%s»"), *Prompt->GetText().ToString()));
+			return;
+		}
 		Photo(TEXT("26-tenda-aperta.png"));
 		break;
 	case 57:

@@ -2,6 +2,7 @@
 
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Game/VoxDubbing.h"
 #include "Game/VoxGameState.h"
 #include "Game/VoxPlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -236,7 +237,11 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	{
 		Done.Request(Evening, View->Round);
 	}
-	if (Done.Poll(Evening, View->Round, bNothingToDo, Mail->IsSendingTo(Evening), Now))
+	// Prima che la take entri in posta può esserci ancora una registrazione in rifinitura.
+	// Dopo un rifiuto la posta è vuota, ma deve restare possibile riprovare al microfono.
+	const UVoxDubbing* Dubbing = GetWorld() ? GetWorld()->GetSubsystem<UVoxDubbing>() : nullptr;
+	const bool bWaiting = Mail->IsSendingTo(Evening) || (Dubbing && Dubbing->HasWorkForRound(View->Round));
+	if (Done.Poll(Evening, View->Round, bNothingToDo, bWaiting, Now))
 	{
 		Ask(EVoxEveningAsk::Finito);
 	}

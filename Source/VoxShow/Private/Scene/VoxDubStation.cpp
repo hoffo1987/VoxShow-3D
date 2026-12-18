@@ -1,10 +1,12 @@
 #include "Scene/VoxDubStation.h"
 
+#include "Character/VoxBoom.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UI/VoxUiTokens.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/UObjectIterator.h"
 #include "World/VoxRoom.h"
@@ -24,25 +26,15 @@ namespace VoxDubStation
 	constexpr float CapsuleHeight = 145.f;
 	/** Chi doppia sta dietro il microfono, a un palmo e mezzo. */
 	constexpr float DubberBehind = 40.f;
-	/**
-	 * Il cartello: accanto al quadro, a destra di chi guarda, alto come il quadro. Lettere da 8,5 cm per il titolo e lo
-	 * stato, 7 per il testo e 6,5 per i tasti: dal microfono, a 3,6 m, si leggono tutte anche a 1080p.
-	 */
+	/** Sul cartello libero e sulla striscia sotto il telo i token si traducono da pixel a centimetri. */
 	constexpr float SignGap = 40.f;
 	constexpr float SignTop = 255.f;
-	constexpr float TitleLetters = 8.5f;
-	constexpr float BodyLetters = 7.f;
-	constexpr float StateLetters = 8.5f;
-	constexpr float KeysLetters = 6.5f;
+	constexpr float BoardScale = 0.39f;
+	constexpr float StripScale = 0.34f;
 	/** Tra una parte e l'altra, e il margine del pannello. */
 	constexpr float SignSpacing = 6.f;
 	constexpr float BoardMargin = 9.f;
 	constexpr float BoardMinWidth = 110.f;
-	/** I colori: ambra per il titolo (come le targhette), carta chiara, grigio caldo per i tasti, pannello scuro. */
-	const FColor TitleColor(240, 176, 72);
-	const FColor BodyColor(236, 228, 210);
-	const FColor KeysColor(168, 160, 148);
-	const FLinearColor BoardColor(0.004f, 0.004f, 0.0045f);
 	/** L'asta: grafite opaca; la capsula un po' più chiara, come una griglia di metallo. */
 	const FLinearColor StandColor(0.02f, 0.02f, 0.022f);
 	// Molto scura: la luce della stanza le sta quasi sopra e una capsula più chiara diventa bianca in cima.
@@ -61,26 +53,16 @@ namespace VoxDubStation
 	constexpr float TeloMiddle = 70.f;
 	constexpr float TeloFront = 3.57f;
 	constexpr float VideoGap = 0.5f;
-	/** La capsula nello spazio della testata del microfono, la stessa di FVoxBoom::VoiceTarget. */
-	const FVector StudioCapsule(-29.1f, -2.5f, 86.f);
 	/**
 	 * La striscia sotto il telo: poggia a terra e si appoggia indietro verso la parete, come una spia da palco, così da
 	 * chi sta al microfono si legge quasi di fronte. Il bordo in alto resta sotto il telo: non copre il video.
 	 */
 	constexpr float StripTilt = 22.f;
-	constexpr float StripWall = 6.f;
 	constexpr float StripLift = 0.5f;
 	constexpr float StripUnderTelo = 6.f;
 	constexpr float StripMinHeight = 34.f;
 	constexpr float StripMargin = 7.f;
 	constexpr float StripSpacing = 4.f;
-	/** Lettere: la battuta più grande, i tasti più piccoli. Dal microfono, a circa 3,4 m, si leggono anche a 1080p. */
-	constexpr float StripTitleLetters = 7.f;
-	constexpr float StripBodyLetters = 7.5f;
-	constexpr float StripStateLetters = 7.f;
-	constexpr float StripKeysLetters = 5.5f;
-	/** Antracite con un filo di blu, come l'inchiostro degli studi di Astra. */
-	const FLinearColor StripColor(0.012f, 0.016f, 0.02f);
 }
 
 AVoxDubStation::AVoxDubStation()
@@ -120,23 +102,21 @@ AVoxDubStation::AVoxDubStation()
 	// Il pannello: un cubo schiacciato contro la parete, grande quanto il testo (LayOutSign).
 	SignBoard = MakePart(TEXT("Pannello"), Cube.Object, FVector(ScreenGap, -(ScreenWidth / 2.f + SignGap), SignTop), FVector(0.01f, 1.f, 1.f), SignPivot);
 	SignBoard->SetVisibility(false);
-	const auto MakeText = [this](const TCHAR* Name, float Letters, const FColor& Color)
+	const auto MakeText = [this](const TCHAR* Name)
 	{
 		UTextRenderComponent* Text = CreateDefaultSubobject<UTextRenderComponent>(Name);
 		Text->SetupAttachment(SignPivot);
 		// Il testo si legge dal suo +X, cioè dalla stanza; scorre verso -Y, la destra di chi guarda lo schermo.
 		Text->SetHorizontalAlignment(EHTA_Left);
 		Text->SetVerticalAlignment(EVRTA_TextTop);
-		Text->SetWorldSize(Letters);
-		Text->SetTextRenderColor(Color);
 		Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Text->SetCastShadow(false);
 		return Text;
 	};
-	SignTitle = MakeText(TEXT("CartelloTitolo"), TitleLetters, TitleColor);
-	SignBody = MakeText(TEXT("CartelloTesto"), BodyLetters, BodyColor);
-	SignState = MakeText(TEXT("CartelloStato"), StateLetters, FColor::White);
-	SignKeys = MakeText(TEXT("CartelloTasti"), KeysLetters, KeysColor);
+	SignTitle = MakeText(TEXT("CartelloTitolo"));
+	SignBody = MakeText(TEXT("CartelloTesto"));
+	SignState = MakeText(TEXT("CartelloStato"));
+	SignKeys = MakeText(TEXT("CartelloTasti"));
 }
 
 void AVoxDubStation::BeginPlay()
@@ -146,7 +126,11 @@ void AVoxDubStation::BeginPlay()
 	Paint(MicFoot, StandColor);
 	Paint(MicPole, StandColor);
 	Paint(MicCapsule, CapsuleColor);
-	Paint(SignBoard, BoardColor);
+	const FVoxUiTokens& Tokens = FVoxUiTokens::Get();
+	Paint(SignBoard, Tokens.Background);
+	SignTitle->SetTextRenderColor(Tokens.Action.ToFColor(true));
+	SignBody->SetTextRenderColor(Tokens.Text.ToFColor(true));
+	SignKeys->SetTextRenderColor(Tokens.TextSecondary.ToFColor(true));
 }
 
 void AVoxDubStation::Paint(UStaticMeshComponent* Part, const FLinearColor& Color)
@@ -189,7 +173,7 @@ FVector AVoxDubStation::GetCapsule() const
 	using namespace VoxDubStation;
 	if (bStudio && StudioMic.IsValid())
 	{
-		return StudioMic->GetComponentTransform().TransformPosition(StudioCapsule);
+		return FVoxBoom::VoiceTarget(*StudioMic.Get());
 	}
 	return MicCapsule ? MicCapsule->GetComponentLocation() : GetActorLocation();
 }
@@ -238,6 +222,13 @@ void AVoxDubStation::LayOutSign()
 	{
 		return;
 	}
+	const FVoxUiTokens& Tokens = FVoxUiTokens::Get();
+	const float Scale = bStudio ? StripScale : BoardScale;
+	SignTitle->SetWorldSize(Scale * Tokens.Dialogue);
+	SignBody->SetWorldSize(Scale * (bStudio ? Tokens.Dialogue : Tokens.Body));
+	SignState->SetWorldSize(Scale * Tokens.Dialogue);
+	SignKeys->SetWorldSize(Scale * Tokens.Caption);
+	SignState->SetTextRenderColor(SignText.StateColor);
 	if (bStudio)
 	{
 		LayOutStrip();
@@ -245,7 +236,6 @@ void AVoxDubStation::LayOutSign()
 	}
 	const float Left = -(ScreenWidth / 2.f + SignGap + BoardMargin);
 	const float TextX = ScreenGap + 1.f;
-	SignState->SetTextRenderColor(SignText.StateColor);
 	float Top = SignTop - BoardMargin;
 	float Widest = 0.f;
 	const TPair<UTextRenderComponent*, const FString*> Parts[] = {
@@ -279,21 +269,34 @@ void AVoxDubStation::LayOutSign()
 void AVoxDubStation::LayOutStrip()
 {
 	using namespace VoxDubStation;
-	SignTitle->SetWorldSize(StripTitleLetters);
-	SignBody->SetWorldSize(StripBodyLetters);
-	SignState->SetWorldSize(StripStateLetters);
-	SignKeys->SetWorldSize(StripKeysLetters);
-	SignState->SetTextRenderColor(SignText.StateColor);
-	const auto Fill = [](UTextRenderComponent* Text, const FString& Value) -> FVector
+	const float Tilt = FMath::DegreesToRadians(StripTilt);
+	const float TeloBottom = static_cast<float>(ScreenCenter.Z - GetActorLocation().Z) - ScreenMaxHeight / 2.f;
+	const float Highest = FMath::Max(StripMinHeight, (TeloBottom - StripUnderTelo - StripLift) / FMath::Cos(Tilt));
+	const float ColumnWidth = ScreenWidth * 0.5f - 2.f * StripMargin;
+	// I nomi, le frasi e gli avvisi dei pack possono essere più lunghi di una colonna.
+	const auto Fill = [ColumnWidth](UTextRenderComponent* Text, const FString& Value, float HeightLimit) -> FVector
 	{
 		Text->SetText(FText::FromString(Value));
 		Text->SetVisibility(!Value.IsEmpty());
-		return Value.IsEmpty() ? FVector::ZeroVector : Text->GetTextLocalSize();
+		if (Value.IsEmpty())
+		{
+			return FVector::ZeroVector;
+		}
+		const FVector Size = Text->GetTextLocalSize();
+		const float Fit = FMath::Min(ColumnWidth / FMath::Max(1.f, static_cast<float>(Size.Y)),
+			HeightLimit / FMath::Max(1.f, static_cast<float>(Size.Z)));
+		if (Fit < 1.f)
+		{
+			Text->SetWorldSize(Text->WorldSize * FMath::Max(Fit, 0.001f));
+			return Text->GetTextLocalSize();
+		}
+		return Size;
 	};
-	const FVector Title = Fill(SignTitle, SignText.Title);
-	const FVector Body = Fill(SignBody, SignText.Body);
-	const FVector State = Fill(SignState, SignText.State);
-	const FVector Keys = Fill(SignKeys, SignText.Keys);
+	const float Available = Highest - 2.f * StripMargin - StripSpacing;
+	const FVector Title = Fill(SignTitle, SignText.Title, Available * 0.4f);
+	const FVector Body = Fill(SignBody, SignText.Body, Available - static_cast<float>(Title.Z));
+	const FVector State = Fill(SignState, SignText.State, Available * 0.5f);
+	const FVector Keys = Fill(SignKeys, SignText.Keys, Available - static_cast<float>(State.Z));
 	const auto Column = [](const FVector& Upper, const FVector& Lower)
 	{
 		return static_cast<float>(Upper.Z + Lower.Z) + (Upper.Z > 0.0 && Lower.Z > 0.0 ? StripSpacing : 0.f);
@@ -305,9 +308,6 @@ void AVoxDubStation::LayOutStrip()
 		return;
 	}
 	// Alta quanto serve, ma con il bordo in alto sotto il telo (la striscia è inclinata: conta la sua altezza vera).
-	const float Tilt = FMath::DegreesToRadians(StripTilt);
-	const float TeloBottom = static_cast<float>(ScreenCenter.Z - GetActorLocation().Z) - ScreenMaxHeight / 2.f;
-	const float Highest = FMath::Max(StripMinHeight, (TeloBottom - StripUnderTelo - StripLift) / FMath::Cos(Tilt));
 	const float Height = FMath::Clamp(Tall + 2.f * StripMargin, StripMinHeight, Highest);
 	const float Width = ScreenWidth;
 	const float Top = Height - StripMargin;
@@ -328,8 +328,9 @@ void AVoxDubStation::LayOutStrip()
 	Place(SignKeys, Keys, RightStart, Top - (State.Z > 0.0 ? static_cast<float>(State.Z) + StripSpacing : 0.f));
 	SignBoard->SetRelativeLocation(FVector(-0.6f, 0.f, Height / 2.f));
 	SignBoard->SetRelativeScale3D(FVector(0.012f, Width / BasicSize, Height / BasicSize));
-	// Il bordo in basso poggia a terra; quello in alto arriva a StripWall dalla parete.
-	SignPivot->SetRelativeLocationAndRotation(FVector(StripWall + Height * FMath::Sin(Tilt), 0.f, StripLift), FRotator(StripTilt, 0.f, 0.f));
+	// Il bordo in alto segue il piano del telo, davanti al rivestimento della parete.
+	const double Front = FVector::DotProduct(ScreenCenter - GetActorLocation(), ScreenFacing);
+	SignPivot->SetRelativeLocationAndRotation(FVector(Front + Height * FMath::Sin(Tilt), 0.f, StripLift), FRotator(StripTilt, 0.f, 0.f));
 }
 
 void AVoxDubStation::FindStudioParts(UWorld& World, TArray<UStaticMeshComponent*>& Screens, TArray<UStaticMeshComponent*>& Mics)
@@ -422,7 +423,6 @@ bool AVoxDubStation::FitStudio(const AVoxRoom& Room, const TArray<UStaticMeshCom
 	}
 	// La striscia poggia a terra: la sua ombra la tiene sul pavimento.
 	SignBoard->SetCastShadow(true);
-	Paint(SignBoard, StripColor);
 	if (bSignShown)
 	{
 		LayOutSign();

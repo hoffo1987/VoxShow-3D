@@ -4,7 +4,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
-def check_support(mesh, rooted=None):
+def check_support(mesh, rooted=None, *, vine=False):
     """Isole geometriche della mesh triangolata, in cm, dal piatto alla cima."""
     from collections import defaultdict
     root = list(range(len(mesh.vertices)))
@@ -30,6 +30,13 @@ def check_support(mesh, rooted=None):
         lookup = {i:j for j,i in enumerate(idx)}
         points = [mesh.vertices[i].co*100 for i in idx]
         triangles = [tuple(lookup[i] for i in face) for face in faces]
+        # La diagonale di un fianco non planare può cambiare quando Blender
+        # triangola per l'esportazione. Controllare le facce effettive.
+        if vine and len(trees)<27:
+            surface = BVHTree.FromPolygons(points,triangles,all_triangles=True)
+            for a,b in surface.overlap(surface):
+                if a<b and set(triangles[a]).isdisjoint(triangles[b]):
+                    raise ValueError(f"Ripiegamento nella parte {len(trees)}, triangoli {a} e {b}")
         trees.append(BVHTree.FromPolygons(points,triangles,all_triangles=True,epsilon=1e-5))
         low.append(tuple(map(min,zip(*points))))
         high.append(tuple(map(max,zip(*points))))
@@ -77,8 +84,8 @@ def check_support(mesh, rooted=None):
             raise ValueError(f"Parte sospesa {i} fra {low[i]} e {high[i]}")
         buried += 1
     stats = dict(volumi=len(trees),collegati=len(reached),interni=buried)
-    if rooted:
-        if base!=len(rooted):
+    if rooted or vine:
+        if rooted and base!=len(rooted):
             raise ValueError(f"Attese {len(rooted)} lamine intere, trovati {base} pezzi")
         # Il suolo è il disco sopra la conca che attraversa il centro del vaso.
         soil = next(j for j in range(base+1,len(trees)) if low[j][2]>29 and
@@ -90,6 +97,21 @@ def check_support(mesh, rooted=None):
         deco = [j for j in range(pot+1,soil) if pot not in links[j]]
         if loose or deco:
             raise ValueError(f"Granuli sospesi {loose}, decori separati {deco}")
+        stats.update(granuli=len(trees)-soil-1,rilievi=soil-pot-1)
+        if vine:
+            # Tre tralci, ciascuno seguito dalle sue due radici, poi 18 foglie.
+            if base!=27:
+                raise ValueError(f"Trovati {base} pezzi per la Monstera")
+            for j in range(9):
+                if soil not in links[j] or pot in links[j]:
+                    raise ValueError(f"Controllare l'innesto nel terriccio {j}")
+                if j%3 and (j-j%3) not in links[j]:
+                    raise ValueError(f"Radice aerea separata {j}")
+            for j in range(9,base):
+                support = links[j].intersection(range(base))
+                if len(support)!=1 or not support.issubset({0,3,6}):
+                    raise ValueError(f"Contatto inatteso nella foglia {j-8} con {support}")
+            return stats
         for i,crown in enumerate(rooted):
             if soil not in links[i] or pot in links[i]:
                 raise ValueError(f"Lamina {i+1} da riposizionare")
@@ -110,5 +132,5 @@ def check_support(mesh, rooted=None):
                         points.append(p+motion)
                     if not trees[soil].overlap(BVHTree.FromPolygons(points,m.faces)):
                         raise ValueError(f"Foglia sollevata {i+1} asse {axis} con {amplitude} cm")
-        stats.update(flessioni=6*base,granuli=len(trees)-soil-1,rilievi=soil-pot-1)
+        stats.update(flessioni=6*base)
     return stats

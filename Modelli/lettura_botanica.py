@@ -4,20 +4,22 @@ from pathlib import Path
 import traceback
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
-# Pose di VoxStudioPlants nella seconda ala. Coordinate locali in cm.
+# Pose di VoxStudioPlants nelle due ali. Coordinate locali in cm.
 portraits = {
     '076 · Ficus Burgundy': ('Ficus','05',359,210,-67,.91),
     '077 · Sansevieria Laurentii': ('Sansevieria','06',368,214,-41,1.02),
+    '078 · Monstera Deliciosa': ('Monstera','02',358,207,-71,.91),
 }
 hero = bpy.context.scene
 title = globals().get('ritratto',hero.name.split('.')[0])
 if title not in portraits:
-    raise RuntimeError('Aprire la tavola del ficus o della sansevieria')
+    raise RuntimeError('Aprire la tavola di una delle piante in elenco')
 if not hero.name.startswith(title):
     hero = bpy.data.scenes[title]
 species,room,x,y,yaw,scale = portraits[title]
+side = 1 if int(room)>4 else -1
 OUT = Path(__file__).resolve().parents[1]/'Saved'/title[:3]
 corner = bpy.data.scenes['VoxShow · Angolo lettura 02']
 plant = next(o for o in hero.objects if o.name.startswith('SM_Pianta'+species))
@@ -50,6 +52,8 @@ for obj in corner.objects:
 for obj, copy in copies.items():
     if obj.parent in copies:
         copy.parent = copies[obj.parent]
+    elif side<0:
+        continue
     elif obj.name.startswith(('SM_Divano','SM_Tavolino','SM_Lettura')):
         copy.location.y *= -1
         copy.rotation_euler.z = -radians(180)-obj.rotation_euler.z
@@ -62,15 +66,15 @@ for obj, copy in copies.items():
 subject = plant.copy()
 scene.collection.objects.link(subject)
 subject.scale = (scale,-scale,scale)
-subject.rotation_euler.z = -radians(180-yaw)
-subject.location = (x*.01,y*.01,.003)
+subject.rotation_euler.z = -radians(180-yaw if side>0 else yaw)
+subject.location = (x*.01,side*y*.01,.003)
 subject.hide_render = subject.hide_viewport = False
 
 camera = bpy.data.objects.new(species+' alla lampada',bpy.data.cameras.new('Studio '+room))
 scene.collection.objects.link(camera)
 scene.camera = camera
-camera.location = (1.03,-.22,1.27)
-camera.rotation_euler = (Vector((3.22,2.36,.812))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.location = (1.03,-side*.22,1.27)
+camera.rotation_euler = (Vector((3.22,side*2.36,.812))-camera.location).to_track_quat('-Z','Y').to_euler()
 camera.data.lens = 48
 
 # Pannello di fondale sul lato aperto del set. Riprende la finitura
@@ -84,6 +88,10 @@ endwall = bpy.data.meshes.new('Quinta dietro il divano')
 endwall.from_pydata([(-2.,4.18,0.),(4.28,4.18,0.),(4.28,4.18,4.),(-2.,4.18,4.)],[],[(0,1,2,3)])
 endwall.materials.append(backdrop.data.materials[0])
 scene.collection.objects.link(bpy.data.objects.new('Quinta di fondo',endwall))
+if side<0:
+    for panel in (wall,endwall):
+        panel.transform(Matrix.Diagonal((1,-1,1,1)))
+        panel.flip_normals()
 backdrop.hide_render = True
 strip = bpy.data.lights.new('Profilo della pianta','AREA')
 strip.energy = 58
@@ -93,8 +101,8 @@ strip.size_y = 1.65
 strip.color = (.76,.87,1.)
 edge = bpy.data.objects.new('Riflesso di taglio',strip)
 scene.collection.objects.link(edge)
-edge.location = (4.11,1.30,2.38)
-edge.rotation_euler = (Vector((3.63,2.24,1.07))-edge.location).to_track_quat('-Z','Y').to_euler()
+edge.location = (4.11,side*1.30,2.38)
+edge.rotation_euler = (Vector((3.63,side*2.24,1.07))-edge.location).to_track_quat('-Z','Y').to_euler()
 bpy.context.view_layer.update()
 scene.render.filepath = str(OUT/f'Studio-{room}.png')
 

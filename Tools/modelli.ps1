@@ -315,7 +315,7 @@ foreach ($specie in 'Ficus','Monstera','Palma','Sansevieria') {
         Slot = $specie,'Gres'
     }
 }
-foreach ($specie in 'Ficus','Sansevieria') {
+foreach ($specie in 'Ficus','Sansevieria','Monstera') {
     $arredi["SM_Pianta$specie"].Parti += 'vaso_' + $specie.ToLowerInvariant()
     $arredi["SM_Pianta$specie"].Serie += "Gres$specie"
     $arredi["SM_Pianta$specie"].Slot = $specie,"Gres$specie"

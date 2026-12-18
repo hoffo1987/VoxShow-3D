@@ -26,7 +26,7 @@ La formula delle posizioni è stata controllata su 180 punti distribuiti su sei 
 - Superate le 19 prove di `Tools/prova_modelli.py`, fra cui la verifica che il riuso delle finiture lasci intatti i materiali già presenti.
 - Compilati editor e gioco Windows Development con UE 5.9. Superati tutti i 71 test di VoxShow, inclusa la prova del pannello con anteprima, regolazione combinata, rifiuto di valori non validi e annullamento dopo una variazione esterna. Rilasciati i blocchi Git LFS al termine del lavoro sui due file.
 
-In partita locale il controllo ha verificato l’anteprima, una conferma combinata, la regolazione della sola intensità, l’annullamento e il ritorno a Tramonto. Con lo studio 01 al 10% lo studio 05 è rimasto al 50%. Nel confronto finale si leggono le legende anche a specchio. Undici catture 2560 × 1440 nel profilo Epic e sei render Blender sono in `Saved/074/Pannello-Luce.zip`. La verifica usa il tasto C simulato e i metodi del selettore. Non è stata eseguita una sessione con un secondo giocatore.
+In partita locale il controllo ha verificato l’anteprima, una conferma combinata, la regolazione della sola intensità, l’annullamento e il ritorno a Tramonto. Con lo studio 01 al 10% lo studio 05 è rimasto al 50%. Nel confronto finale si leggono le legende anche a specchio. Undici catture 2560 × 1440 nel profilo Epic e sei render Blender sono in `Saved/074/Pannello-Luce.zip`. La verifica usa il tasto C simulato e i metodi del selettore. Il collaudo con un secondo giocatore è descritto nella sezione «Multiplayer».
 
 ## Estensione agli otto studi
 
@@ -40,6 +40,21 @@ La prova locale apre il selettore con C in ogni sala. Con la 01 al minimo, asseg
 
 Compilati editor e gioco Windows Development e superati i 71 test di VoxShow. In lettura `Tools/verifica_studi.py` ha controllato 64 mesh di catalogo e 508 slot di materiali. Sia in `L_Casa` sia in `L_Bivio` ha confermato otto porte con telaio, otto finestre e 32 falde di tenda. Nessuna riscrittura di asset o mappe.
 
+## Multiplayer
+
+`Tools/prova_luci_rete.ps1` avvia un host e un ospite su 127.0.0.1. Dopo il primo giro chiude il processo dell’ospite e ne avvia uno nuovo a partita in corso. Il comando di sviluppo `Vox.ProvaLuciRete` richiede esplicitamente la rete locale, l’indirizzo di loopback e Steam disattivato. Non introduce messaggi di rete per trasferire le luci.
+
+1. L’ospite si posiziona davanti al pannello 01 e richiede una modifica della 02. La richiesta deve essere respinta. Prova e annulla una tinta blu, poi sceglie una tinta e un livello per ciascuna delle otto sale.
+2. Il nuovo ospite deve ritrovare le otto regolazioni. L’host cambia di nuovo ogni sala, varia la sola intensità dell’ultima con la rotella e torna a Tramonto con E.
+3. Ogni processo controlla a ogni passaggio che le altre sette impostazioni siano invariate. Dopo la dissolvenza legge colore e intensità dei componenti luce di ogni stanza. Lo script confronta gli otto stati e le impronte delle sorgenti ordinate per posizione. Con `-nullrhi` si confrontano i valori della scena, senza disegnare i fotogrammi.
+
+### Esito del 18 dicembre 2026
+
+- Rete locale senza simulazione. 20 confronti su 20 superati. Risultati in `Saved/luci-rete-report.txt`.
+- Ritardo di 50 ms e perdita del 2% in uscita, confermati dai registri dei tre processi. 20 confronti su 20 superati. Risultati in `Saved/luci-rete-ritardo-report.txt`.
+- Ogni confronto copre gli otto studi con 31 sorgenti regolate per studio. Ogni giro comprende 18 cambi, lo stato iniziale e l’ingresso tardivo. In tutti i cambi le altre sette stanze mantengono le stesse regolazioni e gli stessi valori delle sorgenti.
+- L’anteprima è locale fino ad Applica. La verifica riguarda i valori dopo la dissolvenza su due processi di gioco contemporanei sullo stesso PC. Restano fuori il confronto dei fotogrammi, Steam e le partite con otto giocatori simultanei.
+
 ## Riproduzione
 
 Dalla radice del progetto, con Blender nel percorso dei comandi. L’importazione selettiva usa i materiali della sala 072 già disponibili. Per una copia senza i materiali si usa la costruzione completa del progetto.
@@ -49,4 +64,6 @@ blender -b --factory-startup -t 5 --python-exit-code 1 --python Modelli/pannello
 ./Tools/modelli.ps1 -Modello SM_PannelloLuce,SM_ManopolaLuce -EsportazioniParallele 1 -RiusaMateriali
 blender -b --factory-startup -t 5 --python-exit-code 1 --python Modelli/album_pannello_luce.py
 ./Tools/foto.ps1 -ColoreStudio -Profilo Epic -Risoluzione 2560x1440
+./Tools/prova_luci_rete.ps1
+./Tools/prova_luci_rete.ps1 -SenzaBuild -ConRitardo
 ```

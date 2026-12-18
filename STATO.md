@@ -64,6 +64,19 @@ la serata su invito è stata provata con un amico su due PC.
 | [057 Bobina magnetica](compiti/057-bobina.md) | Astra | Ramo locale `astra/057-bobina`. Flange, mozzo, nastro, guida e cartellini. [Riferimenti e criteri](docs/arte/bobina.md). |
 | [058 Schermo dello studio](compiti/058-schermo.md) | Astra | Ramo locale `astra/058-schermo`. Telo tensionato, rullo, guide, contrappeso e presa. [Riferimenti e quote](docs/arte/schermo.md). |
 | [059 Insegna ON AIR](compiti/059-onair.md) | Astra | Ramo locale `astra/059-onair`. Corpo smaltato, lettere in opalina, lente rossa e piastra. [Riferimenti e criteri](docs/arte/onair.md). |
+| [060 Stampe della sala](compiti/060-stampe.md) | Astra | Ramo locale `astra/060-stampe`. Dittico, cornici di noce, vetri in Blender e sospensioni. [Brief e riferimenti](docs/arte/stampe.md). |
+| [061 Faro su binario](compiti/061-faro.md) | Astra | Ramo locale `astra/061-faro`. Presa, forcella, cablaggio, dissipatore e ottica del proiettore. [Riferimenti e criteri](docs/arte/faro.md). Solo render in Blender. |
+| [062 Diffusori acustici](compiti/062-diffrazione.md) | Astra | Ramo locale `astra/062-diffrazione`. Campo di 225 masselli di noce, ciliegio e acero, cornice e sospensione a Z. Scene e render in Blender. [Brief e riferimenti](docs/arte/diffrazione.md). |
+| [063 Pannello fonoassorbente](compiti/063-pannello.md) | Astra | Ramo locale `astra/063-pannello`. Fodera a canali, doghe in noce, profilo luminoso e agganci a Z. [Riferimenti e quote](docs/arte/pannello.md). Solo render in Blender. |
+| [064 Pareti dello studio](compiti/064-pareti.md) | Astra | Ramo locale `astra/064-pareti`. Boiserie, finestra e tenda a quattro falde. Foto Blender anche con le isole del 065. [Brief e riferimenti](docs/arte/pareti-studio.md). |
+| [065 Nuvola acustica](compiti/065-nuvola.md) | Astra | Ramo locale `astra/065-nuvola`. Onda di quindici doghe, cassa, tiranti e corona luminosa. [Riferimenti e quote](docs/arte/nuvola.md). Solo render in Blender. |
+| [066 Vetrata della regia](compiti/066-vetrata.md) | Astra | Ramo locale `astra/066-vetrata`. Divisorio, lastra da 14 mm, viste in Blender ed esploso. [Brief e riferimenti](docs/arte/vetrata.md). Posa in Unreal da integrare. |
+| [067 Porta dello studio](compiti/067-porta.md) | Astra | Ramo locale `astra/067-porta`. Anta, telaio, cerniere, ferramenta e guarnizioni. [Riferimenti e criteri](docs/arte/porta.md). Solo render in Blender. |
+| [068 Parquet dello studio](compiti/068-parquet.md) | Astra | Ramo locale `astra/068-parquet`. 198 doghe, traverso, giunto e viste con le pareti 069. [Brief e riferimenti](docs/arte/parquet-studio.md). Posa in Unreal da integrare. |
+| [069 Pareti dello studio](compiti/069-pareti-studio.md) | Astra | Ramo locale `astra/069-pareti-studio`. Tessuto in cinque tinte, giunti, coprifilo e battiscopa in noce. [Riferimenti e criteri](docs/arte/rivestimenti-studio.md). |
+| [070 Soffitto e luce perimetrale](compiti/070-soffitto-studio.md) | Astra | Ramo locale `astra/070-soffitto-studio`. Gesso forato, cornice luminosa in noce, due binari e attacchi delle isole. [Riferimenti e quote](docs/arte/soffitto-studio.md). |
+| [071 Nicchia dello studio](compiti/071-nicchia-studio.md) | Astra | Ramo locale `astra/071-nicchia-studio`. Cornice in noce, fondo in feltro, luce e cifre in rilievo da 01 a 08. [Riferimenti e criteri](docs/arte/nicchia-studio.md). |
+| [072 Integrazione completa della sala](compiti/072-integrazione-sala.md) | Astra | Ramo locale `astra/072-integrazione-sala`. Integrati i lavori 060–071 in UE 5.9 in entrambe le ali. Riletti 62 modelli, compreso il supporto opzionale, e 496 slot. Rigenerate e verificate `L_Casa` e `L_Bivio`. Compilati editor e gioco, 70 test automatici superati. |
 | [044 Il gioco 2D per gli agenti](compiti/044-agenti-gioco-2d.md) | Claude | rivisto da Astra. `AGENTS.md` dice dove sono sul PC il codice e il gioco di VoxShow 2D, da guardare prima di inventare come funziona una cosa. |
 | [056 Integrazione degli studi](compiti/056-integrazione-studi.md) | Astra | [#47](https://github.com/hoffo1987/VoxShow-3D/pull/47) in bozza. Editor e 67 test automatici superati insieme al 027. Voce dei personaggi, agganci, take, computer, importazione del ristoro e prova della tenda. |
 | [057 Otto studi completi](compiti/057-otto-studi.md) | Astra | [#51](https://github.com/hoffo1987/VoxShow-3D/pull/51) in bozza. Decisione 27. Otto studi da 79,2 m² con regia, leggio e postazione. 38 modelli dei rami 042–059 importati. Build Windows ed editor. Passati 70 test automatici. Verificati 431 oggetti e 123 controlli di rete su più esecuzioni. |
@@ -88,7 +101,8 @@ Due rami locali hanno usato in parallelo i numeri 056 e 057 anche per la libreri
 Il [057 degli studi](compiti/057-otto-studi.md) integra i sorgenti dei due rami di regia,
 la stanza completa in ogni studio e la disposizione specchiata oltre il foyer.
 I sette studi da 6 metri e il loro arredo semplificato sono superati.
-La [galleria locale](docs/arte/modelli/index.html) raccoglie 50 scatti di Unreal.
+Il [072](compiti/072-integrazione-sala.md) completa i rivestimenti, i serramenti, la regia e l'illuminazione in tutti e otto gli studi.
+La [galleria locale](docs/arte/modelli/index.html) raccoglie 50 scatti di Unreal del precedente allestimento.
 Per avviare questa versione di sviluppo nella copia di Astra usa [Gioca-VoxShow.cmd](Gioca-VoxShow.cmd).
 I pacchetti Windows precedenti rimangono separati.
 

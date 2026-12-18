@@ -440,80 +440,9 @@ def harbour(folder):
 
 
 def prints(folder):
-    """Serigrafie complementari. Il disco della prima diventa il sole sul molo nella seconda."""
-    n = 1024
-    y,x = np.ogrid[:n,:n]
-    x,y = x.astype("f")/n,y.astype("f")/n
-    cream, blue, red, gold, green = (250,223,174),(22,49,60),(203,72,37),(246,156,62),(33,125,124)
-    paper = np.empty((n,n,3),'f')
-    paper[:] = blue
-
-    def ink(mask, rgb):
-        paper[np.broadcast_to(mask,(n,n))]=rgb
-
-    def rect(l,b,r,t,rgb):
-        paper[round(b*n):round(t*n),round(l*n):round(r*n)] = rgb
-
-    def radius(a,b):
-        return np.hypot((x-a)*.77,y-b)
-
-    # La voce. Un microfono a nastro con griglia stampata a due colori.
-    disc = radius(.5,.596)
-    ink(disc<.319, red)
-    for i in range(7):
-        ink(abs(disc-.243-i*.009)<.0017, gold)
-    for i in range(29):
-        r = (i-14)/15
-        h = (.058+.084*(.6+.4*np.cos(17*r))**3)*(1-r*r)
-        a = .5+.031*(i-14)
-        rect(a-.011,.227-h,a+.011,.227+h,green if i%4 else gold)
-    rect(.47,.1,.53,.398,cream)
-    rect(.32,.08,.68,.112,cream)
-    arc = np.hypot(.77*(x-.5),np.maximum(0,.558-y))
-    ink((arc<.199)&(arc>.172)&(y<.592),cream)
-    ink((abs(y-.572)<.014)&(abs(x-.5)<.277),gold)
-    mic = np.hypot(.77*(x-.5),np.maximum(0,abs(y-.61)-.087))
-    ink(mic<.147,blue)
-    ink(mic<.136,cream)
-    for j in range(-5,6):
-        w = min(.136,.17-abs(j)*.011)
-        rect(.5-w,.603+j*.031,.5+w,.616+j*.031,blue)
-    rect(.485,.431,.515,.791,cream)
-    for i in (-1,0,1):
-        ink(radius(.5+.059*i,.429)<.012,red)
-    voice = paper.copy()
-
-    # Il traghetto. Raggi fra due promontori e fasce di colore sull'acqua.
-    paper[:] = gold
-    ink(y>.75,red)
-    ink(y>.906,blue)
-    ink(radius(.69,.672)<.163,cream)
-    ink((y>.595+.15*x)&(y<.611+.21*x)&(x>.293),cream)
-    ink(y<.37+.17*np.abs(np.sin(5*x+1.6))+.032*np.sin(23*x),green)
-    ink(y<.31+.118*np.abs(np.sin(7*x+1)),blue)
-    ink(y<.334,green)
-    for i in range(13):
-        b = .033+.024*i
-        w = .045+.13*np.abs(np.cos(i*13.47))
-        rect(.679-w,b,.677+w,b+.013,cream if i%3 else gold)
-        rect(.04,b,.33+.17*np.sin(i*3.47),b+.012,blue)
-    ink(y<.32-.49*np.maximum(0,x-.32),blue)
-    ink((abs(x-.27)<.048+.092*(.624-y))&(y>.312)&(y<.643),cream)
-    for i in range(3):
-        ink((abs(x-.27)<.048+.092*(.624-y))&(abs(y-.35-.101*i)<.022),red)
-    for z in (.625,.715):
-        rect(.181,z,.359,z+.019,blue)
-    rect(.211,.644,.33,.717,blue)
-    rect(.229,.662,.312,.7,cream)
-    ink((y>.728)&(y<.792-.73*abs(x-.27)),blue)
-    rect(.262,.78,.277,.834,blue)
-    for u,v in ((.66,.794),(.723,.843),(.815,.782)):
-        d=abs(x-u)
-        ink((d<.054)&(abs(y-v-.7*d+6*d*d)<.005),blue)
-    image = np.concatenate((voice,paper),axis=1)
-    rng = np.random.default_rng(413)
-    image += rng.normal(0,7,(n,2*n,1)).astype('f')
-    png(folder / "T_Studio_Stampa.png",np.clip(image,0,255).astype('u1'))
+    """Lo stesso dittico viene rigenerato anche aggiornando solo i materiali comuni."""
+    from serigrafie_sala import generate
+    generate(folder, full=False)
 
 
 def console(folder):

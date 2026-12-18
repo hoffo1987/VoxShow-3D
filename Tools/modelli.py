@@ -65,30 +65,47 @@ TABLE_FINISHES = {
     "SM_Tazza": ("Smalti",), "SM_Piattino": ("Smalti",),
 }
 STUDIO_FINISHES = ("Officina", "NoceLeggio")
+ROOM_NUMBERS = tuple(f"SM_NumeroStudio{i:02}" for i in range(1,9))
 LECTERN_FINISHES = {
+    "SM_NicchiaStudio": (*STUDIO_FINISHES, "FeltroNicchia", "ScrittaNicchia"),
+    **{name: ("Officina", "ScrittaNicchia") for name in ROOM_NUMBERS},
     "SM_BaseLeggio": STUDIO_FINISHES, "SM_SteloLeggio": STUDIO_FINISHES,
     "SM_Asta": STUDIO_FINISHES, "SM_Morsetto": STUDIO_FINISHES,
     "SM_Bilanciere": STUDIO_FINISHES, "SM_Avambraccio": STUDIO_FINISHES,
     "SM_Microfono": STUDIO_FINISHES, "SM_SupportoCuffie": STUDIO_FINISHES,
     "SM_Rack": (*STUDIO_FINISHES, "Serigrafia", "Quadrante", "CalzaRack"),
     "SM_Bobina": ("Officina", "Cartellino", "Flangia", "Nastro"),
+    "SM_Faro": ("Officina", "TargaFaro", "GuscioFaro", "TrecciaFaro"),
+    "SM_Nuvola": ("Officina", "FaldaNuvola", "TrecciaNuvola", "MarcaNuvola"),
+    "SM_Porta": ("Officina", "NoceLeggio", "OttonePorta", "RoverePorta"),
+    "SM_Telaio": ("Officina", "OttonePorta"),
     "SM_Sedia": (*STUDIO_FINISHES, "PelleSedia"),
     "SM_Diffusore": (*STUDIO_FINISHES, "LinoDiffusore", "PiastraDiffusore", "CalzaRack"),
     "SM_Banco": (*STUDIO_FINISHES, "Canali", "Ingressi", "Quadrante", "CalzaRack", "PelleLeggio"),
     "SM_Cursore": ("Officina",),
+    "SM_Stampe": ("Officina", "Cartone", "NoceCornice", "Edizione"),
+    "SM_ParetiStudio": ("Officina", "TramaPareti", "NocePareti"),
     "SM_Archivio": ("Officina", "Canaletto", "Catalogo", "TelaArchivio", "Sughero"),
     "SM_Scrivania": (*STUDIO_FINISHES, "Canaletto", "CuoioOttanio", "Ascolto", "Quadrante", "CalzaRack"),
     "SM_Occhiali": ("Officina", "Acetato"),
     "SM_Computer": (*STUDIO_FINISHES, "CuoioOttanio", "Terminale", "CalzaRack"),
     "SM_Tastiera": (*STUDIO_FINISHES, "Tasti"),
     "SM_Mouse": STUDIO_FINISHES,
+    "SM_Diffrazione": (*STUDIO_FINISHES, "TestaTasselli", "VenaTasselli", "TargaDiffusore"),
+    "SM_Listelli": ("Officina", "TestaDoghe", "FeltroCosta"),
+    "SM_Finestra": ("Officina", "CimosaSala"),
+    "SM_Piega": ("CimosaSala",),
     "SM_Schermo": ("Officina", "TramaTelo", "TargaTelo"),
+    "SM_SoffittoStudio": ("Officina", "NoceLeggio", "ForiStudio"),
     "SM_OnAir": ("Officina", "OpalinaSpia", "TargaSpia"),
+    "SM_Pannello": ("Officina", "BordoPannello", "FibraPannello", "TarghettaPannello"),
+    "SM_Vetrata": ("Officina", "PiumaNoce"),
+    "SM_ParquetStudio": ("Officina", "RovereStudio"),
     "SM_Leggio": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
     "SM_Fogli": ("Officina", "NoceLeggio", "PelleLeggio", "Copione"),
 }
 AUTHORED_NORMALS = {"SM_Pianta", "SM_Lettura", "SM_Divano", "SM_Seduta", "SM_Cuscino", "SM_Guanciale",
-                    "SM_Tappeto", "SM_Cuffie", *TABLE_FINISHES, *LECTERN_FINISHES}
+                    "SM_Tappeto", "SM_Cuffie", "SM_LastraRegia", *TABLE_FINISHES, *LECTERN_FINISHES}
 
 
 def use_explicit_tangents(name, fraction):
@@ -100,7 +117,13 @@ def use_explicit_tangents(name, fraction):
 # Oggetti separati dallo stesso mobile nel 014. I collaudi usano anche questi conteggi
 # per distinguere una collisione nuova da una scatola rimasta dall'importazione precedente.
 STUDIO_UCX = {
+    "SM_Vetrata": 7, "SM_LastraRegia": 1,
+    "SM_Porta": 1, "SM_Telaio": 3,
+    "SM_ParquetStudio": 1,
+    "SM_SoffittoStudio": 1,
+    "SM_NicchiaStudio": 1,
     "SM_PareteBanco": 1,
+    "SM_ParetiStudio": 9,
     "SM_ParquetCabina": 1, "SM_BoiserieCabina": 1, "SM_PassatoiaSala": 1, "SM_FoderaCabina": 1,
     "SM_Ribalta": 1,
     "SM_ScalaCabina": 1, "SM_VanoScala": 1, "SM_ConsolleCabina": 2, "SM_BancoCabina": 51,
@@ -108,7 +131,7 @@ STUDIO_UCX = {
     "SM_Fauteuil": 4, "SM_Corsia": 1, "SM_FilaSala": 1, "SM_FronteFila": 1, "SM_PortaleSala": 1, "SM_TendaSala": 1, "SM_Popcorn": 1,
     "SM_Rosone": 1, "SM_CieloSala": 1, "SM_AppliqueSala": 1, "SM_PannelloSala": 1,
     "SM_DiffusoreSala": 1, "SM_PortaSala": 1, "SM_LanternaSala": 1, "SM_MascheraSala": 1,
-    "SM_Nastro": 3,
+    "SM_Nastro": 3, "SM_Diffrazione": 1, "SM_Listelli": 1,
     "SM_AntaIngresso": 1, "SM_BancoIngresso": 2, "SM_Salotto": 4, "SM_TavoloLettura": 3,
     "SM_Felce": 2, "SM_Ficus": 1,
     "SM_Computer": 6, "SM_Cuffie": 3, "SM_SupportoCuffie": 3, "SM_Microfono": 4, "SM_Tavolino": 5,
@@ -128,25 +151,35 @@ STUDIO_UCX = {
 # Obiettivi per istanza nel percorso senza Nanite. Sono triangoli della riserva,
 # calcolati sulla sorgente Blender senza le collisioni UCX, mai sul LOD già ridotto.
 FALLBACK_BUDGET = {
+    "SM_Vetrata": 24000,
+    "SM_ParquetStudio": 32000,
+    "SM_SoffittoStudio": 32000,
+    "SM_NicchiaStudio": 30000,
+    **{name: 19000 for name in ROOM_NUMBERS},
     "SM_ParquetCabina": 36000, "SM_BoiserieCabina": 41000, "SM_PassatoiaSala": 47600, "SM_FoderaCabina": 17080,
     "SM_Ribalta": 24000, "SM_DiffusoreSala": 24400,
     "SM_ScalaCabina": 98700, "SM_VanoScala": 73500, "SM_ConsolleCabina": 103500,
     "SM_BancoCabina": 179800, "SM_ArchivioCabina": 124300, "SM_SoffittoCabina": 195800,
     "SM_Rullo": 24500, "SM_Proiettore": 171058, "SM_PareteBanco": 109000,
     # Otto studi e quattro falde per vano. Le lettere ON AIR sono geometria.
-    "SM_Porta": 5000, "SM_Finestra": 5000, "SM_Piega": 3500, "SM_OnAir": 18400,
-    "SM_Pannello": 5000, "SM_Diffrazione": 5000, "SM_Nuvola": 5000,
+    "SM_Listelli": 11000, "SM_Finestra": 17500, "SM_Piega": 12500, "SM_OnAir": 18400,
+    "SM_Pannello": 5000, "SM_Diffrazione": 22500, "SM_Nuvola": 5000,
+    # Dieci fari per studio. Verificare i due anelli antiriflesso alla prossima importazione.
+    "SM_Faro": 16800,
     # Arredi che si ripetono anche nel foyer e al ristoro.
     "SM_Scrivania": 84000, "SM_Sedia": 116000, "SM_Archivio": 114000, "SM_Tavolino": 38000,
     "SM_Tappeto": 64000, "SM_Lettura": 44000, "SM_Divano": 62000, "SM_Tazza": 28000,
     "SM_Piattino": 15000, "SM_Frollino": 9000,
+    "SM_Stampe": 14500,
     "SM_Banco": 125000, "SM_Rack": 128000,
     "SM_Diffusore": 94000,
+    "SM_ParetiStudio": 36000,
     # Da vicino si devono distinguere le cerniere, gli snodi e la griglia del microfono.
     "SM_Leggio": 62000, "SM_BaseLeggio": 32000, "SM_SteloLeggio": 25000, "SM_Fogli": 22000,
     "SM_Fauteuil": 35600, "SM_FronteFila": 11000, "SM_Corsia": 14800, "SM_FilaSala": 8500, "SM_PortaSala": 48000,
     "SM_CieloSala": 25500, "SM_AppliqueSala": 23200,
-    "SM_Telaio": 5000, "SM_Cuffie": 142000, "SM_SupportoCuffie": 38000, "SM_Asta": 44000,
+    "SM_Porta": 32000, "SM_Telaio": 10000,
+    "SM_Cuffie": 142000, "SM_SupportoCuffie": 38000, "SM_Asta": 44000,
     "SM_Avambraccio": 30000, "SM_Bilanciere": 32000, "SM_Morsetto": 24000,
     "SM_Computer": 78000, "SM_Tastiera": 101000, "SM_Mouse": 47000, "SM_Schermo": 64000,
 }
@@ -164,9 +197,9 @@ def fallback_fraction(name, triangles):
         # 128 fili da 152 tratti a sezione pentagonale, oltre 194.000 triangoli sulla rete esterna.
         return .75
     # Fodere ricostruite sulla CPU e piccoli dettagli da leggere da vicino.
-    if name in {"SM_Cuscino", "SM_Guanciale", "SM_Stampe", "SM_Seduta",
-                "SM_Listelli", "SM_Libro",
-                "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina", "SM_Faro"}:
+    if name in {"SM_Cuscino", "SM_Guanciale", "SM_Seduta",
+                "SM_Libro", "SM_LastraRegia",
+                "SM_Rivista", "SM_Occhiali", "SM_Cursore", "SM_Bobina"}:
         return 1.
     return .62
 
@@ -320,7 +353,9 @@ def import_one(item):
         fraction = fallback_fraction(name, source) if area == "Stanze" else 1.
         result["obiettivo_riserva"] = round(source * fraction)
         settings = mesh.get_editor_property("nanite_settings")
-        settings.set_editor_property("enabled", True)
+        # La lastra traslucida deve usare la mesh integrale, senza Nanite.
+        opaque = name != "SM_LastraRegia"
+        settings.set_editor_property("enabled", opaque)
         settings.set_editor_property("explicit_tangents", use_explicit_tangents(name, fraction))
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         if name in {"SM_Pianta", "SM_Cuscino", "SM_Guanciale"}:
@@ -328,8 +363,8 @@ def import_one(item):
         settings.set_editor_property("fallback_percent_triangles", fraction)
         mesh.set_editor_property("nanite_settings", settings)
         result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
-        if not result["nanite"]:
-            raise RuntimeError(f"Nanite non attivato per {name}")
+        if result["nanite"] != opaque:
+            raise RuntimeError(f"Impostazione Nanite inattesa per {name}")
     result.update(_measure(mesh, skeletal))
     if "obiettivo_riserva" in result:
         if result["triangoli"] <= 0:
@@ -540,6 +575,8 @@ def main(argv):
         for item in items:
             try:
                 # Un errore sulle finiture di un solo oggetto non ferma gli altri FBX.
+                if item["nome"] == "SM_LastraRegia":
+                    materiali.studio_glass()
                 if item["nome"] == "SM_Microfono":
                     materiali.pop_screen()
                 if item["nome"] == "SM_Cuffie":
@@ -551,6 +588,10 @@ def main(argv):
                 elif item["nome"] == "SM_Tappeto":
                     materiali.rug(Path(item["fbx"]).parent)
                 elif item["nome"] in LECTERN_FINISHES:
+                    if item["nome"] == "SM_Stampe" and "--riusa-materiali" in argv:
+                        materiali.prints(Path(item["fbx"]).parent)
+                    if item["nome"] == "SM_SoffittoStudio" and "--riusa-materiali" in argv:
+                        materiali.ceiling_finishes()
                     # Anche con un solo pezzo in coda, caricare ogni serie necessaria una volta.
                     for surface in LECTERN_FINISHES[item["nome"]]:
                         if surface not in lectern_ready:

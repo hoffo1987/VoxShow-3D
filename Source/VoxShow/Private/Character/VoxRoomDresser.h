@@ -42,7 +42,6 @@ struct FVoxRoomDresser
 	UMaterialInterface* CoverCloth = nullptr;
 	UMaterialInterface* Timber = nullptr;
 	UMaterialInterface* PanelFabric = nullptr;
-	UMaterialInterface* Ceiling = nullptr;
 	UMaterialInterface* Glass = nullptr;
 	UMaterialInterface* Film = nullptr;
 	UMaterialInterface* ScreenUI = nullptr;
@@ -60,13 +59,15 @@ struct FVoxRoomDresser
 	UMaterialInterface* BoothFibre = nullptr;
 	UMaterialInterface* BoothLinoleum = nullptr;
 
-	bool Prepare(UWorld* World, const FVector& Origin)
+	bool Prepare(UWorld* World, const FVector& Origin, const TCHAR* StudioNumber)
 	{
 		for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
 			TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Seduta"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
 			TEXT("SM_BaseLeggio"), TEXT("SM_SteloLeggio"), TEXT("SM_Fogli"),
 			TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
 			TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
+			TEXT("SM_ParquetStudio"), TEXT("SM_ParetiStudio"), TEXT("SM_SoffittoStudio"), TEXT("SM_NicchiaStudio"),
+			TEXT("SM_Vetrata"), TEXT("SM_LastraRegia"), StudioNumber,
 			TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
 			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
 			TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
@@ -95,7 +96,8 @@ struct FVoxRoomDresser
 		int32 NaniteReady = 0;
 		for (const auto& Model : Models)
 		{
-			if (Model.Key.ToString().StartsWith(TEXT("SM_")))
+			// Il vetro traslucido usa la mesh intera, fuori dal percorso delle superfici opache.
+			if (Model.Key != TEXT("SM_LastraRegia") && Model.Key.ToString().StartsWith(TEXT("SM_")))
 			{
 				++StudioMeshes;
 				NaniteReady += Model.Value->HasValidNaniteData() ? 1 : 0;
@@ -113,7 +115,6 @@ struct FVoxRoomDresser
 		Print = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxStampa.M_VoxStampa"));
 		Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
 		PanelFabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFono.M_VoxFono"));
-		Ceiling = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Cielo.MI_Cielo"));
 		CinemaCarpet = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxMoquetteCinema.M_VoxMoquetteCinema"));
 		CinemaFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFonoCinema.M_VoxFonoCinema"));
 		CinemaWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxNoceCinema.M_VoxNoceCinema"));
@@ -131,7 +132,7 @@ struct FVoxRoomDresser
 			UE_LOG(LogVoxShow, Error, TEXT("demo: mancano i rivestimenti del cinema, rigenerare le finiture"));
 			return false;
 		}
-		if (!PanelFabric || !Ceiling || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
+		if (!PanelFabric || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 		{
 			return false;
 		}

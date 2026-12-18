@@ -55,7 +55,7 @@ $comuni = @(
 $base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ''
 $tessuto = (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\Personaggi\tessuto.py') -Algorithm SHA256).Hash
 $improntaFiniture = $versione + $tessuto
-foreach ($parte in 'Modelli\finiture.py', 'Modelli\superfici.py', 'Tools\materiali.py') {
+foreach ($parte in 'Modelli\finiture.py', 'Modelli\serigrafie_sala.py', 'Modelli\superfici.py', 'Tools\materiali.py') {
     $improntaFiniture += (Get-FileHash -LiteralPath (Join-Path $Progetto $parte) -Algorithm SHA256).Hash
 }
 $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
@@ -86,16 +86,86 @@ $braccio = @{
     Serie = $supportoLeggio.Serie
     Slot = $supportoLeggio.Slot
 }
+$nicchia = @{
+    Parti = $supportoLeggio.Parti + @('regia','lettere_spia','cifre_nicchia','nicchia','finiture_nicchia')
+    Serie = @('Officina')
+    Slot = 'Ghisa','Cromo','Tornito','LuceNicchia','AvorioNicchia'
+}
 $arredi = @{
+    SM_LastraRegia = @{
+        Parti = $supportoLeggio.Parti + @('regia','cassa_rack','divisorio','Stanze\SM_Vetrata')
+        Serie = @()
+        Slot = @('VetroRegia')
+    }
+    SM_Vetrata = @{
+        Parti = $supportoLeggio.Parti + @('regia','cassa_rack','divisorio','impiallacciatura')
+        Serie = 'Officina','PiumaNoce'
+        Slot = 'Ghisa','Cromo','Gomma','SmaltoPetrolio','PiumaNoce','Legno','Noce','Ottone','Opale','Tela'
+    }
+    SM_Porta = @{
+        Parti = $supportoLeggio.Parti + @('regia','cerniera_porta','maniglia_porta','finiture_porta')
+        Serie = $supportoLeggio.Serie + @('OttonePorta','RoverePorta')
+        Slot = $supportoLeggio.Slot + @('OttonePorta','RoverePorta')
+    }
+    SM_Telaio = @{
+        Parti = $supportoLeggio.Parti + @('regia','cerniera_porta','finiture_porta')
+        Serie = 'Officina','OttonePorta'
+        Slot = 'Ghisa','Cromo','Gomma','OttonePorta'
+    }
+    SM_ParquetStudio = @{
+        Parti = $supportoLeggio.Parti + @('regia','rovere_studio')
+        Serie = 'Officina','RovereStudio'
+        Slot = 'RovereStudio','Tornito','Gomma'
+    }
+    SM_ParetiStudio = @{
+        Parti = $supportoLeggio.Parti + @('regia','tappezzeria_studio','zoccolatura_studio','finiture_pareti_studio')
+        Serie = 'Officina','TramaPareti','NocePareti'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','TramaPareti','NocePareti','CostaPareti'
+    }
+    SM_SoffittoStudio = @{
+        Parti = $supportoLeggio.Parti + @('regia','finiture_soffitto')
+        Serie = 'Officina','NoceLeggio','ForiStudio'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','Tampografia','NoceLeggio','ForiStudio','GessoStudio','LED','GolaStudio'
+    }
+    SM_NicchiaStudio = @{
+        Parti = $nicchia.Parti
+        Serie = $supportoLeggio.Serie + 'FeltroNicchia'
+        Slot = $nicchia.Slot + @('Gomma','NoceLeggio','FeltroNicchia')
+    }
     SM_OnAir = @{
         Parti = $supportoLeggio.Parti + @('regia','serigrafia','lettere_spia','cassa_spia','piastra_insegna','finiture_spia')
         Serie = 'Officina','OpalinaSpia','TargaSpia'
         Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','LaccaRame','Tampografia','OpalinaSpia','InOnda','TargaSpia'
     }
+    SM_Diffrazione = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','finiture_diffrazione')
+        Serie = $supportoLeggio.Serie + @('TestaTasselli','VenaTasselli','TargaDiffusore')
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','NoceLeggio','TestaTasselli','VenaTasselli','TargaDiffusore'
+    }
+    SM_Listelli = @{
+        Parti = $supportoLeggio.Parti + @('regia','serramenti')
+        Serie = 'Officina','TestaDoghe','FeltroCosta'
+        Slot = 'Ghisa','Cromo','Gomma','TestaDoghe','FeltroCosta','Ottone','Legno','Noce','Tela'
+    }
+    SM_Finestra = @{
+        Parti = $supportoLeggio.Parti + @('regia','serramenti')
+        Serie = 'Officina','CimosaSala'
+        Slot = 'Ghisa','Cromo','Gomma','SmaltoPetrolio','FuneSala','Ottone','Noce'
+    }
+    SM_Piega = @{
+        Parti = $supportoLeggio.Parti + @('regia','serramenti')
+        Serie = 'CimosaSala'
+        Slot = 'CimosaSala','FuneSala','PuntoSala','Ottone','Petrolio','Parete','Ocra'
+    }
     SM_Schermo = @{
         Parti = $supportoLeggio.Parti + @('regia','indici_telo','proiezione','telo','stampa_schermo','serigrafia')
         Serie = 'Officina','TramaTelo','TargaTelo'
         Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','FondoTelo','BordoTelo','FuneTelo','TargaTelo','Schermo'
+    }
+    SM_Stampe = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafie_sala')
+        Serie = 'Officina','Cartone','NoceCornice','Edizione'
+        Slot = 'Ghisa','Tornito','Gomma','SmaltoPetrolio','Schermo','Cotone','Anima','Kraft','NastroCarta','NoceCornice','Edizione'
     }
     SM_Archivio = @{
         Parti = $supportoLeggio.Parti + @('regia','archivio','volumi_archivio','catalogo_archivio',
@@ -135,10 +205,30 @@ $arredi = @{
     SM_SteloLeggio = $supportoLeggio
     SM_Leggio = $pianoLeggio
     SM_Fogli = $pianoLeggio
+    SM_Faro = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','binario_faro','testa_faro','finiture_faro')
+        Serie = 'Officina','TargaFaro','GuscioFaro','TrecciaFaro'
+        Slot = 'Metallo','Ottone','Alluminio','Tela','Opale','Ghisa','Cromo','Gomma','Tornito','LaccaRame',
+               'GuscioFaro','SpecchioFaro','FaseFaro','TargaFaro','TrecciaFaro'
+    }
+    SM_Pannello = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','cassetta_acustica','profilo_acustico',
+                                         'trapuntatura','finiture_pannello')
+        Serie = 'Officina','BordoPannello','FibraPannello','TarghettaPannello'
+        Slot = 'Metallo','Ottone','Legno','Tela','Parete','LED','Ghisa','Cromo','Gomma','Tornito','LaccaRame',
+               'FibraPannello','BordoPannello','FiloPannello','TarghettaPannello'
+    }
     SM_Bobina = @{
         Parti = $supportoLeggio.Parti + @('regia','flange','avvolgimento','serigrafia','finiture_bobina')
         Serie = 'Officina','Cartellino','Flangia','Nastro'
         Slot = 'Ghisa','Cromo','Gomma','Tornito','SmaltoPetrolio','LaccaRame','Flangia','Nastro','Guida','Cartellino'
+    }
+    SM_Nuvola = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','sospensione_nuvola','onda_acustica',
+                                         'finiture_nuvola')
+        Serie = 'Officina','FaldaNuvola','TrecciaNuvola','MarcaNuvola'
+        Slot = 'Metallo','Ottone','Legno','Noce','Tela','Petrolio','LED','Ghisa','Cromo','Gomma','Tornito',
+               'LaccaRame','FaldaNuvola','OrloNuvola','TrecciaNuvola','MarcaNuvola'
     }
     SM_Sedia = @{
         Parti = $supportoLeggio.Parti + @('regia','selleria','schienale','basamento_sedia','braccioli_sedia','pelle_sedia')
@@ -199,6 +289,14 @@ $arredi = @{
     SM_Libro = @{ Parti = 'edizioni','legatoria'; Serie = 'Libro'; Slot = 'Libro','Carta' }
     SM_Tazza = $ceramica
     SM_Piattino = $ceramica
+}
+foreach ($numero in 1..8) {
+    $nomeCifra = 'SM_NumeroStudio{0:D2}' -f $numero
+    $arredi[$nomeCifra] = @{
+        Parti = $nicchia.Parti + 'Stanze\SM_NicchiaStudio'
+        Serie = $nicchia.Serie
+        Slot = $nicchia.Slot
+    }
 }
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
@@ -274,6 +372,10 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         if ($pezzo) {
             foreach ($finitura in $pezzo.Slot) {
                 $asset += Join-Path $materiali "MI_$finitura.uasset"
+            }
+            if ('LuceNicchia' -in $pezzo.Slot) {
+                # La scritta usa le tre mappe Officina e un materiale con emissione.
+                $asset += Join-Path $materiali 'M_VoxScrittaNicchia.uasset'
             }
             $prefisso = if ($nome -eq 'SM_Cuffie') { 'M_VoxArchetto_' } else { 'M_Vox' }
             foreach ($serie in $pezzo.Serie) {

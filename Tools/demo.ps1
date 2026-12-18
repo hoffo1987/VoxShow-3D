@@ -76,8 +76,6 @@ try {
         'Content\VoxShow\Materiali\M_VoxFotogramma.uasset'
         'Content\VoxShow\Materiali\M_VoxVetro.uasset'
         'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Seduta.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Proiettore.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_ScalaCabina.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_VanoScala.uasset'
@@ -108,12 +106,6 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_DiffusoreSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Ribalta.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Rullo.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Morsetto.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Bilanciere.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Avambraccio.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Piega.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona_Skeleton.uasset'
     )
@@ -123,9 +115,11 @@ try {
     foreach ($materiale in (Get-VoxStudioFinishes)) {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
-    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','BaseLeggio','SteloLeggio','Fogli','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio',
-        'Cuscino','Guanciale','Bobina','Rivista','Tazza','Libro','Frollino','Piattino','Occhiali','Tastiera','Mouse','Cursore') {
-        $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
+    foreach ($modello in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'studi.txt'))) {
+        $necessari += "Content\VoxShow\Modelli\Stanze\$modello.uasset"
+    }
+    foreach ($materiale in 'VetroRegia','TramaPareti','GessoStudio','GolaStudio','LuceNicchia') {
+        $necessari += "Content\VoxShow\Materiali\MI_$materiale.uasset"
     }
     if (!$CasaPrima) {
         foreach ($model in Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py') {

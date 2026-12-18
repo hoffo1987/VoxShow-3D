@@ -87,7 +87,7 @@ private:
 	float Meter = 0.f;
 	int32 LastLevel = -1;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Wall;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Accent;
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Accents;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Projection;
 	TWeakObjectPtr<UMaterialInstanceDynamic> StudioLights[8];
 	TWeakObjectPtr<UMaterialInstanceDynamic> LoungeLight;

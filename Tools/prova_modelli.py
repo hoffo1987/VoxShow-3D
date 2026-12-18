@@ -11,6 +11,14 @@ import modelli
 
 
 class ModelImportTests(unittest.TestCase):
+    def test_studio_catalog(self):
+        tools = Path(__file__).resolve().parent
+        names = (tools / "studi.txt").read_text(encoding="utf-8-sig").splitlines()
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual({name for name in names if name.startswith("SM_NumeroStudio")}, set(modelli.ROOM_NUMBERS))
+        for name in names:
+            self.assertTrue((tools.parent / "Modelli" / "Stanze" / (name + ".py")).is_file(), name)
+
     def test_dynamic_lighting_keeps_authored_uvs(self):
         with patch.dict(sys.modules, {"unreal": Mock()}):
             ui = modelli._options(False)
@@ -67,6 +75,101 @@ class ModelImportTests(unittest.TestCase):
                                "Cartellino", "Flangia", "Nastro", "TramaTelo", "TargaTelo", "OpalinaSpia", "TargaSpia"])
         self.assertEqual([modelli.STUDIO_UCX.get(name) for name in names], [12, 1, None, None])
 
+    def test_framed_prints_use_their_own_atlas(self):
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, _ = self.run_import(["SM_Stampe"], materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        materials.prints.assert_called_once_with(Path("fbx"))
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "Cartone", "NoceCornice", "Edizione"])
+        self.assertAlmostEqual(modelli.fallback_fraction("SM_Stampe", 60000) * 60000, 14500)
+
+    def test_wood_diffuser_has_end_grain_and_four_sides(self):
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, _ = self.run_import(["SM_Diffrazione"], materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "NoceLeggio", "TestaTasselli", "VenaTasselli", "TargaDiffusore"])
+        self.assertEqual(modelli.STUDIO_UCX["SM_Diffrazione"], 1)
+        self.assertAlmostEqual(modelli.fallback_fraction("SM_Diffrazione", 64000)*64000, 22500)
+
+    def test_studio_shade_and_slat_wall(self):
+        names = ["SM_Listelli", "SM_Piega", "SM_Finestra"]
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, _ = self.run_import(names, materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "TestaDoghe", "FeltroCosta", "CimosaSala"])
+        self.assertEqual([modelli.STUDIO_UCX.get(name) for name in names], [1, None, None])
+
+    def test_studio_glazing(self):
+        materials = Mock()
+        code, results = self.run_import(["SM_Vetrata"], materials, lambda item: dict(item, ok=True),
+                                        "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual(results[0]["nome"], "SM_Vetrata")
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list], ["Officina", "PiumaNoce"])
+        self.assertEqual(modelli.STUDIO_UCX["SM_Vetrata"], 7)
+        self.assertAlmostEqual(modelli.fallback_fraction("SM_Vetrata", 90064)*90064, 24000)
+
+    def test_studio_glass(self):
+        materials = Mock()
+        code, results = self.run_import(["SM_LastraRegia"], materials, lambda item: dict(item, ok=True),
+                                        "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertTrue(results[0]["ok"])
+        materials.studio_glass.assert_called_once_with()
+        self.assertEqual(modelli.STUDIO_UCX["SM_LastraRegia"], 1)
+        self.assertEqual(modelli.fallback_fraction("SM_LastraRegia", 428), 1.)
+
+    def test_studio_parquet(self):
+        materials = Mock()
+        code, results = self.run_import(["SM_ParquetStudio"], materials, lambda item: dict(item, ok=True),
+                                        "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual(results[0]["nome"], "SM_ParquetStudio")
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list], ["Officina", "RovereStudio"])
+        self.assertEqual(modelli.STUDIO_UCX["SM_ParquetStudio"], 1)
+        self.assertAlmostEqual(modelli.fallback_fraction("SM_ParquetStudio", 90064)*90064, 32000)
+
+    def test_studio_cladding_keeps_both_openings(self):
+        materials = Mock()
+        name = "SM_ParetiStudio"
+        importer = Mock(return_value={"nome": name, "ok": True})
+        code, _ = self.run_import([name], materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        materials.prepare.assert_not_called()
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "TramaPareti", "NocePareti"])
+        self.assertEqual(modelli.STUDIO_UCX[name], 9)
+
+    def test_studio_ceiling(self):
+        materials = Mock()
+        code, results = self.run_import(["SM_SoffittoStudio"], materials, lambda item: dict(item, ok=True),
+                                        "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual(results[0]["nome"], "SM_SoffittoStudio")
+        materials.ceiling_finishes.assert_called_once_with()
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "NoceLeggio", "ForiStudio"])
+        self.assertEqual(modelli.STUDIO_UCX["SM_SoffittoStudio"], 1)
+        self.assertAlmostEqual(modelli.fallback_fraction("SM_SoffittoStudio", 55180)*55180, 32000)
+
+    def test_studio_room_numbers(self):
+        names = [f"SM_NumeroStudio{i:02}" for i in range(1, 9)]+["SM_NicchiaStudio"]
+        materials = Mock()
+        importer = Mock(side_effect=lambda item: dict(item, ok=True))
+        code, results = self.run_import(names, materials, importer, "--riusa-materiali")
+        self.assertEqual(code, 0)
+        self.assertEqual([item["nome"] for item in results], names)
+        self.assertCountEqual([c.args[1] for c in materials.lectern.call_args_list],
+                              ["Officina", "ScrittaNicchia", "NoceLeggio", "FeltroNicchia"])
+        self.assertEqual([modelli.STUDIO_UCX.get(name) for name in names], [None]*8+[1])
+        self.assertEqual(modelli.fallback_fraction(names[7], 18832), 1.)
+
     def test_isolated_failures(self):
         def import_one(item):
             if item["nome"] == "SM_Porta":
@@ -103,7 +206,8 @@ class ModelImportTests(unittest.TestCase):
             self.assertTrue(modelli.use_explicit_tangents(model, 1.), model)
 
     def test_repeated_meshes(self):
-        for name, source, target in (("SM_Piega", 13028, 3500), ("SM_Finestra", 9168, 5000),
+        for name, source, target in (("SM_Piega", 60668, 12500), ("SM_Finestra", 96506, 17500),
+                                     ("SM_Listelli", 29400, 11000),
                                      ("SM_Leggio", 97200, 62000), ("SM_Porta", 3500, 3500),
                                      ("SM_Computer", 193240, 78000), ("SM_Fogli", 35660, 22000),
                                      ("SM_Archivio", 249248, 114000), ("SM_Bobina", 172264, 172264),

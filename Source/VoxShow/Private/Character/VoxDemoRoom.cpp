@@ -55,7 +55,8 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	Set.bPreview = bPreview;
 	Set.bMirror = bMirror;
 	Set.bHouseAccents = !bPrimary;
-	if (!Set.Prepare(World, Origin))
+	const FString NumberModel = TEXT("SM_NumeroStudio") + Number;
+	if (!Set.Prepare(World, Origin, *NumberModel))
 	{
 		return false;
 	}
@@ -71,12 +72,24 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	}
 	const FLinearColor Warm(1.f, .53f, .246f);
 	const FLinearColor Cream(.88f, .73f, .51f);
-	auto* Panels = Set.Grain(Set.PanelFabric, FLinearColor::White, 1.f, 1.f);
-	Panels->SetScalarParameterValue(TEXT("Roughness"), .87f);
+	// Facing ruota di 180° nell'altra ala. Compensa solo sulle pareti
+	// asimmetriche per lasciare la finestra dal lato del divano.
+	const FVector LiningScale(bMirror ? -1. : 1., 1., 1.);
+	auto* Lining = Set.Prop(TEXT("SM_ParetiStudio"), FVector::ZeroVector, 0, false, LiningScale);
+	auto DynamicSlot = [](UStaticMeshComponent* Part, FName Slot) -> UMaterialInstanceDynamic*
+	{
+		const int32 Element = Part->GetMaterialIndex(Slot);
+		if (Element == INDEX_NONE)
+		{
+			UE_LOG(LogVoxShow, Error, TEXT("studio: manca %s su %s"), *Slot.ToString(), *Part->GetName());
+			return nullptr;
+		}
+		return Part->CreateDynamicMaterialInstance(Element);
+	};
+	Wall = DynamicSlot(Lining, TEXT("MI_TramaPareti"));
+	if (!Wall.IsValid()) { return false; }
 	auto* Led = Set.Finish(FLinearColor::White, 1.65f);
-	Wall = Panels;
-	Accent = Led;
-	auto* Ink = Set.Finish({.022f, .032f, .042f});
+	Accents.Add(Led);
 	auto* Felt = Set.Grain(Set.Wool, {.044f, .078f, .091f}, 1, 1);
 	auto* Walnut = Set.Grain(Set.Timber, {.174f, .069f, .038f}, 1.8f, .68f);
 
@@ -92,7 +105,6 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	auto* Brass = Set.Grain(Set.Satin, {.53f,.245f,.069f}, 2.4f, 2.4f);
 	Brass->SetScalarParameterValue(TEXT("Roughness"), .39f);
 	auto* DarkOak = Set.Grain(Set.Timber, {.146f,.059f,.029f}, 1.15f, 1.31f);
-	auto* Honey = Set.Grain(Set.Timber, {.342f,.175f,.084f}, 1.24f, 1.12f);
 	Brass->SetScalarParameterValue(TEXT("Metallic"), .64f);
 	auto Furnish = [&](FName Model, FVector At, float Yaw=0.f, bool bSolid=false, FVector Scale=FVector::OneVector)
 	{
@@ -120,7 +132,6 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 			}
 			if (bSlat) { SetVoxDemoSlot(Part, TEXT("MI_Tela"), Felt); }
 		}
-		if (Model == TEXT("SM_Diffrazione")) { SetVoxDemoSlot(Part, TEXT("MI_Camoscio"), Honey); }
 		SetVoxDemoSlot(Part, TEXT("MI_Ottone"), Brass);
 		SetVoxDemoSlot(Part, TEXT("MI_LED"), Led);
 		SetVoxDemoSlot(Part, TEXT("MI_Opale"), Opal);
@@ -195,53 +206,13 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		auto* Pot = Furnish(TEXT("SM_Pianta"), At, Yaw, true, FVector(Scale));
 		if (!Pot || (bPreview && bPrimary && !Foliage.Add(*Pot))) { bReady = false; }
 	};
-	Solid(Set.Block({0, -60, .10}, {878, 898, .18}, Ink));
-	for (int32 Row = 0; Row < 39; ++Row)
-	{
-		int32 Board = 0;
-		for (double Edge = -438. - (Row*73)%199; Edge < 438.; Edge += 199.)
-		{
-			const double Start = FMath::Max(-438., Edge);
-			const double End = FMath::Min(438., Edge + 199.);
-			// Una doga tagliata mantiene la densità della fibra. La venatura
-			// cambia per ogni tavola e non scorre quando il giocatore si muove.
-			const int32 Seed = Row*17 + Board++*73;
-			auto* Plank = Set.Grain(Set.Timber, FLinearColor(.184f,.083f,.043f)*(.84f+.04f*((Seed*7)%8)),
-				(End-Start)/212.f, .253f);
-			Plank->SetVectorParameterValue(TEXT("OffsetUV"), FLinearColor((Seed*31%97)/97.f, (Seed*13%89)/89.f, 0.f));
-			Plank->SetScalarParameterValue(TEXT("Roughness"), .46f+.016f*(Seed%4));
-			Set.Block({(Start+End)/2., -497. + Row*23., .23}, {End-Start-.11, 22.88, .11}, Plank);
-		}
-	}
-	Solid(Set.Block({0, -60, 318}, {878, 898, 3}, Set.Ceiling));
-	for (double Side : {-1., 1.})
-	{
-		Set.Block({439*Side, -60, 160}, {2, 900, 320}, Panels);
-		Set.Block({434*Side, -60, 7}, {8, 900, 14}, Walnut);
-		Set.Block({432*Side, -60, 302}, {14, 900, 16}, Walnut);
-		// Diffusore arretrato fra i due labbri del canale, con terminali agli angoli.
-		Set.Block({424.55*Side,-60,307}, {1.8,884,2.55}, Led);
-		for (double Edge : {-1.,1.})
-		{
-			Set.Block({423.95*Side,-60,307+1.62*Edge}, {2.45,884,.72}, Ink);
-			Set.Block({0,-60+440.4*Side,307+1.62*Edge}, {848,2.14,.72}, Ink);
-		}
-		Set.Block({0, -60+445*Side, 302}, {852, 8, 16}, Walnut);
-		Set.Block({0,-60+441*Side,307}, {848,2,2.55}, Led);
-		Set.Block({251*Side, 385, 7}, {374, 7, 14}, Walnut);
-		Set.Block({60*Side, 385, 115}, {10, 7, 230}, Wood);
-		Set.Block({55.5*Side, 381, 115}, {1, 1, 230}, Brass);
-	}
-	// Le quattro fasce si fermano ai bordi del vano da 262 × 122 cm di genera_mappa.py.
-	Set.Block({-251,389,160}, {374,2,320}, Panels);
-	Set.Block({73,389,160}, {18,2,320}, Panels);
-	Set.Block({391,389,160}, {94,2,320}, Panels);
-	Set.Block({213,389,58.5}, {262,2,117}, Panels);
-	Set.Block({213,389,279.5}, {262,2,81}, Panels);
-	Set.Block({0, 389, 275}, {128, 2, 90}, Panels);
-	Set.Block({0, 385, 226}, {130, 7, 10}, Wood);
-	Set.Block({0, -509, 160}, {876, 2, 320}, Panels);
-	Set.Block({0, -506, 7}, {876, 4, 14}, Walnut);
+	// La pianta gestisce i muri e il pavimento per il giocatore. I due
+	// UCX aggiuntivi fermano gli oggetti liberi alle quote delle finiture.
+	Solid(Set.Prop(TEXT("SM_ParquetStudio"), FVector::ZeroVector));
+	auto* Roof = Solid(Furnish(TEXT("SM_SoffittoStudio"), FVector::ZeroVector));
+	auto* Cove = DynamicSlot(Roof, TEXT("MI_GolaStudio"));
+	if (!Cove) { return false; }
+	Accents.Add(Cove);
 
 	// Il telaio del telo arretra tra due torri in noce. I diffusori a pozzetti
 	// e il rivestimento in noce spezzano la superficie delle pareti laterali.
@@ -286,7 +257,6 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	}
 	for (double Y : {-191., 298.})
 	{
-		Set.Block({0,Y,314}, {834,5,5}, Ink);
 		for (double X : {-371., -174., 13., 175., 371.})
 		{
 			Furnish(TEXT("SM_Faro"), {X,Y,312}, Y < 0 ? 180.f : 0.f);
@@ -307,51 +277,12 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	SetVoxDemoSlot(Furnish(TEXT("SM_OnAir"), {0,380,242},180), TEXT("MI_InOnda"), Red);
 	TallyLights[Index] = Set.Light({403,0,270}, {1.f,.027f,.009f}, 148, 157);
 
-	// Regia aperta alle estremità. Il vetro non proietta ombre opache.
-	auto* Pane = UMaterialInstanceDynamic::Create(Set.Glass, Set.Stage);
-	Pane->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.087f,.158f,.204f));
-	Pane->SetScalarParameterValue(TEXT("Roughness"), .115f);
-	Set.Block({0,-230,49}, {448,17,98}, Set.Grain(Set.Wool,{.031f,.049f,.059f},19,4),true);
-	Set.Block({0,-230,99}, {452,26,4}, Walnut,true);
-	Set.Block({0,-230,287}, {448,17,66}, Walnut,true);
-	Set.Block({0,-230,177}, {424,1.4,153}, Pane,true)->SetCastShadow(false);
-	// Su entrambi i lati il labbro di gomma si appoggia alla lastra da 14 mm.
-	// Il bordo azzurrato resta visibile dentro la battuta, senza un secondo vetro.
-	auto* Seal = Set.Finish({.011f,.017f,.018f},0,.78f);
-	auto* Edge = Set.Finish({.071f,.205f,.178f},0,.25f);
-	for (double Face : {-1.,1.})
-	{
-		for (double End : {-1.,1.})
-		{
-			Set.Block({End*204,-230+1.34*Face,177},{1.32,1.31,142},Seal);
-			Set.Block({End*203.26,-230+.83*Face,177},{.23,.29,140},Edge);
-			Set.Block({0,-230+1.34*Face,177+70.46*End},{407,1.31,1.29},Seal);
-			Set.Block({0,-230+.83*Face,177+69.73*End},{406,.29,.23},Edge);
-		}
-	}
-	for (double Side : {-1.,1.})
-	{
-		Set.Block({Side*218,-230,160}, {13,22,320}, Walnut,true);
-		Set.Block({Side*218,-218,160}, {2,2,271}, Led);
-		Set.Block({Side*208,-230,178}, {7,13,157}, Ink);
-		Set.Block({Side*110,-220,47}, {213,2.4,82}, Wood);
-		// Battuta in ottone a filo del pannello e guarnizione sul lato regia.
-		for (double Z : {9.,85.})
-		{
-			Set.Block({Side*110,-218.72,Z}, {207,.22,.46}, Brass);
-		}
-		Set.Block({Side*206,-236.6,177}, {1.5,.45,143}, Brass);
-	}
-	for (double Z : {103.,251.})
-	{
-		Set.Block({0,-230,Z}, {420,13,6}, Ink);
-		Set.Block({0,-223.4,Z}, {414,.45,.7}, Brass);
-		Set.Block({0,-236.6,Z}, {414,.45,.7}, Brass);
-	}
-	Set.Block({0,-218,260}, {415,1,1.8}, Led);
-	Set.Block({0,-242,260}, {415,1,1.8}, Led);
-	Set.Label(*FString::Printf(TEXT("R E G I A     /     %s"),*Number), {0,-220,282}, 90, 12, 125);
-	Set.Label(*FString::Printf(TEXT("S A L A     /     %s"),*Number), {0,-241,282}, -90, 12, 125);
+	// Un solo vetro fra le due battute, con la propria collisione e i passaggi liberi ai lati.
+	auto* Partition = Furnish(TEXT("SM_Vetrata"), {0,-230,0}, 0, true);
+	SetVoxDemoSlot(Partition, TEXT("MI_Opale"), Led);
+	Set.Prop(TEXT("SM_LastraRegia"), {0,-230,0}, 0, true)->SetCastShadow(false);
+	Set.Label(*FString::Printf(TEXT("R E G I A     /     %s"),*Number), {0,-218.14,284.24}, 90, 12, 125);
+	Set.Label(*FString::Printf(TEXT("S A L A     /     %s"),*Number), {0,-241.86,284.24}, -90, 12, 125);
 	Desk = Origin + Set.Place(FVector(10, -439, 105));
 	SetVoxDemoSlot(Furnish(TEXT("SM_Scrivania"), {10, -450, 0}, 0, true), TEXT("MI_LED"), Led);
 	auto* Monitor = Furnish(TEXT("SM_Computer"), {10, -459, 75});
@@ -659,12 +590,15 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		Washes.Add(Set.Light({222*Side,-452,226}, FLinearColor::White, 106, 292));
 		Washes.Add(Set.Light({172*Side,-181,272}, FLinearColor::White, 101, 275));
 	}
-	// Nicchia illuminata sul fondo, leggibile anche guardando il doppiatore dal microfono.
-	Set.Block({-433., 0, 166}, {3, 112, 150}, Walnut);
-	Set.Block({-431., 0, 166}, {2, 102, 140}, Felt);
-	Set.Block({-429., 0, 119}, {1, 76, .9}, Led);
-	Set.Label(*Number, {-429., 0, 172}, 0, 69, 89);
-	Set.Label(TEXT("S A L A    P R O V E"), {-429., 0, 134}, 0, 9.5f, 85);
+	// Il fronte del numero guarda sempre +X. I caratteri non vanno ribaltati.
+	const float NumberYaw = bMirror ? 180.f : 0.f;
+	const FVector NicheAt(-438, 0, 166);
+	auto* Niche = Solid(Set.Prop(TEXT("SM_NicchiaStudio"), NicheAt, NumberYaw));
+	auto* Digits = Set.Prop(FName(*NumberModel), NicheAt, NumberYaw);
+	auto* Strip = DynamicSlot(Niche, TEXT("MI_LuceNicchia"));
+	if (!Strip || Digits->GetMaterialIndex(TEXT("MI_LuceNicchia")) == INDEX_NONE) { return false; }
+	SetVoxDemoSlot(Digits, TEXT("MI_LuceNicchia"), Strip);
+	Accents.Add(Strip);
 	Set.Softbox({-339, 60, 238}, {-430, 0, 150}, Warm, 72, 280, 100, 58);
 
 	// Il dittico riporta le immagini del copione sulla parete della regia.
@@ -751,9 +685,12 @@ void FVoxDemoRoom::SetLighting(int32 Mode)
 		Title->SetText(FText::FromString(Names[Preset]));
 	}
 	SetPaint(Preset);
-	if (auto* Mat = Accent.Get())
+	for (const auto& Ref : Accents)
 	{
-		Mat->SetVectorParameterValue(TEXT("Tint"), LedColors[Preset]);
+		if (auto* Mat = Ref.Get())
+		{
+			Mat->SetVectorParameterValue(TEXT("Tint"), LedColors[Preset]);
+		}
 	}
 	for (const auto& Ref : Washes)
 	{

@@ -335,7 +335,7 @@ bool UVoxStudioPreview::AdjustLightPanel(int32 Step)
 	auto Next = Room.GetStudioLight(Panel);
 	if (Next.Adjust(Step))
 	{
-		Room.SetStudioLight(Panel,Next.Mode,Next.Level);
+		Room.SetStudioLight(Panel,Next);
 		if (Panel == 0 && Step == 0) { Paint = Lighting = Next.Mode; }
 	}
 	return true;
@@ -352,7 +352,16 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 		Room.Arm.Adjust(Lens->GetComponentLocation(),PC->GetControlRotation().Vector(),Wheel,Extension,Delta);
 		return;
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::C)) { ToggleCable(); }
+	if (PC->WasInputKeyJustPressed(EKeys::C))
+	{
+		const int32 Studio = Hands.IsHolding() ? INDEX_NONE : AimedLightPanel();
+		if (Studio != INDEX_NONE)
+		{
+			PC->OpenLightPicker(*this, Room.StudioLighting(Studio), Studio);
+			return;
+		}
+		ToggleCable();
+	}
 	if (Hands.IsHolding())
 	{
 		const float Turn = (PC->IsInputKeyDown(EKeys::X) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::Z) ? 1.f : 0.f);
@@ -726,8 +735,8 @@ void UVoxStudioPreview::UpdateOverlay()
 	}
 	else if (Panel != INDEX_NONE)
 	{
-		Hint = FString::Printf(TEXT("F    Passa a %s     ·     Rotella o PagSu / PagGiù    Intensità %d%%"),
-			Moods[(Light.Mode+1)%3],Light.Level*10);
+		Hint = FString::Printf(TEXT("C    Colore     ·     F    %s     ·     Rotella    Intensità %d%%"),
+			Moods[Light.RGB ? Light.Mode : (Light.Mode+1)%3],Light.Level*10);
 	}
 	else if (bLeaf) { Hint = TEXT("F    Sfiora la foglia"); }
 	else if (Room.Cable.IsHeadset(Item))

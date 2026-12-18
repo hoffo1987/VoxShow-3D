@@ -401,7 +401,8 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	{
 		Furnish(TEXT("SM_Pannello"), {-144.-66.*I, 373, 97}, 180, false, {1,1,1.53});
 	}
-	Set.Softbox({210,315,271}, {210,386,156}, Warm, 58, 278, 222, 52);
+	TArray<ULightComponent*> Ambient;
+	Ambient.Add(Set.Softbox({210,315,271}, {210,386,156}, Warm, 58, 278, 222, 52));
 
 	if (bPrimary)
 	{
@@ -560,10 +561,10 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 
 	// Il calore viene dalla piantana e dal leggio. Una sorgente larga e bassa
 	// schiarisce le ombre del microfono senza illuminare a giorno il parquet.
-	Set.Softbox({-68,-92,282}, {-68,-92,0}, {1.f,.68f,.445f}, 254, 624, 216, 151, true);
-	Set.Softbox({164,260,282}, {164,260,0}, Warm, 158, 466, 154, 99, true);
+	Ambient.Add(Set.Softbox({-68,-92,282}, {-68,-92,0}, {1.f,.68f,.445f}, 254, 624, 216, 151, true));
+	Ambient.Add(Set.Softbox({164,260,282}, {164,260,0}, Warm, 158, 466, 154, 99, true));
 	Set.Light({0,-178,282}, Warm, 34, 170);
-	Set.Softbox({12,-294,272}, {4,-460,72}, {1.f,.685f,.446f}, 242, 467, 198, 104, true);
+	Ambient.Add(Set.Softbox({12,-294,272}, {4,-460,72}, {1.f,.685f,.446f}, 242, 467, 198, 104, true));
 	Set.Softbox({-132,-415,190}, {-131,-427,35}, Warm, 67, 227, 88, 65);
 	Set.Softbox({0,-210,172}, {0,45,115}, {.52f,.685f,1.f}, 62, 453, 304, 108);
 	// La zona di lettura conserva il 78% di questa sorgente anche al minimo.
@@ -580,15 +581,16 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	Set.Softbox({-88,-241,228}, {12,-398,128}, {.77f,.83f,1.f}, bLight ? 133.f : 54.f, 269, 146, 115)->SetSpecularScale(.09f);
 	// Il ritorno caldo del parquet raggiunge le isole acustiche e il bordo
 	// della vetrata. Non deve generare un secondo riflesso sul microfono.
-	Set.Softbox({0,0,154}, {0,0,310}, {1.f,.701f,.43f}, bLight ? 102.f : 78.f, 396, 412, 310)
-		->SetSpecularScale(.035f);
+	auto* Bounce = Set.Softbox({0,0,154}, {0,0,310}, {1.f,.701f,.43f}, bLight ? 102.f : 78.f, 396, 412, 310);
+	Bounce->SetSpecularScale(.035f);
+	Ambient.Add(Bounce);
 	for (double Side : {-1.,1.})
 	{
 		for (double X : {-258.,258.})
 		{
-			Set.Softbox({X,Side*194,246}, {X*1.49,Side*238,154}, Warm, 98, 182, 91, 73);
+			Ambient.Add(Set.Softbox({X,Side*194,246}, {X*1.49,Side*238,154}, Warm, 98, 182, 91, 73));
 		}
-		Set.Softbox({308*Side,-340,197}, {408*Side,-402,115}, Warm, 68, 265, 124, 132);
+		Ambient.Add(Set.Softbox({308*Side,-340,197}, {408*Side,-402,115}, Warm, 68, 265, 124, 132));
 		Washes.Add(Set.Light({370*Side,0,255}, FLinearColor::White, 148, 352));
 		Washes.Add(Set.Light({295*Side,333,241}, FLinearColor::White, 102, 274));
 		Washes.Add(Set.Light({222*Side,-452,226}, FLinearColor::White, 106, 292));
@@ -613,7 +615,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	SetVoxDemoSlot(Frames, TEXT("MI_Schermo"), Set.Print);
 	Set.Label(TEXT("01   /   LA VOCE"), {bMirror ? 50. : -30.,-504.17,152.3}, 90, 1.88f, 32)->SetTextRenderColor(FColor(26,24,21));
 	Set.Label(TEXT("02   /   IL TRAGHETTO"), {bMirror ? -30. : 50.,-504.17,152.3}, 90, 1.88f, 39)->SetTextRenderColor(FColor(26,24,21));
-	Rig.Install(Set,TallyLights[Index].Get(),Reader,Filament,Washes);
+	Rig.Install(Set,TallyLights[Index].Get(),Reader,Filament,Washes,Ambient);
 	SetScreen(true);
 	SetOnAir(false);
 	Set.StudioBounds.Init();
@@ -684,13 +686,13 @@ void FVoxDemoRoom::MoveEntrance(bool bOpen, float Delta)
 
 void FVoxDemoRoom::SetLighting(int32 Mode)
 {
-	SetStudioLight(0,Mode,LightingRigs[0].Setting.Level);
+	SetStudioLight(0,{Mode,LightingRigs[0].Setting.Level});
 }
 
-void FVoxDemoRoom::SetStudioLight(int32 Index, int32 Mode, int32 Level)
+void FVoxDemoRoom::SetStudioLight(int32 Index, FVoxLightSetting Next)
 {
-	if (Index < 0 || Index >= 8 || Mode < 0 || Mode >= 3 || Level < 1 || Level > 10) { return; }
-	LightingRigs[Index].Select({Mode,Level});
+	if (Index < 0 || Index >= 8 || Next.Mode < 0 || Next.Mode >= 3 || Next.Level < 1 || Next.Level > 10) { return; }
+	LightingRigs[Index].Select(Next);
 }
 
 void FVoxDemoRoom::TickLighting(float Delta)

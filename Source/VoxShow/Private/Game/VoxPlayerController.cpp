@@ -136,6 +136,7 @@ void AVoxPlayerController::PostProcessInput(float DeltaTime, bool bGamePaused)
 {
 	Super::PostProcessInput(DeltaTime, bGamePaused);
 	if (bGamePaused || !IsLocalController() || IsMenuOpen() || !GetPawn()) { return; }
+	if (WasInputKeyJustPressed(EKeys::C) && TryLightPanel(0,true)) { return; }
 	// Lettura senza consumo come nella presa. Computer e oggetti mantengono la rotella.
 	const bool bUp = WasInputKeyJustPressed(EKeys::MouseScrollUp) || WasInputKeyJustPressed(EKeys::PageUp);
 	const bool bDown = WasInputKeyJustPressed(EKeys::MouseScrollDown) || WasInputKeyJustPressed(EKeys::PageDown);
@@ -203,6 +204,7 @@ void AVoxPlayerController::BeginPlay()
 
 void AVoxPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	CloseLightPicker(false);
 	if (UsedComputer.IsValid())
 	{
 		LeaveComputer();
@@ -226,6 +228,7 @@ void AVoxPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AVoxPlayerController::ToggleMenu()
 {
+	if (ColorPanel) { CloseLightPicker(false); return; }
 	if (UsedComputer.IsValid())
 	{
 		LeaveComputer();
@@ -236,6 +239,7 @@ void AVoxPlayerController::ToggleMenu()
 
 void AVoxPlayerController::EnterComputer(AVoxComputer& Computer)
 {
+	CloseLightPicker(false);
 	UsedComputer = &Computer;
 	FVector2D Size(16.0, 9.0);
 	if (GEngine && GEngine->GameViewport)
@@ -282,6 +286,7 @@ void AVoxPlayerController::LeaveComputer()
 
 void AVoxPlayerController::OnUnPossess()
 {
+	CloseLightPicker(false);
 	if (UsedComputer.IsValid())
 	{
 		LeaveComputer();
@@ -291,6 +296,7 @@ void AVoxPlayerController::OnUnPossess()
 
 void AVoxPlayerController::SetMenuOpen(bool bOpen)
 {
+	CloseLightPicker(false);
 	if (bOpen && UsedComputer.IsValid())
 	{
 		LeaveComputer();
@@ -326,7 +332,7 @@ void AVoxPlayerController::Move(const FInputActionValue& Value)
 		}
 		return;
 	}
-	if (bMenuOpen || !ControlledPawn)
+	if (IsMenuOpen() || !ControlledPawn)
 	{
 		return;
 	}
@@ -457,7 +463,7 @@ void AVoxPlayerController::Interact()
 		LeaveComputer();
 		return;
 	}
-	if (bMenuOpen || !GetPawn())
+	if (bMenuOpen || ColorPanel || !GetPawn())
 	{
 		return;
 	}
@@ -501,7 +507,7 @@ bool AVoxPlayerController::CanUseLightPanel() const
 	return true;
 }
 
-bool AVoxPlayerController::TryLightPanel(int32 Step)
+bool AVoxPlayerController::TryLightPanel(int32 Step, bool bChooseColor)
 {
 	const APawn* Body = GetPawn();
 	if (!IsLocalController() || !Body) { return false; }
@@ -510,20 +516,24 @@ bool AVoxPlayerController::TryLightPanel(int32 Step)
 	{
 		const int32 Studio = It->AimedLightPanel(*Body, View);
 		if (Studio == INDEX_NONE) { continue; }
-		if (CanUseLightPanel()) { ServerAdjustLight(Studio, Step, View); }
+		if (CanUseLightPanel())
+		{
+			if (bChooseColor) { OpenLightPicker(**It, It->StudioLighting(Studio), Studio); }
+			else { ServerAdjustLight(Studio, Step, View, 0); }
+		}
 		// Se il pannello è inquadrato, E non deve anche aprire la porta accanto.
 		return true;
 	}
 	return false;
 }
 
-void AVoxPlayerController::ServerAdjustLight_Implementation(int32 Studio, int32 Step, FRotator View)
+void AVoxPlayerController::ServerAdjustLight_Implementation(int32 Studio, int32 Step, FRotator View, uint32 RGB)
 {
 	if (!CanUseLightPanel()) { return; }
 	for (TActorIterator<AVoxHouse> It(GetWorld()); It; ++It)
 	{
-		uint8 Result = 0;
-		if (It->AdjustLight(*GetPawn(), View, Studio, Step, Result))
+		uint32 Result = 0;
+		if (It->AdjustLight(*GetPawn(), View, Studio, Step, Result, RGB))
 		{
 			ClientLightResult(Result);
 			return;
@@ -531,12 +541,12 @@ void AVoxPlayerController::ServerAdjustLight_Implementation(int32 Studio, int32 
 	}
 }
 
-void AVoxPlayerController::ClientLightResult_Implementation(uint8 Setting)
+void AVoxPlayerController::ClientLightResult_Implementation(uint32 Setting)
 {
 	const auto* Dubbing = UVoxDubbing::Get(this);
 	if (IsMenuOpen() || (Dubbing && Dubbing->IsActive())) { return; }
 	const FVoxLightSetting Light = FVoxLightSetting::Unpack(Setting);
-	ShowHint(FString::Printf(TEXT("%s   ·   %d%%      E   Atmosfera      Rotella o PagSu / PagGiù   Intensità"),
+	ShowHint(FString::Printf(TEXT("%s   ·   %d%%      C   Colore      E   Atmosfera      Rotella   Intensità"),
 		Light.Name(), Light.Level * 10), 2.f);
 }
 

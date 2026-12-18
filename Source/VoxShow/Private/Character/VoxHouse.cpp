@@ -106,7 +106,7 @@ void AVoxHouse::ReceiveLights()
 	{
 		if (House.GetStudioLight(I).Pack() == LightSettings[I]) { continue; }
 		const FVoxLightSetting Setting = FVoxLightSetting::Unpack(LightSettings[I]);
-		House.SetStudioLight(I, Setting.Mode, Setting.Level);
+		House.SetStudioLight(I, Setting);
 	}
 }
 
@@ -137,12 +137,16 @@ int32 AVoxHouse::AimedLightPanel(const APawn& User, FRotator View) const
 	return Studio;
 }
 
-bool AVoxHouse::AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint8& Result)
+bool AVoxHouse::AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB)
 {
 	if (!HasAuthority() || !LightSettings.IsValidIndex(Studio) || Step < -1 || Step > 1
-		|| AimedLightPanel(User, View) != Studio) { return false; }
+		|| (RGB && (Step != 0 || !FVoxLightSetting::ValidTint(RGB))) || AimedLightPanel(User, View) != Studio) { return false; }
 	FVoxLightSetting Setting = FVoxLightSetting::Unpack(LightSettings[Studio]);
-	if (Setting.Adjust(Step))
+	// Confermare una tinta non deve sovrascrivere il livello nel frattempo
+	// scelto da un altro giocatore davanti allo stesso pannello.
+	if (RGB) { Setting.RGB = RGB; }
+	else { Setting.Adjust(Step); }
+	if (Setting.Pack() != LightSettings[Studio])
 	{
 		LightSettings[Studio] = Setting.Pack();
 		ReceiveLights();

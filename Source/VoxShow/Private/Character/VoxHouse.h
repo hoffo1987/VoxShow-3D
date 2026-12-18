@@ -23,7 +23,8 @@ public:
 	uint8 GetDisplayedStudios() const { return Displayed; }
 	FVoxLightSetting GetStudioLight(int32 Studio) const { return House.GetStudioLight(Studio); }
 	int32 AimedLightPanel(const APawn& User, FRotator View) const;
-	bool AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint8& Result);
+	bool AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB=0);
+	FVoxStudioLighting& StudioLighting(int32 Studio) { return House.StudioLighting(Studio); }
 
 private:
 	void ReadPlayers();
@@ -35,9 +36,9 @@ private:
 	UPROPERTY(ReplicatedUsing=ReceiveProps)
 	TArray<FVoxPropPose> Props;
 
-	/** Un byte per studio, nello stesso ordine dei volumi stanza_1 ... stanza_8. */
+	/** Tinta e regolazione indivisibili, in ordine da stanza_1 a stanza_8. */
 	UPROPERTY(ReplicatedUsing=ReceiveLights)
-	TArray<uint8> LightSettings;
+	TArray<uint32> LightSettings;
 
 	FVoxDemoRoom House;
 	FBox Studios[8];

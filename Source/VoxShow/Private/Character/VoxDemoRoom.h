@@ -22,7 +22,8 @@ struct FVoxDemoRoom
 {
 	bool Create(UWorld* World, const FBox& Bounds, bool bPreview = true);
 	void SetLighting(int32 Mode);
-	void SetStudioLight(int32 Index, int32 Mode, int32 Level);
+	void SetStudioLight(int32 Index, FVoxLightSetting Next);
+	FVoxStudioLighting& StudioLighting(int32 Index) { check(Index >= 0 && Index < 8); return LightingRigs[Index]; }
 	void TickLighting(float Delta);
 	FVoxLightSetting GetStudioLight(int32 Index) const;
 	int32 FindLightPanel(const FVector& Eye, const FVector& Direction) const;

@@ -24,16 +24,17 @@
 #                                                                          in Saved\Foto\Computer\
 #   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 19 viste in Saved\Foto\Partita
 #   ... -LuciStudio -Profilo Epic -SenzaBuild                               atmosfere e intensità in Saved\Foto\LuciStudio
+#   ... -ColoreStudio -Profilo Epic -SenzaBuild                             selettore e tinte in Saved\Foto\ColoreStudio
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
     [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$Stanza, [switch]$Computer, [switch]$SenzaBuild, [switch]$Leggera,
-    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa, [switch]$LuciStudio)
+    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa, [switch]$LuciStudio, [switch]$ColoreStudio)
 
 . "$PSScriptRoot\comune.ps1"
 
-if ($LuciStudio) { $Casa = $true }
+if ($LuciStudio -or $ColoreStudio) { $Casa = $true }
 if ($Casa) {
     if ($Modello -or $Livello -or $Gruppo) { Write-Output 'foto: usare -Casa da solo o con un profilo grafico.'; exit 2 }
     if (!$PSBoundParameters.ContainsKey('Risoluzione')) { $Risoluzione = '1920x1080' }
@@ -91,7 +92,8 @@ if ($Stanza) {
     $extra = " -VoxLan `"-VoxPacks=$packComputer`""
 } elseif ($Casa) {
     $mappa = '/Game/VoxShow/Mappa/L_Casa'
-    $comando = if ($LuciStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa luci esci' }
+    $comando = if ($ColoreStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa colore esci' }
+               elseif ($LuciStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa luci esci' }
                else { 't.MaxFPS 0,Vox.FotoCasa esci' }
 } elseif ($Livello) {
     $mappa = $Livello
@@ -157,7 +159,10 @@ if ($testo -like 'FATTO*') {
             Write-Output "foto: manca l'allestimento della partita in $log"
             exit 1
         }
-        if ($LuciStudio) {
+        if ($ColoreStudio) {
+            $serie = 'ColoreStudio'
+            $viste = 'pannello','selettore','oceano','giada','rosa','personale','annulla','bianco','ripristino'
+        } elseif ($LuciStudio) {
             $serie = 'LuciStudio'
             $viste = 'tramonto-50','pannello','parete','salotto','regia','lettura-10','tramonto-10',
                      'tramonto-100','lavanda-50','laguna-50','pannello-laguna','dalla-regia'

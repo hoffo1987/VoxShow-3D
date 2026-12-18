@@ -11,6 +11,7 @@
 #include "World/VoxHouseLighting.h"
 #include "VoxAuditorium.h"
 #include "VoxHouse.h"
+#include "UI/SVoxLightPicker.h"
 #include "VoxViewTimings.h"
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -93,6 +94,8 @@ namespace
 		TArray<TWeakObjectPtr<ACameraActor>> Cameras;
 		TArray<FString> HouseViews;
 		TFunction<bool(APlayerController&,int32,bool)> PrepareShot;
+		TFunction<bool(APlayerController&,int32)> SetPicker;
+		bool bAdjusted = false;
 		TWeakObjectPtr<APointLight> Fill;
 		FString Folder;
 		FString Name;
@@ -156,8 +159,18 @@ namespace
 			{
 				Fill->SetActorLocation(Camera->GetActorLocation());
 			}
+			Session->bAdjusted = false;
 			Session->Since = Now;
 			return true;
+		}
+		if (Session->SetPicker && !Session->bAdjusted && Now-Session->Since >= .45)
+		{
+			if (!Session->SetPicker(*Player,Session->View))
+			{
+				PhotoFinish(Session,TEXT("FALLITO, selettore alla vista ")+FString(ViewName));
+				return false;
+			}
+			Session->bAdjusted = true;
 		}
 		if (!Session->bRequested)
 		{
@@ -210,7 +223,8 @@ namespace
 				return false;
 			}
 			IFileManager::Get().Delete(*File, false, true, true);
-			FScreenshotRequest::RequestScreenshot(File, false, false);
+			const bool bShowPicker = Session->SetPicker && Session->View == 1;
+			FScreenshotRequest::RequestScreenshot(File, bShowPicker, false);
 			Session->bRequested = true;
 			Session->Since = Now;
 			return true;
@@ -351,7 +365,8 @@ namespace
 			Tour->Cameras.Add(Camera);
 			Tour->HouseViews.Add(File);
 		};
-		if (Args.Contains(TEXT("luci")))
+		const bool bColors = Args.Contains(TEXT("colore"));
+		if (Args.Contains(TEXT("luci")) || bColors)
 		{
 			APawn* Pawn = Player->GetPawn();
 			TActorIterator<AVoxHouse> HouseIt(World);
@@ -364,7 +379,7 @@ namespace
 			const FVector Floor = Floors.FindChecked(TEXT("stanza_1"));
 			Pawn->SetActorLocation(Floor+StudioPhotoOffset(1,{-312,72.5,92}),false,nullptr,ETeleportType::TeleportPhysics);
 			Pawn->SetActorHiddenInGame(true);
-			Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Foto/LuciStudio"));
+			Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(bColors ? TEXT("Foto/ColoreStudio") : TEXT("Foto/LuciStudio")));
 			IFileManager::Get().MakeDirectory(*Tour->Folder,true);
 			// Tutti gli scatti usano le luci montate e lo stesso comando dell'host.
 			TArray<FVoxLightSetting> Sequence;
@@ -374,6 +389,66 @@ namespace
 				Sequence.Add(Scene);
 			};
 			const FVector Eye(-334,210,161), Aim(164,-23,135);
+			if (bColors)
+			{
+				// Apri davvero il pannello con C. Il drag cambia soltanto la luce
+				// locale, Applica cambia lo stato e Annulla lascia il valore di prima.
+				const FVector2f Ocean(214.f,.99f), Jade(159.f,.96f), Rose(329.f,.935f);
+				auto Color = [](FVector2f HS)
+				{
+					return FVoxLightSetting{2,5,FVoxLightSetting::EncodeTint(FLinearColor(HS.X,HS.Y,1.f).HSVToLinearRGB())};
+				};
+				Studio(TEXT("pannello"),{-381,79,148},{-435,72.5,145},79);
+				Studio(TEXT("selettore"),Eye,Aim,83);
+				Studio(TEXT("oceano"),Eye,Aim,83,Color(Ocean));
+				Studio(TEXT("giada"),Eye,Aim,83,Color(Jade));
+				Studio(TEXT("rosa"),Eye,Aim,83,Color(Rose));
+				Studio(TEXT("personale"),{-381,79,148},{-435,72.5,145},79,Color(Rose));
+				Studio(TEXT("annulla"),{248,-292,145},{-36,-448,108},81,Color(Rose));
+				Studio(TEXT("bianco"),Eye,Aim,83,{2,5,0xffffffu});
+				Studio(TEXT("ripristino"),Eye,Aim,83);
+				if (Tour->Cameras.Num()!=Sequence.Num()) { PhotoFinish(Tour,TEXT("FALLITO, mancano viste colore")); return; }
+				Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),Floor]
+					(APlayerController& Controller,int32 Index,bool bVerify)
+				{
+					auto* Local = Cast<AVoxPlayerController>(&Controller);
+					APawn* Body = Controller.GetPawn();
+					if (!Local || !Body || !House.IsValid()) { return false; }
+					if (bVerify)
+					{
+						const auto Actual = House->GetStudioLight(0);
+						UE_LOG(LogVoxShow,Display,TEXT("colore: %s %d%% %06X, richiesto %06X"),
+							Actual.Name(),Actual.Level*10,Actual.RGB,Sequence[Index].RGB);
+						return Actual.Pack()==Sequence[Index].Pack() && Local->GetLightPicker().IsValid()==(Index==1)
+							&& House->GetStudioLight(1).Pack()==FVoxLightSetting{}.Pack();
+					}
+					Controller.SetControlRotation((Floor+StudioPhotoOffset(1,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation());
+					if (Index==0 || Index==5) { return true; }
+					if (Index==2)
+					{
+						auto Picker = Local->GetLightPicker();
+						if (!Picker) { return false; }
+						Picker->Finish(true);
+						return true;
+					}
+					const FKey Key = Index==8 ? EKeys::E : EKeys::C;
+					Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+					Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+					return true;
+				};
+				Tour->SetPicker = [Ocean,Jade,Rose](APlayerController& Controller,int32 Index)
+				{
+					if (Index==0 || Index==2 || Index==5 || Index==8) { return true; }
+					auto Picker = CastChecked<AVoxPlayerController>(&Controller)->GetLightPicker();
+					if (!Picker) { return false; }
+					const FVector2f HS = Index==1 ? Ocean : Index==3 ? Jade : Index==4 ? Rose : FVector2f::ZeroVector;
+					Picker->Pick(HS.X,HS.Y);
+					if (Index!=1) { Picker->Finish(Index!=6); }
+					return true;
+				};
+				Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+				return;
+			}
 			Studio(TEXT("tramonto-50"),Eye,Aim,83);
 			Studio(TEXT("pannello"),{-381,79,148},{-435,72.5,145},79);
 			Studio(TEXT("parete"),{-232,28,155},{-430,17,159},68);
@@ -419,7 +494,7 @@ namespace
 						Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
 						return true;
 					}
-					uint8 Out = 0;
+					uint32 Out = 0;
 					if (!House->AdjustLight(*Body,View,0,Step,Out)) { return false; }
 				}
 				return false;
@@ -463,7 +538,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HousePhotoCommand(TEXT("Vox.FotoCasa"),
-		TEXT("Vox.FotoCasa esci per la casa. Vox.FotoCasa luci esci per il pannello e le atmosfere dello studio."),
+		TEXT("Vox.FotoCasa esci per la casa. Vox.FotoCasa luci esci per le atmosfere, colore esci per il selettore."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&HousePhotoRun));
 #endif
 

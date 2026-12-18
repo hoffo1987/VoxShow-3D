@@ -129,6 +129,29 @@ bool FVoxLightPanelTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("rifiuta salti non validi"),Dial.Adjust(7));
 	TestEqual(TEXT("dato non valido"),FVoxLightSetting::Unpack(255).Pack(),Dial.Pack());
+	// Il cursore bianco e i colori saturi agli estremi della ruota non
+	// possono sconfinare nel byte che indica preset e intensità.
+	for (int32 Hue = 0; Hue < 360; ++Hue)
+	{
+		for (int32 S : {0, 7, 45, 99, 100})
+		{
+			const FLinearColor Tint = FLinearColor(float(Hue),S*.01f,1.f).HSVToLinearRGB();
+			const uint32 RGB = FVoxLightSetting::EncodeTint(Tint);
+			const FVoxLightSetting Input{Hue%3,5,RGB};
+			auto Copy = FVoxLightSetting::Unpack(Input.Pack());
+			if (!FVoxLightSetting::ValidTint(RGB) || Copy.Pack()!=Input.Pack() || !Copy.Tint().Equals(Tint,.004f)
+				|| !Copy.Adjust(1) || Copy.Level!=6 || Copy.RGB!=RGB || !Copy.Adjust(0)
+				|| Copy.RGB || Copy.Mode!=Input.Mode || Copy.Level!=6)
+			{
+				AddError(FString::Printf(TEXT("Colore incoerente a %d gradi e saturazione %d"),Hue,S));
+				return false;
+			}
+		}
+	}
+	TestFalse(TEXT("nero respinto"),FVoxLightSetting::ValidTint(0));
+	TestFalse(TEXT("valore fuori da RGB"),FVoxLightSetting::ValidTint(0xffffffffu));
+	TestFalse(TEXT("luminosità fuori dal dimmer"),FVoxLightSetting::ValidTint(0x631123u));
+	TestEqual(TEXT("bianco"),FVoxLightSetting::EncodeTint(FLinearColor::White),0xffffffu);
 	FVoxStudioLighting Panel;
 	Panel.Sources.AddDefaulted();
 	Panel.Center = FVector(-435,72.5,145);

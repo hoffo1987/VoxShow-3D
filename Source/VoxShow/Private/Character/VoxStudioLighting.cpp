@@ -142,12 +142,13 @@ void FVoxStudioLighting::MountPanel(const FVoxRoomDresser& Set)
 	Title = Line(TEXT("Tramonto"),9.03,3.05f,17.4f);
 	Percent = Line(TEXT("100%"),-2,2.15f,6.35f);
 	Percent->SetRelativeLocation(Set.Place(Plate)+FVector(4.92,0,-2.));
-	Line(Set.bPreview ? TEXT("F    Atmosfera") : TEXT("E    Atmosfera"),-14.30,1.84f,18.f);
-	Line(TEXT("Rotella    Intensità"),-16.56,1.68f,18.f);
+	Line(Set.bPreview ? TEXT("F   Atmosfera") : TEXT("E   Atmosfera"),-13.98,1.64f,18.f);
+	Line(TEXT("C   Colore"),-15.93,1.81f,18.f);
+	Line(TEXT("Rotella   Intensità"),-17.90,1.51f,17.6f);
 }
 
 void FVoxStudioLighting::Install(const FVoxRoomDresser& Set, ULightComponent* Tally, ULightComponent* Reader,
-	ULightComponent* Lamp, const TArray<ULightComponent*>& Washes)
+	ULightComponent* Lamp, const TArray<ULightComponent*>& Washes, const TArray<ULightComponent*>& Ambient)
 {
 	MountPanel(Set);
 	// Prima di arredare il resto della casa il palco contiene solo le sorgenti
@@ -157,10 +158,10 @@ void FVoxStudioLighting::Install(const FVoxRoomDresser& Set, ULightComponent* Ta
 	{
 		if (Light == Tally) { continue; }
 		const float Floor = Light == Reader ? .78f : Light == Lamp ? .31f : 0.f;
-		Sources.Add({Light,Light->Intensity,Floor,Washes.Contains(Light)});
+		Sources.Add({Light,Light->Intensity,Floor,Washes.Contains(Light),Ambient.Contains(Light),Light->GetLightColor()});
 	}
 	// La piccola luce del quadrante è fuori dal circuito del dimmer.
-	auto* PanelLight = Set.Softbox({-407,75,149},Plate,{1.f,.84f,.648f},7.6f,37,18,29);
+	auto* PanelLight = Set.Softbox({-406,75,143},Plate,{1.f,.84f,.648f},9.8f,40,18,33);
 	PanelLight->SetSpecularScale(.09f);
 	Select({},true);
 }
@@ -193,6 +194,7 @@ void FVoxStudioLighting::Select(FVoxLightSetting Next, bool bInitial)
 	if (bInitial || Setting.Mode != Next.Mode) { Paint(Next.Mode); }
 	Setting = Next;
 	StartAmount = CurrentAmount;
+	StartMix = CurrentMix;
 	StartHue = CurrentHue;
 	Elapsed = bInitial ? FadeTime : 0.f;
 	if (Monitor.IsValid()) { Monitor->SetText(FText::FromString(Setting.Name())); }
@@ -225,8 +227,29 @@ void FVoxStudioLighting::UpdateShade()
 	}
 }
 
-void FVoxStudioLighting::Apply(float Amount, FLinearColor Hue)
+void FVoxStudioLighting::Preview(TOptional<uint32> RGB)
 {
+	// Le prove non toccano lo stato ricevuto dall'host. Anche se cambia durante
+	// il trascinamento, Annulla torna sempre all'ultimo valore condiviso.
+	PreviewRGB = RGB;
+	if (PreviewRGB.IsSet())
+	{
+		auto Draft = Setting;
+		Draft.RGB = PreviewRGB.GetValue();
+		Apply(CurrentAmount,Draft.Tint(),1.f);
+	}
+	else
+	{
+		StartHue = CurrentHue;
+		StartMix = CurrentMix;
+		StartAmount = CurrentAmount;
+		Elapsed = 0.f;
+	}
+}
+
+void FVoxStudioLighting::Apply(float Amount, FLinearColor Hue, float Mix)
+{
+	CurrentMix = Mix;
 	CurrentAmount = Amount;
 	CurrentHue = Hue;
 	// La gola e i punti di rimbalzo conservano un po' di colore anche al minimo.
@@ -241,6 +264,12 @@ void FVoxStudioLighting::Apply(float Amount, FLinearColor Hue)
 		if (auto* Light = Source.Light.Get())
 		{
 			if (Source.bAccent) { Light->SetLightColor(Hue); }
+			else if (Source.bAmbient)
+			{
+				// Sulla luce diffusa rimane una parte del colore naturale. La piantana,
+				// il leggio e gli indicatori di registrazione restano indipendenti.
+				Light->SetLightColor(FMath::Lerp(Source.Original,Hue,.76f*Mix));
+			}
 			Light->SetIntensity(Source.Lumens * FMath::Lerp(Source.Minimum,1.f,Amount));
 		}
 	}
@@ -250,9 +279,14 @@ void FVoxStudioLighting::Apply(float Amount, FLinearColor Hue)
 void FVoxStudioLighting::Tick(float Delta)
 {
 	if (Sources.IsEmpty() || (Elapsed >= FadeTime && CurrentAmount > 0.f)) { return; }
-	static const FLinearColor Colors[] = {{.54f,.34f,1.f}, {.084f,.79f,.65f}, {1.f,.376f,.125f}};
 	Elapsed = FMath::Min(Elapsed+Delta,FadeTime);
 	const float T = FMath::SmoothStep(0.f,FadeTime,Elapsed);
 	const float Target = .078f + 1.02f*FMath::Pow(Setting.Level*.1f,1.52f);
-	Apply(FMath::Lerp(StartAmount,Target,T),FMath::Lerp(StartHue,Colors[Setting.Mode],T));
+	const float Amount = FMath::Lerp(StartAmount,Target,T);
+	if (PreviewRGB.IsSet())
+	{
+		Apply(Amount,CurrentHue,1.f);
+		return;
+	}
+	Apply(Amount,FMath::Lerp(StartHue,Setting.Tint(),T),FMath::Lerp(StartMix,Setting.RGB ? 1.f : 0.f,T));
 }

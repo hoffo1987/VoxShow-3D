@@ -7,6 +7,9 @@
 #include "World/VoxDoor.h"
 #include "VoxPlayerController.generated.h"
 
+class SVoxLightPicker;
+struct FVoxLightPickerSession;
+struct FVoxStudioLighting;
 class STextBlock;
 class SWidget;
 class UInputAction;
@@ -35,8 +38,11 @@ public:
 	virtual void OnUnPossess() override;
 
 	/** Il menu, o il computer della stanza (compito 026): i tasti del gioco non valgono, si usa il mouse. */
-	bool IsMenuOpen() const { return bMenuOpen || UsedComputer.IsValid(); }
+	bool IsMenuOpen() const { return bMenuOpen || UsedComputer.IsValid() || ColorPanel.IsValid(); }
 	void SetMenuOpen(bool bOpen);
+	/** C sul pannello. L'anteprima resta locale fino ad Applica. */
+	void OpenLightPicker(UObject& Owner, FVoxStudioLighting& Rig, int32 Studio);
+	TSharedPtr<SVoxLightPicker> GetLightPicker() const;
 	/** Esc: chiude il computer se lo si usa, altrimenti apre o chiude il menu. */
 	void ToggleMenu();
 	/** Il comando E, usato anche dalla prova del cinema in rete. */
@@ -80,13 +86,15 @@ protected:
 
 	/** Un solo gesto per richiesta. L'host ricalcola il pannello dalla posizione del personaggio. */
 	UFUNCTION(Server, Reliable)
-	void ServerAdjustLight(int32 Studio, int32 Step, FRotator View);
+	void ServerAdjustLight(int32 Studio, int32 Step, FRotator View, uint32 RGB);
 
 	UFUNCTION(Client, Unreliable)
-	void ClientLightResult(uint8 Setting);
+	void ClientLightResult(uint32 Setting);
 
 private:
-	bool TryLightPanel(int32 Step);
+	TSharedPtr<FVoxLightPickerSession> ColorPanel;
+	void CloseLightPicker(bool bAccept);
+	bool TryLightPanel(int32 Step, bool bChooseColor = false);
 	bool CanUseLightPanel() const;
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);

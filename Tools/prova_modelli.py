@@ -35,13 +35,14 @@ class ModelImportTests(unittest.TestCase):
                 code = modelli.main(["--lista", str(source), "--esito", str(result), *options])
             return code, json.loads(result.read_text(encoding="utf-8"))
 
-    def test_new_plants_preserve_the_original_pot(self):
+    def test_studio_plants_generate_only_their_own_materials(self):
         for name, species in modelli.STUDIO_PLANTS.items():
             materials = Mock()
             importer = Mock(return_value={"nome": name, "ok": True})
             code, _ = self.run_import([name], materials, importer, "--riusa-materiali")
             self.assertEqual(code, 0)
-            materials.foliage.assert_called_once_with(Path("fbx"), species)
+            extra = ["GresFicus"] if species == "Ficus" else []
+            materials.foliage.assert_called_once_with(Path("fbx"), species, *extra)
             materials.strelitzia.assert_not_called()
             self.assertEqual(modelli.STUDIO_UCX[name], 1)
             self.assertEqual(modelli.fallback_fraction(name, 240000), .15)

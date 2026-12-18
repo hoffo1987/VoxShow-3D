@@ -48,7 +48,7 @@ def check_model(name):
                "SM_Stampe": {"MI_Schermo"}, "SM_Vetrata": {"MI_Opale"}}
     required = {"MI_LuceNicchia"} if name.startswith("SM_NumeroStudio") else dynamic.get(name, set())
     if name in modelli.STUDIO_PLANTS:
-        required = {"MI_Gres", "MI_"+modelli.STUDIO_PLANTS[name]}
+        required = {"MI_"+modelli.STUDIO_POTS.get(name,"Gres"), "MI_"+modelli.STUDIO_PLANTS[name]}
         check(mesh.get_editor_property("allow_cpu_access"), f"{name}, mancano le sonde sulla riserva")
     check(required <= slots, f"{name}, slot mancanti {required - slots}")
     return len(slots)

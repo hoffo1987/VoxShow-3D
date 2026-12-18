@@ -98,13 +98,16 @@ class Crown:
                                 for i in range(sides)],False)
 
 
-def build(name, fabric_folder=None):
+def build(name, fabric_folder=None, *, materials=None):
     key = name.removeprefix("SM_Pianta")
     if key not in SPECIES:
         raise ValueError(name)
     species = import_module(key.lower())
+    planter = import_module("vaso_ficus") if key=="Ficus" else None
     if fabric_folder is not None:
         atlas(fabric_folder,key,species)
+        if planter:
+            planter.glaze_atlas(fabric_folder)
     c = Crown(species)
     species.grow(c)
     m = c.model
@@ -113,13 +116,17 @@ def build(name, fabric_folder=None):
         raise ValueError(f"{name}, mancano radici o gruppi mobili")
     # Il letto di terra segue le basi dei singoli fusti. Gres, terriccio e
     # detriti restano fuori dai gruppi di flessione della vegetazione.
-    rings = pot(m,c.roots)
+    rings = (planter.pot if planter else pot)(m,c.roots)
     regions = [slot for slot,_ in m.surface]
-    m.surface = [(GREEN if slot==GREEN else IVORY,smooth) for slot,smooth in m.surface]
+    # In una scena MCP aperta i segnaposto possono essere usati da altri
+    # arredi. Usare fin dall'inizio le due istanze locali alla nuova pianta.
+    green, ivory = [mat.name for mat in materials] if materials else (GREEN, IVORY)
+    m.surface = [(green if slot==GREEN else ivory,smooth) for slot,smooth in m.surface]
     obj = m.finish(name,310000)
     data = obj.data
-    data.materials[GREEN].name = "MI_"+key
-    data.materials[IVORY].name = "MI_Gres"
+    if not materials:
+        data.materials[GREEN].name = "MI_"+key
+        data.materials[IVORY].name = "MI_GresFicus" if planter else "MI_Gres"
     layer = data.uv_layers.active.data
     coords = np.empty(len(layer)*2,dtype=np.float32)
     layer.foreach_get("uv",coords)

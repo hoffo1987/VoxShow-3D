@@ -315,6 +315,9 @@ foreach ($specie in 'Ficus','Monstera','Palma','Sansevieria') {
         Slot = $specie,'Gres'
     }
 }
+$arredi['SM_PiantaFicus'].Parti += 'vaso_ficus'
+$arredi['SM_PiantaFicus'].Serie += 'GresFicus'
+$arredi['SM_PiantaFicus'].Slot = 'Ficus','GresFicus'
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione

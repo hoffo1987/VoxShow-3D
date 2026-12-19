@@ -35,6 +35,20 @@ namespace
 	}
 }
 
+UStaticMeshComponent* VoxStudioPlants::Mount(const FVoxRoomDresser& Set, const FPlacement& Pose)
+{
+	auto* Pot = Set.Prop(Pose.Species.Model, Pose.Local, Pose.Yaw, true, FVector(Pose.Scale));
+	const int32 Slot = Pot->GetMaterialIndex(Pose.Species.Crown);
+	auto* Leaves = Slot == INDEX_NONE ? nullptr : Pot->CreateDynamicMaterialInstance(Slot);
+	if (!Leaves)
+	{
+		UE_LOG(LogVoxShow, Error, TEXT("studio: manca %s su %s"), Pose.Species.Crown, Pose.Species.Model);
+		return nullptr;
+	}
+	Leaves->SetVectorParameterValue(TEXT("Tint"), Pose.Tint());
+	return Pot;
+}
+
 bool FVoxDemoRoom::Create(UWorld* World, const FBox& Bounds, bool bPreview)
 {
 	return BuildStudio(World, Bounds, bPreview, 0);
@@ -202,9 +216,9 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		}
 		return Item;
 	};
-	auto Plant = [&](FVector At, float Yaw, double Scale, FName Model = TEXT("SM_Pianta"))
+	auto Plant = [&](const VoxStudioPlants::FPlacement& Pose)
 	{
-		auto* Pot = Furnish(Model, At, Yaw, true, FVector(Scale));
+		auto* Pot = VoxStudioPlants::Mount(Set, Pose);
 		if (!Pot || (bPreview && bPrimary && !Foliage.Add(*Pot))) { bReady = false; }
 	};
 	// La pianta gestisce i muri e il pavimento per il giocatore. I due
@@ -246,7 +260,7 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 	// La chioma lascia libero il passaggio accanto alla spalla della vetrata.
 	for (const auto& Pose : VoxStudioPlants::Layout[Index])
 	{
-		Plant(Pose.Local, Pose.Yaw, Pose.Scale, Pose.Model);
+		Plant(Pose);
 	}
 
 	// Isole sospese sopra il tappeto e in regia.
@@ -450,8 +464,8 @@ bool FVoxDemoRoom::BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview,
 		}
 		Furnish(TEXT("SM_Listelli"), {424,766,17}, 180);
 		Furnish(TEXT("SM_Listelli"), {-215,766,17}, 180);
-		Plant({411,723,.3},-38,1.06);
-		Plant({-192,727,.3},53,1.08);
+		Plant({VoxStudioPlants::Bird, {411,723,.3},-38,1.06});
+		Plant({VoxStudioPlants::Bird, {-192,727,.3},53,1.08});
 	}
 
 	auto* Rug = Solid(Furnish(TEXT("SM_Tappeto"), {87,0,.3}));

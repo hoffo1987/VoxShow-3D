@@ -310,11 +310,11 @@ namespace
 			int32 Pots = 0;
 			for (const auto& Pose : VoxStudioPlants::Layout[N-1])
 			{
-				const auto* Locations = Furniture.Find(FName(Pose.Model));
+				const auto* Locations = Furniture.Find(FName(Pose.Species.Model));
 				const FVector At = *Floor + StudioPhotoOffset(N,Pose.Local);
 				if (!Locations || !Locations->ContainsByPredicate([&](const FVector& P) { return P.Equals(At,1.); }))
 				{
-					return FString::Printf(TEXT("%s mancante in %s a %s"),Pose.Model,*Id,*At.ToCompactString());
+					return FString::Printf(TEXT("%s mancante in %s a %s"),Pose.Species.Model,*Id,*At.ToCompactString());
 				}
 			}
 			for (const auto& Pair : Furniture)
@@ -334,7 +334,7 @@ namespace
 						*Pair.Key.ToString(),*Id,Count,Reference.FindChecked(Pair.Key));
 				}
 			}
-			if (Pots != 4) { return TEXT("numero di vasi errato in ") + Id; }
+			if (Pots != VoxStudioPlants::PotsPerRoom) { return TEXT("numero di vasi errato in ") + Id; }
 			if (!Furniture.Contains(Number)) { return TEXT("numero mancante in ") + Id; }
 			for (TActorIterator<APointLight> It(&World); It; ++It)
 			{
@@ -368,8 +368,8 @@ namespace
 		{
 			if (Pair.Value>0) { ++Types; Instances += Pair.Value; }
 		}
-		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, %d agganci, 4 piante, %d modelli comuni in %d istanze per studio, seconda ala a specchio"),
-			int32(UE_ARRAY_COUNT(Mounts))*8,Types,Instances);
+		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, %d agganci, %d piante, %d modelli comuni in %d istanze per studio, seconda ala a specchio"),
+			int32(UE_ARRAY_COUNT(Mounts))*8,VoxStudioPlants::PotsPerRoom,Types,Instances);
 		return FString();
 	}
 

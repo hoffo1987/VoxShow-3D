@@ -25,6 +25,8 @@ Misure di Blender alla scala di origine. Ogni mesh è chiusa e le facce sono ori
 
 ## Disposizione
 
+Per il gioco corrente seguire il [compito 080](../../compiti/080-verde-in-gioco.md). Ogni studio ora contiene le cinque specie. La tabella seguente documenta la disposizione iniziale del 075.
+
 | Studio | Vetrata | Angolo sala | Regia | Lampada |
 |---|---|---|---|---|
 | 01 | Ficus | Palma | Sansevieria | Strelitzia |
@@ -36,7 +38,7 @@ Misure di Blender alla scala di origine. Ogni mesh è chiusa e le facce sono ori
 | 07 | Ficus | Strelitzia | Sansevieria | Palma |
 | 08 | Sansevieria | Ficus | Strelitzia | Monstera |
 
-La [tabella delle pose](../../Source/VoxShow/Private/Character/VoxStudioPlants.h) è deterministica. La seconda ala segue la riflessione della stanza. Fra il davanzale largo 452 cm e la collisione del vaso rimangono almeno 105 cm, misurati lungo X sui volumi esportati. Le foglie più sporgenti possono ridurre il varco visivo a 76 cm. Le chiome guardano verso il centro della stanza. Nella 01 resta il fiore accanto alla lampada, nella posa della prova di contatto con la rivista.
+La [tabella delle pose](../../Source/VoxShow/Private/Character/VoxStudioPlants.h) è deterministica. La seconda ala segue la riflessione della stanza. Nel 075 fra il davanzale largo 452 cm e la collisione del vaso rimanevano almeno 105 cm, misurati lungo X sui volumi esportati. Le foglie più sporgenti riducevano il varco visivo a 76 cm. Le chiome guardano verso il centro della stanza. Nella 01 resta il fiore accanto alla lampada, nella posa della prova di contatto con la rivista.
 
 Il divano corre parallelo alla parete. Il tavolino avanza di 21 cm verso la seduta e si sposta di 7 cm sul lato, con la tazza, il piattino e le letture solidali alla posa iniziale. La [guida di Crate & Barrel](https://www.crateandbarrel.com/ideas-and-advice/how-to-arrange-furniture) propone circa 46 cm dalla seduta. Qui rimangono circa 56 cm per il passaggio del personaggio. La sedia si allinea alla tastiera e al monitor, con una leggera rotazione verso il banco.
 

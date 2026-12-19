@@ -14,10 +14,30 @@ import genera_mappa as house
 import materiali
 import modelli
 
+PLANTS = {"SM_Pianta": "Strelitzia", **modelli.STUDIO_PLANTS}
+
 
 def check(ok, message):
     if not ok:
         raise RuntimeError(message)
+
+
+def check_plant_maps(material, slot):
+    # Il vaso comprende il terriccio. Entrambi gli atlanti devono portare
+    # nel gioco tutte e tre le mappe anche quando il livello nasce vuoto.
+    surface = slot.removeprefix("MI_")
+    base = material.get_base_material()
+    package = f"{materiali.ROOT}/M_Vox{surface}"
+    check(base and base.get_path_name() == f"{package}.M_Vox{surface}", f"Base inattesa su {slot}")
+    options = ue.AssetRegistryDependencyOptions()
+    options.set_editor_property("include_hard_package_references", True)
+    options.set_editor_property("include_game_package_references", True)
+    options.set_editor_property("include_editor_only_package_references", False)
+    registry = ue.AssetRegistryHelpers.get_asset_registry()
+    used = {str(item) for item in registry.get_dependencies(package, options) or []}
+    for channel in ("Tinta", "Rilievo", "Ruvido"):
+        texture = f"{materiali.ROOT}/T_{surface}_{channel}"
+        check(texture in used and isinstance(ue.load_asset(texture), ue.Texture2D), f"{slot} senza {texture}")
 
 
 def check_model(name):
@@ -36,6 +56,8 @@ def check_model(name):
         mat = part.get_editor_property("material_interface")
         expected = materiali.instance_name(slot, name)
         check(mat and mat.get_path_name() == f"{materiali.ROOT}/{expected}.{expected}", f"{name}, materiale {slot}")
+        if name in PLANTS:
+            check_plant_maps(mat, slot)
         if glass:
             base = mat.get_base_material()
             check(base.get_editor_property("blend_mode") == ue.BlendMode.BLEND_TRANSLUCENT, "Lastra opaca")
@@ -47,9 +69,11 @@ def check_model(name):
                "SM_NicchiaStudio": {"MI_LuceNicchia"}, "SM_LastraRegia": {"MI_VetroRegia"},
                "SM_Stampe": {"MI_Schermo"}, "SM_Vetrata": {"MI_Opale"}}
     required = {"MI_LuceNicchia"} if name.startswith("SM_NumeroStudio") else dynamic.get(name, set())
-    if name in modelli.STUDIO_PLANTS:
-        required = {"MI_"+modelli.STUDIO_POTS.get(name,"Gres"), "MI_"+modelli.STUDIO_PLANTS[name]}
+    if name in PLANTS:
+        required = {"MI_"+modelli.STUDIO_POTS.get(name, "Gres"), "MI_"+PLANTS[name]}
         check(mesh.get_editor_property("allow_cpu_access"), f"{name}, mancano le sonde sulla riserva")
+        check(slots == required, f"{name}, materiali inattesi {slots} invece di {required}")
+        ue.log(f"verifica_studi: {name}, {sorted(slots)}, {measured['triangoli']} triangoli di riserva")
     check(required <= slots, f"{name}, slot mancanti {required - slots}")
     return len(slots)
 
@@ -89,6 +113,10 @@ def main():
     # Il 049 consegna anche il supporto opzionale. Le cuffie partono sul rack.
     names.append("SM_SupportoCuffie")
     check(len(set(names)) == len(names), "Modello ripetuto")
+    check(PLANTS.keys() <= set(names), "Mancano piante in studi.txt")
+    registry = ue.AssetRegistryHelpers.get_asset_registry()
+    registry.scan_paths_synchronous([materiali.ROOT])
+    registry.wait_for_completion()
     slots = sum(check_model(n) for n in names)
     plan = house.build_layout(house.load_plan())
     for path in (house.MAP_PATH, genera_bivio.LEVEL):

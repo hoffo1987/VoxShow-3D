@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 17 completati · 4 da completare.** Segue 18, boiserie, pareti e isole laterali (`SM_Quinte`).
+**21 modelli unici · 23 istanze · 18 completati · 3 da completare.** Segue 19, pavimento intarsiato (`SM_Seminato`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -37,7 +37,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 15 | `SM_AntaIngresso` | Battente mobile | [Completato · 097](097-anta.md) |
 | 16 | `SM_Bussola` | Vetrata piombata del vestibolo | [Completata · 098](098-bussola.md) |
 | 17 | `SM_Imbotte` | Portale fra sala e bivio | [Completato · 099](099-imbotte.md) |
-| 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | Da fare |
+| 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | [Completate · 100](100-quinte.md) |
 | 19 | `SM_Seminato` | Pavimento intarsiato | Da fare |
 | 20 | `SM_NuvolaIngresso` | Nuvola luminosa centrale | Da fare |
 | 21 | `SM_Plafone` | Plafoniera quadrata del bivio | Da fare |
@@ -50,7 +50,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 03 comprende tre sedute e tre schienali, due guanciali ricamati, braccioli imbottiti, griglia, fondi, sei piedi, ferramenta e finiture.
 - 04 comprende programma *Il traghetto*, tagliando, matita, espresso, piattino, cucchiaino, tovagliolo e biscotto.
   Controllati anche i due FBX 03–04 nella posa del foyer. Fra gli arredi restano 26,47 cm in pianta. Tutti gli accessori del tavolino sono entro il filetto, con almeno 17,07 mm di margine.
-- 05 comprende 39 fronde, due germogli, zolla, coppa, 96 losanghe, piedistallo di noce, fondo avvitato e feltro. Con gli FBX di 03 e 04 restano almeno 21,38 cm lungo X fra chioma e divano. Verso le doghe di 18 il margine è 2,81 cm.
+- 05 comprende 39 fronde, due germogli, zolla, coppa, 96 losanghe, piedistallo di noce, fondo avvitato e feltro. Con gli FBX di 03 e 04 restano almeno 21,38 cm lungo X fra chioma e divano. Con le quinte definitive di 18 la separazione verificata è di almeno 2,30 cm.
 - 06 comprende 48 foglie, stipole, rami con gemme, radici, zolla, giara con 48 smalti, piede di noce e feltro. Il ficus degli studi è distinto. Verificata la posa con 01, 02, 08 e 09. Fra chioma e partitura rimangono almeno 1,35 cm lungo X e 20,56 cm in profondità.
 - 07 comprende tre tavole, rilievi, cornici, sei coppie di profili, sei distanziali con feltro, viti e targhette. Verificata anche la posa con 03–05. Fra il bordo inferiore e il divano restano 38,68 cm in verticale.
 - 08 comprende due rocchetti con mozzi e nastro, venti borchie, 39 coppie di listelli con perni, asse, feltro con 380 punti, cornice, due coppie di staffe e due tamponi. Controllato con 01, 02 e 06. Il margine in profondità dalla lampada è 75,45 cm. Restano 12 cm verso 09.
@@ -63,7 +63,8 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 15 comprende un’anta in due copie speculari sul portone 14. Ogni anta ha una lastra opalina a 23 coste, due ventagli traforati e due medaglioni, due maniglioni, tre boccole mobili, canne di noce, fermavetri e protezioni su entrambe le facce. Luce fra le prese a 90° di 162,70 cm.
 - 16 comprende la lastra piombata a 650 tessere, il telaio con battuta a muro, i fermavetri, le quattro borchie stellate e la ferramenta. I due battenti della voce 15 e il portone della 14 sono riutilizzati nella prova del vestibolo.
 - 17 comprende l’anima del portale, i risvolti e i due coprifili, le chiavi a stella, i pennacchi, quattro scarpe, due piastre interne e due diffusori con 28 ponticelli. La soglia rimane in mappa.
-- 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
+- 18 comprende sedici gruppi verticali, due applique, quattro isole con i relativi supporti, i montanti del setto e la luce rotonda del marchio, distinta dalla plafoniera quadrata 21.
+- 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
 
 ## Lavori di mappa compresi nella seconda fase
 

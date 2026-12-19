@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 18 completati · 3 da completare.** Segue 19, pavimento intarsiato (`SM_Seminato`).
+**21 modelli unici · 23 istanze · 19 completati · 2 da completare.** Segue 20, nuvola luminosa centrale (`SM_NuvolaIngresso`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -38,7 +38,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 16 | `SM_Bussola` | Vetrata piombata del vestibolo | [Completata · 098](098-bussola.md) |
 | 17 | `SM_Imbotte` | Portale fra sala e bivio | [Completato · 099](099-imbotte.md) |
 | 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | [Completate · 100](100-quinte.md) |
-| 19 | `SM_Seminato` | Pavimento intarsiato | Da fare |
+| 19 | `SM_Seminato` | Pavimento intarsiato | [Completato · 101](101-seminato.md) |
 | 20 | `SM_NuvolaIngresso` | Nuvola luminosa centrale | Da fare |
 | 21 | `SM_Plafone` | Plafoniera quadrata del bivio | Da fare |
 
@@ -64,7 +64,8 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 16 comprende la lastra piombata a 650 tessere, il telaio con battuta a muro, i fermavetri, le quattro borchie stellate e la ferramenta. I due battenti della voce 15 e il portone della 14 sono riutilizzati nella prova del vestibolo.
 - 17 comprende l’anima del portale, i risvolti e i due coprifili, le chiavi a stella, i pennacchi, quattro scarpe, due piastre interne e due diffusori con 28 ponticelli. La soglia rimane in mappa.
 - 18 comprende sedici gruppi verticali, due applique, quattro isole con i relativi supporti, i montanti del setto e la luce rotonda del marchio, distinta dalla plafoniera quadrata 21.
-- 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
+- 19 comprende il campo in serpentino con fregio, due stelle, otto dischi, l’onda a due ventagli, filetti e giunti, i due rami nella moquette e sei punti terminali. Soglia e tre pavimenti di base restano in mappa.
+- 20–21 comprendono ancoraggi e diffusori.
 
 ## Lavori di mappa compresi nella seconda fase
 

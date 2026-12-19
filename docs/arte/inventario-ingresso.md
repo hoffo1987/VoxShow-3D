@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 16 completati · 5 da completare.** Segue 17, portale fra sala e bivio (`SM_Imbotte`).
+**21 modelli unici · 23 istanze · 17 completati · 4 da completare.** Segue 18, boiserie, pareti e isole laterali (`SM_Quinte`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -36,7 +36,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 14 | `SM_Portone` | Telaio fisso e sopraluce | [Completato · 096](096-portone.md) |
 | 15 | `SM_AntaIngresso` | Battente mobile | [Completato · 097](097-anta.md) |
 | 16 | `SM_Bussola` | Vetrata piombata del vestibolo | [Completata · 098](098-bussola.md) |
-| 17 | `SM_Imbotte` | Portale fra sala e bivio | Da fare |
+| 17 | `SM_Imbotte` | Portale fra sala e bivio | [Completato · 099](099-imbotte.md) |
 | 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | Da fare |
 | 19 | `SM_Seminato` | Pavimento intarsiato | Da fare |
 | 20 | `SM_NuvolaIngresso` | Nuvola luminosa centrale | Da fare |
@@ -62,7 +62,8 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 14 comprende fianchi fissi, vetri cannettati, ventagli, stelle e medaglioni, marchio sul sopraluce, cornice luminosa, sei cardini fissi e soglia a nove coste. Verificata la corsa con le due istanze attuali di 15. Il varco utile a 90° è di 162,70 cm.
 - 15 comprende un’anta in due copie speculari sul portone 14. Ogni anta ha una lastra opalina a 23 coste, due ventagli traforati e due medaglioni, due maniglioni, tre boccole mobili, canne di noce, fermavetri e protezioni su entrambe le facce. Luce fra le prese a 90° di 162,70 cm.
 - 16 comprende la lastra piombata a 650 tessere, il telaio con battuta a muro, i fermavetri, le quattro borchie stellate e la ferramenta. I due battenti della voce 15 e il portone della 14 sono riutilizzati nella prova del vestibolo.
-- 17 comprende i raccordi del portale. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
+- 17 comprende l’anima del portale, i risvolti e i due coprifili, le chiavi a stella, i pennacchi, quattro scarpe, due piastre interne e due diffusori con 28 ponticelli. La soglia rimane in mappa.
+- 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
 
 ## Lavori di mappa compresi nella seconda fase
 

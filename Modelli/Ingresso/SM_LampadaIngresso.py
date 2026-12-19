@@ -176,8 +176,15 @@ def base(lamp):
 
 
 def control(lamp):
-    center = (0,-6.84,0)
-    lamp.turn("dial","enamel",DARK,[(2.66,2.41),(2.76,2.52),(3.11,2.52),(3.21,2.47),
+    # Fra i due filetti restano 43,7 mm di smalto piano. Si monta il gruppo
+    # completo al centro della fascia con una battuta da 0,30 mm sotto il piano.
+    plane = 3.08
+    center_y = -(3.98+8.35)/2
+    scale = .75
+    first = len(lamp.model.vertices)
+    uv_start = len(lamp.uv)
+    center = (0,0,0)
+    lamp.turn("dial","enamel",DARK,[(3.04,2.41),(3.07,2.52),(3.11,2.52),(3.21,2.47),
                                     (3.28,2.38),(3.32,2.28),(3.32,2.19),(3.32,1.63),
                                     (3.32,1.55),(3.37,1.51)],96,at=center,
               bands={2:BRASS,3:BRASS,4:BRASS,5:BRASS,7:BRASS})
@@ -189,9 +196,10 @@ def control(lamp):
                        (.092 if i%2==0 else .058,height,.034),.024,.009,
                        steps=2,rotation=(0,0,-a*360/tau))
         lamp.mark(f"tick{i}","dial")
-    lamp.turn("bezel","dial",BRASS,[(3.30,.234),(3.38,.228),(3.409,.202)],32,at=(0,-8.72,0))
+    indicator = (0,-(1.63+2.19)/2,0)
+    lamp.turn("bezel","dial",BRASS,[(3.30,.234),(3.38,.228),(3.409,.202)],32,at=indicator)
     lamp.turn("lamp","bezel",GLASS,[(3.39,.17),(3.45,.17),(3.49,.14),(3.525,.08),(3.53,.042)],
-              28,at=(0,-8.72,0))
+              28,at=indicator)
     lamp.turn("rotor","dial",BRASS,[(3.34,1.05),(3.42,1.2),(3.44,1.35),(3.5,1.416),
                                      (3.57,1.416),(3.63,1.35),(3.64,1.3)],at=center)
     lamp.knurl("grip","rotor",(0,center[1],3.62),1.358,.94,54,6,.067)
@@ -200,9 +208,16 @@ def control(lamp):
               at=center,bands={4:DARK,5:TEAL,6:TEAL,7:TEAL})
     lamp.model.surface[-1] = (TEAL,False)
     a = 2*tau/28
-    lamp.model.box(BRASS,(.49*sin(a),center[1]+.49*cos(a),4.906),(.133,.80,.052),
+    lamp.model.box(BRASS,(.44*sin(a),center[1]+.44*cos(a),4.906),(.133,.74,.052),
                    .054,.017,steps=3,rotation=(0,0,-a*360/tau))
     lamp.mark("marker","cap")
+    offset = Vector((0,center_y,plane*(1-scale)))
+    verts = lamp.model.vertices
+    verts[first:] = [offset + p*scale for p in verts[first:]]
+    for i in range(uv_start,len(lamp.uv)):
+        start,n,step,lengths = lamp.uv[i]
+        lamp.uv[i] = (start,n,step*scale,[u*scale for u in lengths])
+
 
 def shade(lamp):
     spin = lamp.turn
@@ -215,7 +230,7 @@ def shade(lamp):
     for i in range(3):
         a = i*tau/3 + .32
         d = Vector((sin(a),-cos(a),0))
-        lamp.screw(f"stud{i}","neck",d*4.012+Z*29.91,.222,.44+i,d)
+        lamp.screw(f"stud{i}","neck",d*4.012+Z*29.92,.20,.44+i,d)
     # La fascia centrale riprende la scala del variatore. Il vetro entra nella battuta superiore.
     spin("cup","neck",BRASS,[(30.35,4.78),(30.46,5.6),(30.49,5.61),(30.55,5.68),
                                (30.6,6.14),(30.62,6.41),(30.61,7.67),(30.57,7.88),

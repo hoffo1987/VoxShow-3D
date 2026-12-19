@@ -20,6 +20,59 @@ AXIS = Vector((-61, 0, 104))
 TOL = 0.0001  # cm, cioè un micron
 
 
+def check_seats(points, spans, triangles):
+    """Verificare l'intera impronta fra i filetti, anche dopo la triangolazione FBX."""
+    from math import hypot
+    def vertices(name):
+        start,end,_ = spans[name]
+        return points[start:end]
+    def radial(p):
+        return hypot(p.x,p.y)
+
+    enamel = vertices("enamel")
+    radii = sorted({round(radial(p),4) for p in enamel if abs(p.z-3.08)<TOL})
+    assert len(radii)==4, radii
+    inner,outer = radii[1:3]
+    deck = [f for f in triangles["enamel"]
+            if all(abs(points[i].z-3.08)<TOL and inner-TOL<=radial(points[i])<=outer+TOL for i in f)]
+    field = BVHTree.FromPolygons(points,deck,all_triangles=True)
+    ring = vertices("dial")
+    y = (min(p.y for p in ring)+max(p.y for p in ring))/2
+    radius = max(hypot(p.x,p.y-y) for p in ring)
+    # Il filetto esterno è un poligono. Confrontare anche le corde fra i vertici.
+    rim = [p for p in enamel if abs(p.z-3.08)<TOL and abs(radial(p)-outer)<TOL]
+    apothem = min(radial((a+b)*.5) for a,b in zip(rim,rim[1:]+rim[:1]))
+    clearance = -y-radius-inner, apothem+y-radius
+    assert min(clearance)>.25, ("Ghiera oltre la sede",clearance)
+    outline = [p for p in ring if abs(hypot(p.x,p.y-y)-radius)<TOL]
+    assert len(outline)>=96
+    for p in outline+[Vector((0,y,3.08))]:
+        hit = field.ray_cast(Vector((p.x,p.y,5)),Vector((0,0,-1)))[0]
+        assert hit is not None and abs(hit.z-3.08)<TOL, "Impronta non sostenuta"
+    assert min(p.z for p in outline)<3.08<max(p.z for p in outline)
+    # Le dimensioni delle superfici di appoggio vengono lette sulle parti tornite.
+    def distance(p):
+        return hypot(p.x,p.y-y)
+    cap = vertices("cap")
+    peak = max(p.z for p in cap)
+    flat = max(distance(p) for p in cap if abs(p.z-peak)<TOL)
+    mark = flat-max(map(distance,vertices("marker")))
+    assert mark>.025
+    scale_radii = sorted({round(distance(p),4) for p in ring if abs(p.z-3.26)<TOL})
+    assert len(scale_radii)==4
+    for label in ["bezel"]+["tick"+str(i) for i in range(-10,11)]:
+        rr = [distance(p) for p in vertices(label)]
+        assert scale_radii[1]<min(rr) and max(rr)<scale_radii[2], label
+    for i in range(4):
+        assert all(inner<radial(p)<apothem for p in vertices(f"washer{i}"))
+    for i in range(3):
+        assert all(29.68<p.z<30.16 for p in vertices(f"stud{i}"))
+    return dict(asse_y_mm=round(y*10,3),diametro_mm=round(radius*20,3),
+                margine_interno_mm=round(clearance[0]*10,3),
+                margine_esterno_minimo_mm=round(clearance[1]*10,3),
+                margine_indice_mm=round(mark*10,3),vertici_bordo_verificati=len(outline))
+
+
 def inspect_lamp(obj, parts):
     """Su entrambe le triangolazioni ricostruire gli appoggi a partire dalle superfici."""
     data = obj.data
@@ -90,6 +143,7 @@ def inspect_lamp(obj, parts):
     assert reached == set(spans), ("Parti isolate", set(spans) - reached)
     return dict(vertici=len(points), triangoli=len(data.loop_triangles), volumi=len(reached),
                 materiali=sorted(m.name.split(".")[0] for m in data.materials),
+                sedi=check_seats(points,spans,triangles),
                 appoggi=rest, contatti=sum(map(len, contacts.values())) // 2)
 
 
@@ -134,6 +188,8 @@ VIEWS = {
     "07-pomolo": ((-.127,-.154,.565),(0,.0,.464),67,1384,1040),
     "08-uscita": ((-.102,.261,.079),(0,.11,.015),81,1360,1112),
     "09-passacavo": ((.163,.321,.095),(.089,.258,.008),75,1384,1104),
+    "10-profilo": ((.168,-.098,.070),(0,-.06165,.034),88,1376,1000),
+    "11-sede": ((0,-.068,.277),(0,-.056,.032),54,1376,1144),
 }
 
 
@@ -405,7 +461,8 @@ def inspect_export(scene_name):
         model.location = (0,0,0)
         scene.collection.objects.link(model)
         compose(scene,model)
-        for label in ("01-lampada","02-retro","06-fondo","09-passacavo"):
+        for label in ("01-lampada","02-retro","03-variatore","06-fondo","09-passacavo",
+                      "10-profilo","11-sede"):
             scene.camera = next(ob for ob in scene.objects if ob.get("shot")==label)
             for ob in scene.objects:
                 if ob.get("floor"):

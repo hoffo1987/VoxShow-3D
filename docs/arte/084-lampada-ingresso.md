@@ -47,7 +47,7 @@ Per passare dal banco locale in cm alla pianta del gioco usare (−652 − x, 19
 |---|---|
 | Disco di appoggio | Centro (−61, 0), raggio 9,64 a Z 104 |
 | Bordo d’ottone del piede | Raggio massimo 10,45 tra Z 104,51 e 104,94 |
-| Regolatore | Asse (−61 / −6,84), rivolto verso il pubblico |
+| Regolatore | Asse iniziale (−61 / −6,84), corretto a (−61 / −6,165), rivolto verso il pubblico |
 | Diffusore | Inizia a Z 134,82. Raggio massimo 19,5 a Z 138. Sommità del pomolo a Z 152 |
 | Luce posata dal gioco | (−61, 0, 141), all’interno del diffusore |
 | Passacavo | Asse (−52 / 26,25), raggio esterno 1,85. Ghiera e disco poggiano a Z 104, gommino fino a Z 104,60 |
@@ -71,6 +71,18 @@ Per passare dal banco locale in cm alla pianta del gioco usare (−652 − x, 19
   il calcolo sulle tre sezioni più basse indica però un distacco teorico di circa **0,087 mm**.
   Verificarlo in Blender e sul ritorno FBX. L’eventuale correzione riguarda la guaina della
   02. Il piede e la ghiera devono continuare a poggiare a Z 104.
+
+## Revisione del variatore · Criteri prima della correzione
+
+Nella macro segnalata dall’utente la ghiera interrompe il filetto esterno. Il profilo
+misurato in Blender scende da 30,8 a 26,8 mm sotto il bordo anteriore del quadrante.
+Il variatore arriva a 93,6 mm dall’asse, mentre il tratto piano finisce a 85,1 mm.
+La sola verifica del contatto non esclude un appoggio parziale. Riprendere il rapporto
+fra scala e manopola della foto del variatore già studiata. Centrare il gruppo fra i
+due filetti del piede e lasciare almeno 2,5 mm di smalto libero da entrambi i lati.
+Conservare il profilo della base, la quota del piede e il cavo. Controllare anche indice,
+spia, tacche e teste delle viti nelle rispettive sedi. Verificare in pianta, radente e
+in prospettiva sulla sorgente e sull’esportazione.
 
 ## Costruzione e primo confronto
 
@@ -115,6 +127,27 @@ del piano. Nessun triangolo della lampada interseca gli accessori del banco. La 
 minima campionata dal settore anteriore destro del piede agli accessori è 12,44 cm.
 Restano 7,79 cm fra ingombro massimo della flangia e limite piano sul retro.
 
+## Riscontro dopo la correzione della ghiera
+
+L’intero variatore ora misura 37,8 mm di diametro e ha l’asse a 61,65 mm da quello
+della lampada. La sede penetra per 0,30 mm nella parte piana. La spia è centrata sulla
+corona graduata. L’indice si ferma prima della bombatura. Le tre viti del collo sono
+centrate nella fascia cilindrica, a distanza dalle due gole.
+
+| Controllo sulla geometria | Sorgente | FBX reimportato |
+|---|---:|---:|
+| Smalto libero verso lo stelo | 2,95 mm | 2,95 mm |
+| Smalto libero verso il bordo, minimo garantito fra le corde | 2,925 mm | 2,925 mm |
+| Vertici sul diametro massimo proiettati sul piano | 192 su 192 | 192 su 192 |
+| Margine dell’indice sul cappuccio | 0,374 mm | 0,374 mm |
+
+Il controllo in `check_seats` ricava i limiti dai triangoli del piede e richiede
+almeno 2,5 mm di smalto libero per lato. Proietta anche il centro e i due giri del
+bordo esterno sulla fascia piana a quota 30,8 mm. Verifica le 21 tacche, la spia, le
+quattro rondelle e le viti radiali. Ripetute le misure dei 121 volumi, dei 133 contatti
+e dei 650 vertici di appoggio sul banco. I conteggi nella tabella precedente restano
+invariati. Le scene precedenti sono conservate.
+
 ## Riproduzione e percorsi
 
 In Blender tramite MCP, in modalità oggetto, leggere
@@ -122,12 +155,12 @@ In Blender tramite MCP, in modalità oggetto, leggere
 Con il nome `SM_LampadaIngresso` libero, chiamare `prepare(final=True)` per costruire la
 lampada e verificare l’esportazione. Il primo valore restituito è il nome della nuova scena.
 Usarlo in `shoot(nome, [1,2,3], save=True)` quindi in `shoot(nome, [4,5,6])` e
-`shoot(nome, [7,8,9])`. Per controllare le due esportazioni insieme, chiamare `on_counter()`.
-Passare il valore `scene` del risultato a `inspect_export` per ripetere le quattro viste
+`shoot(nome, [7,8,9])` e `shoot(nome, [10,11], save=True)`. Per controllare le due esportazioni insieme, chiamare `on_counter()`.
+Passare il valore `scene` del risultato a `inspect_export` per ripetere le sette viste
 di riscontro sull’FBX importato. I PNG di controllo hanno il prefisso `fbx-`.
 Ogni operazione ripristina la scena precedente. Nessuna modifica alle preferenze di calcolo.
 
-In `Saved/084/` il file `Lampada.blend` contiene la sola scena `084 · Lampada` con nove
+In `Saved/084/` il file `Lampada.blend` contiene la sola scena `084 · Lampada` con undici
 camere. La mesh esportata è `SM_LampadaIngresso.fbx`. Le verifiche sono in `misure.json`
 e `appoggi.json`. Le fotografie usano un campione di piano alla quota del banco, isolato
 dagli altri oggetti per leggere i dettagli.
@@ -143,6 +176,8 @@ dagli altri oggetti per leggere i dettagli.
 | `07-pomolo.png` | Sede della calotta e concentricità delle ghiere |
 | `08-uscita.png` | Stacco della gomma liscia sulla godronatura del serracavo |
 | `09-passacavo.png` | Linguette di gomma opaca attorno alla guaina in tessuto |
+| `10-profilo.png` | Battuta della ghiera e profilo anteriore del piede |
+| `11-sede.png` | Continuità dei filetti e smalto libero ai due lati del quadrante |
 
 Dopo la correzione delle guarnizioni ho ripetuto i controlli sulla mesh a sei materiali
 e sul ritorno FBX. Nelle nuove macro la trama resta confinata al tessuto. Il modello

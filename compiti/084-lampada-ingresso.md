@@ -37,7 +37,9 @@ e `appoggi.json`. Le immagini Cycles sono `01-lampada.png`, `02-retro.png`,
 `08-uscita.png` e `09-passacavo.png`. Ripetuti i controlli sull’FBX a sei materiali
 e le riprese in cui compaiono le guarnizioni corrette.
 
-Controllate anche quattro viste Cycles dell’FBX riletto, con prefisso `fbx-` per fronte,
-retro, fondo e passacavo. Scena comune `Saved/083/Accoglienza.blend` e galleria autonoma
-di 24 viste in `Saved/083/Accoglienza.html`. L’integrazione in Unreal resta separata.
+Corretto il variatore segnalato dall’utente. La ghiera rientra fra i filetti con almeno
+2,92 mm liberi. Controllate anche sette viste Cycles dell’FBX riletto, con prefisso
+`fbx-` per fronte, retro, variatore, fondo, passacavo, profilo e sede. Scena comune
+`Saved/083/Accoglienza.blend` e galleria autonoma di 26 viste in
+`Saved/083/Accoglienza.html`. L’integrazione in Unreal resta separata.
 Nessuna prova UE o in gioco.

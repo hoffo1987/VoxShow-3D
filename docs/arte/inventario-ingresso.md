@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 5 completati · 16 da completare.** Segue 06, ficus del foyer (`SM_Ficus`).
+**21 modelli unici · 23 istanze · 6 completati · 15 da completare.** Segue 07, trittico del lago (`SM_Tramonto`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -20,7 +20,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 03 | `SM_Salotto` | Divano a tre posti | [Completato · 085](085-salotto.md) |
 | 04 | `SM_TavoloLettura` | Tavolino a calice | [Completato · 086](086-tavolo-lettura.md) |
 | 05 | `SM_Felce` | Felce a spada | [Completata · 087](087-felce.md) |
-| 06 | `SM_Ficus` | Ficus del foyer | Verifica finale |
+| 06 | `SM_Ficus` | Ficus del foyer | [Completato · 088](088-ficus-foyer.md) |
 | 07 | `SM_Tramonto` | Trittico del lago | Da fare |
 | 08 | `SM_Accordo` | Onda fra rocchetti sopra il banco | Da fare |
 | 09 | `SM_Partitura` | Pannello con due battute musicali | Da fare |
@@ -51,7 +51,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 04 comprende programma *Il traghetto*, tagliando, matita, espresso, piattino, cucchiaino, tovagliolo e biscotto.
   Controllati anche i due FBX 03–04 nella posa del foyer. Fra gli arredi restano 26,47 cm in pianta. Tutti gli accessori del tavolino sono entro il filetto, con almeno 17,07 mm di margine.
 - 05 comprende 39 fronde, due germogli, zolla, coppa, 96 losanghe, piedistallo di noce, fondo avvitato e feltro. Con gli FBX di 03 e 04 restano almeno 21,38 cm lungo X fra chioma e divano. Verso le doghe di 18 il margine è 2,81 cm.
-- 06 comprende giara, terra e supporto. Il ficus degli studi è distinto.
+- 06 comprende 48 foglie, stipole, rami con gemme, radici, zolla, giara con 48 smalti, piede di noce e feltro. Il ficus degli studi è distinto. Verificata anche la posa con 01 e 02. Ricontrollare il lato della chioma quando si rifà 09, oggi restano almeno 1,35 cm lungo X.
 - 07–13 comprendono cornici, rilievi, frecce e supporti. Il trittico 07 comprende le tre tavole del lago. I due richiami del portone fanno parte di 10. Il marchio nel sopraluce è integrato in 14.
 - 14–17 comprendono soglia, vetri, cerniere, maniglioni, legature e raccordi. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
 

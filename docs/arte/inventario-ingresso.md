@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 14 completati · 7 da completare.** Segue 15, battente mobile (`SM_AntaIngresso`, due istanze).
+**21 modelli unici · 23 istanze · 15 completati · 6 da completare.** Segue 16, vetrata piombata del vestibolo (`SM_Bussola`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -34,7 +34,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | N. | Modello | Soggetto | Stato |
 |---:|---|---|---|
 | 14 | `SM_Portone` | Telaio fisso e sopraluce | [Completato · 096](096-portone.md) |
-| 15 | `SM_AntaIngresso` | Battente mobile | Da fare |
+| 15 | `SM_AntaIngresso` | Battente mobile | [Completato · 097](097-anta.md) |
 | 16 | `SM_Bussola` | Vetrata piombata del vestibolo | Da fare |
 | 17 | `SM_Imbotte` | Portale fra sala e bivio | Da fare |
 | 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | Da fare |
@@ -60,7 +60,8 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 12 comprende tazzina con ansa, caffè e crema, ventaglio di tredici raggi, piattino, freccia e 15 distanziali. In posa con 11 la punta rimane a 14,68 mm dal bordo del feltro.
 - 13 comprende due flange, mozzo e boccola, cinque colonnine, cinque raggi smaltati, cento tacche, viti, nastro con 106 perforazioni e sette fotogrammi, freccia e 11 distanziali. Insieme a 11 e 12 sono 84 appoggi sul feltro. Le punte delle due frecce distano 14,68 mm dai bordi.
 - 14 comprende fianchi fissi, vetri cannettati, ventagli, stelle e medaglioni, marchio sul sopraluce, cornice luminosa, sei cardini fissi e soglia a nove coste. Verificata la corsa con le due istanze attuali di 15. Il varco utile a 90° è di 162,70 cm.
-- 15–17 comprendono i battenti con le rispettive boccole e maniglie, la vetrata piombata e i raccordi. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
+- 15 comprende un’anta in due copie speculari sul portone 14. Ogni anta ha una lastra opalina a 23 coste, due ventagli traforati e due medaglioni, due maniglioni, tre boccole mobili, canne di noce, fermavetri e protezioni su entrambe le facce. Luce fra le prese a 90° di 162,70 cm.
+- 16–17 comprendono la vetrata piombata e i raccordi. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
 
 ## Lavori di mappa compresi nella seconda fase
 

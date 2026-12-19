@@ -426,6 +426,37 @@ namespace
 			Tour->Cameras.Add(Camera);
 			Tour->HouseViews.Add(File);
 		};
+		if (Args.Contains(TEXT("verde")))
+		{
+			// Le viste d'insieme lasciano fuori campo le piante ai lati del
+			// banco e dietro chi entra. Cambia solo la camera, a luci di gioco.
+			Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Foto/Verde"));
+			IFileManager::Get().MakeDirectory(*Tour->Folder,true);
+			for (int32 N=1; N<=8; ++N)
+			{
+				const FName Id(*FString::Printf(TEXT("stanza_%d"),N));
+				auto View = [&](const TCHAR* Name,FVector Eye,FVector Aim,float Fov)
+				{
+					Shot(FString::Printf(TEXT("%02d-%s"),N,Name),Id,StudioPhotoOffset(N,Eye),StudioPhotoOffset(N,Aim),Fov);
+				};
+				View(TEXT("salotto"),{128,76,122},{309,251,91},76);
+				View(TEXT("angolo"),{-80,80,132},{-268,276,95},74);
+				View(TEXT("vetrata"),{205,26,132},{344,-178,96},76);
+				View(TEXT("banco"),{-41,-265,146},{-208,-432,92},79);
+				if (VoxStudioPlants::Layout[N-1][4].Local.Y < 0.)
+				{
+					View(TEXT("rack"),{42,-264,145},{209,-432,92},79);
+				}
+				if (N==1 || N==5)
+				{
+					View(TEXT("dalla-regia"),{-68,-385,163},{109,104,144},82);
+					View(TEXT("verso-ingresso"),{307,-119,154},{76,238,126},90);
+				}
+			}
+			if (APawn* Pawn = Player->GetPawn()) { Pawn->SetActorHiddenInGame(true); }
+			Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+			return;
+		}
 		const bool bColors = Args.Contains(TEXT("colore"));
 		if (Args.Contains(TEXT("luci")) || bColors)
 		{
@@ -641,7 +672,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HousePhotoCommand(TEXT("Vox.FotoCasa"),
-		TEXT("Vox.FotoCasa esci per la casa. Vox.FotoCasa luci esci per le atmosfere, colore esci per il selettore."),
+		TEXT("Vox.FotoCasa esci per la casa. Prima di esci aggiungere verde per le piante, luci per le atmosfere o colore per il selettore."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&HousePhotoRun));
 #endif
 

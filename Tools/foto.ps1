@@ -23,6 +23,7 @@
 #                                                                          cast, pronti per il via e nel doppiaggio,
 #                                                                          in Saved\Foto\Computer\
 #   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 19 viste in Saved\Foto\Partita
+#   ... -Verde -Profilo Epic -SenzaBuild                                    piante degli otto studi in Saved\Foto\Verde
 #   ... -LuciStudio -Profilo Epic -SenzaBuild                               atmosfere e intensità in Saved\Foto\LuciStudio
 #   ... -ColoreStudio -Profilo Epic -SenzaBuild                             selettore e tinte in Saved\Foto\ColoreStudio
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
@@ -30,11 +31,12 @@
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
     [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$Stanza, [switch]$Computer, [switch]$SenzaBuild, [switch]$Leggera,
-    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa, [switch]$LuciStudio, [switch]$ColoreStudio)
+    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa, [switch]$LuciStudio, [switch]$ColoreStudio, [switch]$Verde)
 
 . "$PSScriptRoot\comune.ps1"
 
-if ($LuciStudio -or $ColoreStudio) { $Casa = $true }
+if ($Verde -and ($LuciStudio -or $ColoreStudio)) { throw 'Per le piante usa -Verde senza prove dei comandi luce.' }
+if ($LuciStudio -or $ColoreStudio -or $Verde) { $Casa = $true }
 if ($Casa) {
     if ($Modello -or $Livello -or $Gruppo) { Write-Output 'foto: usare -Casa da solo o con un profilo grafico.'; exit 2 }
     if (!$PSBoundParameters.ContainsKey('Risoluzione')) { $Risoluzione = '1920x1080' }
@@ -92,7 +94,8 @@ if ($Stanza) {
     $extra = " -VoxLan `"-VoxPacks=$packComputer`""
 } elseif ($Casa) {
     $mappa = '/Game/VoxShow/Mappa/L_Casa'
-    $comando = if ($ColoreStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa colore esci' }
+    $comando = if ($Verde) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa verde esci' }
+               elseif ($ColoreStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa colore esci' }
                elseif ($LuciStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa luci esci' }
                else { 't.MaxFPS 0,Vox.FotoCasa esci' }
 } elseif ($Livello) {
@@ -159,7 +162,14 @@ if ($testo -like 'FATTO*') {
             Write-Output "foto: manca l'allestimento della partita in $log"
             exit 1
         }
-        if ($ColoreStudio) {
+        if ($Verde) {
+            $serie = 'Verde'
+            $viste = foreach ($n in 1..8) {
+                foreach ($angolo in 'salotto','angolo','vetrata','banco') { '{0:D2}-{1}' -f $n,$angolo }
+                if ($n -in 2,3,5,8) { '{0:D2}-rack' -f $n }
+                if ($n -in 1,5) { '{0:D2}-dalla-regia' -f $n; '{0:D2}-verso-ingresso' -f $n }
+            }
+        } elseif ($ColoreStudio) {
             $serie = 'ColoreStudio'
             $viste = 'pannello','selettore','oceano','giada','rosa','personale','annulla','bianco','ripristino','minimo','specchio'
             $viste += 2..8 | ForEach-Object { 'sala-{0:D2}' -f $_ }

@@ -13,7 +13,7 @@ OUT=HERE.parents[1]/'Saved/094'
 QA=runpy.run_path(str(HERE/'controllo_setto.py'))
 
 
-def check_outline(mesh,spans,label,accepted=None,folder=OUT):
+def check_outline(mesh,spans,label,accepted=None,folder=OUT,scale=.571):
     """I bordi esterni e i bordi dei fori contano allo stesso modo.
     Per ogni applicazione proiettare tutti i vertici e le mezzerie degli spigoli.
     """
@@ -56,7 +56,7 @@ def check_outline(mesh,spans,label,accepted=None,folder=OUT):
             right=(x*d[:,1]-y*d[:,0])*d[:,1]<0
             inside=np.sum(cross & right,axis=1)%2
             low=min(low,np.min(dist*(2*inside-1)))
-        return round(float(low)*5.71,4)
+        return round(float(low)*(10*scale),4)
     margins={}
     for key,parent in links.items():
         first,end=lookup[key]

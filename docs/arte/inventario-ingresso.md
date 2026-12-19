@@ -3,7 +3,8 @@
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
 **21 modelli unici · 23 istanze · 21 completati · 0 da completare.** Nessun altro modello del foyer in coda.
-Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
+[Integrazione 104](../../compiti/104-integrazione-ingresso.md) completata nella copia locale di UE 5.9 per le 23 istanze della partita e della visita.
+Collaudo in Unreal e prova in gioco in attesa di richiesta esplicita.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
 [montaggio](../../Source/VoxShow/Private/Character/VoxFoyer.cpp) e [raccordo alle ali](../../Source/VoxShow/Private/Character/VoxWings.cpp).

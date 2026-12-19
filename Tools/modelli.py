@@ -215,7 +215,7 @@ def _arg(argv, name):
     return None
 
 
-def _options(skeletal, name=None):
+def _options(skeletal, name=None, *, from_entrance=False):
     import unreal
 
     ui = unreal.FbxImportUI()
@@ -238,7 +238,7 @@ def _options(skeletal, name=None):
         data.set_editor_property("auto_generate_collision", True)
         # Illuminazione dinamica. Conservare anche UV1 e UV2 delle foglie.
         data.set_editor_property("generate_lightmap_u_vs", False)
-        if name in AUTHORED_NORMALS:
+        if from_entrance or name in AUTHORED_NORMALS:
             # Sulle chiusure sottili di guaine, fiori e orli il ricalcolo per
             # triangolo può annullare la normale continua prodotta da Blender.
             data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
@@ -320,7 +320,8 @@ def import_one(item):
     task.set_editor_property("replace_existing_settings", True)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", False)
-    task.set_editor_property("options", _options(skeletal, name))
+    entrance = area == "Ingresso"
+    task.set_editor_property("options", _options(skeletal, name, from_entrance=entrance))
     path = f"{ROOT}/{area}/{name}"
     if name in STUDIO_UCX and unreal.EditorAssetLibrary.does_asset_exist(path):
         # Interchange può mantenere il vecchio convesso automatico oltre alle nuove UCX.
@@ -347,13 +348,27 @@ def import_one(item):
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         build = editor.get_lod_build_settings(mesh, 0)
         flag = "generate_lightmap_u_vs" if hasattr(build, "generate_lightmap_u_vs") else "generate_lightmap_uvs"
-        keep_normals = name in AUTHORED_NORMALS and build.get_editor_property("recompute_normals")
+        # Sul banco e sulle minuterie del foyer il ricalcolo perde le normali dei biselli.
+        keep_normals = (entrance or name in AUTHORED_NORMALS) and build.get_editor_property("recompute_normals")
         if build.get_editor_property(flag) or keep_normals:
             build.set_editor_property(flag, False)
             if keep_normals:
                 build.set_editor_property("recompute_normals", False)
             editor.set_lod_build_settings(mesh, 0, build)
-        if editor.get_lod_build_settings(mesh, 0).get_editor_property(flag):
+        build = editor.get_lod_build_settings(mesh, 0)
+        if entrance:
+            result["istanze_materiali"] = {
+                str(slot.get_editor_property("material_slot_name")):
+                    slot.get_editor_property("material_interface").get_name()
+                for slot in mesh.get_editor_property("static_materials")
+            }
+            result["normali_fbx"] = not build.get_editor_property("recompute_normals")
+            if not result["normali_fbx"]:
+                raise RuntimeError(f"{name}: ricalcolo delle normali del foyer ancora attivo")
+            expected = item.get("materiali")
+            if expected and sorted(hooked) != sorted(expected):
+                raise RuntimeError(f"{name}: slot dopo il rientro diversi dal rapporto Blender, {hooked}")
+        if build.get_editor_property(flag):
             raise RuntimeError(f"{name}: generazione UV per lightmap ancora attiva")
         fraction = fallback_fraction(name, source) if area == "Stanze" else 1.
         result["obiettivo_riserva"] = round(source * fraction)
@@ -588,6 +603,14 @@ def main(argv):
                     materiali.headphones(Path(item["fbx"]).parent)
                 elif item["nome"] == "SM_Pianta":
                     materiali.strelitzia(Path(item["fbx"]).parent)
+                elif item["nome"] == "SM_Ficus":
+                    # Interchange usa anche il nome del PNG. Dare ai tre file un
+                    # nome esclusivo prima dell'importazione, fuori dal set degli studi.
+                    from shutil import copyfile
+                    maps = Path(__file__).resolve().parents[1] / "Saved" / "088" / "mappe"
+                    for kind in ("Tinta", "Rilievo", "Ruvido"):
+                        copyfile(maps / f"T_Ficus_{kind}.png", maps / f"T_FicusIngresso_{kind}.png")
+                    materiali.foliage(maps, "FicusIngresso")
                 elif item["nome"] in STUDIO_PLANTS:
                     surfaces = [STUDIO_PLANTS[item["nome"]]]
                     if item["nome"] in STUDIO_POTS:

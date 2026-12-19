@@ -358,3 +358,7 @@ def build(name, parts=None):
 
 if __name__ == "__main__":
     export_static(__file__,build)
+    # Anche una ricostruzione dalla sola sorgente deve disporre dell'atlante
+    # della voce 088. Le mappe di questa specie negli studi hanno altri colori.
+    import runpy
+    runpy.run_path(str(HERE / "ficus_foyer_blender.py"))["maps"]()

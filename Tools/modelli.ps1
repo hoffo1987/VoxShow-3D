@@ -13,6 +13,8 @@
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Modello SM_Porta,SM_Telaio   solo questi, comunque
 #   -SeServe: senza Blender non è un errore, lo dice e basta (lo usa Tools\build.ps1).
 #   -SoloEsportazione: ferma la coda prima di Unreal, per aggiornare il catalogo dei pezzi del ristoro.
+# -FbxIngresso: con -Modello e -RiusaMateriali usa direttamente i rientri verificati
+#   di Blender MCP (083-103). I blocchi LFS dei soli asset scelti devono essere attivi.
 # Blender: la variabile BLENDER, se no quello di Steam, se no quello di blender.org.
 # Dice in una riga com'è andata; i registri di ogni modello in Saved\Modelli\log, quello dell'editor in Saved\Logs.
 
@@ -23,6 +25,7 @@ param(
     [switch]$RiusaMateriali,
     [switch]$AttendiTurno,
     [switch]$SoloEsportazione,
+    [switch]$FbxIngresso,
     [ValidateRange(1,4)][int]$EsportazioniParallele = 4
 )
 
@@ -34,6 +37,14 @@ $registri = Join-Path $cartella 'log'
 $fileImpronte = Join-Path $cartella 'impronte.json'
 New-Item -ItemType Directory -Force $fbx, $registri | Out-Null
 $inizio = Get-Date
+
+if ($FbxIngresso) {
+    if (!$RiusaMateriali -or !$Modello.Count -or $Tutti -or $SeServe -or $SoloEsportazione) {
+        throw 'Usa -FbxIngresso solo con -Modello e -RiusaMateriali.'
+    }
+    . "$PSScriptRoot\fbx_ingresso.ps1"
+    $verificati = Read-VoxEntranceExports $Progetto $Modello
+}
 
 $blender = Get-VoxBlender
 if (-not $blender) {
@@ -92,6 +103,11 @@ $nicchia = @{
     Slot = 'Ghisa','Cromo','Tornito','LuceNicchia','AvorioNicchia'
 }
 $arredi = @{
+    SM_Ficus = @{
+        Parti = 'chiome','ficus','ficus_foyer_blender','superfici'
+        Serie = @('FicusIngresso')
+        Slot = @('FicusIngresso')
+    }
     SM_LastraRegia = @{
         Parti = $supportoLeggio.Parti + @('regia','cassa_rack','divisorio','Stanze\SM_Vetrata')
         Serie = @()
@@ -341,14 +357,27 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         if ($_.BaseName -eq 'SM_AppliqueSala') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_PannelloSala.py') -Algorithm SHA256).Hash
         }
-        if ($_.BaseName -eq 'SM_AntaIngresso') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Portone.py') -Algorithm SHA256).Hash
-        }
-        if ($_.BaseName -eq 'SM_Portone') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_VoxShow.py') -Algorithm SHA256).Hash
-        }
-        if ($_.BaseName -in 'SM_Caffe','SM_Pellicola','SM_VoxShow','SM_Portone') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'insegna.py') -Algorithm SHA256).Hash
+        if ($_.Directory.Name -eq 'Ingresso') {
+            # Include anche le importazioni indirette della geometria comune.
+            $rilievi = 'SM_Accordo','rilievi_setto','insegna'
+            $telaio = $rilievi + 'SM_VoxShow'
+            $pezzi = switch ($_.BaseName) {
+                'SM_Partitura'      { 'SM_Accordo' }
+                'SM_Solchi'         { 'SM_Accordo','SM_Partitura' }
+                'SM_VoxShow'        { 'insegna' }
+                'SM_Caffe'          { $rilievi + 'SM_Partitura' }
+                'SM_Pellicola'      { $rilievi + @('SM_Partitura','SM_Caffe') }
+                'SM_Portone'        { $telaio }
+                'SM_AntaIngresso'   { $telaio + 'SM_Portone' }
+                'SM_Bussola'        { 'SM_Accordo' }
+                'SM_Imbotte'        { $telaio + 'SM_Portone' }
+                'SM_Quinte'         { 'SM_Accordo' }
+                'SM_NuvolaIngresso' { $telaio + 'SM_Portone' }
+                'SM_Plafone'        { 'SM_Accordo' }
+            }
+            foreach ($parte in $pezzi) {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName "$parte.py") -Algorithm SHA256).Hash
+            }
         }
         if ($_.BaseName -eq 'SM_Seduta') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Divano.py') -Algorithm SHA256).Hash
@@ -526,6 +555,13 @@ if ($finiture) {
 $errori = @()
 $esportati = @()
 $coda = [Collections.Generic.Queue[object]]::new([object[]]$daFare)
+if ($FbxIngresso) {
+    foreach ($m in $daFare) {
+        if ($m.Area -ne 'Ingresso' -or !$verificati[$m.Nome]) { throw "FBX non previsto per $($m.Nome)" }
+        $esportati += $verificati[$m.Nome]
+    }
+    $coda.Clear()
+}
 $inCorso = @()
 while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
     while ($coda.Count -gt 0 -and $inCorso.Count -lt $EsportazioniParallele) {
@@ -605,6 +641,7 @@ if ($esportati.Count -gt 0 -or $finiture) {
     $opzioni = if ($finiture) { '' } else { '--riusa-materiali ' }
     $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script $opzioni--lista $($lista -replace '\\', '/') " +
             "--esito $($esito -replace '\\', '/') --esci`" `"-abslog=$log`" -unattended -nullrhi -nosplash -nosound -NoP4"
+    if ($FbxIngresso) { $riga += ' -NoSteam -NoLiveCoding -corelimit=6' }
     $codice = Invoke-VoxComando $riga (Join-Path $Logs 'modelli-console.log')
     $risultati = if (Test-Path $esito) { Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json } else { @() }
     if ($finiture) {
@@ -617,6 +654,12 @@ if ($esportati.Count -gt 0 -or $finiture) {
     foreach ($e in $esportati) {
         $r = $risultati | Where-Object { $_.nome -eq $e.nome } | Select-Object -First 1
         if ($r -and $r.ok) {
+            if ($FbxIngresso -and ($codice -ne 0 -or $r.asset -cne "/Game/VoxShow/Modelli/Ingresso/$($e.nome)" -or
+                !$r.nanite -or $r.triangoli_fonte -ne $e.triangoli_fonte -or
+                (Compare-Object @($e.materiali) @($r.agganciati) -CaseSensitive))) {
+                $errori += "$($e.nome): importazione o materiali non confermati"
+                continue
+            }
             $importati += $r
             $slot[$e.nome] = @($r.agganciati)
             if ($figli.ContainsKey($e.nome)) {

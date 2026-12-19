@@ -58,6 +58,14 @@ WEAVE = {"MI_Ocra", "MI_Avorio", "MI_Tela", "MI_Risvolto"}
 
 
 def instance_name(name, model):
+    # Sui due rilievi del bivio l'ocra indica lo smalto ambra, non il panno della seduta.
+    if model in {"SM_Caffe", "SM_Pellicola"} and name == "MI_Ocra":
+        return "MI_Miele"
+    # UV0 della chioma 088. Il terreno, i granuli e il vaso conservano le proprie finiture.
+    if model == "SM_Ficus" and name in {
+        "MI_Corteccia", "MI_Sepalo", "MI_Stelo", "MI_Foglia", "MI_Lamina", "MI_Germoglio", "MI_Costa"
+    }:
+        return "MI_FicusIngresso"
     if model == "SM_Cuffie":
         return name+"_Cuffie"
     return name+"_03" if model == "SK_Persona" and name in WEAVE else name
@@ -117,7 +125,7 @@ def texture(folder, name, normal):
                         "T_RoverePorta_",
                         "T_Calotta_", "T_Serigrafia_", "T_Quadrante_", "T_Canali_", "T_Ingressi_",
                         "T_Terminale_", "T_Tasti_", "T_Canaletto_", "T_Ascolto_", "T_Acetato_",
-                        "T_Catalogo_", "T_Ficus_", "T_GresFicus_", "T_Sansevieria_", "T_GresSansevieria_",
+                        "T_Catalogo_", "T_Ficus_", "T_FicusIngresso_", "T_GresFicus_", "T_Sansevieria_", "T_GresSansevieria_",
                         "T_Monstera_", "T_GresMonstera_", "T_Palma_", "T_GresPalma_")):
         # Atlanti senza ripetizioni. Non filtrare il bordo opposto nelle mip.
         tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP)

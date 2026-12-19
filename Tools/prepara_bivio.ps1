@@ -62,6 +62,11 @@ if (!$SoloMappa -and !$SoloFinitureAli -and !$SoloFinitureRistoro) {
     foreach ($name in $models) {
         $area = if ($loungeModels -contains $name) { 'Ristoro' } elseif ($wingModels -contains $name) { 'Ali' } else { 'Ingresso' }
         $assets += "Content/VoxShow/Modelli/$area/$name.uasset"
+        if ($name -eq 'SM_Ficus') {
+            foreach ($part in 'M_VoxFicusIngresso','MI_FicusIngresso','T_FicusIngresso_Tinta','T_FicusIngresso_Rilievo','T_FicusIngresso_Ruvido') {
+                $assets += "Content/VoxShow/Materiali/$part.uasset"
+            }
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 20 completati · 1 da completare.** Segue 21, plafoniera quadrata del bivio (`SM_Plafone`), in due copie.
+**21 modelli unici · 23 istanze · 21 completati · 0 da completare.** Nessun altro modello del foyer in coda.
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -40,7 +40,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | [Completate · 100](100-quinte.md) |
 | 19 | `SM_Seminato` | Pavimento intarsiato | [Completato · 101](101-seminato.md) |
 | 20 | `SM_NuvolaIngresso` | Nuvola luminosa centrale | [Completata · 102](102-nuvola.md) |
-| 21 | `SM_Plafone` | Plafoniera quadrata del bivio | Da fare |
+| 21 | `SM_Plafone` | Plafoniera quadrata del bivio | [Completata · 103](103-plafone.md) |
 
 ## Copie e accessori già compresi
 
@@ -66,7 +66,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 18 comprende sedici gruppi verticali, due applique, quattro isole con i relativi supporti, i montanti del setto e la luce rotonda del marchio, distinta dalla plafoniera quadrata 21.
 - 19 comprende il campo in serpentino con fregio, due stelle, otto dischi, l’onda a due ventagli, filetti e giunti, i due rami nella moquette e sei punti terminali. Soglia e tre pavimenti di base restano in mappa.
 - 20 comprende il telaio con quattro stelle, il diffusore opalino, due traverse, 19 doghe, 38 boccole, nove appoggi al soffitto e un carter con due sportelli traforati. Lascia 20,5 cm fino a ciascuna isola della voce 18.
-- 21 comprende ancoraggi e diffusori.
+- 21 è un solo modello in due copie, una al ristoro e una al cinema. Ciascuna comprende quattro battute asolate, presa centrale, piastra, 44 alette, dodici oblò con 204 coste in totale, telaio e diffusore, quattro ghiere angolari, medaglione e ferramenta. Verificati tutti e dieci gli appoggi al soffitto a 320 cm.
 
 ## Lavori di mappa compresi nella seconda fase
 

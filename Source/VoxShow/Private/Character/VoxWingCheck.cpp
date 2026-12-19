@@ -382,6 +382,14 @@ struct FVoxWingCheck
 			Shot(TEXT("intarsio"),{-848,61,112},{-772,0,0});
 			Shot(TEXT("onice"),{-605,-49,71},{-548,-72,0});
 			Shot(TEXT("filo"),{-753,-39,33},{-775,4,0});
+			// Una vista per ciascun montaggio. Il profilo radente mostra il giunto col soffitto.
+			for (double WingSign : {-1.,1.})
+			{
+				const double Y = WingSign*460.;
+				Shot(WingSign<0 ? TEXT("plafone-sx") : TEXT("plafone-dx"),{-207,Y-27*WingSign,224},{-120,Y,313});
+				Shot(WingSign<0 ? TEXT("attacco-sx") : TEXT("attacco-dx"),{-213,Y,299},{-120,Y,313});
+			}
+			Shot(TEXT("sala-intera"),{-1112,0,146},{-418,0,138});
 			return;
 		}
 		for (int32 I=0; I<2; ++I)

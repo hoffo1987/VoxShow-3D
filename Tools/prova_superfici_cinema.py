@@ -99,7 +99,8 @@ def verify():
     ue.log(f"superfici cinema: OK, {len(report)} modelli, {count} materiali, {count*3} texture")
 
 
-try:
-    verify()
-finally:
-    ue.SystemLibrary.quit_editor()
+if __name__ == "__main__":
+    try:
+        verify()
+    finally:
+        ue.SystemLibrary.quit_editor()

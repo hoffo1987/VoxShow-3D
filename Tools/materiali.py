@@ -219,7 +219,8 @@ def master(name, maps=None, tiling=False):
         base.set_editor_property(flag, True)
     # L'importazione senza renderer non può dedurre gli usi dalle mesh.
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
-    if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
+    # La visita carica anche la fodera dei cuscini degli studi nel passaggio Nanite.
+    if name not in ("M_VoxVetro", "M_VoxTessuto"):
         base.set_editor_property("used_with_nanite", True)
     if name in {"M_Vox"+key for key in BOOTH_FINISHES} or name in {
                 "M_VoxPiantana", "M_VoxParalume", "M_VoxCiniglia", "M_VoxPlaid",

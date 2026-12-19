@@ -1,7 +1,8 @@
 # Sala d'ingresso · Avvio in una sessione pulita
 
-**Un modello alla volta. Prima si osservano fotografie reali e si scrive il brief. Si lavora sempre in
-Blender tramite MCP. Ogni parte deve reggere un primo piano, accessori compresi.**
+**Prima l'inventario numerato con i totali. Poi un modello alla volta, fotografie reali, brief e Blender
+tramite MCP. Qualità da primo piano anche per gli accessori. Test in Unreal e in gioco solo alla fine
+e solo su richiesta esplicita dell'utente.**
 Il metodo completo è in testa ad [AGENTS.md](../../AGENTS.md).
 
 ## Prompt da incollare
@@ -10,8 +11,13 @@ Il metodo completo è in testa ad [AGENTS.md](../../AGENTS.md).
 > `AGENTS.md` e segui le letture iniziali nell'ordine indicato. Poi usa `docs/arte/avvio-ingresso.md` come
 > consegna. Riprendiamo il remaster dalla sala d'ingresso, il foyer comune alle due ali.
 >
-> Fai un inventario breve degli oggetti effettivamente presenti, separando gli arredi dalle strutture della
-> mappa, che lasciamo per ultime. Poi comincia subito dal solo **banco d'accoglienza** (`SM_BancoIngresso`).
+> Prima di modellare, prepara l'elenco numerato completo di tutto ciò che va rifatto nel foyer.
+> Salvalo in `docs/arte/inventario-ingresso.md` e mandamelo in chat. Separa oggetti e arredi dalle strutture
+> della mappa, che lasciamo per ultime. Dammi i due subtotali e il totale dei modelli unici. Indica a parte
+> le copie e gli accessori inclusi. Dopo ogni modello aggiorna lo stesso elenco e dimmi quanti ne abbiamo
+> completati, quanti ne mancano e quale viene dopo.
+>
+> Dopo avermi mostrato l'inventario comincia subito dal solo **banco d'accoglienza** (`SM_BancoIngresso`).
 > Cura anche retro, ante, cassetti, registro, penna, campanello, audiocassetta, portabiglietti e biglietti.
 > La lampada è il modello successivo. Oggi controlla solo il suo appoggio.
 >
@@ -22,7 +28,10 @@ Il metodo completo è in testa ad [AGENTS.md](../../AGENTS.md).
 > gli eventuali difetti sull'intero modello.
 >
 > Mandami qui i render Cycles del banco intero, del retro e dei dettagli, leggibili anche da telefono.
-> Per questa fase niente prove in gioco. Concludi il banco prima di passare a un altro modello.
+> Concludi il banco prima di passare a un altro modello. Per risparmiare tempo fai le verifiche di ogni
+> modello in Blender tramite MCP. Lascia i test in Unreal e la prova in gioco per ultimi, a foyer completato,
+> e avviali solo quando te lo chiederò esplicitamente. Anche se ti chiedo di integrare i modelli in UE,
+> aspetta una mia richiesta esplicita per testarli.
 
 ## Punti di partenza verificati nel progetto
 

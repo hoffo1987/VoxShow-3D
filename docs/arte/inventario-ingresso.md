@@ -1,0 +1,60 @@
+# Sala d’ingresso · Inventario del remaster
+
+**Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
+
+**21 modelli unici · 23 istanze · 1 completato · 20 da completare.** Segue 02, lampada del banco, in parallelo su richiesta dell’utente.
+Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
+
+[Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
+[montaggio](../../Source/VoxShow/Private/Character/VoxFoyer.cpp) e [raccordo alle ali](../../Source/VoxShow/Private/Character/VoxWings.cpp).
+Dal vetro a X −1390 al setto a X 0 cm, compresi vestibolo, sala, portale a −418 e bivio.
+Ogni nome corrisponde a uno script in [Modelli/Ingresso](../../Modelli/Ingresso).
+Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al bivio.
+
+## Oggetti e arredi · 13 modelli, 13 istanze
+
+| N. | Modello | Soggetto | Stato |
+|---:|---|---|---|
+| 01 | `SM_BancoIngresso` | Banco d’accoglienza | [Completato · 083](083-banco-ingresso.md) |
+| 02 | `SM_LampadaIngresso` | Lampada del banco | Verifica finale |
+| 03 | `SM_Salotto` | Divano a tre posti | Da fare |
+| 04 | `SM_TavoloLettura` | Tavolino a calice | Da fare |
+| 05 | `SM_Felce` | Felce a spada | Da fare |
+| 06 | `SM_Ficus` | Ficus del foyer | Da fare |
+| 07 | `SM_Tramonto` | Trittico del lago | Da fare |
+| 08 | `SM_Accordo` | Onda fra rocchetti sopra il banco | Da fare |
+| 09 | `SM_Partitura` | Pannello con due battute musicali | Da fare |
+| 10 | `SM_Solchi` | Disco inciso e indicazioni di rientro | Da fare |
+| 11 | `SM_VoxShow` | Marchio sul setto | Da fare |
+| 12 | `SM_Caffe` | Tazza e freccia verso il ristoro | Da fare |
+| 13 | `SM_Pellicola` | Bobina e freccia verso il cinema | Da fare |
+
+## Strutture e illuminazione della mappa · 8 modelli, 10 istanze · per ultime
+
+| N. | Modello | Soggetto | Stato |
+|---:|---|---|---|
+| 14 | `SM_Portone` | Telaio fisso e sopraluce | Da fare |
+| 15 | `SM_AntaIngresso` | Battente mobile | Da fare |
+| 16 | `SM_Bussola` | Vetrata piombata del vestibolo | Da fare |
+| 17 | `SM_Imbotte` | Portale fra sala e bivio | Da fare |
+| 18 | `SM_Quinte` | Boiserie, pareti e isole laterali | Da fare |
+| 19 | `SM_Seminato` | Pavimento intarsiato | Da fare |
+| 20 | `SM_NuvolaIngresso` | Nuvola luminosa centrale | Da fare |
+| 21 | `SM_Plafone` | Plafoniera quadrata del bivio | Da fare |
+
+## Copie e accessori già compresi
+
+- 15 ha due pose con perni distinti, una specchiata. 21 ha due pose in `DressVoxWings` a (−120, ±460, 320) cm. Le altre voci hanno una posa ciascuna.
+- 01 comprende lato di servizio, due ante, tre cassetti, ferramenta, registro, penna, campanello, audiocassetta, portabiglietti e tre mazzetti. Il piede, il cavo e il passacavo della 02 si verificano sul piano a 104 cm.
+- 03 comprende imbottiture, guanciali e finiture. 04 comprende programma *Il traghetto*, tagliando, matita, espresso, piattino, cucchiaino e biscotto. 05–06 comprendono vasi, terra e supporti. Il ficus degli studi è distinto.
+- 07–13 comprendono cornici, rilievi, frecce e supporti. Il trittico 07 comprende le tre tavole del lago. I due richiami del portone fanno parte di 10. Il marchio nel sopraluce è integrato in 14.
+- 14–17 comprendono soglia, vetri, cerniere, maniglioni, legature e raccordi. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
+
+## Lavori di mappa compresi nella seconda fase
+
+Ricontrollare anche le parti generate da codice, senza aggiungere modelli al conteggio.
+Con 14–17 rivedere spalle, architravi, fasce, passaggi e pedana a 25 listelli del vestibolo.
+Con 18 rivedere muri, setto, fondali, battiscopa, giunti e profili fino agli imbocchi.
+Con 19 raccordare i tre pavimenti, la graniglia del salone e la moquette. Con 20–21 rivedere i tre soffitti,
+gole, pannelli opalini, tagli di luce, luci locali e di ambiente. Conservare collisioni, volumi vocali e partenza a (−935, 0).
+`SM_Intarsio` e `SM_Nastro` non sono montati. Le gallerie oltre X 0 appartengono alle ali.

@@ -13,18 +13,21 @@ OUT=HERE.parents[1]/'Saved/094'
 QA=runpy.run_path(str(HERE/'controllo_setto.py'))
 
 
-def check_outline(mesh,spans,label):
+def check_outline(mesh,spans,label,accepted=None,folder=OUT):
     """I bordi esterni e i bordi dei fori contano allo stesso modo.
     Per ogni applicazione proiettare tutti i vertici e le mezzerie degli spigoli.
     """
     lookup={}
     tags=[]
     links={}
+    if accepted is None:
+        def accepted(key,parent):
+            return (parent in ('cup.face','saucer.face','belly','espresso')
+                    or key.endswith('.enamel'))
     for key,end,parents in spans:
         lookup[key]=(len(tags),end)
         tags.extend([key]*(end-len(tags)))
-        if len(parents)==1 and (parents[0] in ('cup.face','saucer.face','belly','espresso')
-                or key.endswith('.enamel')):
+        if len(parents)==1 and accepted(key,parents[0]):
             links[key]=parents[0]
     borders=defaultdict(set)
     edges=defaultdict(set)
@@ -59,7 +62,7 @@ def check_outline(mesh,spans,label):
         first,end=lookup[key]
         mid=verts[np.asarray(list(edges[key]))].mean(axis=1)
         margins[key]=measure(np.concatenate((verts[first:end],mid)),borders[parent])
-    (OUT/(label+'-bordi.json')).write_text(json.dumps(margins,indent=2),encoding='utf-8')
+    (folder/(label+'-bordi.json')).write_text(json.dumps(margins,indent=2),encoding='utf-8')
     return margins
 
 

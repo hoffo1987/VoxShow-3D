@@ -52,8 +52,8 @@ PAIR={
 }
 
 
-def wall_contacts(sc):
-    """Controllo sulle coordinate trasformate delle due mesh, in millimetri."""
+def wall_contacts(sc,models=(('SM_VoxShow','093',58),('SM_Caffe','094',15)),out=OUT):
+    """Controllo sulle coordinate trasformate delle insegne, in millimetri."""
     wall=next(o for o in sc.objects if o.get('wall'))
     def points(obj):
         return [(obj.matrix_world@v.co)*1000 for v in obj.data.vertices]
@@ -62,7 +62,7 @@ def wall_contacts(sc):
     right,back,top=map(max,zip(*felt))
     assert abs(depth-back)<.001
     readings={}
-    for name,folder,total in (('SM_VoxShow','093',58),('SM_Caffe','094',15)):
+    for name,folder,total in models:
         item=next(o for o in sc.objects if o.name.startswith(name))
         pts=points(item)
         spans=json.loads((OUT.parent/folder/'parti.json').read_text(encoding='utf-8'))
@@ -83,7 +83,7 @@ def wall_contacts(sc):
                 assert not support,key
         assert len(pins)==total
         readings[name]=pins
-    (OUT/'appoggi-setto.json').write_text(json.dumps(readings,indent=2),encoding='utf-8')
+    (out/'appoggi-setto.json').write_text(json.dumps(readings,indent=2),encoding='utf-8')
     return readings
 
 

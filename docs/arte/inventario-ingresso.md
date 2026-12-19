@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 10 completati · 11 da completare.** Segue 11, marchio sul setto (`SM_VoxShow`).
+**21 modelli unici · 23 istanze · 11 completati · 10 da completare.** Segue 12, tazza e freccia verso il ristoro (`SM_Caffe`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -25,7 +25,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 08 | `SM_Accordo` | Onda fra rocchetti sopra il banco | [Completata · 090](090-accordo.md) |
 | 09 | `SM_Partitura` | Pannello con due battute musicali | [Completato · 091](091-partitura.md) |
 | 10 | `SM_Solchi` | Disco inciso e indicazioni di rientro | [Completato · 092](092-solchi.md) |
-| 11 | `SM_VoxShow` | Marchio sul setto | Da fare |
+| 11 | `SM_VoxShow` | Marchio sul setto | [Completato · 093](093-marchio.md) |
 | 12 | `SM_Caffe` | Tazza e freccia verso il ristoro | Da fare |
 | 13 | `SM_Pellicola` | Bobina e freccia verso il cinema | Da fare |
 
@@ -56,7 +56,8 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 08 comprende due rocchetti con mozzi e nastro, venti borchie, 39 coppie di listelli con perni, asse, feltro con 380 punti, cornice, due coppie di staffe e due tamponi. Controllato con 01, 02 e 06. Il margine in profondità dalla lampada è 75,45 cm. Restano 12 cm verso 09.
 - 09 comprende chiave di sol, cifre del tempo, note, cinque righe, quattro barre, perni, 26 canne con boccole, 296 punti, cornice e sospensioni. Confermati i margini da 06 e 08 nella posa con il banco.
 - 10 comprende il disco con 80 solchi, etichetta e mozzo, due indicazioni di rientro con portoni, frecce e serie di quattro e sei tacche, cornici, sei coppie di profili a incastro e sei tamponi. Una sola mesh, una sola istanza.
-- 11–13 comprendono cornici, rilievi, frecce e supporti. Il marchio nel sopraluce è integrato in 14.
+- 11 comprende le sette lettere, la spia REC con ghiera, quattro tacche, quattro squadrette e 58 distanziali. Il marchio del sopraluce è integrato in 14 ed è rimasto invariato.
+- 12–13 comprendono i rilievi, le frecce e i loro supporti.
 - 14–17 comprendono soglia, vetri, cerniere, maniglioni, legature e raccordi. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
 
 ## Lavori di mappa compresi nella seconda fase

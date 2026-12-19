@@ -2,7 +2,7 @@
 
 **Prima l’inventario numerato con i totali. Poi un modello alla volta, foto reali e brief prima di modellare, Blender sempre tramite MCP e qualità da primo piano per ogni parte. Unreal e gioco soltanto a foyer finito e su richiesta esplicita, anche dopo l’integrazione.**
 
-**21 modelli unici · 23 istanze · 9 completati · 12 da completare.** Segue 10, disco inciso e indicazioni di rientro (`SM_Solchi`).
+**21 modelli unici · 23 istanze · 10 completati · 11 da completare.** Segue 11, marchio sul setto (`SM_VoxShow`).
 Il completamento riguarda Blender e il controllo dell’FBX. Integrazione e collaudo UE sono fasi separate.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
@@ -24,7 +24,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 | 07 | `SM_Tramonto` | Trittico del lago | [Completato · 089](089-tramonto.md) |
 | 08 | `SM_Accordo` | Onda fra rocchetti sopra il banco | [Completata · 090](090-accordo.md) |
 | 09 | `SM_Partitura` | Pannello con due battute musicali | [Completato · 091](091-partitura.md) |
-| 10 | `SM_Solchi` | Disco inciso e indicazioni di rientro | Da fare |
+| 10 | `SM_Solchi` | Disco inciso e indicazioni di rientro | [Completato · 092](092-solchi.md) |
 | 11 | `SM_VoxShow` | Marchio sul setto | Da fare |
 | 12 | `SM_Caffe` | Tazza e freccia verso il ristoro | Da fare |
 | 13 | `SM_Pellicola` | Bobina e freccia verso il cinema | Da fare |
@@ -51,11 +51,12 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 04 comprende programma *Il traghetto*, tagliando, matita, espresso, piattino, cucchiaino, tovagliolo e biscotto.
   Controllati anche i due FBX 03–04 nella posa del foyer. Fra gli arredi restano 26,47 cm in pianta. Tutti gli accessori del tavolino sono entro il filetto, con almeno 17,07 mm di margine.
 - 05 comprende 39 fronde, due germogli, zolla, coppa, 96 losanghe, piedistallo di noce, fondo avvitato e feltro. Con gli FBX di 03 e 04 restano almeno 21,38 cm lungo X fra chioma e divano. Verso le doghe di 18 il margine è 2,81 cm.
-- 06 comprende 48 foglie, stipole, rami con gemme, radici, zolla, giara con 48 smalti, piede di noce e feltro. Il ficus degli studi è distinto. Verificata anche la posa con 01 e 02. Ricontrollare il lato della chioma quando si rifà 09, oggi restano almeno 1,35 cm lungo X.
+- 06 comprende 48 foglie, stipole, rami con gemme, radici, zolla, giara con 48 smalti, piede di noce e feltro. Il ficus degli studi è distinto. Verificata la posa con 01, 02, 08 e 09. Fra chioma e partitura rimangono almeno 1,35 cm lungo X e 20,56 cm in profondità.
 - 07 comprende tre tavole, rilievi, cornici, sei coppie di profili, sei distanziali con feltro, viti e targhette. Verificata anche la posa con 03–05. Fra il bordo inferiore e il divano restano 38,68 cm in verticale.
 - 08 comprende due rocchetti con mozzi e nastro, venti borchie, 39 coppie di listelli con perni, asse, feltro con 380 punti, cornice, due coppie di staffe e due tamponi. Controllato con 01, 02 e 06. Il margine in profondità dalla lampada è 75,45 cm. Restano 12 cm verso 09.
 - 09 comprende chiave di sol, cifre del tempo, note, cinque righe, quattro barre, perni, 26 canne con boccole, 296 punti, cornice e sospensioni. Confermati i margini da 06 e 08 nella posa con il banco.
-- 10–13 comprendono cornici, rilievi, frecce e supporti. I due richiami del portone fanno parte di 10. Il marchio nel sopraluce è integrato in 14.
+- 10 comprende il disco con 80 solchi, etichetta e mozzo, due indicazioni di rientro con portoni, frecce e serie di quattro e sei tacche, cornici, sei coppie di profili a incastro e sei tamponi. Una sola mesh, una sola istanza.
+- 11–13 comprendono cornici, rilievi, frecce e supporti. Il marchio nel sopraluce è integrato in 14.
 - 14–17 comprendono soglia, vetri, cerniere, maniglioni, legature e raccordi. 18 comprende applique, isole laterali, montanti e luce del marchio. 19 comprende campi di pietra e filetti. 20–21 comprendono ancoraggi e diffusori.
 
 ## Lavori di mappa compresi nella seconda fase

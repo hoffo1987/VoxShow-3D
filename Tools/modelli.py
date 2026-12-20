@@ -309,7 +309,7 @@ def _measure(mesh, skeletal):
 ENTRANCE_BASES = {
     "SM_BancoIngresso", "SM_TavoloLettura", "SM_Tramonto", "SM_Accordo",
     "SM_Partitura", "SM_VoxShow", "SM_Caffe", "SM_Pellicola", "SM_Portone",
-    "SM_AntaIngresso", "SM_Seminato", "SM_NuvolaIngresso", "SM_Plafone",
+    "SM_AntaIngresso", "SM_Imbotte", "SM_Seminato", "SM_NuvolaIngresso", "SM_Plafone",
 }
 
 

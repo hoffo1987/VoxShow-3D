@@ -10,7 +10,7 @@ import numpy as np
 
 
 HERE=Path(__file__).resolve().parent
-OUT=HERE.parents[1]/'Saved/099'
+OUT=HERE.parents[1]/'Saved/107'
 QA=runpy.run_path(str(HERE/'controllo_telaio.py'))
 QA['audit'].__globals__['OUT']=OUT
 EPS=.00023
@@ -18,16 +18,26 @@ EPS=.00023
 
 def fixture(p,tri):
     """I triangoli e i corpi fissi sono separati da almeno un piano su X, Y o Z."""
-    boxes=[('testata',(-270,-10.25,266),(270,10.25,320)),
+    boxes=[('architrave',(-260,-10,266),(260,10,320)),
+           ('controsoffitto',(-310,-722,316.1),(310,-10,319.9)),
+           ('cielo',(-640,-722,320),(640,418,330)),
            ('soglia',(-248,-2,0),(248,2,.2))]
-    for z in (284,301):
-        boxes.append((f'filetto.{z}',(-270,-11.4,z-.75),(270,-10,z+.75)))
     for s in (-1,1):
         for label,x1,x2,y1,y2,b,t in (
-            ('spalla',260,620,-10,10,0,320),('rovere',268.5,309.5,-12.5,-9.5,2,308),
-            ('bordo',283.9,286.1,-13.75,-12.25,12.5,303.5),
-            ('ritorno',295.2,298.8,-15.25,-12.75,12.5,303.5),
-            ('insegna',331.5,578.5,10,13,84.5,237.5)):
+            ('spalla',260,640,-10,10,0,320),('rovere',268.5,310,-12.5,-10,0,273),
+            ('bordo',283.9,286.1,-13.75,-12.5,12.5,273),
+            ('ritorno',295.2,298.8,-15.25,-12.5,12.5,273),
+            ('insegna',331.5,578.5,10,13,84.5,237.5),
+            ('parete',310,330,-722,-10,0,320),
+            ('cornice',294,310,-722,-14.9,302,316),
+            ('luce',292.9,294,-722,-16,303.32,304.68),
+            ('modanatura',292.2,295.8,-722,-16,297,299),
+            ('sostegno',294,295.8,-722,-14.9,299,302),
+            ('zoccolo',268.5,640,10,12.8,0,12),
+            ('filetto',268.5,640,12.8,13.5,10.7,11.7),
+            ('doghe',303,310,-105,-17,15,301),
+            ('isola',143,275,-360,-50,297.7,316.1),
+            ('retro',281.4,330.6,10,17,13.5,300.5)):
             lo,hi=sorted((x1*s,x2*s))
             boxes.append((f'{label}.{s}',(lo,y1,b),(hi,y2,t)))
     pts=p[tri]
@@ -40,10 +50,14 @@ def fixture(p,tri):
     clear=right[:,0].min()-left[:,0].max()
     head=p[abs(p[:,0])<=211.001,2].min()
     assert abs(clear-498)<EPS and abs(head-253)<EPS
-    assert np.abs(p[:,1]).max()<16 and p[:,2].max()<273
+    assert np.abs(p[:,1]).max()<16+EPS and abs(p[:,2].max()-320)<EPS
+    assert abs(p[p[:,1]<0,2].max()-316.1)<EPS
+    assert abs(np.abs(p[:,0]).max()-310)<EPS
+    jamb=np.abs(p[p[:,2]<273-EPS,0]).max()
+    assert abs(jamb-268.37)<EPS
     assert abs(p[:,2].min())<EPS
     return dict(vano_cm=round(clear,3),altezza_cm=round(head,3),
-                pannelli_mm=round(10*(268.5-np.abs(p[:,0]).max()),3),
+                pannelli_mm=round(10*(268.5-jamb),3),
                 soglia_mm=round(10*(right[:,0].min()-248),3),
                 esterni=len(boxes))
 
@@ -102,6 +116,12 @@ def supports(mesh,spans,label):
         margins.append(np.min(plate[:,0]*side)-249.)
     assert min(margins)>0
     report['incasso_mm']=round(min(margins)*10,4)
+    for name,x,lo,hi in (('light',294,303.32,304.68),('shadow',295.8,297,299)):
+        pts=parts['hall.lintel.'+name]
+        for s in (-1,1):
+            edge=pts[(abs(pts[:,0]-s*x)<EPS)&(abs(pts[:,1]+16)<EPS)]
+            assert len(edge)==2 and np.allclose(sorted(edge[:,2]),[lo,hi],atol=EPS,rtol=0)
+    report['ritorni_laterali']=4
     trees={}
     measured={}
     for key,_,parents in spans:
@@ -109,6 +129,25 @@ def supports(mesh,spans,label):
             continue
         # I due coprifili scavalcano il muro, con appoggio su anima e due risvolti.
         if key in ('hall','fork') or '.return.' in key:
+            continue
+        if key.endswith(('.lintel.seat','.lintel.wall')):
+            # La battuta sta sul muro, anche nelle zone senza coprifilo.
+            hall=key.startswith('hall')
+            seat=key.endswith('.seat')
+            pts=parts[key]
+            depth=pts[:,1]*(-1 if hall else 1)
+            back=pts[abs(depth-10)<EPS]
+            assert len(back)==4 and depth.min()>10-EPS
+            top=316.1 if hall else 320
+            assert np.max(abs(back[:,0]))<=(310 if hall else 280)+EPS
+            assert abs(back[:,2].min()-(266 if seat else 273))<EPS
+            assert abs(back[:,2].max()-(273 if seat else top))<EPS
+            if seat:
+                # L'impronta piana sopra il grezzo copre anche il tratto in curva.
+                frame=parts[parents[1]]
+                flat=frame[(abs(abs(frame[:,1])-10.25)<EPS)&(frame[:,2]>=266)]
+                assert len(flat)>0 and max(abs(flat[:,0]))<268.37 and max(flat[:,2])<273
+            measured[key]=dict(parent='muro',n=4,errore_mm=round(max(abs(abs(back[:,1])-10))*10,6))
             continue
         if len(parents)==2 and '.leg.' in parents[0]:
             sign=1 if key.startswith('hall') else -1

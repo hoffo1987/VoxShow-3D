@@ -75,8 +75,10 @@ bool DressVoxWings(FVoxRoomDresser& Set, UWorld* World, const TMap<FName,FBox>& 
 	if (!DressVoxFoyer(Set,O,Entry,Portal,Stone)) { return false; }
 	for (double S : {-1.,1.})
 	{
-		Panel(Portal+11.4,S*(Outer+267)/2,6,2.8,Outer-267,12,Cove);
-		Panel(Portal+13,S*(Outer+267)/2,11.2,.7,Outer-267,1,Brass);
+		// Il coprifilo del portale termina a 268,37 cm. Giunto di 1,3 mm.
+		constexpr double Start = 268.5;
+		Panel(Portal+11.4,S*(Outer+Start)/2,6,2.8,Outer-Start,12,Cove);
+		Panel(Portal+13.15,S*(Outer+Start)/2,11.2,.7,Outer-Start,1,Brass);
 		Panel(Portal*.5,S*(Outer-1.35),6,-Portal,2.7,12,Cove);
 		Panel(Portal*.5,S*(Outer-2.85),11.2,-Portal,.7,1,Brass);
 	}

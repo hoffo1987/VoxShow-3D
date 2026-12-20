@@ -267,8 +267,73 @@ def face(a,key):
     crown(a,key+'.crown',wood)
 
 
+def transom(a,key):
+    """Il supporto della curva sporge 2,5 mm dal muro su entrambe le facce.
+    La trabeazione più alta prende tutta la sala, ma fra le due insegne
+    del bivio termina prima dei pannelli acustici.
+    """
+    hall=key=='hall'
+    span,ceiling=(620,316.1) if hall else (560,320)
+    prefix=key+'.lintel.'
+    def board(name,slot,w,z0,z1,d0,d1,*parents):
+        a.m.box(slot,(0,-(d0+d1)/2,(z0+z1)/2),(w,d1-d0,z1-z0))
+        return a.mark(prefix+name,*parents)
+    # Piani di battuta non smussati nelle congiunzioni a squadra.
+    bed=board('seat',WOOD,536.74,266,273,10,10.25,'core',key)
+    base=board('wall',WOOD,span,273,ceiling,10,12.5,bed)
+    cap=board('soffit',WOOD,span,296.95,ceiling,12.5,14.9,base)
+    board('light',LIGHT,588 if hall else 550,303.32,304.68,14.9,16,cap)
+    board('shadow',OXIDE,591.6 if hall else 552,297,299,14.9,16,cap)
+    width=583 if hall else 548
+    for i,(z,h) in enumerate(((302.15,.62),(305.85,.62),(ceiling-1.6,.76))):
+        slab(a,prefix+f'lip.{i}',GOLD,0,z,14.9,15.46,width,h,.28,.119,cap)
+    slab(a,prefix+'roll',WOOD,0,(ceiling+306.95)/2-1.34,
+         14.9,15.98,width,ceiling-309.63,1.29,.49,cap)
+    # L'intarsio sotto il filo di luce.
+    # Sul grande raggio la suddivisione dei piccoli filetti è visibile in macro.
+    a.block(GOLD,0,285,12.5,13.18,535.8,22.64,9.24,.249,20)
+    apron=a.mark(prefix+'rim',base)
+    a.block('MI_Petrolio',0,285,13.18,13.62,534.05,20.89,8.38,.191,20)
+    face=a.mark(prefix+'silk',apron)
+    # Sole nascente a piombo sulla chiave. I raggi hanno castoni separati.
+    origin=277.52
+    for j in range(17):
+        angle=pi*(j+1)/18
+        r=15.78
+        pts=[(u*cos(angle+t),origin+u*sin(angle+t))
+             for u,t in ((4.6,-.032),(r,-.048),(r,.048),(4.6,.032))]
+        shape=surface(pts)
+        a.pierced(GOLD,[(d,shape(b)) for d,b in ((13.62,.038),(13.84,0),(14.09,.098))])
+        a.mark(prefix+f'ray.{j}',face)
+    for i,(r,d,e,mat) in enumerate(((3.85,13.62,14.06,GOLD),(3.22,14.06,14.31,OAK))):
+        outline=[(r*cos(t*pi/36),origin+.19*i+r*sin(t*pi/36)) for t in range(37)]
+        profile=surface(outline)
+        a.pierced(mat,[(y,profile(w)) for y,w in ((d,.042),((d+e)/2,0),(e,.101))])
+        hub=a.mark(prefix+f'sun.{i}',face if not i else hub)
+    slab(a,prefix+'horizon',GOLD,0,276.75,13.62,14.01,49,.78,.38,.131,face)
+    for s in (-1,1):
+        end=prefix+f'end.{s}'
+        # Tre filetti in ottone a gradini. Gli estremi rastremano verso le spalle.
+        for i,(start,stop,height) in enumerate(((20,240,.42),(27,249,.95),(34,240,.42))):
+            slab(a,end+f'.line.{i}',GOLD,s*(start+stop)/2,285+(i-1)*3.14,
+                 13.62,14.04,stop-start,height,height*.43,min(.115,height*.24),face)
+        a.lathe(GOLD,s*256.46,285,[(13.62,4.59),(13.83,4.68),(14.08,4.53)],48)
+        pad=a.mark(end+'.pad',face)
+        a.lathe(OXIDE,s*256.46,285,[(14.08,3.8),(14.34,3.72),(14.47,3.55)],48)
+        ring=a.mark(end+'.ring',pad)
+        burst(a,end+'.star',s*256.46,285,14.47,2.96,2.96,ring)
+        # I due capitelli terminano sulle testate dei montanti laterali.
+        centre,w,count=(289,39.4,9) if hall else (274,10,2)
+        capital=slab(a,end+'.capital',OXIDE,s*centre,285,12.5,13.11,w,22.98,1.16,.22,base)
+        for i in range(count):
+            x=s*(centre+4.09*(i-(count-1)/2))
+            flute=slab(a,end+f'.flute.{i}',OAK,x,285,13.11,15.17,3.11,21.08,1.05,.53,capital)
+            if i in (0,count-1):
+                slab(a,flute+'.bead',GOLD,x,285,15.17,15.56,.74,17.2,.36,.13,flute)
+
+
 def finish(a,name):
-    ob=a.m.finish(name,208000)
+    ob=a.m.finish(name,245000)
     data=ob.data
     uv=data.uv_layers.active.data
     # La fibra segue lo sviluppo della curva. Sul piano interno il secondo
@@ -298,6 +363,8 @@ def build(name,record=None):
     body(a)
     face(a,'hall')
     reverse(a.m,lambda:face(a,'fork'))
+    transom(a,'hall')
+    reverse(a.m,lambda:transom(a,'fork'))
     return finish(a,name)
 
 

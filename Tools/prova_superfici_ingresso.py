@@ -42,9 +42,9 @@ def inspect_saved(name, original):
     if original:
         for field in ("min", "max", "collisioni", "triangoli"):
             if actual[field] != original[field]:
-                errors.append("divergenza dal 104 su " + field)
+                errors.append("divergenza dal riferimento su " + field)
         if assignments != original["istanze_materiali"]:
-            errors.append("assegnazioni diverse dal 104")
+            errors.append("assegnazioni diverse dal riferimento")
     actual["materiali"] = assignments
     if name == "SM_Ficus":
         base = "/Game/VoxShow/Materiali/"
@@ -80,7 +80,16 @@ def verify():
         initial = {r["nome"]: r for r in json.loads(source.read_text(encoding="utf-8"))["modelli"]}
         if set(initial) != set(names):
             raise RuntimeError("Lotto 104 diverso dal foyer")
-    out = ROOT / "Saved/106/superfici.json"
+    # La testata 107 ora è parte dell'imbotte. I limiti e il numero di triangoli
+    # vengono dall'FBX rientrato in Blender, indipendente dal pacchetto da testare.
+    portal = "SM_Imbotte"
+    slots = ["MI_Noce", "MI_Legno", "MI_Ottone", "MI_Metallo", "MI_Opale", "MI_Petrolio"]
+    initial[portal] = {
+        "min": [-310., -16., 0.], "max": [310., 16., 320.],
+        "triangoli": 218108, "collisioni": 1,
+        "istanze_materiali": {s: instance_name(s, portal) for s in slots},
+    }
+    out = ROOT / "Saved/107/superfici.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     results = {}
     for name in names:

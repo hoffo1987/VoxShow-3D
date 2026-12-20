@@ -14,7 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE=Path(__file__).resolve().parent
 SAVED=HERE.parents[1]/'Saved'
-OUT=SAVED/'100'
+OUT=SAVED/'107'
 ROOM=runpy.run_path(str(HERE/'controllo_quinte.py'))
 SET=runpy.run_path(str(HERE/'portone_blender.py'))
 STUDIO=SET['STUDIO']['STUDIO']
@@ -58,7 +58,7 @@ def verify(arch,joinery,props,index):
         name=ob['piece']
         mesh=ob.data
         if name in ('Imbotte','Quinte'):
-            mesh=reference('099' if name=='Imbotte' else '100',name,index).data
+            mesh=reference('107' if name=='Imbotte' else '100',name,index).data
         xyz=points(mesh,ob.matrix_world)
         meshes[name]=(mesh,xyz)
         bounds[name]=(xyz.min(0),xyz.max(0))
@@ -96,7 +96,7 @@ def motion():
         checks={}
         for number,model,transform in (
             ('100','Quinte',Matrix.Identity(4)),
-            ('099','Imbotte',Matrix.Translation((3.66,0,0))@Matrix.Rotation(-pi/2,4,'Z'))):
+            ('107','Imbotte',Matrix.Translation((3.66,0,0))@Matrix.Rotation(-pi/2,4,'Z'))):
             entries=json.loads((SAVED/number/'parti.json').read_text(encoding='utf-8'))
             pos=points(reference(number,model,index).data,transform)*100
             start=0
@@ -145,10 +145,10 @@ def architecture():
         m.box('Sfondo',(580,650*sign,160),(408,20,320))
     for name,pos,size in ROOM['obstacles']():
         key=name.rsplit(' ',1)[0] if name.endswith((' 1',' -1')) else name
-        if key in ('nuvola','imbotte','quadrato'):
+        if key in ('nuvola','imbotte','quadrato','traversa sala','traversa bivio'):
             continue
         slot='Sfondo'
-        if key in ('cornice','testata','noce','zoccolo','setto','testa setto','piede','rientro','fianco','fronte'):
+        if key in ('cornice','appoggio','testata','noce','zoccolo','setto','testa setto','piede','rientro','fianco','fronte'):
             slot='MI_Noce'
         if key in ('bordo','bordo alto','bordo rientro','filetto','profilo','ottone','oro','lama',
                    'incasso','filo fianco','angolo','fascia','luce setto'):
@@ -314,7 +314,7 @@ def save(sc):
 def make():
     old=bpy.context.window.scene
     try:
-        sc=bpy.data.scenes.new('100 · La sala e il bivio')
+        sc=bpy.data.scenes.new('107 · La sala e il bivio')
         bpy.context.window.scene=sc
         def put(original,key=None,pos=(0,0,0),yaw=0,scale=(1,1,1)):
             ob=original.copy()
@@ -326,7 +326,7 @@ def make():
             ob.scale=scale
             ob.hide_render=False
             return ob
-        arch=put(reference('099','Imbotte'),pos=(3.66,0,0),yaw=-pi/2)
+        arch=put(reference('107','Imbotte'),pos=(3.66,0,0),yaw=-pi/2)
         joinery=put(reference('100','Quinte'))
         props=[put(reference('092','Solchi'))]
         # Le scene di confronto dei primi nove modelli hanno i propri assi

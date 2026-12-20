@@ -97,13 +97,13 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	Slot(Inlay,TEXT("MI_InOnda"),Set.Grain(Set.Wool,{.317f,.074f,.034f},1,1));
 	Inlay->SetCastShadow(false);
 	Box({Portal,0,.1},{4,496,.2},Brass);
-	// La volta a spigoli raggiati copre il bordo del vano. Le spalle e
-	// l'architrave in legno riempiono anche gli angoli dietro al raccordo.
+	// Il fregio di SM_Imbotte posa sulle due facce del muro. Alla quota
+	// dell'opale (304 cm) il raccordo con i profili laterali è a X Portal-16.
 	auto* Arch = Item(TEXT("SM_Imbotte"),{Portal,0,0},90);
 	Slot(Arch,TEXT("MI_Opale"),Edge);
-	Box({Portal,0,293},{20.5,540,54},Walnut);
-	Box({Portal-10.7,0,284},{1.4,540,1.5},Brass);
-	Box({Portal-10.7,0,301},{1.4,540,1.5},Brass);
+	const double TrimEnd = Portal-16.;
+	const double TrimMid = (Back+TrimEnd)*.5;
+	const double TrimLength = TrimEnd-Back;
 	Box({Mid,0,318},{Length,620,3.8},Ink);
 	auto* Cloud = Item(TEXT("SM_NuvolaIngresso"),{Mid+38,0,315});
 	Slot(Cloud,TEXT("MI_Petrolio"),Felt);
@@ -118,18 +118,21 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	for (double S : {-1.,1.})
 	{
 		// Battiscopa, giunto scuro, taglio luminoso e fianchi a doghe.
-		Box({Mid,S*308,7},{Length,4,14},Walnut);
-		Box({Mid,S*305.8,12},{Length,.65,1.24},Brass);
-		Box({Mid,S*302,309},{Length,16,14},Walnut);
-		Box({Mid,S*293.5,304},{Length,1.2,1.36},Edge);
-		Box({Mid,S*294.,298},{Length,3.6,2},Black);
+		// Battiscopa a filo del rovere e cornici a filo della nuova traversa.
+		Box({Mid-1.25,S*308,7},{Length-2.5,4,14},Walnut);
+		Box({Mid-1.25,S*305.675,12},{Length-2.5,.65,1.24},Brass);
+		// Il dorso è 11 mm dietro al vetro e al labbro inferiore.
+		Box({TrimMid+.55,S*302,309},{TrimLength+1.1,16,14},Walnut);
+		Box({TrimMid,S*293.45,304},{TrimLength,1.1,1.36},Edge);
+		Box({TrimMid+.55,S*294.9,300.5},{TrimLength+1.1,1.8,3},Walnut);
+		Box({TrimMid,S*294.,298},{TrimLength,3.6,2},Black);
 		for (int32 I=1; I<=8; ++I)
 		{
 			Box({Back+I*Length/9.,S*309.8,158},{.48,.46,288},Black);
 		}
-		Box({Portal-11,S*289,155},{3,41,306},Oak);
-		Box({Portal-13,S*285,158},{1.5,2.2,291},Brass);
-		Box({Portal-14,S*297,158},{2.5,3.6,291},Walnut);
+		Box({Portal-11.25,S*289.25,136.5},{2.5,41.5,273},Oak);
+		Box({Portal-13.125,S*285,142.75},{1.25,2.2,260.5},Brass);
+		Box({Portal-13.875,S*297,142.75},{2.75,3.6,260.5},Walnut);
 		// I due imbocchi mantengono lo spazio utile anche a braccio esteso.
 		Box({-4,S*232,153},{7.,2.2,276},Brass);
 		Box({-5,S*226,159},{5.,1.26,212},Edge);

@@ -10,15 +10,19 @@ from pathlib import Path
 from mathutils import Vector
 
 HERE=Path(__file__).resolve().parent
-OUT=HERE.parents[1]/'Saved/099'
+OUT=HERE.parents[1]/'Saved/107'
 OUT.mkdir(exist_ok=True,parents=True)
 SET=runpy.run_path(str(HERE/'portone_blender.py'))
 STUDIO=SET['STUDIO']
 NAME='SM_Imbotte'
 
 VIEWS={
-    '01-portale': ((.69,-8.38,1.48),(0,0,1.355),49,1840,1104),
-    '02-bivio': ((-2.67,7.36,1.47),(-.172,.023,1.343),43,1696,1072),
+    '01-portale': ((.28,-8.99,1.52),(0,0,1.59),46,1840,1104),
+    '02-bivio': ((-2.22,8.35,1.62),(-.225,.023,1.58),40,1696,1072),
+    '15-testata': ((0,-3.95,2.25),(0,-.13,2.846),48,1728,756),
+    '16-sole': ((-.219,-.891,2.676),(0,-.147,2.8),52,1264,1056),
+    '17-angolo': ((2.365,-1.23,2.45),(2.62,-.13,2.772),45,1440,1120),
+    '18-ritorno': ((-2.121,1.21,2.34),(-2.436,.115,2.768),46,1312,1024),
     '03-curva': ((-1.756,-1.41,2.104),(-2.39,-.08,2.396),53,1336,1224),
     '04-fregio': ((2.624,-.542,2.435),(2.479,-.13,2.513),64,1224,1184),
     '05-chiave': ((-.393,-1.605,2.281),(0,-.078,2.631),56,1496,864),
@@ -107,7 +111,7 @@ def complete(sc,ob):
 def run(shots=()):
     old=bpy.context.window.scene
     try:
-        sc,ob=STUDIO['assemble'](NAME,OUT,'099')
+        sc,ob=STUDIO['assemble'](NAME,OUT,'107')
         report=complete(sc,ob)
         pictures(bpy.data.scenes[report['scena']],shots)
         return report

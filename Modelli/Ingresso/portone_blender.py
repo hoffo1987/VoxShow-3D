@@ -1,4 +1,4 @@
-"""096 · Inventario e totali prima della costruzione. Una voce alla volta, foto e brief
+"""108 · Inventario e totali prima della costruzione. Una voce alla volta, foto e brief
 prima di modellare. Sempre Blender tramite MCP per modelli, varianti e controlli.
 Finitura da primo piano per tutte le parti. UE e gioco solo a foyer finito e a richiesta.
 """
@@ -11,15 +11,15 @@ from math import radians
 from mathutils import Vector
 
 HERE=Path(__file__).resolve().parent
-OUT=HERE.parents[1]/'Saved/096'
+OUT=HERE.parents[1]/'Saved/108'
 OUT.mkdir(exist_ok=True,parents=True)
 STUDIO=runpy.run_path(str(HERE/'studio_setto.py'))
 QA=runpy.run_path(str(HERE/'controllo_telaio.py'))
 NAME='SM_Portone'
 
 VIEWS={
-    '01-portone': ((.55,-6.45,1.56),(0,-.021,1.51),57,1632,1488),
-    '02-retro': ((-.81,6.51,1.61),(0,.035,1.51),56,1536,1416),
+    '01-portone': ((.55,-9.6,1.56),(0,-.021,1.59),46,1800,1040),
+    '02-retro': ((-.78,9.9,1.57),(0,.035,1.59),46,1800,1040),
     '03-sopraluce': ((.77,-4.28,1.92),(0,-.073,2.573),41,1896,834),
     '04-marchio': ((.624,-1.64,2.35),(.008,-.074,2.59),55,1472,1040),
     '05-luce': ((.84,-1.53,1.58),(1.377,-.037,1.305),66,1024,2112),
@@ -30,11 +30,15 @@ VIEWS={
     '10-zoccolo': ((-1.10,-1.31,.422),(-1.39,-.025,.272),60,1352,1072),
     '11-soglia': ((-.43,-.59,.48),(-.895,.011,.036),56,1328,1104),
     '12-cornice': ((.58,-1.68,2.844),(1.294,-.069,2.677),65,1320,1168),
+    '17-corona': ((.31,-4.95,2.05),(0,-.12,2.78),45,1728,740),
+    '18-angolo': ((1.57,-1.32,2.563),(2.19,-.107,3.012),40,1400,920),
+    '19-stella': ((-.19,-.925,2.885),(0,-.124,3.077),52,1260,820),
+    '20-interno': ((.34,4.884,1.92),(0,.267,2.68),39,1560,800),
 }
 MATCH={
-    '13-chiuso': ((.362,-6.35,1.575),(0,-.02,1.513),56,1728,1560),
+    '13-chiuso': ((.362,-9.36,1.575),(0,-.02,1.59),46,1800,1040),
     '14-passaggio': ((-1.25,-5.51,1.508),(-.062,.07,1.465),48,1696,1544),
-    '15-aperto': ((.166,4.91,1.42),(0,.172,1.35),42,1456,1360),
+    '15-aperto': ((.166,9.6,1.42),(0,.172,1.55),45,1800,1040),
     '16-cardine': ((-.66,.429,1.19),(-1.02,.089,1.11),66,1176,1184),
 }
 
@@ -42,13 +46,13 @@ MATCH={
 def leaf_reference():
     saved=sys.path[:]
     try:
-        sc=bpy.data.scenes.new('096 · Anta di riscontro')
+        sc=bpy.data.scenes.new('108 · Anta di riscontro')
         bpy.context.window.scene=sc
         build=runpy.run_path(str(HERE/'SM_AntaIngresso.py'))['build']
         build.__globals__['Model']=STUDIO['STUDIO']['private_model']()
         leaf=build('SM_AntaIngresso')
         for mat in leaf.data.materials:
-            mat.name=mat.name.replace('083 · ','096 · Anta · ')
+            mat.name=mat.name.replace('083 · ','108 · Anta · ')
         return sc,leaf
     finally:
         sys.path[:]=saved
@@ -109,9 +113,10 @@ def stage(sc,views):
     sc.world.color=(.064,.098,.105)
     floor=STUDIO['STUDIO']['private_model']()()
     floor.box('Sfondo',(0,0,-.5),(2200,1800,1))
+    # Anche gli studi di anta, vetrata e portale riconoscono questo piano per nome.
     base=floor.finish('096 · Piano di appoggio',24)
     mat=base.data.materials[0]
-    mat.name='096 · Piano'
+    mat.name='108 · Piano'
     STUDIO['STUDIO']['finish'](mat,'Sfondo')
     balance(sc)
 
@@ -130,7 +135,7 @@ def display(s,obj,source=None):
 
 
 def context(frame,leaf):
-    sc=bpy.data.scenes.new("096 · Prova delle ante")
+    sc=bpy.data.scenes.new("108 · Prova delle ante")
     bpy.context.window.scene=sc
     stage(sc,MATCH)
     sc.collection.objects.link(frame.copy())
@@ -168,7 +173,7 @@ def pictures(sc,shots,views=VIEWS,quick=False):
         sc.camera=next(ob for ob in sc.objects if ob.get('view')==name)
         sc.render.resolution_x,sc.render.resolution_y=views[name][-2:]
         sc.render.resolution_percentage=33 if quick and i else 100
-        sc.cycles.samples=4 if quick and i else 10
+        sc.cycles.samples=4 if quick and i else 7
         if views is MATCH:
             sc.frame_set({14:54,15:91,16:31}.get(i,1))
         sc.render.filepath=str(OUT/(('prova-' if quick and i else '')+name+'.png'))
@@ -179,7 +184,7 @@ def pictures(sc,shots,views=VIEWS,quick=False):
 def run(views=()):
     previous=bpy.context.window.scene
     try:
-        sc,model=STUDIO['assemble'](NAME,OUT,'096')
+        sc,model=STUDIO['assemble'](NAME,OUT,'108')
         display(sc,model)
         report=QA['roundtrip'](sc)
         fb=bpy.data.scenes[report['scena']]
@@ -198,8 +203,8 @@ def run(views=()):
         runpy.run_path(str(HERE/'verifica_vano.py'))['verify'](model,mesh,leaf)
         room=context(mesh,leaf)
         STUDIO['save'](OUT,'Portone',[sc,fb,room,ref])
-        pictures(fb,[n for n in views if n<=12])
-        pictures(room,[n for n in views if n>12],MATCH)
+        pictures(fb,[n for n in views if n<=12 or n>=17])
+        pictures(room,[n for n in views if 13<=n<=16],MATCH)
         return report
     finally:
         bpy.context.window.scene=previous

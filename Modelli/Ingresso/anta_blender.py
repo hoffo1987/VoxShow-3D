@@ -100,7 +100,7 @@ def pictures(sc,shots,views=VIEWS,quick=False):
 
 
 def frame_at(index):
-    path=OUT.parent/'096/set.json'
+    path=OUT.parent/'108/set.json'
     room=bpy.data.scenes[json.loads(path.read_text())[index]]
     return next(o for o in room.objects if o.name.startswith('SM_Portone'))
 

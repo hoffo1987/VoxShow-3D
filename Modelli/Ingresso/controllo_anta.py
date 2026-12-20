@@ -128,7 +128,7 @@ def motion(frame,leaf,label):
             yield tag,points[start:end]
             start=end
         assert start==len(points)
-    fixed=dict(groups(frame,OUT.parent/'096'))
+    fixed=dict(groups(frame,OUT.parent/'108'))
     moving=dict(groups(leaf,OUT))
     tests=[]
     for z in (29.,111.,193.):

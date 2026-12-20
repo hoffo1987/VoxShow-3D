@@ -89,7 +89,16 @@ def verify():
         "triangoli": 218108, "collisioni": 1,
         "istanze_materiali": {s: instance_name(s, portal) for s in slots},
     }
-    out = ROOT / "Saved/107/superfici.json"
+    # La trave frontale e il rivestimento interno del 108 fanno parte del portone.
+    door = "SM_Portone"
+    door_slots = ["MI_Noce", "MI_Ottone", "MI_Metallo", "MI_Schermo", "MI_Opale", "MI_Ocra",
+                  "MI_Smalto", "MI_Avorio", "MI_InOnda", "MI_Miele", "MI_Petrolio"]
+    initial[door] = {
+        "min": [-310., -29.18, 0.], "max": [310., 12.97, 316.1],
+        "triangoli": 173150, "collisioni": 1,
+        "istanze_materiali": {s: instance_name(s, door) for s in door_slots},
+    }
+    out = ROOT / "Saved/108/superfici.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     results = {}
     for name in names:

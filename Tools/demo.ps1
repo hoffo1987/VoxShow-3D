@@ -325,7 +325,7 @@ try {
                 'marchio','lacca','banco','registro','tavolo','soffitto','seminato','scaglie','soglia','atrio',
                 'lago','disco','felce','ficus','note','rientro','battenti','ventaglio','rosetta','cerniera',
                 'medaglione','battuta','interno','vetrata','tessere','trama','interruttore','retro','porcellana',
-                'sopraluce','intarsio','onice','filo','plafone-sx','attacco-sx','plafone-dx','attacco-dx','sala-intera'
+                'sopraluce','corona','corona-sx','corona-dx','corona-centro','corona-atrio','intarsio','onice','filo','plafone-sx','attacco-sx','plafone-dx','attacco-dx','sala-intera'
             foreach ($vista in 'bivio','ingresso','portone','banco','soglia') {
                 $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }

@@ -33,17 +33,14 @@ def surround():
     for j in range(-12,13):
         m.box('MI_Petrolio',(0,128.55+6*j,.29),(238,2.5,.18),.085,.04,2)
     for side in (-1,1):
-        m.box('MI_Noce',(157*side,25.55,111),(106,3,222))
-        m.box('MI_Ottone',(109*side,27.55,111),(2.4,1.4,222))
-        m.box('MI_Noce',(206*side,133.55,8),(7,232,16))
+        m.box('MI_Noce',(157.5*side,25.8,111),(107,2.5,222))
+        m.box('MI_Ottone',(109*side,27.65,111),(2.4,1.2,222))
+        m.box('MI_Noce',(206*side,138.3,8),(7,222.5,16))
         m.box('MI_Petrolio',(side*216,139.55,155),(10,230,310))
         m.box('MI_Petrolio',(side*157.5,14.55,111),(107,20,222))
     m.box('MI_Petrolio',(0,14.55,266),(422,20,88))
-    m.box('MI_Noce',(0,25.55,265),(421,3,86))
-    m.box('MI_Ottone',(0,27.55,226),(421,1.4,2.4))
-    m.box('MI_Miele',(0,27.55,233),(421,1.4,1.3))
-    m.box('MI_Schermo',(0,129.55,315),(422,250,10))
-    m.box('MI_Miele',(0,130.55,309),(278,156,3))
+    m.box('MI_Schermo',(0,139.55,315),(422,230,10))
+    m.box('MI_Miele',(0,130.55,308.75),(278,156,2.5))
     m.box('MI_Petrolio',(0,259.55,155),(422,10,310))
     ob=m.finish('098 · Riscontri del vestibolo',50000)
     for mat in ob.data.materials:
@@ -85,7 +82,7 @@ def balance(stage):
 def make():
     old=bpy.context.window.scene
     try:
-        fixed=reference('096','SM_Portone')
+        fixed=reference('108','SM_Portone')
         leaf=reference('097','SM_AntaIngresso')
         glass=reference('098','SM_Bussola')
         stage=bpy.data.scenes.new('098 · Portone e vestibolo')

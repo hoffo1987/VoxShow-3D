@@ -479,6 +479,96 @@ def threshold(a):
                 p.y,p.z=7+i*12.06+p.z,.26-p.y*.36
 
 
+def crown(a):
+    """Trave continua sul fronte. Il vetro e la gola tornano sulle pareti
+    con la stessa sezione delle cornici longitudinali di VoxFoyer.
+    """
+    def plank(name,mat,x0,x1,z0,z1,d0,d1,*parents):
+        a.m.box(mat,((x0+x1)/2,-(d0+d1)/2,(z0+z1)/2),(x1-x0,d1-d0,z1-z0))
+        return a.mark('crown.'+name,*parents)
+    bed=plank('beam',WOOD,-310,310,302.36,316.1,-WALL,11.35,'head.cornice.cap')
+    plank('opal',LIGHT,-294,294,303.32,304.68,11.35,12.45,bed)
+    for i,z in enumerate((305.64,314.93)):
+        slab(a,f'crown.bead.{i}',BRASS,0,z,11.35,11.92,584,.58,.273,.117,bed)
+    # L'inserto conserva un raggio continuo fino alle estremità.
+    a.block(BRASS,0,310.25,11.35,11.79,578,7.92,3.8,.164,20)
+    surround=a.mark('crown.rim',bed)
+    a.block('MI_Petrolio',0,310.25,11.79,12.13,576.92,6.84,3.26,.129,20)
+    field=a.mark('crown.field',surround)
+    for x in (-281,0,281):
+        tag=f'crown.stud.{x}'
+        tray=plate(a,tag,BRASS,x,310.25,[(12.13,2.61),(12.24,2.65),(12.41,2.53)],field)
+        dark=plate(a,tag+'.inset',BRONZE,x,310.25,[(12.41,2.17),(12.58,2.09)],tray)
+        burst(a,tag+'.star',x,310.25,12.58,1.79,1.87,dark)
+    for s in (-1,1):
+        key='crown.'+str(s)
+        # Due spessori diversi sopra il rivestimento e nella nicchia d'angolo.
+        lo,hi=sorted((s*176.4,s*310))
+        edge=plank('seat.'+str(s),WOOD,lo,hi,296.08,302.36,-WALL,1.45,bed)
+        lo,hi=sorted((s*176.4,s*302.9))
+        wing=plank('step.'+str(s),WOOD,lo,hi,296.08,302.36,1.45,11.35,bed,edge)
+        lo,hi=sorted((s*177,s*295.8))
+        plank('lip.'+str(s),INK,lo,hi,297,299,11.35,12.45,wing)
+        # Arresto 6 mm prima del supporto longitudinale a X 294.
+        slab(a,key+'.sill',BRASS,s*235.2,300.55,11.35,12.22,116.4,.94,.46,.196,wing)
+        for i in (-1,0,1):
+            start=5.1+abs(i)*12.6
+            end=276.33-abs(i)*11.3
+            slab(a,key+f'.line.{i}',BRASS,s*(start+end)/2,310.25+1.39*i,
+                 12.13,12.46,end-start,.62 if not i else .392,.18,.092,field)
+        for j in range(5):
+            u=s*(180.66+3.2*j)
+            plate(a,key+f'.pearl.{j}',BRASS,u,298,
+                  [(12.45,.481),(12.53,.506),(12.68,.46),(12.77,.27)],'crown.lip.'+str(s),n=28)
+
+
+def vestibule_crown(a):
+    """Faccia interna dal piano finito del muro fino al cielo del vestibolo.
+    Coordinate prima della riflessione. La fascia poggia anche sul rivestimento
+    delle spalle e si raccorda al bordo superiore dell'imbotte.
+    """
+    # La battuta entra fra i due fermagli e prolunga l'intradosso di 25 mm.
+    a.m.box(WOOD,(0,-25.8,221.8),(205.6,2.5,.4))
+    bridge=a.mark('inside.return','lintel')
+    a.m.box(WOOD,(0,-25.8,266),(422,2.5,88))
+    bed=a.mark('inside.board',bridge)
+    for j,(z,h,slot) in enumerate(((226,2.4,BRASS),(233,1.3,LIGHT),
+                                 (302.76,1.3,LIGHT),(306.22,1.16,BRASS))):
+        slab(a,'inside.rail.'+str(j),slot,0,z,27.05,28.25,419.6,h,.57,.236,bed)
+    a.block(BRASS,0,268,27.05,27.72,405.8,59.72,12.85,.29,22)
+    rim=a.mark('inside.rim',bed)
+    a.block('MI_Petrolio',0,268,27.72,28.18,403.47,57.39,11.68,.207,22)
+    field=a.mark('inside.panel',rim)
+    # Le stecche del ventaglio riprendono quelle delle ante sotto il sopraluce.
+    z0=249.62
+    for i in range(21):
+        theta=pi*(i+1)/22
+        polygon=[(r*cos(theta+q),z0+r*sin(theta+q)) for r,q in
+                 ((10.6,-.032),(40.65,-.048),(40.65,.048),(10.6,.032))]
+        shape=surface(polygon)
+        a.pierced(BRASS,[(d,shape(u)) for d,u in ((28.18,.08),(28.42,0),(28.73,.145))])
+        a.mark(f'inside.ray.{i}',field)
+    parent=field
+    for i,(r,start,end,slot) in enumerate(((9.2,28.18,28.67,BRASS),(7.81,28.67,29.03,WOOD))):
+        profile=surface([(r*cos(j*pi/64),z0+i*.28+r*sin(j*pi/64)) for j in range(65)])
+        a.pierced(slot,[(d,profile(w)) for d,w in ((start,.085),((start+end)/2,0),(end,.157))])
+        parent=a.mark(f'inside.disc.{i}',parent)
+    slab(a,'inside.horizon',BRASS,0,247.21,28.18,28.83,134,1.34,.66,.23,field)
+    for s in (-1,1):
+        key='inside.'+str(s)
+        for j in (-1,0,1):
+            x0=48+abs(j)*11.3
+            x1=158-abs(j)*11.3
+            slab(a,key+f'.line.{j}',BRASS,s*(x0+x1)/2,268+j*4.43,
+                 28.18,28.71,x1-x0,1.21 if not j else .81,.39,.163,field)
+        x=s*179
+        tray=plate(a,key+'.rim',BRASS,x,268,[(28.18,11.81),(28.45,11.96),(28.57,11.77)],field,n=88)
+        dark=plate(a,key+'.inset',BRONZE,x,268,[(28.57,10.48),(28.79,10.31)],tray,n=88)
+        burst(a,key+'.star',x,268,28.79,7.12,8.48,dark)
+        for j in (-1,1):
+            slot_head(a,key+f'.pin.{j}',x,268+9.34*j,28.79,s*.42+j*.66,dark,r=.469)
+
+
 def build(name,record=None):
     a=Relief(record)
     a.m=Model()
@@ -489,6 +579,8 @@ def build(name,record=None):
     a.m.box(WOOD,(0,14.55,221.8),(208,20,.4))
     a.mark('lintel','head','return.-1','return.1',*jambs,'return.-1.stop','return.1.stop')
     threshold(a)
+    crown(a)
+    reverse(a.m,lambda:vestibule_crown(a))
     obj=a.m.finish(name,210000)
     data=obj.data
     uv=data.uv_layers.active.data
@@ -509,6 +601,11 @@ def build(name,record=None):
             for i in p.loop_indices:
                 pos=data.vertices[data.loops[i].vertex_index].co
                 uv[i].uv=(pos.x*1.72,(pos.z-low)/h)
+    # L'FBX memorizza lo zero senza segno anche sulle facce specchiate.
+    for loop in uv:
+        u,v=loop.uv
+        if not u or not v:
+            loop.uv=(u or 0.,v or 0.)
     return obj
 
 

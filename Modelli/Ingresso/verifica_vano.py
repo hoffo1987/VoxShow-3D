@@ -9,7 +9,7 @@ import json
 import numpy as np
 
 
-OUT=Path(__file__).resolve().parents[2]/'Saved/096'
+OUT=Path(__file__).resolve().parents[2]/'Saved/108'
 
 
 def coords(obj):
@@ -38,14 +38,23 @@ def fit(obj,leaf):
     x,y,z=xyz.T
     # Due spalle grezze, architrave, legno di rivestimento, listelli, pedana e cielo opalino.
     bodies=[('architrave',(-211,4.55,222),(211,24.55,320)),
-            ('rivestimento',(-210.5,24.05,222),(210.5,27.05,308)),
-            ('filetto',(-210.5,26.85,224.8),(210.5,28.25,227.2)),
-            ('fascia',(-210.5,26.85,232.35),(210.5,28.25,233.65)),
+            ('soffitto',(-310,-707.45,316.1),(310,4.55,319.9)),
+            ('cielo',(-211,24.55,310),(211,254.55,320)),
             ('pedana',(-121,50.05,.005),(121,207.05,.235)),
-            ('diffusore',(-139,52.55,307.5),(139,208.55,310.5))]
+            ('diffusore',(-139,52.55,307.5),(139,208.55,310))]
     for s in (-1,1):
-        for label,x1,x2,y1,y2 in [('spalla',104,211,4.55,24.55),
-                    ('pannello',104,210,24.05,27.05),('listello',107.8,110.2,26.85,28.25)]:
+        for label,x1,x2,y1,y2,z1,z2 in (
+                ('parete',310,330,-707.45,4.55,0,320),('spalla alta',211,310,4.55,24.55,222,320),
+                ('doghe',177,303,-1.64,4.55,15,296),('risvolto',303.06,310,-105.95,-2.95,15,301),
+                ('isola',143,275,-343.45,-33.45,297.7,316.1),('fianco',204.07,211,30.55,240.55,16.6,308.6),
+                ('luce',292.9,294,-701.45,-12.45,303.32,304.68),
+                ('noce',294,310,-702.55,-11.35,302,316),
+                ('gola',292.2,295.8,-701.45,-12.45,297,299),
+                ('supporto',294,295.8,-702.55,-11.35,299,302)):
+            p,q=sorted((x1*s,x2*s))
+            bodies.append((label+str(s),(p,y1,z1),(q,y2,z2)))
+        for label,x1,x2,y1,y2 in [('spalla',104,310,4.55,24.55),
+                    ('pannello',104,211,24.55,27.05),('listello',107.8,110.2,27.05,28.25)]:
             p,q=sorted((x1*s,x2*s))
             bodies.append((label+str(s),(p,y1,0),(q,y2,222)))
     # Separazione per le scatole di ogni pezzo. Un contatto di piano è ammesso.
@@ -88,7 +97,65 @@ def inlays(source,fbx):
     assert values[0]==values[1]
     return values[0]
 
+def fittings(obj):
+    """Sedi superiori, contatti col muro e coincidenza dei profili di sala."""
+    import runpy
+    distance=runpy.run_path(str(Path(__file__).with_name('controllo_imbotte.py')))['distance']
+    spans=json.loads((OUT/'parti.json').read_text(encoding='utf-8'))
+    xyz=coords(obj)
+    mesh=obj.data
+    mesh.calc_loop_triangles()
+    faces=np.array([t.vertices[:] for t in mesh.loop_triangles])
+    eps=.00023
+    parts={}
+    start=0
+    for name,end,_ in spans:
+        parts[name]=slice(start,end)
+        start=end
+    seats={}
+    def contact(child,parent,axis,sign):
+        part=xyz[parts[child]]
+        plane=(part[:,axis]*sign).max()
+        footprint=part[abs(part[:,axis]*sign-plane)<eps]
+        ref=parts[parent]
+        patch=xyz[faces[(faces[:,0]>=ref.start)&(faces[:,0]<ref.stop)]]
+        flat=patch[(abs(patch[:,:,axis]*sign-plane)<eps).all(axis=1)]
+        assert len(flat)>0,(child,parent,plane)
+        err=distance(footprint,flat,axis)
+        assert err<eps,(child,parent,err)
+        seats[child+'/'+parent]=round(10*err,6)
+    for name,_,parents in spans:
+        if not name.startswith(('inside.','crown.')):
+            continue
+        if name=='crown.beam':
+            contact('head.cornice.cap',name,2,1)
+        elif name.startswith('crown.seat.'):
+            contact(name,'crown.beam',2,1)
+        elif name.startswith('crown.step.'):
+            contact(name,'crown.beam',2,1)
+            contact(name,parents[1],1,1)
+        elif name=='inside.board':
+            contact('inside.return',name,2,1)
+        else:
+            parent,=parents
+            contact(name,parent,1,-1 if name.startswith('inside.') else 1)
+    for part,wall,ceiling,w in (('crown.beam',4.55,316.1,310),('inside.board',24.55,310,211)):
+        pts=xyz[parts[part]]
+        assert sum(abs(pts[:,1]-wall)<eps)==4
+        assert sum(abs(pts[:,2]-ceiling)<eps)==4
+        assert abs(pts[:,0].min()+w)<eps and abs(pts[:,0].max()-w)<eps
+    for s in (-1,1):
+        for part,x,lo,hi in (('crown.opal',294,303.32,304.68),('crown.lip.'+str(s),295.8,297,299)):
+            p=xyz[parts[part]]
+            edge=p[(abs(p[:,0]-s*x)<eps)&(abs(p[:,1]+12.45)<eps)]
+            assert len(edge)==2 and np.allclose(sorted(edge[:,2]),[lo,hi],atol=eps,rtol=0)
+    return seats
+
+
 def verify(source,fbx,leaf):
+    seats=[fittings(ob) for ob in (source,fbx)]
+    assert seats[0]==seats[1]
+    (OUT/'sedi.json').write_text(json.dumps(seats[0],indent=2),encoding='utf-8')
     data=[fit(ob,leaf) for ob in (source,fbx)]
     assert data[0]==data[1]
     result=data[1]
@@ -97,5 +164,12 @@ def verify(source,fbx,leaf):
     result.update(inserti=len(margins),margine_inserti_mm=min(margins.values()))
     (OUT/'vano.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     assert not result['da_esaminare'],result['da_esaminare']
+    touches=result['contatti_riferimenti']
+    assert touches['soffitto']==['crown.beam'] and touches['cielo']==['inside.board']
+    for side in ('-1','1'):
+        assert 'crown.beam' in touches['noce'+side]
+        assert 'crown.step.'+side in touches['supporto'+side]
+        assert touches['gola'+side]==['crown.lip.'+side]
+        assert touches['luce'+side]==['crown.opal']
     assert min(result[k] for k in ('pedana_mm','soglia_mm','distanza_da_pedana_mm'))>0
     return result

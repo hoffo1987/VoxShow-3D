@@ -6,6 +6,7 @@
 [Integrazione 104](../../compiti/104-integrazione-ingresso.md) completata nella copia locale di UE 5.9 per le 23 istanze della partita e della visita.
 [Correzione 106](../../compiti/106-tangenti-ingresso.md) completata dopo il [collaudo 105](../../compiti/105-collaudo-ingresso.md). Corrette 13 mesh su 13. Alla riapertura in Unreal, nessuna tangente o binormale non valida nei dati di sorgente dei 13 modelli e nelle 21 riserve.
 [Revisione del portale 107](../../compiti/107-corona-portale.md) integrata in gioco. Raccordi, fasce e capitelli appartengono al modello 17. I 21 modelli sono stati ricontrollati dopo la modifica. La correzione delle basi si applica ora anche al nuovo portale.
+[Revisione del portone 108](../../compiti/108-corona-portone.md) integrata in gioco. La cornice della sala e il fregio del vestibolo fanno parte della voce 14. Controllati i 21 modelli dopo il salvataggio in Unreal.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
 [montaggio](../../Source/VoxShow/Private/Character/VoxFoyer.cpp) e [raccordo alle ali](../../Source/VoxShow/Private/Character/VoxWings.cpp).
@@ -35,7 +36,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 
 | N. | Modello | Soggetto | Stato |
 |---:|---|---|---|
-| 14 | `SM_Portone` | Telaio fisso e sopraluce | [Completato · 096](096-portone.md) |
+| 14 | `SM_Portone` | Telaio fisso e sopraluce | [096](096-portone.md) · [Raccordo completato · 108](108-corona-portone.md) |
 | 15 | `SM_AntaIngresso` | Battente mobile | [Completato · 097](097-anta.md) |
 | 16 | `SM_Bussola` | Vetrata piombata del vestibolo | [Completata · 098](098-bussola.md) |
 | 17 | `SM_Imbotte` | Portale fra sala e bivio | [099](099-imbotte.md) · [Raccordo completato · 107](107-corona-portale.md) |
@@ -61,7 +62,7 @@ Il montaggio diretto ha 20 nomi e 21 pose. Il chiamante aggiunge due plafoni al 
 - 11 comprende le sette lettere, la spia REC con ghiera, quattro tacche, quattro squadrette e 58 distanziali. Il marchio del sopraluce è integrato in 14 ed è rimasto invariato.
 - 12 comprende tazzina con ansa, caffè e crema, ventaglio di tredici raggi, piattino, freccia e 15 distanziali. In posa con 11 la punta rimane a 14,68 mm dal bordo del feltro.
 - 13 comprende due flange, mozzo e boccola, cinque colonnine, cinque raggi smaltati, cento tacche, viti, nastro con 106 perforazioni e sette fotogrammi, freccia e 11 distanziali. Insieme a 11 e 12 sono 84 appoggi sul feltro. Le punte delle due frecce distano 14,68 mm dai bordi.
-- 14 comprende fianchi fissi, vetri cannettati, ventagli, stelle e medaglioni, marchio sul sopraluce, cornice luminosa, sei cardini fissi e soglia a nove coste. Verificata la corsa con le due istanze attuali di 15. Il varco utile a 90° è di 162,70 cm.
+- 14 comprende fianchi fissi, vetri cannettati, ventagli, stelle e medaglioni, marchio sul sopraluce, cornice luminosa, sei cardini fissi e soglia a nove coste. Il 108 aggiunge la traversa in noce, i due risvolti, il profilo in opale, tre stelle in sala e il pannello posteriore con ventaglio di 21 raggi e due stelle. Verificata la corsa con le due istanze attuali di 15. Il varco utile a 90° è di 162,70 cm.
 - 15 comprende un’anta in due copie speculari sul portone 14. Ogni anta ha una lastra opalina a 23 coste, due ventagli traforati e due medaglioni, due maniglioni, tre boccole mobili, canne di noce, fermavetri e protezioni su entrambe le facce. Luce fra le prese a 90° di 162,70 cm.
 - 16 comprende la lastra piombata a 650 tessere, il telaio con battuta a muro, i fermavetri, le quattro borchie stellate e la ferramenta. I due battenti della voce 15 e il portone della 14 sono riutilizzati nella prova del vestibolo.
 - 17 comprende l’anima del portale, i risvolti e i due coprifili, le chiavi a stella, i pennacchi, quattro scarpe, due piastre interne e due diffusori con 28 ponticelli. Il 107 aggiunge le due traverse con quattro capitelli, due fasce verde petrolio, i due soli a 17 raggi e le luci superiori. La soglia rimane in mappa.

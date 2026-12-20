@@ -101,9 +101,15 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	// dell'opale (304 cm) il raccordo con i profili laterali è a X Portal-16.
 	auto* Arch = Item(TEXT("SM_Imbotte"),{Portal,0,0},90);
 	Slot(Arch,TEXT("MI_Opale"),Edge);
-	const double TrimEnd = Portal-16.;
-	const double TrimMid = (Back+TrimEnd)*.5;
-	const double TrimLength = TrimEnd-Back;
+	// Ogni estremità segue il taglio della sua traversa. Il vetro sporge
+	// di 11 mm dal noce a entrambi gli angoli. Quote dal muro grezzo.
+	auto Rail = [&](double Side, double Y, double Z, double Width, double Height,
+	                UMaterialInterface* Material, bool bLip)
+	{
+		const double Start = Back + (bLip ? 17. : 15.9);
+		const double End = Portal - (bLip ? 16. : 14.9);
+		Box({(Start+End)*.5,Side*Y,Z},{End-Start,Width,Height},Material);
+	};
 	Box({Mid,0,318},{Length,620,3.8},Ink);
 	auto* Cloud = Item(TEXT("SM_NuvolaIngresso"),{Mid+38,0,315});
 	Slot(Cloud,TEXT("MI_Petrolio"),Felt);
@@ -121,11 +127,10 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 		// Battiscopa a filo del rovere e cornici a filo della nuova traversa.
 		Box({Mid-1.25,S*308,7},{Length-2.5,4,14},Walnut);
 		Box({Mid-1.25,S*305.675,12},{Length-2.5,.65,1.24},Brass);
-		// Il dorso è 11 mm dietro al vetro e al labbro inferiore.
-		Box({TrimMid+.55,S*302,309},{TrimLength+1.1,16,14},Walnut);
-		Box({TrimMid,S*293.45,304},{TrimLength,1.1,1.36},Edge);
-		Box({TrimMid+.55,S*294.9,300.5},{TrimLength+1.1,1.8,3},Walnut);
-		Box({TrimMid,S*294.,298},{TrimLength,3.6,2},Black);
+		Rail(S,302,309,16,14,Walnut,false);
+		Rail(S,293.45,304,1.1,1.36,Edge,true);
+		Rail(S,294.9,300.5,1.8,3,Walnut,false);
+		Rail(S,294.,298,3.6,2,Black,true);
 		for (int32 I=1; I<=8; ++I)
 		{
 			Box({Back+I*Length/9.,S*309.8,158},{.48,.46,288},Black);
@@ -227,11 +232,10 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	Set.Softbox(O+FVector(Back+139,0,256),O+FVector(Back,0,139),Day,183,354,274,96);
 
 	// Vestibolo chiuso, con parete di vetro diffusore e pedana scanalata.
-	Box({Entry+125,0,315},{250,422,10},Ink);
-	Box({Entry+124,0,309},{156,278,3},Milk);
-	Box({Back-21,0,265},{3,421,86},Walnut);
-	Box({Back-23,0,226},{1.4,421,2.4},Brass);
-	Box({Back-23,0,233},{1.4,421,1.3},Edge);
+	// L'intradosso termina sul muro. Il fregio sopra le ante appartiene
+	// al telaio fisso. I pannelli inferiori si attestano alla sua base.
+	Box({Entry+115,0,315},{230,422,10},Ink);
+	Box({Entry+124,0,308.75},{156,278,2.5},Milk);
 	// La lastra piombata è retroilluminata, con una tinta diversa per
 	// ogni famiglia di tessere. Il sole resta visibile dietro alle ante.
 	auto* Dawn = Item(TEXT("SM_Bussola"),{Entry+.1,0,0},-90);
@@ -251,9 +255,9 @@ bool DressVoxFoyer(FVoxRoomDresser& Set, FVector O, double Entry, double Portal,
 	Pane(TEXT("MI_Opale"),{1.f,.825f,.432f},2.05f);
 	for (double S : {-1.,1.})
 	{
-		Box({Back-21,S*157,111},{3,106,222},Walnut);
-		Box({Back-23,S*109,111},{1.4,2.4,222},Brass);
-		Box({Entry+121,S*206,8},{232,7,16},Walnut);
+		Box({Back-21.25,S*157.5,111},{2.5,107,222},Walnut);
+		Box({Back-23.1,S*109,111},{1.2,2.4,222},Brass);
+		Box({Entry+116.25,S*206,8},{222.5,7,16},Walnut);
 	}
 	Box({Entry+126,0,.12},{157,242,.23},Black);
 	for (int32 I=-12; I<=12; ++I)

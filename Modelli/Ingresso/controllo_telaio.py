@@ -11,7 +11,7 @@ from mathutils.bvhtree import BVHTree
 import numpy as np
 
 HERE=Path(__file__).resolve().parent
-OUT=HERE.parents[1]/'Saved/096'
+OUT=HERE.parents[1]/'Saved/108'
 QA=runpy.run_path(str(HERE/'controllo_setto.py'))
 
 
@@ -81,6 +81,21 @@ def audit(obj,spans,label):
     # Il BVH può non segnalare due facce lunghe e sottili che giacciono sullo stesso piano.
     bounds={p['gruppo']:p['estremi'] for p in parts}
     index={p['gruppo']:i for i,p in enumerate(parts)}
+    # La battuta ha due sedi piane. Al loro incrocio il BVH può contare
+    # anche il solo spigolo comune al pannello e al vecchio architrave.
+    if 'inside.return' in bounds:
+        seam=('inside.board','lintel')
+        top,base=(bounds[k] for k in seam)
+        assert np.allclose(top[0][1:],base[1][1:],atol=.0002,rtol=0)
+        assert top[0][0]<base[0][0]<base[1][0]<top[1][0]
+        # Le due pareti sono parallelepipedi. Richiedere i due segmenti
+        # effettivi allo stesso Y,Z, anche se il BVH non vede il contatto.
+        for key,(a,b) in zip(seam,(top,base)):
+            xs=sorted(v.co.x*100 for v in mesh.vertices if tags[v.index]==key
+                      and abs(v.co.y*100-top[0][1])<.0002 and abs(v.co.z*100-top[0][2])<.0002)
+            assert len(xs)==2 and np.allclose(xs,[a[0],b[0]],atol=.0002,rtol=0)
+        expected.add(seam)
+        actual.add(seam)
     for k,l in expected-actual:
         if planar_fit(mesh,tags,k,l,bounds):
             actual.add((k,l))
@@ -117,12 +132,12 @@ def fixture(mesh,tags,label):
     """Verifica di spalle, architrave, pedana e risvolti del vestibolo."""
     blocks=[]
     for sign in (-1,1):
-        for x,y,z,w,depth,h in ((104,4.55,0,108,20,318),(104,24.05,0,106,3,222),
-                                (107.8,26.85,0,2.4,1.4,222)):
+        for x,y,z,w,depth,h in ((104,4.55,0,206,20,320),(104,24.55,0,107,2.5,222),
+                                (107.8,27.05,0,2.4,1.2,222)):
             left,right=sorted((sign*x,sign*(x+w)))
             blocks.append(((left,y,z),(right,y+depth,z+h)))
-    blocks.extend([((-104,4.55,222),(104,24.55,318)),
-                   ((-210.5,24.05,222),(210.5,27.05,308)),
+    blocks.extend([((-104,4.55,222),(104,24.55,320)),
+                   ((-211,24.55,310),(211,254.55,320)),
                    ((-121,50.05,0),(121,207.05,.38))])
     pts=np.asarray([v.co[:] for v in mesh.vertices])*100
     tris=np.asarray([t.vertices[:] for t in mesh.loop_triangles])
@@ -184,7 +199,7 @@ def swing(frame,leaf,label,inc=.5):
         points=[(x,y,z) for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])]
         trees.append(BVHTree.FromPolygons(points,[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]))
     for sign in (-1,1):
-        for x,y,w,d in ((104,4.55,107,20),(104,24.05,106,3),(107.8,26.85,2.4,1.4)):
+        for x,y,w,d in ((104,4.55,107,20),(104,24.55,107,2.5),(107.8,27.05,2.4,1.2)):
             ends=sorted((sign*x,sign*(x+w)))
             box((ends[0],y,0),(ends[1],y+d,222))
     # Massimo raggio nel cilindro dei cardini fino al fondo dell'imbotte.

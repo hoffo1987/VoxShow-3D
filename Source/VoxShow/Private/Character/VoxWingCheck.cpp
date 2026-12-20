@@ -379,6 +379,12 @@ struct FVoxWingCheck
 			Shot(TEXT("retro"),{-765,291,142},{-673,215,78});
 			Shot(TEXT("porcellana"),{-611,-134,94},{-643,-170,49});
 			Shot(TEXT("sopraluce"),{-957,61,212},{-1134,0,260});
+			// Quote di raccordo della cornice e verifica dal vestibolo.
+			Shot(TEXT("corona"),{-757,0,172},{-1130,0,215});
+			Shot(TEXT("corona-sx"),{-1001,168,242},{-1126,247,295});
+			Shot(TEXT("corona-dx"),{-1001,-168,242},{-1126,-247,295});
+			Shot(TEXT("corona-centro"),{-1024,0,258},{-1123,0,292});
+			Shot(TEXT("corona-atrio"),{-1362,0,170},{-1163,0,240});
 			Shot(TEXT("intarsio"),{-848,61,112},{-772,0,0});
 			Shot(TEXT("onice"),{-605,-49,71},{-548,-72,0});
 			Shot(TEXT("filo"),{-753,-39,33},{-775,4,0});

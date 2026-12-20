@@ -14,7 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE=Path(__file__).resolve().parent
 SAVED=HERE.parents[1]/'Saved'
-OUT=SAVED/'107'
+OUT=SAVED/'108'
 ROOM=runpy.run_path(str(HERE/'controllo_quinte.py'))
 SET=runpy.run_path(str(HERE/'portone_blender.py'))
 STUDIO=SET['STUDIO']['STUDIO']
@@ -57,8 +57,9 @@ def verify(arch,joinery,props,index):
     for ob in [arch,joinery,*props]:
         name=ob['piece']
         mesh=ob.data
-        if name in ('Imbotte','Quinte'):
-            mesh=reference('107' if name=='Imbotte' else '100',name,index).data
+        version={'Portone':'108','Quinte':'100','Imbotte':'107'}.get(name)
+        if version:
+            mesh=reference(version,name,index).data
         xyz=points(mesh,ob.matrix_world)
         meshes[name]=(mesh,xyz)
         bounds[name]=(xyz.min(0),xyz.max(0))
@@ -314,7 +315,7 @@ def save(sc):
 def make():
     old=bpy.context.window.scene
     try:
-        sc=bpy.data.scenes.new('107 · La sala e il bivio')
+        sc=bpy.data.scenes.new('108 · La sala e il bivio')
         bpy.context.window.scene=sc
         def put(original,key=None,pos=(0,0,0),yaw=0,scale=(1,1,1)):
             ob=original.copy()
@@ -344,7 +345,7 @@ def make():
             ('093','VoxShow',7.818,0,1.65,1.03),('094','Caffe',7.8181,1.69,1.66,.571),
             ('095','Pellicola',7.8181,-1.69,1.66,.571)):
             props.append(put(reference(tag,name),pos=(x,y,z),yaw=-pi/2,scale=(k,k,k)))
-        props.append(put(reference('096','Portone'),pos=(-3.5145,0,0),yaw=pi/2))
+        props.append(put(reference('108','Portone'),pos=(-3.5145,0,0),yaw=pi/2))
         props.append(put(reference('098','Bussola'),pos=(-6.059,0,0),yaw=pi/2))
         for side in (-1,1):
             props.append(put(reference('097','AntaIngresso'),'Anta'+str(side),

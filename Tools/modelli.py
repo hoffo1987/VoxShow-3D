@@ -304,6 +304,24 @@ def _measure(mesh, skeletal):
     return out
 
 
+# Questi FBX conservano le normali di Blender. MikkTSpace lascia alcuni assi
+# degeneri su dettagli sottili. La funzione dell'editor completa solo tali basi.
+ENTRANCE_BASES = {
+    "SM_BancoIngresso", "SM_TavoloLettura", "SM_Tramonto", "SM_Accordo",
+    "SM_Partitura", "SM_VoxShow", "SM_Caffe", "SM_Pellicola", "SM_Portone",
+    "SM_AntaIngresso", "SM_Seminato", "SM_NuvolaIngresso", "SM_Plafone",
+}
+
+
+def prepare_entrance_basis(mesh):
+    import unreal
+
+    count = unreal.VoxModelLibrary.prepare_entrance_tangents(mesh)
+    if count < 0:
+        raise RuntimeError(f"{mesh.get_name()}: dati non adatti al calcolo delle tangenti")
+    return count
+
+
 def import_one(item):
     import unreal
 
@@ -385,6 +403,8 @@ def import_one(item):
         result["nanite"] = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
         if result["nanite"] != opaque:
             raise RuntimeError(f"Impostazione Nanite inattesa per {name}")
+        if entrance and name in ENTRANCE_BASES:
+            result["angoli_corretti"] = prepare_entrance_basis(mesh)
     result.update(_measure(mesh, skeletal))
     if "obiettivo_riserva" in result:
         if result["triangoli"] <= 0:

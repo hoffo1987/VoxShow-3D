@@ -4,7 +4,7 @@
 
 **21 modelli unici · 23 istanze · 21 completati · 0 da completare.** Nessun altro modello del foyer in coda.
 [Integrazione 104](../../compiti/104-integrazione-ingresso.md) completata nella copia locale di UE 5.9 per le 23 istanze della partita e della visita.
-[Collaudo 105](../../compiti/105-collaudo-ingresso.md) eseguito in Unreal e in partita. Superati i controlli funzionali. Restano da correggere alcune tangenti e binormali nelle mesh di riserva di 13 modelli.
+[Correzione 106](../../compiti/106-tangenti-ingresso.md) completata dopo il [collaudo 105](../../compiti/105-collaudo-ingresso.md). Corrette 13 mesh su 13. Alla riapertura in Unreal, nessuna tangente o binormale non valida nei dati di sorgente dei 13 modelli e nelle 21 riserve.
 
 [Pianta](../../Data/pianta.json), [decisione 25](../../DECISIONI.md), [solidi della mappa](../../Tools/genera_mappa.py),
 [montaggio](../../Source/VoxShow/Private/Character/VoxFoyer.cpp) e [raccordo alle ali](../../Source/VoxShow/Private/Character/VoxWings.cpp).

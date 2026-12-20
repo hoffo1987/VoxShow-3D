@@ -10,7 +10,7 @@ import unreal as ue
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tools"))
 from prova_superfici_cinema import inspect_mesh
-from modelli import STUDIO_UCX, _measure
+from modelli import ENTRANCE_BASES, STUDIO_UCX, _measure
 from materiali import instance_name
 
 
@@ -27,8 +27,11 @@ def inspect_saved(name, original):
     if not all(settings.get_editor_property(flag) for flag in ("enabled", "explicit_tangents")):
         errors.append("Nanite o tangenti esplicite")
     editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
-    if editor.get_lod_build_settings(asset, 0).get_editor_property("recompute_normals"):
+    build = editor.get_lod_build_settings(asset, 0)
+    if build.get_editor_property("recompute_normals"):
         errors.append("ricalcolo delle normali attivo")
+    if name in ENTRANCE_BASES and build.get_editor_property("recompute_tangents"):
+        errors.append("ricalcolo delle tangenti attivo sulle basi già corrette")
     assignments = {}
     for slot in asset.get_editor_property("static_materials"):
         key = str(slot.get_editor_property("material_slot_name"))
@@ -57,7 +60,7 @@ def inspect_saved(name, original):
                     tex.get_editor_property("srgb") != (kind == "Tinta")):
                 errors.append("texture " + kind)
     for level, rendered in (("sorgente", False), ("riserva", True)):
-        vectors = inspect_mesh(asset, rendered)
+        vectors = inspect_mesh(asset, rendered, source_tangents=name in ENTRANCE_BASES)
         actual[level] = vectors
         for axis, counts in vectors.items():
             if not counts["elementi"] or counts["non_validi"]:
@@ -77,7 +80,7 @@ def verify():
         initial = {r["nome"]: r for r in json.loads(source.read_text(encoding="utf-8"))["modelli"]}
         if set(initial) != set(names):
             raise RuntimeError("Lotto 104 diverso dal foyer")
-    out = ROOT / "Saved/105/superfici.json"
+    out = ROOT / "Saved/106/superfici.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     results = {}
     for name in names:

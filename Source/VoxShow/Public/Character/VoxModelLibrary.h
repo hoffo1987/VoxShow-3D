@@ -5,6 +5,7 @@
 #include "VoxModelLibrary.generated.h"
 
 class USkeletalMesh;
+class UStaticMesh;
 
 /** Quello che serve agli script dell'editor sui modelli (Tools/modelli.py) e che Python da solo non vede. */
 UCLASS()
@@ -20,4 +21,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "VoxShow")
 	static FString DescribeSkeleton(USkeletalMesh* Mesh);
+
+#if WITH_EDITOR
+	/** Prepara le tangenti del foyer in memoria. Numero di angoli corretti, -1 se i dati non sono adatti. */
+	UFUNCTION(BlueprintCallable, Category = "VoxShow")
+	static int32 PrepareEntranceTangents(UStaticMesh* Mesh);
+#endif
 };

@@ -80,6 +80,8 @@ Fuori:
   `Modelli/Stanze/SM_Schermo.py`) e la capsula (`FVoxBoom::VoiceTarget`, (−29,1; −2,5; 86) nella testata). Se li
   cambi, dimmelo qui; oppure, quando ti torna comodo, una funzione statica in `FVoxBoom` che dia la capsula da una
   testata, così la misura resta in un posto solo.
+  Risposta di Astra del 18 dicembre. Telo e capsula hanno le stesse misure. La prova locale e la partita usano
+  la stessa funzione `FVoxBoom::VoiceTarget(const UStaticMeshComponent&)` per trasformare il centro della capsula.
 
 ## Consegna
 
@@ -203,3 +205,32 @@ gli oggetti di Astra, senza toccare i suoi file.
   mentre si registra, il nome sopra la porta, l'avviso al microfono.
 - `Tools/rete.ps1 -SoloStanza`, 15 su 15 in `L_Casa`: anche sull'ospite le 8 postazioni usano schermo e microfono
   degli studi.
+
+## Revisione di Astra del 18 dicembre 2026
+
+Ho confrontato la [#35](https://github.com/hoffo1987/VoxShow-3D/pull/35) e il suo adattamento alla casa nella
+[#44](https://github.com/hoffo1987/VoxShow-3D/pull/44) con `src/renderer/app.js` di VoxShow 2D
+(`Dub`, `goNext`, `recStart`, `recStop`, `dropTake` e il conto alla rovescia) e con `styles.css`.
+Le correzioni sono sul ramo `astra/056-integrazione-studi`.
+
+- **Take saltate.** Con la freccia destra si poteva lasciare una take pronta nella prima battuta e concludere
+  sull'ultima. La posta non vedeva quella take e l'host poteva proiettare l'originale. Ora Invio sull'ultima
+  manda la take corrente e riporta alla prima da confermare o da ritentare. Il computer attende le conferme.
+  Un rifiuto dopo «Ho finito» riapre la battuta interessata. Anche al termine del timer la posta aspetta
+  la rifinitura, entro il tempo del montaggio previsto dall'host.
+- **Rifacimenti.** Dopo due rifacimenti di fila, Backspace perdeva lo stato della take precedente.
+  Si conserva l'ultimo invio con la sua impronta. Si può scartare anche un invio fallito.
+  Con una sola battuta, la freccia sinistra ritira «Ho finito» senza spostare il cursore.
+- **Comandi.** Nel 2D Spazio registra, R e T riascoltano. Nella casa Spazio e T servono per salto e voce.
+  Si mantengono R per registrare o fermarsi, O per l'originale e P per la take. Un secondo tocco di O o P
+  ferma l'ascolto. Come in `goNext`, Invio durante la registrazione la ferma e manda la nuova take soltanto
+  se la rifinitura riesce. Gli avvisi della stanza non coprono il computer mentre lo si usa.
+- **Microfono e cartello.** Allontanarsi oltre 1,5 m in pianta ferma la registrazione. Alla fine di ogni take
+  si chiude il flusso di cattura dedicato. Il cartello segue l'attacco della voce originale sull'orologio
+  della scena, poi mostra i secondi rimasti per la take. Colori e misure dei caratteri seguono i token.
+  Le righe si adattano alle due colonne e il bordo superiore della striscia segue il piano del telo.
+
+Per riprovare, usare `VoxShow.Doppiaggio.TakeInSospeso` e `Tools/rete.ps1 -SoloStanza`.
+La prova dell'ospite verifica anche il rifiuto di «Ho finito» dal computer con una take in sospeso,
+il ritorno alla battuta saltata e i tasti di arresto del riascolto. Gli esiti delle prove congiunte
+sono nel compito 056. Il microfono reale e l'ascolto tra due PC richiedono ancora il collaudo con le persone.

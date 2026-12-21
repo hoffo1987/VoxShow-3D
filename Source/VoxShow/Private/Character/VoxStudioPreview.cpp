@@ -55,7 +55,8 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	Player = Character;
 	Lens = Player->FindComponentByClass<UCameraComponent>();
 	Mouth = Player->FindComponentByClass<UVoxMouthComponent>();
-	if (!Lens.IsValid() || !Mouth.IsValid() || !GetWorld()->GetGameViewport() || !Player->GetMesh()->GetSkeletalMeshAsset())
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Lens.IsValid() || !Mouth.IsValid() || !Viewport || !Player->GetMesh()->GetSkeletalMeshAsset())
 	{
 		return false;
 	}
@@ -98,7 +99,17 @@ bool UVoxStudioPreview::Start(AVoxPlayerController* Controller, AVoxCharacter* C
 	}
 #endif
 	Hands.Create(Character);
+	// La chiusura del menu riattiva gli eventi della finestra.
+	const bool bWasIgnoring = Viewport->IgnoreInput();
 	PC->SetMenuOpen(false);
+	if (bChecking)
+	{
+		// Fuori schermo mouse e tastiera del PC possono ancora cambiare la mira,
+		// il posto o la guida. Il copione manda i tasti direttamente al controller.
+		if (!bWasIgnoring) { MutedViewport = Viewport; }
+		Viewport->SetIgnoreInput(true);
+		Controller->FlushPressedKeys();
+	}
 	ReturnToStart();
 	CreateOverlay();
 	StartCinema();
@@ -307,6 +318,29 @@ void UVoxStudioPreview::LaunchHeld()
 	Hands.Launch(PC->GetControlRotation().Vector(), Player->GetVelocity());
 }
 
+int32 UVoxStudioPreview::AimedLightPanel() const
+{
+	const FVector AimDirection = PC->GetControlRotation().Vector();
+	const FVector PlayerEye = Player->GetPawnViewLocation();
+	const FVector Camera = Lens->GetComponentLocation();
+	const double Back = FMath::Max(0.,FVector::DotProduct(PlayerEye-Camera,AimDirection));
+	const int32 Panel = Room.FindLightPanel(Camera+Back*AimDirection,AimDirection);
+	return Room.IsNearLightPanel(Panel,PlayerEye) ? Panel : INDEX_NONE;
+}
+
+bool UVoxStudioPreview::AdjustLightPanel(int32 Step)
+{
+	const int32 Panel = AimedLightPanel();
+	if (Panel == INDEX_NONE) { return false; }
+	auto Next = Room.GetStudioLight(Panel);
+	if (Next.Adjust(Step))
+	{
+		Room.SetStudioLight(Panel,Next);
+		if (Panel == 0 && Step == 0) { Paint = Lighting = Next.Mode; }
+	}
+	return true;
+}
+
 void UVoxStudioPreview::UpdateHands(float Delta)
 {
 	const int32 Wheel = (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0)
@@ -318,7 +352,16 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 		Room.Arm.Adjust(Lens->GetComponentLocation(),PC->GetControlRotation().Vector(),Wheel,Extension,Delta);
 		return;
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::C)) { ToggleCable(); }
+	if (PC->WasInputKeyJustPressed(EKeys::C))
+	{
+		const int32 Studio = Hands.IsHolding() ? INDEX_NONE : AimedLightPanel();
+		if (Studio != INDEX_NONE)
+		{
+			PC->OpenLightPicker(*this, Room.StudioLighting(Studio), Studio);
+			return;
+		}
+		ToggleCable();
+	}
 	if (Hands.IsHolding())
 	{
 		const float Turn = (PC->IsInputKeyDown(EKeys::X) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::Z) ? 1.f : 0.f);
@@ -330,6 +373,9 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 	else
 	{
 		const int32 Tilt = int32(PC->IsInputKeyDown(EKeys::X)) - int32(PC->IsInputKeyDown(EKeys::Z));
+		const int32 Dimmer = int32(Wheel>0 || PC->WasInputKeyJustPressed(EKeys::PageUp))
+			- int32(Wheel<0 || PC->WasInputKeyJustPressed(EKeys::PageDown));
+		if (Dimmer != 0 && AdjustLightPanel(Dimmer)) { return; }
 		if (Wheel == 0 && Tilt == 0) { return; }
 		const EVoxControl Control = Room.ControlAt(Aim().GetComponent());
 		if (Control == EVoxControl::Lectern) { Room.Lectern.Adjust(Wheel,Tilt,Delta); }
@@ -340,6 +386,7 @@ void UVoxStudioPreview::UpdateHands(float Delta)
 void UVoxStudioPreview::Interact()
 {
 	if (Room.Arm.IsAdjusting() || Hands.IsHolding()) { ReleaseGrip(); return; }
+	if (AdjustLightPanel(0)) { return; }
 	if (InCinema())
 	{
 		if (bSeated) { StandUp(); }
@@ -476,11 +523,9 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 			FinishCheck(false, TEXT("verificare stanza_1 e modelli generati"));
 			return;
 		}
-		// In -game fuori schermo il mouse del PC condiviso può ancora spostare
-		// la mira. Solo nelle verifiche le rotazioni arrivano dal copione.
-		if (bChecking) { Controller->SetIgnoreLookInput(true); }
 		bStarted = true;
 		StartedAt = Since = FPlatformTime::Seconds();
+		if (bChecking) { return; } // Scarta anche le pressioni già elaborate in questo fotogramma.
 	}
 	if (!Player.IsValid() || !PC.IsValid() || !Lens.IsValid() || !Mouth.IsValid())
 	{
@@ -564,6 +609,11 @@ void UVoxStudioPreview::Tick(float DeltaSeconds)
 
 void UVoxStudioPreview::Deinitialize()
 {
+	if (UGameViewportClient* Viewport = MutedViewport.Get())
+	{
+		Viewport->SetIgnoreInput(false);
+		MutedViewport.Reset();
+	}
 	CloseCinema();
 	if (MicSamples && GEngine) { GEngine->RemovePerformanceDataConsumer(MicSamples); }
 	if (Overlay && GetWorld() && GetWorld()->GetGameViewport())
@@ -645,8 +695,10 @@ void UVoxStudioPreview::UpdateOverlay()
 		AimPoint->SetVisibility(EVisibility::Collapsed);
 		return;
 	}
+	const int32 Panel = AimedLightPanel();
+	const auto Light = Room.GetStudioLight(Panel == INDEX_NONE ? 0 : Panel);
 	const FString Label = bSpeaking ? TEXT("IN ONDA     ·     Voce simulata") :
-		FString::Printf(TEXT("SALA PROVE     ·     %s"), Moods[Lighting]);
+		FString::Printf(TEXT("SALA PROVE     ·     %s     %d%%"), Light.Name(), Light.Level*10);
 	if (Status->GetText().ToString() != Label) { Status->SetText(FText::FromString(Label)); }
 	const auto Hit = Aim();
 	const bool bLeaf = AimLeaf(Hit,false);
@@ -655,7 +707,7 @@ void UVoxStudioPreview::UpdateOverlay()
 	const auto* Window = Control == EVoxControl::None ? AimedWindow() : nullptr;
 	AimPoint->SetVisibility(bFirstPerson ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	AimPoint->SetText(FText::FromString(TEXT("•")));
-	AimPoint->SetColorAndOpacity(Room.Arm.IsAdjusting() || bLeaf || Item || Window || Control != EVoxControl::None
+	AimPoint->SetColorAndOpacity(Panel != INDEX_NONE || Room.Arm.IsAdjusting() || bLeaf || Item || Window || Control != EVoxControl::None
 		? FLinearColor(1.f,.55f,.13f) : FLinearColor(1.f,.97f,.88f,.8f));
 	const TCHAR* Listen = bSpeaking ? TEXT("F    Ferma la voce di prova") : TEXT("F    Ascolta la voce di prova");
 	FString Hint;
@@ -680,6 +732,11 @@ void UVoxStudioPreview::UpdateOverlay()
 		{
 			Hint = TEXT("F    Lascia     ·     Tieni premuto il sinistro per lanciare     ·     Rotella    Distanza     ·     Z / X    Ruota");
 		}
+	}
+	else if (Panel != INDEX_NONE)
+	{
+		Hint = FString::Printf(TEXT("C    Colore     ·     F    %s     ·     Rotella    Intensità %d%%"),
+			Moods[Light.RGB ? Light.Mode : (Light.Mode+1)%3],Light.Level*10);
 	}
 	else if (bLeaf) { Hint = TEXT("F    Sfiora la foglia"); }
 	else if (Room.Cable.IsHeadset(Item))
@@ -983,7 +1040,7 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 6:
 		if (Time < 1.) { return; }
-		if (Lighting != 1 || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("luci o prima persona")); return; }
+		if (Lighting != 0 || !Player->GetMesh()->bOwnerNoSee) { FinishCheck(false, TEXT("luci o prima persona")); return; }
 		Photo(TEXT("3-banco.png"));
 		break;
 	case 7:
@@ -999,7 +1056,7 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 9:
 		if (Time < .5) { return; }
-		if (bScreen || Lighting != 2) { FinishCheck(false, TEXT("spegnimento schermo o terza luce")); return; }
+		if (bScreen || Lighting != 1) { FinishCheck(false, TEXT("spegnimento schermo o luce Laguna")); return; }
 		Tap(EKeys::F);
 		Next();
 		break;
@@ -1204,9 +1261,14 @@ void UVoxStudioPreview::CheckDemo()
 		break;
 	case 56:
 		if (Time < 1.) { return; }
+		if (!bShowControls) { FinishCheck(false, TEXT("tenda: H non ha riaperto la guida")); return; }
 		TestWindow = AimedWindow();
-		if (!TestWindow.IsValid() || !Prompt->GetText().ToString().Contains(TEXT("Abbassa")))
-		{ FinishCheck(false, TEXT("comando tenda davanti al divano")); return; }
+		if (!TestWindow.IsValid()) { FinishCheck(false, TEXT("tenda: mira fuori portata davanti al divano")); return; }
+		if (!Prompt->GetText().ToString().Contains(TEXT("Abbassa")))
+		{
+			FinishCheck(false, *FString::Printf(TEXT("tenda: suggerimento inatteso «%s»"), *Prompt->GetText().ToString()));
+			return;
+		}
 		Photo(TEXT("26-tenda-aperta.png"));
 		break;
 	case 57:

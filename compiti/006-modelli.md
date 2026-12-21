@@ -33,14 +33,14 @@ Le immagini sono riferimenti flessibili. Dopo il confronto 07, l’utente ha sce
   senza finestra, scrive l'FBX; rilanciato, dà lo stesso modello.
 - [x] Le misure tornano con `Data/pianta.json`: la porta entra nell'apertura (110 × 220 cm) e una persona è alta circa
   180 cm.
-- [ ] Nomi, orientamento, origine, slot dei materiali e numero di triangoli come in `CONTRATTI.md`; nella consegna,
+- [x] Nomi, orientamento, origine, slot dei materiali e numero di triangoli come in `CONTRATTI.md`; nella consegna,
   una tabella con i triangoli di ogni modello.
 - [ ] Una foto di ogni modello dentro la casa, fatta in Unreal, in `docs/arte/modelli/`.
-- [ ] Il personaggio di prova, in Unreal:
+- [x] Il personaggio di prova, in Unreal (007, 011 e 017, con scheletro originale e movimento della decisione 24):
   - cammina e corre con le animazioni del manichino di UE5, senza ritocchi;
   - apre la bocca con la forma `BoccaAperta`.
   Nella consegna c'è scritto se regge e cosa non va.
-- [ ] `docs/arte/asset.md`: una tabella delle cose prese pronte, con nome, link, licenza, prezzo e cosa coprono.
+- [x] [Inventario](../docs/arte/asset.md): una tabella delle cose prese pronte, con nome, link, licenza, prezzo e cosa coprono.
   - Ogni licenza deve permettere un gioco venduto su Steam; quelle incerte si escludono, non si segnalano.
   - In fondo, una proposta di spesa totale, anche zero, con le alternative gratuite.
 
@@ -286,3 +286,17 @@ facce, slot, assi e unità. Controllati anche UV video, pesi delle ossa e forma 
 di area nulla. Gli oggetti piccoli restano sotto 1.000 triangoli, quelli grandi sotto 5.000 e il doppiatore
 03 supera la quota iniziale con l’autorizzazione dell’utente. Le immagini di Blender sono anteprime locali.
 Restano aperti il collaudo del 007 in Unreal, le foto nella casa e la tabella degli asset pronti. Nessun acquisto.
+
+### Verifica del 18 dicembre 2026
+
+Il [007](007-modelli-in-unreal.md) e il [017](017-movimento-03.md) documentano
+le prove del personaggio, la bocca e le deroghe alla prima richiesta. Le tabelle sopra
+descrivono il primo giro. Per le revisioni successive valgono i conteggi del
+[014](014-studio.md) e dei relativi compiti. La [ricognizione](../docs/arte/asset.md)
+propone zero euro di acquisti per M1. La scelta del budget resta dell'utente.
+
+La [galleria locale](../docs/arte/modelli/index.html) mostra le versioni attuali
+in Unreal. La priorità dell'utente è passata alle revisioni 042–059. Plafoniera,
+targa e TV del primo prototipo hanno lasciato il posto ai modelli delle ali e del
+ristoro. Le immagini restano in `Saved` e vengono richiamate dalla galleria,
+senza caricare nuovi binari su Git LFS.

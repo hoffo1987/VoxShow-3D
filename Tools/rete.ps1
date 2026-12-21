@@ -390,6 +390,8 @@ try {
         $fineKH = Wait-VoxRiga $hostK 'cinema-prova: (FATTO|FALLITO)' 30
         $null = Test-Passo "cinema: e l'host, con la scena a tempo" ($(if ($fineKH -match 'FATTO') { $fineKH })) $hostK.Log
         $passiK = @(
+            @($hostK, 'cinema-prova: preso il rullo al banco e montato sul perno con E', "l'host prende e monta il rullo in cabina"),
+            @($ospiteK, 'cinema-prova: rullo sul perno anche dopo il rientro', 'il rullo rimane sul proiettore al rientro'),
             @($ospiteK, 'scena-rete: del rullo \w+ ho 2 take, le altre 2 le chiedo all''host', "l'ospite ha già le sue take e chiede all'host le altre due"),
             @($hostK, 'scena-rete: a .+ sono arrivate tutte le take del rullo: 2 file su 2', "l'host gli manda le due take"),
             @($hostK, 'la proiezione di «Prova cinema B» parte tra 3\.5 s \(tutti sono pronti\)', 'la proiezione parte quando tutti hanno il rullo'),
@@ -452,7 +454,7 @@ try {
     $takeHostD = Join-Path $provaStanza 'take-host'
     $takeOspiteD = Join-Path $provaStanza 'take-ospite'
     $mutoD = 'au.LinearGainScalarForFinalOutut 0'
-    $hostD = Start-VoxIstanza 'stanza-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeHostD`" `"-ExecCmds=$mutoD, Vox.Ospita, Vox.ProvaStanza host`"" -ConSuono
+    $hostD = Start-VoxIstanza 'stanza-host' "-nosteam -VoxLan -VoxMaxGiocatori=2 `"-VoxPacks=$packStanza`" `"-VoxTakeDir=$takeHostD`" `"-ExecCmds=$mutoD, Vox.Ospita, Vox.ProvaStanza host`"" -ConSuono -ConVideo:$ConVideo
     $prontoD = Wait-VoxRiga $hostD 'stanza-prova: (host: pack pronto|FALLITO)'
     $prontoD = if ($prontoD -match 'pack pronto') { $prontoD }
     $apertaD = if ($prontoD) { Wait-VoxRiga $hostD 'rete: serata aperta' 60 }
@@ -463,8 +465,11 @@ try {
         $fineHD = Wait-VoxRiga $hostD 'stanza-prova: (FATTO|FALLITO)' 30
         $null = Test-Passo "stanza: e quella dell'host" ($(if ($fineHD -match 'FATTO') { $fineHD })) $hostD.Log
         $passiD = @(
+            @($hostD, 'stanza-prova: host: visita riuscita, spia 2 poi 0', 'il visitatore segue la clip muta al tempo della voce e le spie si accendono e si spengono'),
             @($hostD, 'serata: .+ prende la stanza stanza_2', "l'ospite prende la stanza in cui entra"),
             @($hostD, 'stanza-prova: host: la targhetta dice «.+»', 'la targhetta della porta dice di chi è'),
+            @($ospiteD, 'copione: stanza_2, battuta 1/2, 01_Uno,', 'sul leggio la prima battuta di Uno'),
+            @($ospiteD, 'copione: stanza_2, battuta 2/2, 03_Uno,', 'il leggio salta la battuta di Due'),
             @($hostD, 'serata: no a .+: la stanza stanza_2 è di ', "l'host non può prendere la stanza dell'ospite"),
             @($ospiteD, 'stanza: scena pronta in .+: 2 mie battute mute, 2 originali letti', "l'ospite prepara la scena senza le sue battute"),
             @($ospiteD, 'stanza: lo schermo della stanza stanza_2 è acceso', 'lo schermo della sua stanza si accende'),

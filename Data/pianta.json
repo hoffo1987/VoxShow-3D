@@ -22,12 +22,12 @@
     ]
   },
   "kinds": {
-    "dubbing": { "room_width": 880, "depth": 600, "reverb": "studio", "light": 700 },
+    "dubbing": { "room_width": 880, "depth": 900, "reverb": "studio", "light": 700 },
     "lounge": { "room_width": 1000, "depth": 900, "reverb": "ristoro", "light": 1600 },
     "projector": { "room_width": 700, "depth": 600, "reverb": "proiettore", "light": 700 }
   },
   "rooms": [
-    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 500, "entrance": "door", "depth": 900 },
+    { "id": "stanza_1", "name": "Stanza 1", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 500, "entrance": "door" },
     { "id": "stanza_2", "name": "Stanza 2", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 1400, "entrance": "door" },
     { "id": "stanza_3", "name": "Stanza 3", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 2300, "entrance": "door" },
     { "id": "stanza_4", "name": "Stanza 4", "kind": "dubbing", "wing": "corridoio_sx", "side": "left", "at": 3200, "entrance": "door" },

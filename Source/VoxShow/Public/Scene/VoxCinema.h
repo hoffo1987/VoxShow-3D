@@ -48,6 +48,7 @@ public:
 
 	/** Se lo schermo sta suonando la proiezione. */
 	bool IsShowing() const { return bRunning; }
+	bool HasEnded() const { return bEnded; }
 
 	/** Per le prove: lo schermo, l'istante (su questo PC) in cui si sente lo zero, quante volte è ripartita. */
 	AVoxScreen* GetScreen() const { return Screen; }

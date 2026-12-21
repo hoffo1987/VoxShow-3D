@@ -2,6 +2,7 @@
 #include "Components/BoxComponent.h"
 #include "Math/RotationMatrix.h"
 #include "World/VoxDoor.h"
+#include "Scene/VoxProjector.h"
 
 // La cabina e il pianerottolo sono riferiti allo stesso vano del 031.
 // Il punto zero della macchina è il centro del suo basamento.
@@ -324,9 +325,12 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 	Sign(TEXT("35 mm   /   24"),Machine+FVector(-77.04,6,144),180,3.74f,22);
 	auto* Stock=Set.Grain(Set.BoothMetal,{.018f,.012f,.0109f},.68f,3.8f);
 	Stock->SetScalarParameterValue(TEXT("Roughness"),.477f);
+	UStaticMeshComponent* Feed = nullptr;
+	USceneComponent* Takeup = nullptr;
 	for (int32 I=0;I<2;++I)
 	{
-		const FVector Center=Machine+FVector(I ? 4. : -2.,-43,I ? 64. : 188.);
+		const FVector Center=I ? Machine+FVector(4,-43,64)
+			: Unit->GetSocketTransform(TEXT("Rullo"),RTS_Actor).GetLocation()-Booth;
 		const double Radius=I ? 13 : 18;
 		// L'origine del modello è sul bordo. Il perno fisso porta sia le
 		// flange sia il rotolo di pellicola, senza spostare il mozzo.
@@ -338,7 +342,8 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 		Spindle->SetRelativeRotation(FRotator(0,90,0));
 		Spindle->ComponentTags.Add(TEXT("BoothSpindle"));
 		Spindle->RegisterComponent();
-		auto* Reel=Part(TEXT("SM_Rullo"),Center-FVector(0,0,23),0);
+		auto* Reel=Part(TEXT("SM_Rullo"),Center,0);
+		Reel->AddLocalOffset(-Reel->GetSocketTransform(TEXT("Presa"),RTS_Component).GetLocation());
 		Reel->AttachToComponent(Spindle,FAttachmentTransformRules::KeepWorldTransform);
 		Reel->ComponentTags.Add(I==0 ? TEXT("BoothFeed") : TEXT("BoothTakeup"));
 		// Collider stabile sul perno. Il nastro passa tra le due flange.
@@ -346,7 +351,27 @@ void DressVoxBooth(FVoxRoomDresser& Set,const FVector& Booth)
 		Roll->SetRelativeRotation(FRotator(0,0,90));
 		Roll->AttachToComponent(Spindle,FAttachmentTransformRules::KeepWorldTransform);
 		Roll->SetCastShadow(true);
-		Block(Center,{41,6,41},Iron,true)->SetVisibility(false);
+		if (I) { Takeup = Spindle; }
+		else { Feed = Reel; }
+		if (I || Set.bPreview) { Block(Center,{41,6,41},Iron,true)->SetVisibility(false); }
+	}
+	if (!Set.bPreview && Feed && Takeup)
+	{
+		// In fondo al banco, una culla per la copia da proiettare. Due
+		// tacche fermano il bordo a quota 90, lasciando libero il mozzo.
+		const FVector Stand(40,-229,0);
+		Block(Stand+FVector(0,0,4),{52,36,8},Iron,true);
+		Block(Stand+FVector(0,0,44),{47,31,72},Walnut,true);
+		Block(Stand+FVector(0,0,80),{56,37,2},Brass);
+		Block(Stand+FVector(0,0,85),{58,38,10},Enamel,true);
+		for (double Side : {-1.,1.})
+		{
+			Block(Stand+FVector(13*Side,0,91.5),{3,10,3},Brass);
+			Block(Stand+FVector(0,5*Side,92),{27,1,4},Rubber);
+		}
+		auto* State = Sign(TEXT("PREPARAZIONE"),Stand+FVector(0,19.1,85),90,4.7f,53);
+		const FVector Hub = Set.Stage->GetActorTransform().TransformPosition(Booth+Stand+FVector(0,0,113));
+		AVoxProjector::Install(*Unit,*Feed,*Takeup,*State,Hub);
 	}
 	// Da entrambi i lati del vano, il pavimento riceve la luce delle due sospensioni.
 	auto* BenchLight=Set.Softbox(Booth+FVector(-62,-211,253),Booth+FVector(-48,-112,92),Warm,421,451,259,34,true);

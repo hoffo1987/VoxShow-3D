@@ -18,6 +18,8 @@
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "Game/VoxEveningClient.h"
+#include "Game/VoxPlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
@@ -34,6 +36,7 @@
 #include "Packs/VoxPackSubsystem.h"
 #include "Packs/VoxVideo.h"
 #include "Scene/VoxCinema.h"
+#include "Scene/VoxProjector.h"
 #include "Scene/VoxSceneSound.h"
 #include "Scene/VoxScreen.h"
 #include "Take/VoxTake.h"
@@ -321,6 +324,7 @@ namespace VoxCinemaProbe
 				{
 					return true;
 				}
+				if (!View.bReelHeld)
 				{
 					// La scena del cinema è quella scelta, non un altro pack con le stesse battute.
 					const FVoxDubPack* Pack = Client->FindScenePack();
@@ -330,10 +334,27 @@ namespace VoxCinemaProbe
 						Failure = TEXT("l'host prepara un'altra variante della scena");
 					}
 				}
-				// Subito: la proiezione deve aspettare da sola che l'ospite abbia le take.
-				Report(TEXT("rullo pronto: lo monto subito"));
-				Client->Ask(EVoxEveningAsk::Proietta);
-				Next(Now);
+				{
+					// Due gesti distinti. Si sposta solo il personaggio: gli occhi, le collisioni
+					// e le richieste alla serata passano dallo stesso comando E della partita.
+					auto* World = Cinema.GetWorld();
+					auto* PC = Cast<AVoxPlayerController>(World->GetFirstPlayerController());
+					auto* Unit = AVoxProjector::Find(World);
+					APawn* Body = PC ? PC->GetPawn() : nullptr;
+					if (!Body || !Unit) { return End(TEXT("FALLITO (cabina o personaggio assente)")); }
+					PC->SetMenuOpen(false);
+					const bool bMount = View.bReelHeld;
+					const FVector Aim = Unit->Target(bMount);
+					const FVector Feet(Aim.X, Aim.Y + (bMount ? -100. : 90.), Unit->GetActorLocation().Z);
+					if (!Body->TeleportTo(Feet + FVector(0,0,Body->GetSimpleCollisionHalfHeight()+2.), FRotator(0,bMount ? 90 : -90,0)))
+					{
+						return End(TEXT("FALLITO (accesso al banco o alla macchina ostruito)"));
+					}
+					PC->SetControlRotation((Aim - Body->GetPawnViewLocation()).Rotation());
+					PC->Interact();
+					if (bMount) { Next(Now); }
+					else if (!View.bReelHeld) { return End(TEXT("FALLITO (il rullo rimane sul banco)")); }
+				}
 				return true;
 			case 5:
 			{
@@ -341,6 +362,9 @@ namespace VoxCinemaProbe
 				{
 					return true;
 				}
+				const auto* Unit = AVoxProjector::Find(Cinema.GetWorld());
+				if (!Unit || !Unit->IsMounted()) { return End(TEXT("FALLITO (il rullo non coincide con il perno)")); }
+				Report(TEXT("preso il rullo al banco e montato sul perno con E"));
 				TArray<FString> Ready;
 				for (const FVoxEveningPlayer& Player : View.Players)
 				{
@@ -454,6 +478,9 @@ namespace VoxCinemaProbe
 				{
 					return true;
 				}
+				const auto* Unit = AVoxProjector::Find(World);
+				if (!Unit || !Unit->IsMounted()) { return End(TEXT("FALLITO (rullo assente dopo il rientro)")); }
+				Report(TEXT("rullo sul perno anche dopo il rientro"));
 				const double Shift = Cinema.GetLocalStart() - ZeroBefore;
 				Report(FString::Printf(TEXT("rientrato: la scena riprende a %.1f s, zero spostato di %+.1f ms"), Now - Cinema.GetLocalStart(), Shift * 1000.0));
 				if (FMath::Abs(Shift) > MaxZeroShift)

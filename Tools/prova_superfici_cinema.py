@@ -22,7 +22,7 @@ def inspect_vectors(values):
     return {"elementi": len(vectors), "non_validi": invalid}
 
 
-def inspect_mesh(asset, rendered):
+def inspect_mesh(asset, rendered, *, source_tangents=False):
     level = ue.GeometryScriptMeshReadLOD()
     level.set_editor_property("lod_type", ue.GeometryScriptLODType.RENDER_DATA if rendered
                               else ue.GeometryScriptLODType.SOURCE_MODEL)
@@ -43,7 +43,7 @@ def inspect_mesh(asset, rendered):
     if not valid or gaps:
         raise RuntimeError(f"Indici delle normali non continui per {asset.get_name()}")
     row = {"normali": inspect_vectors(normals)}
-    if rendered:
+    if rendered or source_tangents:
         if hasattr(mesh, "get_mesh_tangent_element_values"):
             tangent, bitangent, valid, gaps = mesh.get_mesh_tangent_element_values()[-4:]
         else:
@@ -99,7 +99,8 @@ def verify():
     ue.log(f"superfici cinema: OK, {len(report)} modelli, {count} materiali, {count*3} texture")
 
 
-try:
-    verify()
-finally:
-    ue.SystemLibrary.quit_editor()
+if __name__ == "__main__":
+    try:
+        verify()
+    finally:
+        ue.SystemLibrary.quit_editor()

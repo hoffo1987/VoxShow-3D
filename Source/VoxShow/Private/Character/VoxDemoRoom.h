@@ -5,6 +5,8 @@
 #include "VoxFoliage.h"
 #include "VoxHeadphoneCable.h"
 #include "VoxLectern.h"
+#include "VoxScriptBook.h"
+#include "VoxStudioLighting.h"
 
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -20,6 +22,12 @@ struct FVoxDemoRoom
 {
 	bool Create(UWorld* World, const FBox& Bounds, bool bPreview = true);
 	void SetLighting(int32 Mode);
+	void SetStudioLight(int32 Index, FVoxLightSetting Next);
+	FVoxStudioLighting& StudioLighting(int32 Index) { check(Index >= 0 && Index < 8); return LightingRigs[Index]; }
+	void TickLighting(float Delta);
+	FVoxLightSetting GetStudioLight(int32 Index) const;
+	int32 FindLightPanel(const FVector& Eye, const FVector& Direction) const;
+	bool IsNearLightPanel(int32 Index, const FVector& Eye) const;
 	void SetPaint(int32 Paint);
 	void SetScreen(bool bOn);
 	void SetOnAir(bool bOn);
@@ -55,6 +63,7 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioProp>> Items;
 
 	FVoxBoom Arm;
+	FVoxScriptBook Book;
 	struct FDemoLectern : FVoxLectern
 	{
 		TArray<FText> Scenes[2];
@@ -66,6 +75,7 @@ struct FVoxDemoRoom
 	TArray<TWeakObjectPtr<AVoxStudioWindow>> Windows;
 
 private:
+	bool BuildStudio(UWorld* World, const FBox& Bounds, bool bPreview, int32 Index);
 	FVoxFoliage Foliage;
 	bool bLoaded = false;
 	FVector2D Sink = FVector2D::ZeroVector;
@@ -75,7 +85,7 @@ private:
 	void UpdatePad(int32 Side);
 	void StepSeat(float Delta);
 	TMap<TWeakObjectPtr<UPrimitiveComponent>, EVoxControl> Controls;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Bulb;
+	FVoxStudioLighting LightingRigs[8];
 	TWeakObjectPtr<UMaterialInstanceDynamic> RackLed;
 	TArray<TWeakObjectPtr<USceneComponent>> Reading;
 	TArray<TWeakObjectPtr<USceneComponent>> Sliders;
@@ -83,13 +93,9 @@ private:
 	float MixPosition = .75f;
 	float Meter = 0.f;
 	int32 LastLevel = -1;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Wall;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Accent;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Projection;
 	TWeakObjectPtr<UMaterialInstanceDynamic> StudioLights[8];
 	TWeakObjectPtr<UMaterialInstanceDynamic> LoungeLight;
-	TWeakObjectPtr<UTextRenderComponent> MonitorTheme;
-	TWeakObjectPtr<UPointLightComponent> TallyLight;
-	TArray<TWeakObjectPtr<UPointLightComponent>> Washes;
+	TWeakObjectPtr<UPointLightComponent> TallyLights[8];
 	TArray<TWeakObjectPtr<USceneComponent>> Graphics;
 };

@@ -56,6 +56,10 @@ enum class EVoxEveningAsk : uint8
 	HoIlRullo,
 	/** A: l'id di una stanza di doppiaggio (AVoxRoom::RoomId), vuoto per lasciare la propria (compito 025). */
 	Stanza,
+	/** L'host prende il rullo dal banco in cabina. A: l'impronta di questo giro. */
+	PrendiRullo,
+	/** A: il proprio nome pubblico. La chiave di rete resta quella di chi invia la richiesta. */
+	Nome,
 };
 
 USTRUCT()
@@ -186,6 +190,25 @@ struct VOXSHOW_API FVoxEveningPlayer
 	FString Room;
 };
 
+/** Il conto alla rovescia sul computer e sul telo usa lo stesso orologio dell'host. */
+USTRUCT()
+struct VOXSHOW_API FVoxRoundTimer
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	double EndSeconds = 0.0;
+
+	UPROPERTY()
+	int32 Duration = 0;
+
+	int32 SecondsLeft(double ServerTime) const
+	{
+		// Subito dopo il via la stima dell'ora sul client può essere ancora indietro.
+		return FMath::CeilToInt32(FMath::Clamp(EndSeconds - ServerTime, 0.0, static_cast<double>(Duration)));
+	}
+};
+
 /** Tutto lo stato della serata: AVoxGameState lo replica così com'è. */
 USTRUCT()
 struct VOXSHOW_API FVoxEveningView
@@ -217,6 +240,10 @@ struct VOXSHOW_API FVoxEveningView
 	UPROPERTY()
 	FString ReelPrint;
 
+	/** Durante Rullo, false sul banco e true nella mano dell'host. In Proiezione è sul perno. */
+	UPROPERTY()
+	bool bReelHeld = false;
+
 	/**
 	 * Quando si sente lo zero della scena al cinema, sull'orologio dell'host (FPlatformTime dell'host, UVoxHostClock);
 	 * zero se la proiezione non va (compito 021).
@@ -234,7 +261,7 @@ struct VOXSHOW_API FVoxEveningView
 
 	/** Fine del timer, in secondi del server (GetServerWorldTimeSeconds); zero se non c'è. */
 	UPROPERTY()
-	double TimerEnd = 0.0;
+	FVoxRoundTimer Timer;
 
 	/** Quante volte si è dato il via in questa serata. */
 	UPROPERTY()
@@ -305,7 +332,9 @@ public:
 	const FVoxEveningView& View() const { return State; }
 
 	// Chi c'è. Now è in secondi del server.
+	static FString CleanNickname(const FString& Text);
 	void Join(const FString& Key, const FString& Name, bool bHost, double Now);
+	void Rename(const FString& Key, const FString& Requested);
 	void Leave(const FString& Key, double Now);
 	void SetHasScene(const FString& Key, const FString& Print, int32 Load = -1);
 
@@ -317,6 +346,7 @@ public:
 	FString Done(const FString& By, bool bDone, double Now);
 	FString EndDubbing(const FString& By, double Now);
 	FString BackToWaiting(const FString& By);
+	FString PickUpReel(const FString& By);
 	/** Il rullo sul proiettore (compito 021): la proiezione parte quando tutti i PC presenti sono pronti. */
 	FString MountReel(const FString& By, double Now);
 	FString ReplayShow(const FString& By);

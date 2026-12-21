@@ -20,6 +20,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	static AVoxGameState* Get(const UObject* WorldContext);
+	/** Lo stesso nome che compare nel cast. Nessun identificativo di rete durante la prima replica. */
+	static FString GetPublicName(const APlayerState* Player);
 
 	const FVoxEveningView& GetEvening() const { return Evening; }
 

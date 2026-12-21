@@ -15,22 +15,28 @@
 #   ... -Stanza                                                            la stanza di doppiaggio com'è per chi doppia
 #                                                                          (compito 025, Vox.ProvaStanza foto): al
 #                                                                          microfono, dall'ingresso, la porta, mentre
-#                                                                          registra e con la take pronta, con i messaggi
+#                                                                          registra, con la take pronta e sul copione
+#                                                                          prima e dopo il giro di pagina, con i messaggi
 #                                                                          a schermo, in Saved\Foto\Stanza\
 #   ... -Computer                                                          il computer della stanza (compito 026,
 #                                                                          Vox.ProvaComputer foto): da lontano, il
 #                                                                          cast, pronti per il via e nel doppiaggio,
 #                                                                          in Saved\Foto\Computer\
-#   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 15 viste in Saved\Foto\Partita
+#   ... -Casa -Profilo Medium -SenzaBuild                                   partita reale, 19 viste in Saved\Foto\Partita
+#   ... -Verde -Profilo Epic -SenzaBuild                                    piante degli otto studi in Saved\Foto\Verde
+#   ... -LuciStudio -Profilo Epic -SenzaBuild                               atmosfere e intensità in Saved\Foto\LuciStudio
+#   ... -ColoreStudio -Profilo Epic -SenzaBuild                             selettore e tinte in Saved\Foto\ColoreStudio
 # Prima compila e rifà modelli e mappa se serve (Tools\build.ps1). Dice in una riga com'è andata.
 
 param([string]$Modello = '', [string]$Luogo = 'foyer', [string]$Animazione = 'Fermo', [double]$Tempo = 0.3,
     [double]$Bocca = 0, [string]$Livello = '', [double]$Attesa = 4, [string]$Risoluzione = '1600x900',
     [switch]$Gruppo, [switch]$SoloLuceCasa, [switch]$ConSuono, [switch]$Stanza, [switch]$Computer, [switch]$SenzaBuild, [switch]$Leggera,
-    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa)
+    [ValidateSet('High','Medium','Epic')][string]$Profilo = 'High', [switch]$Software, [switch]$Casa, [switch]$LuciStudio, [switch]$ColoreStudio, [switch]$Verde)
 
 . "$PSScriptRoot\comune.ps1"
 
+if ($Verde -and ($LuciStudio -or $ColoreStudio)) { throw 'Per le piante usa -Verde senza prove dei comandi luce.' }
+if ($LuciStudio -or $ColoreStudio -or $Verde) { $Casa = $true }
 if ($Casa) {
     if ($Modello -or $Livello -or $Gruppo) { Write-Output 'foto: usare -Casa da solo o con un profilo grafico.'; exit 2 }
     if (!$PSBoundParameters.ContainsKey('Risoluzione')) { $Risoluzione = '1920x1080' }
@@ -88,7 +94,10 @@ if ($Stanza) {
     $extra = " -VoxLan `"-VoxPacks=$packComputer`""
 } elseif ($Casa) {
     $mappa = '/Game/VoxShow/Mappa/L_Casa'
-    $comando = 't.MaxFPS 0,Vox.FotoCasa esci'
+    $comando = if ($Verde) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa verde esci' }
+               elseif ($ColoreStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa colore esci' }
+               elseif ($LuciStudio) { 't.MaxFPS 60,r.ScreenPercentage 100,Vox.FotoCasa luci esci' }
+               else { 't.MaxFPS 0,Vox.FotoCasa esci' }
 } elseif ($Livello) {
     $mappa = $Livello
     $comando = "Vox.Scatto $($Attesa.ToString($cultura)) esci"
@@ -133,16 +142,50 @@ if (-not $finale) {
 }
 $testo = ($finale.Line -replace '^.*?foto:\s*', '').Trim()
 if ($testo -like 'FATTO*') {
+    if ($Stanza -or $Computer) {
+        $serie = if ($Stanza) { 'Stanza' } else { 'Computer' }
+        $nomi = if ($Stanza) {
+            '1-al-microfono','2-dall-ingresso','3-porta','4-registra','5-take-pronta','6-copione','7-copione-dopo'
+        } else {
+            '1-lontano','2-cast','3-pronti','4-doppiaggio'
+        }
+        foreach ($nome in $nomi) {
+            $scatto = Get-Item -LiteralPath (Join-Path $Saved "Foto\$serie\$nome.png") -ErrorAction SilentlyContinue
+            if (!$scatto -or !$scatto.Length -or $scatto.LastWriteTime -lt $inizio) {
+                Write-Output "foto: manca lo scatto aggiornato di $serie, $nome. Registro in $log"
+                exit 1
+            }
+        }
+    }
     if ($Casa) {
         if (!(Select-String -Path $log -SimpleMatch 'casa: allestimento pronto, 14 luoghi' -Quiet)) {
             Write-Output "foto: manca l'allestimento della partita in $log"
             exit 1
         }
-        $viste = 'foyer','portone','corridoio_sx','corridoio_dx','ristoro','proiettore','cinema'
-        $viste += 1..8 | ForEach-Object { "stanza_$_" }
+        if ($Verde) {
+            $serie = 'Verde'
+            $viste = foreach ($n in 1..8) {
+                foreach ($angolo in 'salotto','angolo','vetrata','banco') { '{0:D2}-{1}' -f $n,$angolo }
+                if ($n -in 2,3,5,8) { '{0:D2}-rack' -f $n }
+                if ($n -in 1,5) { '{0:D2}-dalla-regia' -f $n; '{0:D2}-verso-ingresso' -f $n }
+            }
+        } elseif ($ColoreStudio) {
+            $serie = 'ColoreStudio'
+            $viste = 'pannello','selettore','oceano','giada','rosa','personale','annulla','bianco','ripristino','minimo','specchio'
+            $viste += 2..8 | ForEach-Object { 'sala-{0:D2}' -f $_ }
+        } elseif ($LuciStudio) {
+            $serie = 'LuciStudio'
+            $viste = 'tramonto-50','pannello','parete','salotto','regia','lettura-10','tramonto-10',
+                     'tramonto-100','lavanda-50','laguna-50','pannello-laguna','dalla-regia'
+        } else {
+            $serie = 'Partita'
+            $viste = 'foyer','portone','corridoio_sx','corridoio_dx','ristoro','proiettore','cinema'
+            $viste += 1..8 | ForEach-Object { "stanza_$_" }
+            $viste += 'regia_1','regia_5','leggio_1','leggio_5'
+        }
         $tempi = Select-String -Path $log -Pattern 'foto: partita ' -Encoding UTF8
         foreach ($vista in $viste) {
-            $png = Get-Item -LiteralPath (Join-Path $Saved "Foto\Partita\$vista.png") -ErrorAction SilentlyContinue
+            $png = Get-Item -LiteralPath (Join-Path $Saved "Foto\$serie\$vista.png") -ErrorAction SilentlyContinue
             $misura = $tempi | Where-Object { $_.Line -like "*foto: partita $vista,* fps*" } | Select-Object -Last 1
             if (!$png -or $png.Length -eq 0 -or $png.LastWriteTime -lt $inizio -or !$misura) {
                 Write-Output "foto: mancano lo scatto aggiornato o i tempi di $vista. Registro in $log"

@@ -76,8 +76,6 @@ try {
         'Content\VoxShow\Materiali\M_VoxFotogramma.uasset'
         'Content\VoxShow\Materiali\M_VoxVetro.uasset'
         'Content\VoxShow\Materiali\T_Studio_Porto.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Microfono.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Seduta.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Proiettore.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_ScalaCabina.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_VanoScala.uasset'
@@ -108,12 +106,6 @@ try {
         'Content\VoxShow\Modelli\Stanze\SM_DiffusoreSala.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Ribalta.uasset'
         'Content\VoxShow\Modelli\Stanze\SM_Rullo.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Morsetto.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Bilanciere.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Avambraccio.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Schermo.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Computer.uasset'
-        'Content\VoxShow\Modelli\Stanze\SM_Piega.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona.uasset'
         'Content\VoxShow\Modelli\Personaggi\SK_Persona_Skeleton.uasset'
     )
@@ -123,9 +115,11 @@ try {
     foreach ($materiale in (Get-VoxStudioFinishes)) {
         $necessari += "Content\VoxShow\Materiali\$materiale.uasset"
     }
-    foreach ($modello in 'Nuvola','Listelli','Diffrazione','Banco','Rack','Cuffie','Faro','Diffusore','Pianta','Finestra','Tavolino','Lettura','Tappeto','Archivio','OnAir','Scrivania','Leggio','BaseLeggio','SteloLeggio','Fogli','Divano','Sedia','Pannello','Stampe','Asta','Porta','Telaio',
-        'Cuscino','Guanciale','Bobina','Rivista','Tazza','Libro','Frollino','Piattino','Occhiali','Tastiera','Mouse','Cursore') {
-        $necessari += "Content\VoxShow\Modelli\Stanze\SM_$modello.uasset"
+    foreach ($modello in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'studi.txt'))) {
+        $necessari += "Content\VoxShow\Modelli\Stanze\$modello.uasset"
+    }
+    foreach ($materiale in 'VetroRegia','TramaPareti','GessoStudio','GolaStudio','LuceNicchia') {
+        $necessari += "Content\VoxShow\Materiali\MI_$materiale.uasset"
     }
     if (!$CasaPrima) {
         foreach ($model in Get-ChildItem -LiteralPath (Join-Path $Progetto 'Modelli\Ristoro') -File -Filter 'SM_*.py') {
@@ -264,6 +258,7 @@ try {
         }
         $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\SalaLeggera' } else { 'Foto\Sala' })
         $viste = '46-pianta','47-foglia','48-vaso','49-terra','50-rovere','51-corsia','52-foyer','53-innesti'
+        if ($FilmFoglie) { $viste += 'strelitzia','strelitzia-fiore','strelitzia-profilo' }
         if ($SoloMicrofono) {
             $cartella = Join-Path $Saved $(if ($Leggera) { 'Foto\MicrofonoLeggera' } else { 'Foto\Microfono' })
             $viste = '1-ingresso','2-microfono','6-microfono','lettura','antipop','capsula','sospensione','lato'
@@ -312,9 +307,9 @@ try {
             $viste = 0..134 | ForEach-Object { 'seduta-{0:D3}' -f $_ }
         }
         if ($ControllaCasa -and -not $CasaPrima) {
-            $sorgenti = if ($Bivio) { 7 } else { 17 }
-            $pannelli = if ($Bivio) { 14 } elseif ($Leggera) { 68 } else { 36 }
-            if (-not (Select-String -Path $log -SimpleMatch "luce: casa, $sorgenti sorgenti sostituite, $pannelli pannelli, demo=1" -Quiet)) {
+            # Sia L_Casa sia L_Bivio usano il dimmer degli arredi negli otto studi.
+            if (!(Select-String -Path $log -SimpleMatch 'studio: otto regie complete' -Quiet) -or
+                !(Select-String -Path $log -SimpleMatch 'luce: casa, 0 sorgenti sostituite, 0 pannelli, demo=1' -Quiet)) {
                 throw "Illuminazione della casa incompleta. Vedi $log"
             }
         }
@@ -330,7 +325,7 @@ try {
                 'marchio','lacca','banco','registro','tavolo','soffitto','seminato','scaglie','soglia','atrio',
                 'lago','disco','felce','ficus','note','rientro','battenti','ventaglio','rosetta','cerniera',
                 'medaglione','battuta','interno','vetrata','tessere','trama','interruttore','retro','porcellana',
-                'sopraluce','intarsio','onice','filo'
+                'sopraluce','corona','corona-sx','corona-dx','corona-centro','corona-atrio','intarsio','onice','filo','plafone-sx','attacco-sx','plafone-dx','attacco-dx','sala-intera'
             foreach ($vista in 'bivio','ingresso','portone','banco','soglia') {
                 $misura = Select-String -Path $log -Pattern "$($vista): 180 campioni," | Select-Object -Last 1
                 if (!$misura) { throw "Manca la misura di $vista. Vedi $log" }

@@ -1,66 +1,101 @@
-"""Faretto su forcella orientata, riflettore incassato e alette di raffreddamento."""
+"""Faro da binario. Il centro della presa è l'origine. Asse della testa a 21°."""
 
-import sys
+from math import atan2, cos, sin
 from pathlib import Path
-import math
+import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from comune import Model, export_static
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
-
-
-def build(name):
-    m = Model()
-    dark, brass, steel = "MI_Metallo","MI_Ottone","MI_Alluminio"
-    m.box(dark,(0,0,-2),(7,12,4),1.5,.6)
-    m.rod(brass,(0,0,-7.2),(0,0,-3),1.66,28)
-    m.box(dark,(0,0,-7.5),(16.7,3.6,1.4),1.24,.42,4)
-    for s in (-1,1):
-        m.box(dark,(s*7.7,0,-11.8),(1.32,3.62,9.95),.57,.41,4)
-        m.rod(brass,(s*6,0,-15.19),(s*8.9,0,-15.19),1.64,28)
-        m.rod(dark,(s*8.83,0,-15.19),(s*9.39,0,-15.19),1.25,8)
-    start = len(m.vertices)
-    m.tube(dark,[(0,0,z,r) for z,r in [(-24,6.1),(-23.5,6.5),(-11,6.5),(-10,6),(-9,4)]],48)
-    for j in range(5):
-        m.collar(steel,(0,0,-10.93-j*.56),(0,0,1),6.66,6.31,.17,36)
-    for j in range(30):
-        a = j*math.tau/30
-        m.box("MI_Tela",(6.46*math.cos(a),6.46*math.sin(a),-20.15),(.26,.64,3.95),
-              .1,.07,1, (0,0,j*12))
-    # Paraluce a imbuto. La superficie inclinata espone il riflettore
-    # quando si guarda il faretto dal basso, anche da fuori asse.
-    m.collar(dark,(0,0,-25),(0,0,1),6.45,5.2,3,48)
-    m.collar(brass,(0,0,-26.4),(0,0,1),6.49,5.2,.5,48)
-    m.loft(steel, [[(r*math.cos(a),r*math.sin(a),z) for a in (i*math.tau/48 for i in range(48))]
-                   for z,r in ((-26.53,5.16), (-26.44,5.28), (-24.29,5.27),
-                               (-24.25,3.46), (-24.69,3.49), (-25.45,3.98),
-                               (-26.19,4.82))], closed=True)
-    m.tube("MI_Opale",[(0,0,z,r) for z,r in [(-25.94,.97),(-25.66,2.4),(-25.21,3.51),(-24,3.73)]],48)
-    # Lamelle concentriche antiriflesso davanti alla lente e tre staffette
-    # saldate sul bordo interno del paraluce.
-    for radius in (2.43,3.8):
-        m.collar(dark,(0,0,-26.44),(0,0,1),radius,radius-.115,.48,32)
-    for i in range(3):
-        phi = i*math.tau/3
-        m.rod(dark,(2.3*math.cos(phi),2.3*math.sin(phi),-26.49),
-              (5.36*math.cos(phi),5.36*math.sin(phi),-26.49),.092,6)
-    # Inclina solo la testa attorno ai due perni laterali.
-    a = math.radians(21.)
-    for v in m.vertices[start:]:
-        y,z = v.y,v.z+15.19
-        v.y,v.z = y*math.cos(a)-z*math.sin(a),y*math.sin(a)+z*math.cos(a)-15.19
-    # Il cavo ha abbastanza gioco per l'inclinazione. I due pressacavi
-    # si attestano sul portalampada e sotto la presa del binario.
-    m.tube(dark, [(0, y, z, .29) for y, z in (
-        (-4.65, -3.76), (-4.65, -5.76), (-4.91, -6.27), (-5.58, -6.62),
-        (-6.73, -6.71), (-7.29, -7.09), (-7.43, -7.65), (-7.31, -8.29),
-        (-6.82, -8.71), (-6.12, -8.82), (-5.37, -8.77), (-5.12, -9.04),
-        (-4.66, -10.59))], 10)
-    m.rod(brass, (0, -4.65, -3.81), (0, -4.65, -4.76), .68, 6)
-    m.rod(dark, (0, -4.65, -4.69), (0, -4.65, -5.54), .53, 14)
-    m.rod(brass, (0, -4.62, -10.55), (0, -4.94, -9.6), .64, 6)
-    return m.finish(name, 9600)
+from binario_faro import (adapter, cable, inclined, yoke, BRASS, INK, ALLOY, FELT,
+                          CORD, DIAL, MARK, PAINT, PIVOT, TILT)
+from comune import export_model
+from regia import FINISHES, Rack
+from testa_faro import LIGHT, MIRROR, mantle, radiator, reflector, shield
 
 
-if __name__ == "__main__":
-    export_static(__file__, build)
+COATS = {
+    **FINISHES,
+    BRASS: ((.53,.245,.069),.39,.64),
+    INK: ((.065,.065,.073),.39,.78),
+    ALLOY: ((.51,.52,.55),.32,.94),
+    FELT: ((.038,.037,.042),.852,0.),
+    LIGHT: ((1.,.594,.29),.249,0.),
+    PAINT: ((.012,.107,.116),.335,.29),
+    MIRROR: ((.834,.825,.81),.129,.975),
+    CORD: ((1.,1.,1.),.512,0.),
+    MARK: ((1.,1.,1.),.412,.348),
+    DIAL: ((1.,1.,1.),.445,.164)
+}
+
+
+def complete(m,name):
+    obj = m.coat(name,COATS,106000)
+    mesh = obj.data
+    uv = mesh.uv_layers.active.data
+    plate,dial,cord = [mesh.materials.find(t) for t in (MARK,DIAL,CORD)]
+    for f in mesh.polygons:
+        side = 1 if f.center.y>0 else -1
+        for i in f.loop_indices:
+            if f.material_index==plate:
+                # Si riporta il cilindro in verticale, poi si misura l'angolo
+                # sulla circonferenza. Due stampe distinte sui fianchi opposti.
+                x,y,z = mesh.vertices[mesh.loops[i].vertex_index].co*100.
+                y,z = y*cos(TILT)+(z-PIVOT)*sin(TILT),PIVOT+(z-PIVOT)*cos(TILT)-y*sin(TILT)
+                angle = atan2(-x*side,y*side)
+                u = (734+angle*6.561*168)/2048
+                v = ((767 if side>0 else 262)+(z+16.169)*168)/1024
+                uv[i].uv = (u,v)
+            elif f.material_index==dial:
+                x,y,z = mesh.vertices[mesh.loops[i].vertex_index].co*100.
+                uv[i].uv = ((1756+(3.623-x)*176)/2048,(512+(y-.246)*176)/1024)
+            elif f.material_index!=cord:
+                uv[i].uv *= 4.65
+    for first,lengths in m.weave:
+        for j in range(len(lengths)-1):
+            for i in range(14):
+                face = mesh.polygons[first+j*14+i]
+                for k,loop in enumerate(face.loop_indices):
+                    uv[loop].uv = ((i+int(k in (1,2)))/14,lengths[j+int(k>1)]/1.528)
+    return obj
+
+
+class Lamp(Rack):
+    def __init__(self):
+        super().__init__()
+        self.weave = []
+
+    def tube(self,slot,path,sides=10,*,smooth=True):
+        if slot==CORD:
+            from math import dist
+            lengths = [0.]
+            for a,b in zip(path,path[1:]):
+                lengths.append(lengths[-1]+dist(a[:3],b[:3]))
+            self.weave.append((len(self.faces),lengths))
+        super().tube(slot,path,sides,smooth=smooth)
+
+
+def build(name,sections=None):
+    m = Lamp()
+    for key,fn in (('adapter',adapter),('yoke',yoke),('wire',cable),
+                   ('radiator',radiator),('mantle',mantle),('glass',reflector),('shield',shield)):
+        start = len(m.vertices)
+        fn(m)
+        section = range(start,len(m.vertices))
+        if fn in (radiator,mantle,reflector,shield):
+            for i in section:
+                m.vertices[i] = inclined(m.vertices[i])
+        if sections is not None:
+            sections[key] = section
+    return complete(m,name)
+
+
+def assemble(name,fabric_folder):
+    from banco_ottico import generate
+    from finiture_faro import generate as finish
+    generate(fabric_folder,False)
+    finish(fabric_folder)
+    return build(name)
+
+
+if __name__=="__main__":
+    export_model(__file__,assemble,with_textures=True)

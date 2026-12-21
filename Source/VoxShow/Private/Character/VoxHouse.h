@@ -19,14 +19,26 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	AVoxStudioProp* Item(int32 Slot) const;
 	AVoxStudioProp* CarriedBy(int32 PlayerId) const;
+	const FVoxScriptBook& GetBook() const { return House.Book; }
+	uint8 GetDisplayedStudios() const { return Displayed; }
+	FVoxLightSetting GetStudioLight(int32 Studio) const { return House.GetStudioLight(Studio); }
+	int32 AimedLightPanel(const APawn& User, FRotator View) const;
+	bool AdjustLight(const APawn& User, FRotator View, int32 Studio, int32 Step, uint32& Result, uint32 RGB=0, int32 Level=0);
+	FVoxStudioLighting& StudioLighting(int32 Studio) { return House.StudioLighting(Studio); }
 
 private:
 	void ReadPlayers();
 	UFUNCTION()
 	void ReceiveProps();
+	UFUNCTION()
+	void ReceiveLights();
 
 	UPROPERTY(ReplicatedUsing=ReceiveProps)
 	TArray<FVoxPropPose> Props;
+
+	/** Tinta e regolazione indivisibili, in ordine da stanza_1 a stanza_8. */
+	UPROPERTY(ReplicatedUsing=ReceiveLights)
+	TArray<uint32> LightSettings;
 
 	FVoxDemoRoom House;
 	FBox Studios[8];

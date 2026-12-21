@@ -24,6 +24,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -42,6 +43,7 @@
 #include "VoxShow.h"
 #include "World/VoxDoor.h"
 #include "World/VoxRoom.h"
+#include "Character/VoxHouse.h"
 
 namespace VoxDubbingProbe
 {
@@ -220,6 +222,70 @@ namespace VoxDubbingProbe
 		float MinePeak = 0.f;
 		bool bSawBusy = false;
 		double LastMove = 0.0;
+		bool bLightOn = false;
+		bool bLightOff = false;
+		bool bVisitStopped = false;
+		bool bSawTail = false;
+		int32 ClockChecks = 0;
+		int32 VideoChecks = 0;
+		double LastFrame = -1.0;
+		double LastVisit = -1.0;
+		bool bMoving = false;
+
+		bool ObserveVisit(UWorld& World, UVoxDubbing& Dubbing, const AVoxPlayerState& Guest)
+		{
+			// La maschera mostrata dagli arredi, in ordine. Lo zero iniziale non è uno spegnimento.
+			for (TActorIterator<AVoxHouse> House(&World); House; ++House)
+			{
+				const uint8 Mask = House->GetDisplayedStudios();
+				if (Guest.IsOnAir() && Mask == 2) { bLightOn = true; }
+				if (bLightOn && !Guest.IsOnAir() && Mask == 0) { bLightOff = true; }
+			}
+			AVoxScreen* Screen = Dubbing.GetVisitScreen();
+			if (!Screen)
+			{
+				bVisitStopped |= ClockChecks > 0 && !Guest.IsOnAir();
+				return true;
+			}
+			if (!Screen->GetSound()->IsClockRunning())
+			{
+				return true;
+			}
+			if (Screen->GetSound()->TakePeak() > 0.f || Dubbing.IsActive())
+			{
+				return End(TEXT("FALLITO host: in visita suona il mix o sono attivi i comandi del registratore"));
+			}
+			const FVoxVisitCue& Cue = Guest.GetVisit();
+			const AVoxDubStation* Station = Dubbing.FindStation(TargetRoom);
+			if (!Station || Station->GetSign().State != TEXT("ON AIR") || Cue.Room != TargetRoom)
+			{
+				return End(TEXT("FALLITO host: sul cartello della stanza 2 manca ON AIR"));
+			}
+			const double Now = FPlatformTime::Seconds();
+			const double Elapsed = Now - Cue.Started - 0.4;
+			const double Expected = (Cue.Clip == FirstLine ? FirstAt : SecondAt) - FVoxScene::PreRoll + Elapsed;
+			if (Elapsed < 0.25 || FMath::Abs(Screen->GetScenePosition() - Expected) > 0.08)
+			{
+				return true;
+			}
+			++ClockChecks;
+			bSawTail |= !Guest.IsOnAir() && Now < Cue.Ends + 0.4;
+			if (FApp::CanEverRender() && Screen->IsVideoReady())
+			{
+				const double Frame = Screen->GetVideoTime();
+				if (FMath::Abs(Frame - Expected) <= 0.15)
+				{
+					if (LastVisit != Cue.Started)
+					{
+						LastFrame = Frame;
+						LastVisit = Cue.Started;
+					}
+					bMoving |= Frame - LastFrame >= 0.25;
+					++VideoChecks;
+				}
+			}
+			return true;
+		}
 
 		void Next(const FString& What)
 		{
@@ -329,6 +395,21 @@ namespace VoxDubbingProbe
 				Report(FString::Printf(TEXT("host: la targhetta dice «%s»"), *Plate->GetPlateText().Replace(TEXT("\n"), TEXT(" / "))));
 				// La stessa stanza: l'host deve dire di no (il registro: «serata: no a …»).
 				Dubbing.AskRoom(TargetRoom.ToString());
+				const AVoxDubStation* Station = Dubbing.FindStation(TargetRoom);
+				APlayerController* Local = World.GetFirstPlayerController();
+				APawn* Pawn = Local ? Local->GetPawn() : nullptr;
+				if (!Station || !Pawn)
+				{
+					return End(TEXT("FALLITO host: nessun visitatore o postazione"));
+				}
+				const FTransform Spot = Station->GetDubberSpot();
+				const FVector Place = Spot.GetLocation() - Spot.GetRotation().GetForwardVector() * 130.0
+					+ FVector(0.0, 0.0, Pawn->GetSimpleCollisionHalfHeight() + 2.0);
+				if (!Pawn->TeleportTo(Place, Spot.Rotator()) || Dubbing.GetRoomHere() != Dubbing.FindRoom(TargetRoom))
+				{
+					return End(TEXT("FALLITO host: non entro nello studio come visitatore"));
+				}
+				Local->SetControlRotation(Spot.Rotator());
 				Next(TEXT("host: provo a prendere la stanza dell'ospite"));
 				return true;
 			}
@@ -337,10 +418,23 @@ namespace VoxDubbingProbe
 				Waiting = TEXT("l'ospite che finisce con le due take");
 				const AVoxPlayerState* GuestState = Cast<AVoxPlayerState>(FindPlayer(World, Guest->Key));
 				const FVoxTakeArrived* Take = GuestState ? GuestState->FindTake(FirstLine) : nullptr;
-				if (!Guest->bDone || !Take || Guest->Takes < 2)
+				if (GuestState && !ObserveVisit(World, Dubbing, *GuestState))
+				{
+					return false;
+				}
+				if (!Guest->bDone || !Take || Guest->Takes < 2 || Dubbing.GetVisitScreen())
 				{
 					return true;
 				}
+				const FString VisitStats = FString::Printf(TEXT("spia %d/%d, orologio %d, coda %d, stop %d, video %s"),
+					int32(bLightOn), int32(bLightOff), ClockChecks, int32(bSawTail), int32(bVisitStopped),
+					FApp::CanEverRender() ? *FString::Printf(TEXT("%d misure, movimento %d"), VideoChecks, int32(bMoving)) : TEXT("non provato"));
+				if (!bLightOn || !bLightOff || ClockChecks < 3 || !bVisitStopped || !bSawTail ||
+					(FApp::CanEverRender() && (VideoChecks < 3 || !bMoving)))
+				{
+					return End(TEXT("FALLITO host: visita, ") + VisitStats);
+				}
+				Report(TEXT("host: visita riuscita, spia 2 poi 0, ") + VisitStats);
 				const FVoxEveningPlayer* Owner = View.RoomOwner(TargetRoom.ToString());
 				if (!Owner || Owner->Key != Guest->Key)
 				{
@@ -444,6 +538,26 @@ namespace VoxDubbingProbe
 					return !bFailed;
 				}
 				FirstHash = HashOf(Dubbing.FindTake(FirstLine));
+				Dubbing.SetDoneFromComputer(true);
+				if (Dubbing.GetDesk().IsDone())
+				{
+					return End(TEXT("FALLITO: il computer chiude il doppiaggio con una take da inviare"));
+				}
+				Dubbing.Next();
+				Dubbing.Enter();
+				if (Dubbing.GetDesk().GetIndex() != 0 || Dubbing.GetDesk().IsDone())
+				{
+					return End(TEXT("FALLITO: Invio ha perso la take saltata con la freccia"));
+				}
+				Dubbing.PlayOriginal();
+				Dubbing.PlayOriginal();
+				Dubbing.PlayMine();
+				Dubbing.PlayMine();
+				if (Dubbing.GetPlaying() != EVoxDubPlay::Nothing)
+				{
+					return End(TEXT("FALLITO: il secondo tocco non ferma il riascolto"));
+				}
+				Report(TEXT("ospite: il computer aspetta, Invio recupera la take saltata, O e P fermano il riascolto"));
 				Dubbing.GetScreen()->GetSound()->TakePeak();
 				Dubbing.PlayOriginal();
 				Next(TEXT("ospite: riascolto l'originale (O)"));
@@ -677,13 +791,23 @@ namespace VoxDubbingProbe
 				PendingAt = PendingAt > 0.0 ? PendingAt : Now;
 				return Now - PendingAt > 1.5 ? Shoot(TEXT("5-take-pronta")) : true;
 			}
+			case 9:
+				Waiting = TEXT("il copione della prima battuta");
+				return Stand(*World, *Dubbing, EWhere::Book) ? Shoot(TEXT("6-copione")) : true;
+			case 10:
+				Dubbing->Next();
+				Next(TEXT("foto: volto pagina"));
+				return true;
+			case 11:
+				Waiting = TEXT("il copione della seconda battuta");
+				return Stand(*World, *Dubbing, EWhere::Book) ? Shoot(TEXT("7-copione-dopo")) : true;
 			default:
 				return Finish(FString::Printf(TEXT("FATTO, %d foto in %s: %s"), Shot.Num(), *Folder(), *FString::Join(Shot, TEXT(", "))));
 			}
 		}
 
 	private:
-		enum class EWhere { Mic, Entrance, Corridor };
+		enum class EWhere { Mic, Entrance, Corridor, Book };
 
 		int32 Step = 0;
 		double StepStart = FPlatformTime::Seconds();
@@ -760,6 +884,14 @@ namespace VoxDubbingProbe
 				FVector LookAt = Screen;
 				switch (Where)
 				{
+				case EWhere::Book:
+				{
+					TActorIterator<AVoxHouse> House(&World);
+					if (!House || House->GetBook().GetPage().Number != (Step == 9 ? 1 : 2)) { return false; }
+					LookAt = House->GetBook().Center();
+					Feet = Station->GetDubberSpot().GetLocation();
+					break;
+				}
 				case EWhere::Mic:
 					Feet = Station->GetDubberSpot().GetLocation();
 					break;

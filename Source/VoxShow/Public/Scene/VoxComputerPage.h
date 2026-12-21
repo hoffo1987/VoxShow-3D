@@ -18,6 +18,14 @@ enum class EVoxComputerDo : uint8
 	Select,
 	/** Prima del via: i minuti del timer (N, zero senza timer). */
 	Timer,
+	/** Come in sala 2D: assegna le voci libere, partendo dalle principali. */
+	Distribute,
+	/** Come in sala 2D: prendo le voci libere, lascio le mie, azzero il cast da host. */
+	TakeAll,
+	LeaveAll,
+	ClearCast,
+	/** Mostra le scene con almeno una voce per ogni presente. */
+	FitRoom,
 };
 
 /** Come si colora uno stato: normale, pronto (verde) o manca qualcosa (corallo). */
@@ -59,13 +67,18 @@ struct VOXSHOW_API FVoxComputerRow
 	TArray<FVoxComputerButton> Buttons;
 	/** Sotto la riga aperta: i giocatori a cui darlo. */
 	TArray<FVoxComputerButton> Choices;
+	/** La spia accanto al nome in preparazione della proiezione. */
+	bool bPilot = false;
 };
 
 struct VOXSHOW_API FVoxComputerList
 {
 	FString Title;
+	/** Promemoria delle proprie voci, sempre visibile sopra l'elenco del cast. */
+	FString Summary;
 	/** Cosa si legge se l'elenco è vuoto. */
 	FString Empty;
+	TArray<FVoxComputerButton> Tools;
 	TArray<FVoxComputerRow> Rows;
 };
 
@@ -83,11 +96,14 @@ struct VOXSHOW_API FVoxComputerPage
 {
 	/** Dove si è: «Stanza 2». */
 	FString Heading;
+	FString SceneTitle;
+	FString SceneKey;
+	bool bInUse = false;
 	/** La fase della serata: «In attesa», «Doppiaggio»... */
 	FString Phase;
 	EVoxComputerTone PhaseTone = EVoxComputerTone::Normal;
 	/** Fine del timer in secondi del server, zero senza timer: lo schermo conta da solo i secondi che restano. */
-	double TimerEnd = 0.0;
+	FVoxRoundTimer Timer;
 	/** La riga che dice cosa fare adesso. */
 	FString Lead;
 	TArray<FVoxComputerChip> Players;
@@ -121,6 +137,7 @@ struct VOXSHOW_API FVoxComputerInput
 		FString Title;
 		int32 Lines = 0;
 		int32 Characters = 0;
+		int32 Voices = 0;
 	};
 
 	/** Nullo se non c'è una serata. */
@@ -136,6 +153,11 @@ struct VOXSHOW_API FVoxComputerInput
 	/** Il personaggio aperto dall'host e i minuti del timer scelti. */
 	FString Selected;
 	int32 Minutes = 0;
+	bool bInUse = false;
+	bool bFitRoom = false;
+	/** Se non vuoto spiega perché «Ho finito» deve aspettare. */
+	FString WaitForTake;
+	bool bFilmEnded = false;
 };
 
 namespace VoxComputer
@@ -147,4 +169,8 @@ namespace VoxComputer
 	VOXSHOW_API FString RoomName(const FString& RoomId);
 
 	VOXSHOW_API FVoxComputerPage MakePage(const FVoxComputerInput& In);
+	/** Nuove assegnazioni (personaggio, giocatore) per il pulsante «Distribuisci» dell'host. */
+	VOXSHOW_API TArray<FVoxEveningPair> Distribute(const FVoxEveningView& View);
+	/** I soli personaggi toccati da un comando collettivo, calcolati prima delle richieste. */
+	VOXSHOW_API TArray<FString> CastTargets(const FVoxEveningView& View, const FString& Me, EVoxComputerDo Action);
 }

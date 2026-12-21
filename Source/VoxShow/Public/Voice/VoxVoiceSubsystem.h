@@ -53,6 +53,8 @@ struct FVoxRemoteVoice
 	double LastHeard = -100.0;
 	double OnsetHeard = -1.0;
 	double OnsetAnnounced = -1.0;
+	double SpeechDelay = -1.0;
+	double MeasuredAt = -1.0;
 
 	/** Il misuratore per la bocca (compito 032): la catena data al motore con la voce, e la cella da cui si legge. */
 	UPROPERTY()
@@ -123,6 +125,8 @@ public:
 	 * Player è chi gioca su questo PC.
 	 */
 	bool GetSpeechLevel(const APlayerState* Player, float& OutLevel) const;
+	/** Ritardo di questa voce alle nostre orecchie, in secondi. Negativo senza una misura recente. */
+	double GetSpeechDelay(const APlayerState* Player) const;
 
 	/** Qualcuno ha bussato a questa porta: il colpo si sente secondo le regole. */
 	void PlayKnock(const AVoxDoor* Door);

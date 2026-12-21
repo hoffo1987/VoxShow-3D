@@ -1,8 +1,6 @@
 #include "VoxRoomDresser.h"
 #include "Components/BoxComponent.h"
 #include "Math/RotationMatrix.h"
-#include "VoxBoom.h"
-#include "VoxLectern.h"
 #include "VoxStudioProp.h"
 #include "World/VoxRoom.h"
 
@@ -147,108 +145,6 @@ bool DressVoxHouse(FVoxRoomDresser& Set, UWorld* World, UMaterialInterface* Tall
 				FMath::Lerp(Tone,Amber,.31f),49,154,54,24);
 		}
 		if (!bWings) { Slot(Furniture(TEXT("SM_OnAir"),Door+FVector(-115,-Sign*2,213),Facing),TEXT("MI_InOnda"),Set.StudioLights[N-1]); }
-		if (N==1) { continue; }
-		Set.StudioBounds = Places.FindChecked(Id);
-		const bool bEven = N%2==0;
-		const double Side = bEven ? 1. : -1.;
-		// Il tavolo occupa una nicchia sul fondo. Il lettore guarda trasversalmente,
-		// lasciando libera la fascia che collega la porta al centro della stanza.
-		const FVector Back(0,Sign*296,0);
-		const FVector Desk = Center+FVector(-Side*221,Sign*252,0);
-		Furniture(TEXT("SM_Scrivania"),Desk,Facing,true);
-		Furniture(TEXT("SM_Computer"),Desk+FVector(0,12*Sign,75),Facing);
-		Furniture(TEXT("SM_Sedia"),Desk+FVector(0,-Sign*81,.2),Facing+167,true);
-		Furniture(TEXT("SM_Stampe"),Center+Back+FVector(-Side*221,0,192),Facing);
-		Furniture(TEXT("SM_Archivio"),Center+FVector(Side*242,Sign*273,.2),Facing,true);
-		if (N==3 || N==6)
-		{
-			for (double Offset : {-59.,59.})
-			{
-				Furniture(TEXT("SM_Diffrazione"),Center+Back+FVector(Offset,0,95),Facing);
-			}
-		}
-		else
-		{
-			for (double Offset : {-1.,0.,1.})
-			{
-				const FVector At = Center+Back+FVector(Offset*65,-Sign*2,N>=5 ? 63. : 104.);
-				auto* Panel = Furniture(TEXT("SM_Pannello"),At,Facing);
-				if (N>=5) { Panel->SetRelativeScale3D(FVector(1,1,1.77)); }
-				if (Offset==0 && N%2==0) { Slot(Panel,TEXT("MI_Parete"),Wine); }
-			}
-		}
-		if (N==2 || N==5 || N==7)
-		{
-			Furniture(TEXT("SM_Pianta"),Center+FVector(-Side*94,Sign*216,.1),N*37,true,.91);
-		}
-		if (N==3 || N==4 || N==8)
-		{
-			const FVector Corner = Center+FVector(Side*356.4,Sign*181.,.2);
-			Furniture(TEXT("SM_Lettura"),Corner,-Side*90,true);
-			Set.Light(Corner+FVector(0,0,143),Amber,164,293);
-		}
-		const FVector Wall = Center + FVector(Side*429,0,54);
-		Furniture(TEXT("SM_Schermo"),Wall,Side*90,false,1.43);
-		Slot(Furniture(TEXT("SM_OnAir"),Wall+FVector(0,0,208),Side*90,false,1.36),TEXT("MI_InOnda"),Set.StudioLights[N-1]);
-		for (double End : {-1.,1.})
-		{
-			Furniture(TEXT("SM_Listelli"),Center+FVector(434*Side,End*234,18),Side*90);
-			Furniture(TEXT("SM_Diffrazione"),Center+FVector(-428*Side,End*115,124),-Side*90);
-		}
-		Furniture(TEXT("SM_Poltrona"),Center+FVector(-Side*349,0,0),-Side*90,true);
-		Furniture(TEXT("SM_Tavolino"),Center+FVector(-Side*250,0,0),12*Side,true);
-		auto* Book = Furniture(TEXT("SM_Libro"),Center+FVector(-Side*250,0,42.15),-12);
-		if (!Set.MakeLoose(Book,TEXT("il libro"),EVoxMatter::Paper,.51f)) { return false; }
-		const FVector Work = Center + FVector(94*Side,0,.7);
-		auto* Rug = Furniture(TEXT("SM_Tappeto"),Center+FVector(42*Side,0,.1),N*90.,false,.89);
-		Slot(Rug,TEXT("MI_Petrolio"),Set.Grain(Set.Wool,Tone*.109f,1,1));
-		Slot(Rug,TEXT("MI_Parete"),N<=4 ? Wine : Felt);
-		const double Yaw = Side*90.;
-		const FVector Stand = Work+FVector(0,Side*81,0);
-		const FVector Top = Stand+FVector(-2.5*Side,-51*Side,67.7);
-		Furniture(TEXT("SM_Asta"),Stand,bEven ? 0. : 180.,true);
-		auto* Mic = Furniture(TEXT("SM_Microfono"),Top,Yaw);
-		if (!AddVoxPopScreen(Mic)) { return false; }
-		FVoxBoom Support;
-		Support.Assemble(*Furniture(TEXT("SM_Morsetto"),Top,Yaw),*Furniture(TEXT("SM_Bilanciere"),Top,Yaw),
-			*Furniture(TEXT("SM_Avambraccio"),Top,Yaw),*Mic,*Dark);
-		const FVector Foot = Work+FVector(24.5*Side,-45.*Side,.1);
-		Furniture(TEXT("SM_BaseLeggio"),Foot,Yaw,true);
-		FVoxLectern Script;
-		if (!Script.Assemble(*Furniture(TEXT("SM_SteloLeggio"),Foot,Yaw,true),
-			*Furniture(TEXT("SM_Leggio"),Foot,Yaw,true),*Furniture(TEXT("SM_Fogli"),Foot,Yaw))) { return false; }
-		auto Line = [&](double X, double Y, const TCHAR* Words,float Size)
-		{
-			auto* Front = Set.Label(Words,Foot,0,Size,17.8f);
-			auto* BackPage = Set.Label(Words,Foot,0,Size,17.8f);
-			Front->SetCullDistance(680.f);
-			BackPage->SetCullDistance(680.f);
-			Front->SetTextRenderColor(FColor(5,4,3));
-			Script.AddLine(X,Y,*Front,*BackPage);
-		};
-		Line(-11,6,*FString::Printf(TEXT("VOXSHOW    /    %02d"),N),1.15f);
-		Line(-11,2.1,TEXT("Il traghetto"),2.35f);
-		Line(-11,-1.4,TEXT("EST.  PORTO    -    SERA"),1.15f);
-		Line(-11,-6.3,TEXT("Un fischio nella nebbia."),1.24f);
-		Line(-11,-8.5,TEXT("La luce si allontana."),1.24f);
-		Line(11,6,TEXT("SCENA    01"),1.15f);
-		Line(11,2.5,TEXT("MARTA"),1.24f);
-		Line(11,.3,TEXT("Ci sei ancora?"),1.9f);
-		Line(11,-4,TEXT("LEO"),1.24f);
-		Line(11,-6.2,TEXT("Guarda il molo."),1.71f);
-		Line(11,-8.5,TEXT("Sono qui."),1.71f);
-		Furniture(TEXT("SM_Nuvola"),Center+FVector(0,0,316));
-		Set.Block(Center+Back+FVector(0,-2*Sign,283),{865,7,9},Oak);
-		Set.Block(Center+Back+FVector(0,-6*Sign,281),{858,2,2},Mark);
-		Set.Softbox(Center+FVector(0,Sign*43,245),Center+Back+FVector(0,0,144),Tone,174,257,224,68);
-		Set.Light(Desk+FVector(0,-Sign*29,160),Amber,85,236);
-		Set.Softbox(Center+FVector(Side*212,0,190),Center+FVector(Side*110,0,138),
-			{1.f,.66f,.49f},202,228,206,132);
-		Set.Softbox(Center+FVector(Side*222,0,226),Center+FVector(Side*422,0,264),
-			FMath::Lerp(Tone,FLinearColor::White,.32f),116,216,284,46);
-		Set.Softbox(Center+FVector(0,-Sign*92,220),Center+FVector(Side*116,0,143),
-			Amber,132,208,116,76);
-		Set.StudioBounds.Init();
 	}
 
 	// Il foyer si legge dal centro del corridoio attraverso l'intero varco da 4 m.

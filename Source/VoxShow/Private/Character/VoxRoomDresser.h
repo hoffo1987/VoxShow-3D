@@ -13,6 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "ProceduralMeshComponent.h"
+#include "Scene/VoxFixture.h"
 #include "VoxShow.h"
 
 enum class EVoxMatter : uint8;
@@ -23,6 +24,11 @@ struct FVoxRoomDresser
 {
 	AActor* Stage = nullptr;
 	bool bPreview = true;
+	// Coordinate dell'allestimento 01. Nell'ala destra si ribalta la pianta,
+	// mantenendo diritti i quadranti, le lettere e gli oggetti impugnabili.
+	bool bMirror = false;
+	FVector Place(FVector P) const { return bMirror ? FVector(P.X,-P.Y,P.Z) : P; }
+	float Facing(float Yaw) const { return bMirror ? 180.f - Yaw : Yaw; }
 	// La partita raccoglie gli oggetti liberi nell'ordine di allestimento, dopo quelli dello studio 01.
 	TFunction<AVoxStudioProp*(UStaticMeshComponent*, const TCHAR*, EVoxMatter, float)> AddLoose;
 	bool MakeLoose(UStaticMeshComponent* Display, const TCHAR* Label, EVoxMatter Matter, float Kg) const;
@@ -36,7 +42,6 @@ struct FVoxRoomDresser
 	UMaterialInterface* CoverCloth = nullptr;
 	UMaterialInterface* Timber = nullptr;
 	UMaterialInterface* PanelFabric = nullptr;
-	UMaterialInterface* Ceiling = nullptr;
 	UMaterialInterface* Glass = nullptr;
 	UMaterialInterface* Film = nullptr;
 	UMaterialInterface* ScreenUI = nullptr;
@@ -54,15 +59,19 @@ struct FVoxRoomDresser
 	UMaterialInterface* BoothFibre = nullptr;
 	UMaterialInterface* BoothLinoleum = nullptr;
 
-	bool Prepare(UWorld* World, const FVector& Origin)
+	bool Prepare(UWorld* World, const FVector& Origin, const TCHAR* StudioNumber)
 	{
 		for (const TCHAR* Name : { TEXT("SM_Schermo"), TEXT("SM_OnAir"), TEXT("SM_Scrivania"), TEXT("SM_Computer"),
 			TEXT("SM_Sedia"), TEXT("SM_Leggio"), TEXT("SM_Microfono"), TEXT("SM_Divano"), TEXT("SM_Seduta"), TEXT("SM_Lettura"), TEXT("SM_Tavolino"),
 			TEXT("SM_BaseLeggio"), TEXT("SM_SteloLeggio"), TEXT("SM_Fogli"),
 			TEXT("SM_Morsetto"), TEXT("SM_Bilanciere"), TEXT("SM_Avambraccio"),
 			TEXT("SM_Faro"), TEXT("SM_Listelli"), TEXT("SM_Diffrazione"), TEXT("SM_Nuvola"), TEXT("SM_Finestra"),
+			TEXT("SM_ParquetStudio"), TEXT("SM_ParetiStudio"), TEXT("SM_SoffittoStudio"), TEXT("SM_NicchiaStudio"),
+			TEXT("SM_PannelloLuce"), TEXT("SM_ManopolaLuce"),
+			TEXT("SM_Vetrata"), TEXT("SM_LastraRegia"), StudioNumber,
 			TEXT("SM_Cuffie"), TEXT("SM_Archivio"), TEXT("SM_Rack"), TEXT("SM_Banco"), TEXT("SM_Diffusore"),
-			TEXT("SM_Pianta"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
+			TEXT("SM_Pianta"), TEXT("SM_PiantaFicus"), TEXT("SM_PiantaPalma"), TEXT("SM_PiantaMonstera"),
+			TEXT("SM_PiantaSansevieria"), TEXT("SM_Cuscino"), TEXT("SM_Guanciale"), TEXT("SM_Cursore"),
 			TEXT("SM_Rivista"), TEXT("SM_Libro"), TEXT("SM_Tazza"), TEXT("SM_Occhiali"), TEXT("SM_Piattino"),
 			TEXT("SM_Bobina"), TEXT("SM_Tastiera"), TEXT("SM_Mouse"), TEXT("SM_Frollino"), TEXT("SM_Tappeto"), TEXT("SM_Piega"),
 			TEXT("SM_PannelloSala"), TEXT("SM_AppliqueSala"), TEXT("SM_Fauteuil"), TEXT("SM_Popcorn"), TEXT("SM_Corsia"), TEXT("SM_FilaSala"), TEXT("SM_FronteFila"),
@@ -89,7 +98,8 @@ struct FVoxRoomDresser
 		int32 NaniteReady = 0;
 		for (const auto& Model : Models)
 		{
-			if (Model.Key.ToString().StartsWith(TEXT("SM_")))
+			// Il vetro traslucido usa la mesh intera, fuori dal percorso delle superfici opache.
+			if (Model.Key != TEXT("SM_LastraRegia") && Model.Key.ToString().StartsWith(TEXT("SM_")))
 			{
 				++StudioMeshes;
 				NaniteReady += Model.Value->HasValidNaniteData() ? 1 : 0;
@@ -107,7 +117,6 @@ struct FVoxRoomDresser
 		Print = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxStampa.M_VoxStampa"));
 		Satin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxSatinato.M_VoxSatinato"));
 		PanelFabric = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFono.M_VoxFono"));
-		Ceiling = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/MI_Cielo.MI_Cielo"));
 		CinemaCarpet = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxMoquetteCinema.M_VoxMoquetteCinema"));
 		CinemaFibre = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxFonoCinema.M_VoxFonoCinema"));
 		CinemaWood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VoxShow/Materiali/M_VoxNoceCinema.M_VoxNoceCinema"));
@@ -125,7 +134,7 @@ struct FVoxRoomDresser
 			UE_LOG(LogVoxShow, Error, TEXT("demo: mancano i rivestimenti del cinema, rigenerare le finiture"));
 			return false;
 		}
-		if (!PanelFabric || !Ceiling || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
+		if (!PanelFabric || !Surface || !Wool || !CoverCloth || !Timber || !Glass || !Film || !ScreenUI || !Print || !Satin)
 		{
 			return false;
 		}
@@ -164,10 +173,10 @@ struct FVoxRoomDresser
 	UStaticMeshComponent* Prop(FName Name, FVector Position, float Yaw = 0, bool bSolid = false,
 		FVector Scale = FVector::OneVector, UMaterialInterface* Mat = nullptr) const
 	{
-		auto* Part = NewObject<UStaticMeshComponent>(Stage, NAME_None, RF_Transient);
+		auto* Part = UVoxFixture::Create(Stage, Name);
 		Part->SetupAttachment(Stage->GetRootComponent());
 		Part->SetStaticMesh(Models.FindChecked(Name));
-		Part->SetRelativeTransform(FTransform(FRotator(0, Yaw, 0), Position, Scale));
+		Part->SetRelativeTransform(FTransform(FRotator(0, Facing(Yaw), 0), Place(Position), Scale));
 		Part->SetCanEverAffectNavigation(false);
 		Part->SetGenerateOverlapEvents(false);
 		Part->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
@@ -201,16 +210,19 @@ struct FVoxRoomDresser
 	bool bHouseAccents = false;
 	void Accent(ULocalLightComponent* Source) const
 	{
-		if (!bHouseAccents) { return; }
+		if (!StudioBounds.IsValid && !bHouseAccents) { return; }
 		Source->SetMaxDrawDistance(2150.f);
 		Source->SetMaxDistanceFadeRange(610.f);
+		// In tutti gli studi conserviamo il rimbalzo della luce e il controllo
+		// locale di piantana e ON AIR. Il cinema gestisce solo gli spazi comuni.
+		if (!bHouseAccents) { return; }
 		Source->SetIndirectLightingIntensity(0.f);
 		Source->ComponentTags.Add(TEXT("VoxHouseAccent"));
 	}
 	float FillRadius(FVector Position, float Requested) const
 	{
 		if (!StudioBounds.IsValid) { return Requested; }
-		const FVector P = Stage->GetActorTransform().TransformPosition(Position);
+		const FVector P = Stage->GetActorTransform().TransformPosition(Place(Position));
 		const FVector ToMin = P - StudioBounds.Min;
 		const FVector ToMax = StudioBounds.Max - P;
 		const double Limit = FMath::Min(FMath::Min(ToMin.X,ToMin.Y),FMath::Min(ToMax.X,ToMax.Y));
@@ -222,7 +234,7 @@ struct FVoxRoomDresser
 		Radius = FillRadius(Position,Radius);
 		auto* Bulb = NewObject<UPointLightComponent>(Stage, NAME_None, RF_Transient);
 		Bulb->SetupAttachment(Stage->GetRootComponent());
-		Bulb->SetRelativeLocation(Position);
+		Bulb->SetRelativeLocation(Place(Position));
 		Bulb->SetIntensityUnits(ELightUnits::Lumens);
 		Bulb->SetLightColor(Color);
 		Bulb->SetIntensity(Lumens);
@@ -243,7 +255,7 @@ struct FVoxRoomDresser
 	{
 		auto* Panel = NewObject<URectLightComponent>(Stage, NAME_None, RF_Transient);
 		Panel->SetupAttachment(Stage->GetRootComponent());
-		Panel->SetRelativeLocationAndRotation(Position, (Target - Position).Rotation());
+		Panel->SetRelativeLocationAndRotation(Place(Position), Place(Target - Position).Rotation());
 		Panel->SetIntensityUnits(ELightUnits::Lumens);
 		Panel->SetIntensity(Lumens);
 		Panel->SetLightColor(Color);
@@ -271,7 +283,7 @@ struct FVoxRoomDresser
 	{
 		auto* Text = NewObject<UTextRenderComponent>(Stage, NAME_None, RF_Transient);
 		Text->SetupAttachment(Stage->GetRootComponent());
-		Text->SetRelativeLocationAndRotation(Position, FRotator(0, Yaw, 0));
+		Text->SetRelativeLocationAndRotation(Place(Position), FRotator(0, bMirror ? -Yaw : Yaw, 0));
 		Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Text->SetCastShadow(false);
 		Text->SetHorizontalAlignment(EHTA_Center);

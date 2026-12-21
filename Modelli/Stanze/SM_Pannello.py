@@ -1,90 +1,106 @@
-"""Modulo fonoassorbente rivestito. La gola illumina il tessuto verso il basso."""
+"""Assorbitore della regia. Fronte verso −Y. Origine al centro del bordo inferiore."""
 
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from comune import Model, export_static
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+
+from cassetta_acustica import (FABRIC, FELT, WOOD, INK, BRASS, LIGHT, TWILL, THREAD,
+                               CORE, MARK, chassis, rear, core, plate)
+from comune import export_model
+from profilo_acustico import slats, head, rail, lens, wiring
+from regia import FINISHES, Rack
+from trapuntatura import skin, sewing
 
 
-def build(name):
-    m = Model()
-    front = (90, 0, 0)
-    m.box("MI_Metallo", (0, 1.59, 50), (60, 100, 1.82), 1.66, .52, 6, front)
-    # L'imbottitura è tesa sui bordi. Ai lati si appiattisce e rientra
-    # lungo due cuciture sottili. Al centro resta libera per il colore.
-    # Sei canali cuciti nella stessa imbottitura. Il rilievo si attenua
-    # ai due capi dove il tessuto è teso sulla struttura del pannello.
-    half = [(0, -2.1)]
-    for i in range(3):
-        half += [(i*4.74+x, y) for x, y in (
-            (.23, -2.18), (.74, -2.66), (1.51, -2.9), (2.37, -2.99),
-            (3.17, -2.9), (4, -2.66), (4.51, -2.18), (4.74, -2.1))]
-    half += [(15.23, -2.31), (23, -2.33), (26.26, -2.26),
-            (26.94, -2.18), (27.27, -2.01), (27.54, -2.01), (27.89, -2.15),
-            (28.61, -2.09), (29.27, -1.78), (29.63, -1.22), (29.77, -.41)]
-    edge = [(-x, y) for x, y in half[:0:-1]] + half
-    edge += [(29.59, .93), (-29.59, .93)]
-    levels = [(.24, .922, .35), (.48, .956, .66), (1.01, .986, .87),
-              (2, .998, .96), (4.4, 1, 1), (88.32, 1, 1), (90.56, .998, .97),
-              (91.74, .987, .85), (92.52, .962, .60), (92.84, .928, .31)]
-    # Il punto di fermatura stringe i sei canali ai capi, senza tirare le cuciture laterali.
-    levels += [(h, 1, 1) for h in (5.8, 6.35, 6.69, 7.24, 11, 45, 80, 85, 85.55, 85.89, 86.44)]
-    rings = []
-    for h, s, t in sorted(levels):
-        ring = []
-        for x, y in edge:
-            loft = max(0, -y-2.1) if abs(x) < 14.22 else 0
-            pinch = max(0, 1-abs(abs(h-46.12)-39.6)/.78)
-            swell = max(0, 1-((h-45)/36)**2)
-            # Il filo di fermatura tende la tela al centro della gola.
-            if y < 0 and abs(x) < 14.22:
-                y += .17*pinch
-            ring.append((x*s, y*t+loft*(.86*pinch-.21*swell) if y < 0 else y, h))
-        rings.append(ring)
-    m.loft("MI_Parete", rings)
-    for z in (6.52,85.72):
-        for i in range(-3,3):
-            x = (i+.5)*4.74
-            m.tube("MI_Tela",[(x+dx,y,z,.086) for dx,y in
-                              ((-1.6,-1.89),(-1.1,-2.36),(1.1,-2.36),(1.6,-1.89))],5)
-    # Il diffusore è visibile dal basso ma schermato dalla visiera quando
-    # si guarda frontalmente. La fascia arretrata evita una riga di fuoco.
-    m.box("MI_LED", (0, -.54, 94.42), (56.8, 1.91, .94), .79, .18, 6)
-    m.box("MI_Metallo", (0, -.83, 97.31), (59.82, 3.44, 5.22), .74, .24, 6)
-    m.box("MI_Metallo", (0, -2.16, 94.79), (59.5, .76, 1.21), .31, .19, 5)
-    # Fascia in noce e sottile feritoia luminosa continua, con due terminali.
-    m.box("MI_Legno", (0, -2.81, 97.56), (58.54, 3.8, 1.03), .87, .31, 5, front)
-    m.box("MI_Ottone", (0, -2.78, 95.33), (56.71, .21, .74), .09, .055, 4, front)
-    m.box("MI_LED", (0, -2.37, 94.06), (55.8, .36, .51), .16, .08, 4, front)
-    for side in (-1, 1):
-        m.box("MI_Metallo", (side*29.12, -.63, 93.54), (1.36, 3, 3.45), .36, .19, 5)
-        m.rod("MI_Ottone", (side*27.5, -3.27, 97.5), (side*27.5, -3.42, 97.5), .43, 20)
-        m.rod("MI_Metallo", (side*27.5, -3.38, 97.5), (side*27.5, -3.47, 97.5), .2, 6)
-        # Cucitura in rilievo su entrambi i lati della tela.
-        for i in range(42):
-            z = 4.4+i*2
-            x = side*27.4
-            m.tube("MI_Tela", [(x,-1.89,z,.12), (x,-2.21,z+.28,.12),
-                                 (x,-2.21,z+1.24,.12), (x,-1.89,z+1.48,.12)], 5)
-    # Diffusore a stecche sulle fasce laterali. Il centro resta assorbente.
-    # Profondità differenziate e giunto arretrato alla base dei listelli.
-    for side in (-1, 1):
-        for i, depth in enumerate((.95, 1.43, 1.13)):
-            x = side*(24.5-i*3.86)
-            # Il profilo scende da una parte e risale dall'altra come
-            # l'onda delle isole. I tre listelli si assottigliano verso il feltro.
-            height = (81, 64, 46)[i]
-            center = 46.5+side*(0,3.8,8.5)[i]
-            width = (3.09, 2.77, 2.29)[i]
-            m.box("MI_Metallo", (x, -2.37, center), (width+.58, height+.84, .53), 1.22, .19, 4, front)
-            m.box("MI_Legno", (x, -2.51-depth/2, center), (width, height, depth), width*.49, .36, 5, front)
-            for end in (-1, 1):
-                z = center+end*(height/2-2.1)
-                m.rod("MI_Ottone", (x, -2.41-depth, z), (x, -2.59-depth, z), .68, 16)
-                m.rod("MI_Metallo", (x, -2.54-depth, z), (x, -2.68-depth, z), .23, 6)
-    return m.finish(name, 18000)
+COATS = {
+    **FINISHES,
+    FABRIC: ((.062,.124,.154),.87,0.),
+    WOOD: ((.268,.109,.051),.59,0.),
+    BRASS: ((.53,.245,.069),.39,.64),
+    FELT: ((.038,.037,.042),.875,0.),
+    LIGHT: ((1.,.94,.828),.287,0.),
+    INK: ((.046,.058,.068),.439,.771),
+    CORE: ((.677,.566,.435),.913,0.),
+    TWILL: ((.029,.056,.069),.84,0.),
+    THREAD: ((.573,.311,.114),.682,0.),
+    MARK: ((1.,1.,1.),.67,0.),
+}
+PARTS = (chassis,rear,core,skin,sewing,slats,head,rail,lens,wiring)
 
 
-if __name__ == "__main__":
-    export_static(__file__, build)
+class Panel(Rack):
+    def __init__(self):
+        super().__init__()
+        self.staves = []
+        self.labels = []
+
+    def label(self,x,y,z,w,h,reverse):
+        start = len(self.vertices)
+        plate(self,MARK,x,y,z,w,h,.064,.136,.021)
+        self.labels.append((range(start,len(self.vertices)),x,z,w,h,reverse))
+
+    def mapped(self,name):
+        obj = self.coat(name,COATS,142000)
+        mesh = obj.data
+        uv = mesh.uv_layers.active.data
+        first,us,vs = self.cover
+        width = len(us)-1
+        for f in mesh.polygons:
+            slot = mesh.materials[f.material_index].name
+            if slot==FABRIC and f.index<first+width*(len(vs)-1):
+                # La V è in frazioni di 24 cm, compensata dalla tinta di regia.
+                row,col = divmod(f.index-first,width)
+                for k,loop in enumerate(f.loop_indices):
+                    uv[loop].uv = (us[col+int(k in (1,2))],vs[row+int(k>1)])
+                continue
+            axis = max(range(3),key=lambda k:abs(f.normal[k]))
+            for loop in f.loop_indices:
+                idx = mesh.loops[loop].vertex_index
+                x,y,z = [100*t for t in mesh.vertices[idx].co]
+                if slot==MARK:
+                    for region,cx,cz,w,h,reverse in self.labels:
+                        if idx in region:
+                            u = .5+(x-cx)*(-1 if reverse else 1)/w
+                            v = .25+.5*reverse+.5*(z-cz)/h
+                            uv[loop].uv = u,v
+                            break
+                elif slot==WOOD:
+                    # La fibra del noce segue il bordo delle doghe.
+                    # Il traverso ha una vena orizzontale separata.
+                    for region,cx,offset,horizontal in self.staves:
+                        if idx not in region:
+                            continue
+                        if horizontal:
+                            u,v = (x if axis!=0 else y)/149.,(z if axis!=2 else y)/74.
+                        else:
+                            u,v = (z if axis!=2 else y)/100.,(x-cx if axis!=0 else y)/100.
+                        uv[loop].uv = u+offset,v+offset
+                        break
+                elif slot in (CORE,TWILL,THREAD):
+                    uv[loop].uv *= 7.151 if slot==CORE else 16.9
+                elif slot not in (LIGHT,BRASS,FABRIC,FELT,INK):
+                    uv[loop].uv *= 4.65
+        return obj
+
+
+def build(name,sections=None):
+    m = Panel()
+    for part in PARTS:
+        start = len(m.vertices)
+        part(m)
+        if sections is not None:
+            sections[part.__name__] = range(start,len(m.vertices))
+    return m.mapped(name)
+
+
+def assemble(name,fabric_folder):
+    from banco_ottico import generate
+    from finiture_pannello import finish
+    generate(fabric_folder,False)
+    finish(fabric_folder)
+    return build(name)
+
+
+if __name__=="__main__":
+    export_model(__file__,assemble,with_textures=True)

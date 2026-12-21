@@ -134,7 +134,21 @@ void FVoxBoom::Pose(bool bReset)
 
 FVector FVoxBoom::VoiceTarget() const
 {
-	return Head.IsValid() ? Head->GetComponentTransform().TransformPosition({-29.1,-2.5,86}) : FVector::ZeroVector;
+	return Head.IsValid() ? VoiceTarget(*Head.Get()) : FVector::ZeroVector;
+}
+
+FVector FVoxBoom::VoiceTarget(const UStaticMeshComponent& Microphone)
+{
+	return Microphone.GetComponentTransform().TransformPosition({-29.1,-2.5,86});
+}
+
+FVector FVoxBoom::ReaderMark(const UStaticMeshComponent& Microphone, double Floor)
+{
+	// 40 cm dietro la capsula e 36 verso il leggio. La scala del giunto
+	// orienta il segno verso il lato corretto anche negli studi 05–08.
+	FVector Mark = VoiceTarget(Microphone) + Microphone.GetComponentTransform().TransformVector({-36.,40.,0.});
+	Mark.Z = Floor;
+	return Mark;
 }
 
 FVector FVoxBoom::Elbow() const
@@ -199,6 +213,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxBoomGeometryTest, "VoxShow.Studio.Braccio",
 bool FVoxBoomGeometryTest::RunTest(const FString& Parameters)
 {
 	using namespace VoxBoom;
+	// Il margine più stretto è fra il bordo laterale del film e la capsula.
+	// Usiamo l'ingombro importato di SM_Microfono, compreso il telaio dell'antipop.
+	for (double Side : {1., -1.})
+	{
+		auto* Mic = NewObject<UStaticMeshComponent>();
+		Mic->SetWorldTransform(FTransform(FRotator(0,90,0), FVector(108,30*Side,68.5), FVector(Side,1,1)));
+		const FVector Mark = FVoxBoom::ReaderMark(*Mic,0.);
+		TestTrue(TEXT("il segno segue il leggio nelle due ali"), Mark.Equals({70.5,-35.1*Side,0.},.01));
+		const FVector Eye = Mark + FVector(0,0,160);
+		const double Limit = (170.4 - Side * Eye.Y) / (421.2 - Eye.X);
+		const FVector Corner = Mic->GetComponentTransform().TransformPosition({-35.7,-8.01,86.});
+		TestTrue(TEXT("telo libero dal bordo della testata"), Side*(Corner.Y-Eye.Y) > Limit*(Corner.X-Eye.X));
+	}
 	const FVector RestSpan(-Home.X,0,Home.Y);
 	TestTrue(TEXT("il riposo ritrova entrambi i perni"), SolveElbow(RestSpan).Equals(Hinge,1.e-6)
 		&& (Base+RestSpan).Equals(Wrist,1.e-6));

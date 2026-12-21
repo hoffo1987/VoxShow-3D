@@ -19,6 +19,13 @@ namespace VoxComputerScreen
 	constexpr float Outline = 1.f;
 	constexpr float OutlineOn = 2.f;
 
+	// Alcuni titoli usano la barra lunga U+29F8 per i nomi di file Windows.
+	// Il font di Slate ha la barra normale. Titolo originale e chiave restano invariati.
+	FText DisplayText(const FString& Value)
+	{
+		return FText::FromString(Value.Replace(TEXT("\u29F8"), TEXT("/")));
+	}
+
 	FButtonStyle MakeStyle(const FSlateBrush& Normal, const FSlateBrush& Hovered, const FSlateBrush& Pressed, const FSlateBrush& Disabled)
 	{
 		return FButtonStyle()
@@ -46,9 +53,12 @@ void SVoxComputerScreen::Construct(const FArguments& InArgs)
 	const float Control = T.RadiusControl;
 	PageBrush = FSlateColorBrush(T.Background);
 	PanelBrush = FSlateRoundedBoxBrush(T.Surface, T.RadiusPanel);
+	PaperBrush = FSlateRoundedBoxBrush(T.Paper, T.RadiusTag);
 	PlayerBrush = FSlateRoundedBoxBrush(T.Surface, Control);
 	RowOnBrush = FSlateRoundedBoxBrush(T.Raised, Control, T.Focus, Outline);
 	PhaseBrush = FSlateRoundedBoxBrush(T.Surface, T.RadiusTag, T.Outline, Outline);
+	PilotOn = FSlateRoundedBoxBrush(T.Ready, T.Sm);
+	PilotOff = FSlateRoundedBoxBrush(T.Background, T.Sm, T.Outline, Outline);
 	PrimaryStyle = MakeStyle(FSlateRoundedBoxBrush(T.Action, Control), FSlateRoundedBoxBrush(T.Focus, Control),
 		FSlateRoundedBoxBrush(Darker(T.Action, 0.8f), Control), FSlateRoundedBoxBrush(T.Raised, Control, T.Outline, Outline));
 	SecondaryStyle = MakeStyle(FSlateRoundedBoxBrush(T.Raised, Control, T.Outline, Outline), FSlateRoundedBoxBrush(T.Raised, Control, T.Focus, Outline),
@@ -83,7 +93,7 @@ FLinearColor SVoxComputerScreen::ToneColor(EVoxComputerTone Tone) const
 TSharedRef<SWidget> SVoxComputerScreen::MakeText(const FString& Text, float Pixels, const FLinearColor& Color, bool bBold, bool bWrap) const
 {
 	return SNew(STextBlock)
-		.Text(FText::FromString(Text))
+		.Text(VoxComputerScreen::DisplayText(Text))
 		.Font(FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FVoxUiTokens::FontPoints(Pixels)))
 		.ColorAndOpacity(FSlateColor(Color))
 		.AutoWrapText(bWrap);
@@ -120,7 +130,8 @@ TSharedRef<SWidget> SVoxComputerScreen::Clickable(const FVoxComputerButton& Butt
 TSharedRef<SWidget> SVoxComputerScreen::MakeButton(const FVoxComputerButton& Button, const TSharedPtr<SScrollBox>& Scroll)
 {
 	const FVoxUiTokens& T = *Look;
-	const FLinearColor Color = !Button.bEnabled ? T.TextSecondary : Button.bPrimary ? T.OnAction : T.Text;
+	const FLinearColor Color = !Button.bEnabled ? T.TextSecondary : Button.bPrimary ? T.OnAction
+		: Button.Ask == EVoxEveningAsk::Lascio ? T.Recording : T.Text;
 	return Clickable(Button, Button.bPrimary ? PrimaryStyle : SecondaryStyle,
 		Button.bPrimary ? FMargin(T.Xl, T.Md) : FMargin(T.Lg, T.Sm),
 		SNew(SBox).HAlign(HAlign_Center)[MakeText(Button.Label, T.Body, Color, Button.bPrimary)], Scroll);
@@ -129,8 +140,12 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeButton(const FVoxComputerButton& But
 TSharedRef<SWidget> SVoxComputerScreen::MakeChip(const FVoxComputerButton& Button, const TSharedPtr<SScrollBox>& Scroll)
 {
 	const FVoxUiTokens& T = *Look;
+	const bool bRelease = Button.Do == EVoxComputerDo::ClearCast || Button.Do == EVoxComputerDo::LeaveAll;
+	const bool bTake = Button.Do == EVoxComputerDo::TakeAll;
+	const FLinearColor Color = !Button.bEnabled ? T.TextSecondary : bRelease ? T.Recording
+		: (Button.bOn || bTake) ? T.Focus : T.Text;
 	return Clickable(Button, Button.bOn ? ChipOnStyle : ChipStyle, FMargin(T.Md, T.Xs),
-		MakeText(Button.Label, T.Caption, Button.bOn ? T.Focus : T.Text, Button.bOn), Scroll);
+		MakeText(Button.Label, T.Caption, Color, Button.bOn || bTake), Scroll);
 }
 
 TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, const TSharedPtr<SScrollBox>& Scroll)
@@ -143,14 +158,27 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 			+ SVerticalBox::Slot().AutoHeight()[MakeText(Row.Name, T.Body, T.Text, Row.bOn, true)]
 			+ SVerticalBox::Slot().AutoHeight()[MakeText(Row.Detail, T.Caption, T.TextSecondary, false, true)]
 		];
+	if (Row.bPilot)
+	{
+		Line->InsertSlot(0).AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, T.Md, 0.f)
+		[
+			SNew(SBox).WidthOverride(T.Md).HeightOverride(T.Md)
+			[SNew(SBorder).Padding(0.f).BorderImage(Row.Tone == EVoxComputerTone::Ready ? &PilotOn : &PilotOff)]
+		];
+	}
 	if (!Row.State.IsEmpty())
 	{
 		Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(T.Md, 0.f, 0.f, 0.f)
 		[
-			SNew(STextBlock)
-			.Text(FText::FromString(Row.State))
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", FVoxUiTokens::FontPoints(T.Caption)))
-			.ColorAndOpacity(FSlateColor(ToneColor(Row.Tone)))
+			SNew(SBox).MaxDesiredWidth(15.f * T.Body)
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Row.State))
+				.Font(FCoreStyle::GetDefaultFontStyle(Row.bOn ? "Bold" : "Regular", FVoxUiTokens::FontPoints(T.Body)))
+				.ColorAndOpacity(FSlateColor(ToneColor(Row.Tone)))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Clipping(EWidgetClipping::ClipToBounds)
+			]
 		];
 	}
 	for (const FVoxComputerButton& Button : Row.Buttons)
@@ -158,7 +186,7 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 		Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(T.Md, 0.f, 0.f, 0.f)[MakeButton(Button, Scroll)];
 	}
 	const FMargin Inside(T.Md, T.Sm);
-	TSharedRef<SWidget> Top = !Row.Click.Id.IsEmpty()
+	TSharedRef<SWidget> Top = !Row.Click.Id.IsEmpty() && Row.Click.bEnabled
 		? Clickable(Row.Click, Row.bOn ? RowOnStyle : RowStyle, Inside, Line, Scroll)
 		: StaticCastSharedRef<SWidget>(SNew(SBorder).BorderImage(Row.bOn ? &RowOnBrush : &NoBrush).Padding(Inside)[Line]);
 	if (Row.Choices.Num() == 0)
@@ -166,7 +194,7 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 		return Top;
 	}
 	TSharedRef<SWrapBox> Choices = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(T.Sm, T.Sm));
-	Choices->AddSlot().VAlign(VAlign_Center)[MakeText(TEXT("Dai a:"), T.Caption, T.TextSecondary)];
+	Choices->AddSlot().VAlign(VAlign_Center)[MakeText(TEXT("Interprete"), T.Caption, T.TextSecondary)];
 	for (const FVoxComputerButton& Choice : Row.Choices)
 	{
 		Choices->AddSlot()[MakeChip(Choice, Scroll)];
@@ -176,13 +204,34 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeRow(const FVoxComputerRow& Row, cons
 		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, T.Sm, T.Md, T.Md)[Choices];
 }
 
-TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List)
+TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List, TWeakPtr<SScrollBox>& Previous)
 {
 	const FVoxUiTokens& T = *Look;
+	TSharedRef<SHorizontalBox> Heading = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeText(List.Title.ToUpper(), T.Body, T.Text, true, true)];
+	for (const FVoxComputerButton& Tool : List.Tools)
+	{
+		Heading->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(T.Sm, 0.f, 0.f, 0.f)[MakeChip(Tool, nullptr)];
+	}
 	TSharedPtr<SScrollBox> Scroll;
 	TSharedRef<SVerticalBox> Panel = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, 0.f, 0.f, T.Sm)[MakeText(List.Title.ToUpper(), T.Label, T.TextSecondary, true)]
-		+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Scroll, SScrollBox).ScrollBarThickness(FVector2D(T.Xs, T.Xs))];
+		+ SVerticalBox::Slot().AutoHeight().Padding(T.Md, 0.f, 0.f, T.Sm)[Heading];
+	if (!List.Summary.IsEmpty())
+	{
+		Panel->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, T.Md)
+		[
+			SNew(SBorder).BorderImage(&PaperBrush).Padding(FMargin(T.Md, T.Sm))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(List.Summary))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", FVoxUiTokens::FontPoints(T.Body)))
+				.ColorAndOpacity(FSlateColor(T.Ink))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Clipping(EWidgetClipping::ClipToBounds)
+			]
+		];
+	}
+	Panel->AddSlot().FillHeight(1.f)[SAssignNew(Scroll, SScrollBox).ScrollBarThickness(FVector2D(T.Xs, T.Xs))];
 	if (List.Rows.Num() == 0)
 	{
 		Scroll->AddSlot().Padding(T.Md, T.Sm)[MakeText(List.Empty, T.Body, T.TextSecondary, false, true)];
@@ -191,6 +240,12 @@ TSharedRef<SWidget> SVoxComputerScreen::MakeList(const FVoxComputerList& List)
 	{
 		Scroll->AddSlot().Padding(0.f, 0.f, 0.f, T.Xs)[MakeRow(Row, Scroll)];
 	}
+	// Durante i download arrivano molti aggiornamenti percentuali. Si resta sul punto che si stava leggendo.
+	if (const TSharedPtr<SScrollBox> Old = Previous.Pin())
+	{
+		Scroll->SetScrollOffset(Old->GetScrollOffset());
+	}
+	Previous = Scroll;
 	return SNew(SBorder).BorderImage(&PanelBrush).Padding(T.Lg)[Panel];
 }
 
@@ -254,6 +309,14 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 		return;
 	}
 	Shown = Description;
+	if (Page.SceneKey != ShownScene || Page.Phase != ShownPhase)
+	{
+		LeftScroll.Reset();
+		RightScroll.Reset();
+		ShownScene = Page.SceneKey;
+		ShownPhase = Page.Phase;
+		ExpandedRole.Reset();
+	}
 	ButtonWidgets.Reset();
 	ButtonScrolls.Reset();
 	const FVoxUiTokens& T = *Look;
@@ -272,8 +335,32 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 			]
 		];
 	}
-	Header->AddSlot().FillWidth(1.f)[SNew(SSpacer)];
-	if (Page.TimerEnd > 0.0)
+	if (Page.SceneTitle.IsEmpty())
+	{
+		Header->AddSlot().FillWidth(1.f)[SNew(SSpacer)];
+	}
+	else
+	{
+		// La scheda di carta del 2D diventa un'etichetta leggibile anche a elenco scorso.
+		Header->AddSlot().FillWidth(1.f).Padding(T.Xl, 0.f).VAlign(VAlign_Center)
+		[
+			SNew(SBorder).BorderImage(&PaperBrush).Padding(FMargin(T.Lg, T.Sm))
+			[
+				SNew(STextBlock)
+				.Text(VoxComputerScreen::DisplayText(Page.SceneTitle))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", FVoxUiTokens::FontPoints(T.Dialogue)))
+				.ColorAndOpacity(FSlateColor(T.Ink))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Clipping(EWidgetClipping::ClipToBounds)
+			]
+		];
+	}
+	if (Page.bInUse)
+	{
+		Header->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, T.Lg, 0.f)
+			[MakeText(TEXT("E o Esc per tornare in stanza"), T.Caption, T.TextSecondary)];
+	}
+	if (Page.Timer.EndSeconds > 0.0)
 	{
 		Header->AddSlot().AutoWidth().VAlign(VAlign_Center)
 		[
@@ -289,11 +376,11 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 	TSharedRef<SHorizontalBox> Body = SNew(SHorizontalBox);
 	if (bLeft)
 	{
-		Body->AddSlot().FillWidth(bRight ? LeftShare : 1.f).Padding(0.f, 0.f, bRight ? T.Lg : 0.f, 0.f)[MakeList(Page.Left)];
+		Body->AddSlot().FillWidth(bRight ? LeftShare : 1.f).Padding(0.f, 0.f, bRight ? T.Lg : 0.f, 0.f)[MakeList(Page.Left, LeftScroll)];
 	}
 	if (bRight)
 	{
-		Body->AddSlot().FillWidth(bLeft ? RightShare : 1.f)[MakeList(Page.Right)];
+		Body->AddSlot().FillWidth(bLeft ? RightShare : 1.f)[MakeList(Page.Right, RightScroll)];
 	}
 
 	TSharedRef<SVerticalBox> Screen = SNew(SVerticalBox)
@@ -312,6 +399,13 @@ void SVoxComputerScreen::SetPage(const FVoxComputerPage& Page)
 	[
 		SNew(SBorder).BorderImage(&PageBrush).Padding(FMargin(T.Xxl, T.Xl))[Screen]
 	];
+	// Se il personaggio è in fondo alla parte visibile, porta in vista anche gli interpreti.
+	const FVoxComputerRow* Expanded = Page.Right.Rows.FindByPredicate([](const FVoxComputerRow& Row) { return !Row.Choices.IsEmpty(); });
+	if (Expanded && Expanded->Click.Id != ExpandedRole)
+	{
+		Reveal(Expanded->Choices.Last().Id);
+	}
+	ExpandedRole = Expanded ? Expanded->Click.Id : FString();
 }
 
 TSharedPtr<SWidget> SVoxComputerScreen::FindButton(const FString& Id) const

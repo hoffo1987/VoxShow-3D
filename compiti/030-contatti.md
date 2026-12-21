@@ -49,7 +49,7 @@ Entrambi i giri completi con 19 oggetti e 53 foto sono riusciti. La tenda
 ha risposto da (132, 186, 162) cm locali verso (0,357, 0,931, 0,070) a
 229,4 cm dal centro finestra. Raggio oggetti a vuoto, VoxStudioWindow_0
 raggiungibile. Inversione al 41,1% in alto e 40,2% in leggero dopo circa 0,57 s.
-Il problema intermittente del 014 rimane aperto. Nessun cambio al comando.
+Il 16 dicembre restava aperta l'anomalia del 014. Il comando è invariato.
 
 In `-Verifica -FilmSeduta` a 30 fps la compressione media passa da 3,400 cm
 al fotogramma 42 a 1,842 dopo 5 fotogrammi di recupero e zero all'83. Il libro
@@ -72,3 +72,20 @@ Mediana / p95 in ms per 180 campioni. Carico esterno non isolato.
 
 Build Development di editor e gioco riuscite. Superati 27 test VoxShow e 64 controlli
 della pianta. Restano le 14 righe «Condition failed» all'avvio dei test, già note nel 014.
+
+### Isolamento dei comandi nella prova della tenda · 18 dicembre 2026
+
+Il registro `demo-leggera-backup-2026.12.16-15.14.19.log` mostra l'errore dopo la foto 25,
+prima della pressione di F. Allora mancava la diagnostica della mira. Nei dodici giri successivi
+con diagnostica, sei per profilo, tutte le 125 letture della fase 56 mostrano la stessa posizione
+e il suggerimento «Abbassa la tenda». La causa del singolo errore resta incerta.
+
+Con `-VoxDemoVerifica` la sala ora ignora anche i tasti fisici della finestra durante la prova.
+Prima si bloccava solo la rotazione del mouse. Nell'attesa di un secondo davanti al divano
+un passo indietro poteva spostare la mira oltre i 245 cm e H poteva nascondere la guida.
+I comandi simulati arrivano direttamente al controller. Alla chiusura la prova riabilita
+l'ingresso soltanto se l'aveva disattivato. La fase 56 distingue ora guida nascosta,
+finestra fuori mira e suggerimento inatteso. La visita manuale conserva i comandi e le distanze.
+
+Per ripetere il giro usare `Tools/demo.ps1 -Verifica`, poi aggiungere `-Leggera`.
+Tra la foto 25 e la 29 si controllano la guida, la discesa, l'inversione e la risalita.

@@ -179,3 +179,16 @@ La prova locale 036 parte dal 031. Assi paralleli, misure e numerazione sono ipo
 Il 17 dicembre l'utente ha chiesto di usare questa casa anche nella partita multiplayer.
 La pianta condivisa è ora quella a due ali. La partita e la visita usano gli stessi dati.
 Le quote, i volumi vocali e i passaggi sono descritti nel [024](compiti/024-casa-prima-serata.md).
+
+### 26. Rullo, proiettore e visite ad Astra
+
+Il 18 dicembre 2026 l'utente ha assegnato ad Astra anche il 028 e il 029,
+compresa la logica di gioco. È una deroga alla ripartizione della decisione 23.
+Resta una sola revisione di Claude per ciascuna consegna.
+
+### 27. Otto studi completi
+
+Il 18 dicembre 2026 l'utente ha chiesto di usare i nuovi modelli, replicare
+la Stanza 1 negli altri studi e specchiare la disposizione nell'altra ala.
+Tutte le stanze hanno la stessa profondità di 9 metri. Per comandi e interfaccia
+il riferimento resta il codice di VoxShow 2D.

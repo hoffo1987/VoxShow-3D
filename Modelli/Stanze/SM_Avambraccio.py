@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from braccio import ELBOW, WRIST, linkage
-from comune import export_static
+from microfonia import export_audio
 
 
 def build(name):
@@ -13,4 +13,4 @@ def build(name):
 
 
 if __name__ == "__main__":
-    export_static(__file__, build)
+    export_audio(__file__, build)

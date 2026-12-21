@@ -2,29 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
-#include "GameFramework/OnlineReplStructs.h"
 #include "VoxCharacter.generated.h"
 
+class APlayerState;
 class UCameraComponent;
-class IOnlineVoice;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 class UVoxMouthComponent;
-
-/** Il VOIP conserva l'ultimo valore anche dopo la fine del parlato. Ritardiamo soltanto gli aggiornamenti. */
-struct VOXSHOW_API FVoxRemoteLipSync
-{
-	TOptional<float> Poll(double Now, float BufferSeconds, float Level);
-
-private:
-	struct FSample
-	{
-		double Due;
-		float Level;
-	};
-	TArray<FSample> Queue;
-	float Previous = 0.f;
-};
 
 /** In prima persona si vede solo la casa. Gli altri giocatori vedono corpo, volto e nome di Steam. */
 UCLASS()
@@ -62,8 +46,6 @@ private:
 	void RefreshName();
 	void UpdateRemoteVoice();
 	FString ShownName;
-	FUniqueNetIdRepl Speaker;
-	FVoxRemoteLipSync Lips;
-	TWeakPtr<IOnlineVoice, ESPMode::ThreadSafe> RemoteVoice;
+	TWeakObjectPtr<APlayerState> Speaker;
 	bool bReportRemote = false;
 };

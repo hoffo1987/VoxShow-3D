@@ -36,6 +36,8 @@ SURFACES = {
     "MI_Petrolio": ((.028, .114, .121), .9, 0, 0),
     "MI_Parete": ((.061, .091, .184), .88, 0, 0),
     "MI_Opale": ((.82, .652, .41), .58, 0, .35),
+    "MI_GessoStudio": ((.273, .287, .296), .84, 0, 0),
+    "MI_GolaStudio": ((.446, .292, 1.), .54, 0, 3.2),
     "MI_LED": ((.446, .292, 1.), .42, 0, 1.8),
     "MI_InOnda": ((.74, .023, .010), .4, 0, 2.4),
     "MI_Schermo": ((.018, .026, .035), .46, 0, 0),
@@ -56,6 +58,14 @@ WEAVE = {"MI_Ocra", "MI_Avorio", "MI_Tela", "MI_Risvolto"}
 
 
 def instance_name(name, model):
+    # Sui due rilievi del bivio l'ocra indica lo smalto ambra, non il panno della seduta.
+    if model in {"SM_Caffe", "SM_Pellicola"} and name == "MI_Ocra":
+        return "MI_Miele"
+    # UV0 della chioma 088. Il terreno, i granuli e il vaso conservano le proprie finiture.
+    if model == "SM_Ficus" and name in {
+        "MI_Corteccia", "MI_Sepalo", "MI_Stelo", "MI_Foglia", "MI_Lamina", "MI_Germoglio", "MI_Costa"
+    }:
+        return "MI_FicusIngresso"
     if model == "SM_Cuffie":
         return name+"_Cuffie"
     return name+"_03" if model == "SK_Persona" and name in WEAVE else name
@@ -100,6 +110,26 @@ def texture(folder, name, normal):
         tex.set_editor_property("virtual_texture_streaming", use_svt)
     if normal:
         tex.set_editor_property("flip_green_channel", False)
+    if name.startswith(("T_TestaTasselli_", "T_VenaTasselli_")):
+        tex.set_editor_property("virtual_texture_streaming", False)
+    if name in {"T_Studio_Stampa", "T_NoceCornice_Tinta", "T_NoceCornice_Rilievo", "T_NoceCornice_Ruvido"}:
+        tex.set_editor_property("virtual_texture_streaming", False)
+    if name.startswith(("T_Edizione_", "T_NoceCornice_", "T_Studio_Stampa", "T_TestaDoghe_",
+                        "T_TestaTasselli_", "T_VenaTasselli_", "T_TargaDiffusore_", "T_PiumaNoce_", "T_RovereStudio_",
+                        "T_Plaid_", "T_Tappeto_", "T_Rivista_", "T_Libro_", "T_Copione_", "T_NoceLeggio_",
+                        "T_LinoDiffusore_", "T_PiastraDiffusore_", "T_TargaTelo_", "T_TargaSpia_",
+                        "T_TarghettaPannello_",
+                        "T_Nastro_", "T_Flangia_", "T_Cartellino_",
+                        "T_TargaFaro_",
+                        "T_MarcaNuvola_",
+                        "T_RoverePorta_",
+                        "T_Calotta_", "T_Serigrafia_", "T_Quadrante_", "T_Canali_", "T_Ingressi_",
+                        "T_Terminale_", "T_Tasti_", "T_Canaletto_", "T_Ascolto_", "T_Acetato_",
+                        "T_Catalogo_", "T_Ficus_", "T_FicusIngresso_", "T_GresFicus_", "T_Sansevieria_", "T_GresSansevieria_",
+                        "T_Monstera_", "T_GresMonstera_", "T_Palma_", "T_GresPalma_")):
+        # Atlanti senza ripetizioni. Non filtrare il bordo opposto nelle mip.
+        tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP)
+        tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
     save(tex)
     return tex
 
@@ -189,9 +219,33 @@ def master(name, maps=None, tiling=False):
         base.set_editor_property(flag, True)
     # L'importazione senza renderer non può dedurre gli usi dalle mesh.
     # Salviamoli sul materiale padre anche per le istanze create in gioco.
-    if name not in ("M_VoxVetro", "M_VoxTessuto", "M_VoxFodera"):
+    # La visita carica anche la fodera dei cuscini degli studi nel passaggio Nanite.
+    if name not in ("M_VoxVetro", "M_VoxTessuto"):
         base.set_editor_property("used_with_nanite", True)
     if name in {"M_Vox"+key for key in BOOTH_FINISHES} or name in {
+                "M_VoxPiantana", "M_VoxParalume", "M_VoxCiniglia", "M_VoxPlaid",
+                "M_VoxTappeto", "M_VoxLana",
+                "M_VoxOfficina", "M_VoxNoceLeggio", "M_VoxPelleLeggio", "M_VoxCopione",
+                "M_VoxPiumaNoce", "M_VoxRovereStudio", "M_VoxForiStudio",
+                "M_VoxEdizione", "M_VoxCartone", "M_VoxNoceCornice",
+                "M_VoxTestaTasselli", "M_VoxVenaTasselli", "M_VoxTargaDiffusore",
+                "M_VoxTestaDoghe", "M_VoxFeltroCosta", "M_VoxCimosaSala",
+                "M_VoxSerigrafia", "M_VoxQuadrante", "M_VoxCalzaRack",
+                "M_VoxLinoDiffusore", "M_VoxPiastraDiffusore",
+                "M_VoxPelleSedia", "M_VoxTramaTelo", "M_VoxTargaTelo",
+                "M_VoxTramaPareti", "M_VoxNocePareti",
+                "M_VoxOpalinaSpia", "M_VoxTargaSpia",
+                "M_VoxBordoPannello", "M_VoxFibraPannello", "M_VoxTarghettaPannello",
+                "M_VoxFeltroNicchia", "M_VoxScrittaNicchia",
+                "M_VoxCartellino", "M_VoxFlangia", "M_VoxNastro",
+                "M_VoxTargaFaro", "M_VoxTrecciaFaro", "M_VoxGuscioFaro",
+                "M_VoxFaldaNuvola", "M_VoxTrecciaNuvola", "M_VoxMarcaNuvola",
+                "M_VoxOttonePorta", "M_VoxRoverePorta",
+                "M_VoxCanali", "M_VoxIngressi",
+                "M_VoxTerminale", "M_VoxTasti", "M_VoxCuoioOttanio",
+                "M_VoxCanaletto", "M_VoxAscolto", "M_VoxAcetato",
+                "M_VoxCatalogo", "M_VoxTelaArchivio", "M_VoxSughero",
+                "M_VoxRadica", "M_VoxFrolla", "M_VoxRivista", "M_VoxLibro",
                 "M_VoxSuperficie", "M_VoxSatinato", "M_VoxLegno", "M_VoxPanno", "M_VoxVelluto", "M_VoxDamasco",
                 "M_VoxMoquetteCinema", "M_VoxFonoCinema", "M_VoxNoceCinema", "M_VoxSmaltoCinema"}:
         base.set_editor_property("used_with_instanced_static_meshes", True)
@@ -285,8 +339,31 @@ def master(name, maps=None, tiling=False):
             for node in (color, relief, rough_map):
                 if not LIB.connect_material_expressions(product, "", node, "UVs"):
                     raise RuntimeError(f"coordinate mancanti per {name}")
+            if name == "M_VoxTappeto":
+                # La faccia misura 310 × 260 cm. Il campione di lana si ripete ogni 20 cm.
+                repeat = expr(ue.MaterialExpressionConstant2Vector, -1540, 980, r=15.5, g=13.)
+                yarn = expr(ue.MaterialExpressionTextureSample, -1020, 950, texture=maps[3],
+                            sampler_type=sampler(3, "NORMAL"))
+                connect(multiply(coord, repeat, 850, -1260), yarn, "UVs")
+                # Sommare solo le pendenze della fibra alla normale del disegno.
+                xy = expr(ue.MaterialExpressionConstant3Vector, -1020, 1280,
+                          constant=ue.LinearColor(1., 1., 0., 0.))
+                combined = expr(ue.MaterialExpressionAdd, -90, 850)
+                connect(relief, combined, "A")
+                connect(multiply(yarn, xy, 1050, -485), combined, "B")
+                relief = expr(ue.MaterialExpressionNormalize, 110, 850)
+                connect(combined, relief, "")
         albedo = multiply(tint, color, -160)
-        if name in {"M_VoxFoyerOpalina","M_VoxRistoroOpalino"}:
+        if name == "M_VoxParalume":
+            # R governa la ruvidità. G misura la luce filtrata, dal bordo
+            # ripiegato fino al vetro della lampadina. Da spenta resta la seta.
+            transmission = expr(ue.MaterialExpressionMultiply, -470, -690, const_b=2.)
+            connect(rough_map, transmission, "A", "G")
+            glow = expr(ue.MaterialExpressionScalarParameter, -435, -515, parameter_name="Glow", default_value=0.)
+            light = multiply(transmission, glow, -680, -180)
+            link(multiply(albedo, light, -460, 45), prop.MP_EMISSIVE_COLOR)
+            albedo = color
+        if name in {"M_VoxFoyerOpalina","M_VoxRistoroOpalino","M_VoxScrittaNicchia"}:
             emission = expr(ue.MaterialExpressionScalarParameter, -35, -505, parameter_name="Glow", default_value=0.)
             link(multiply(albedo, emission, -395, 180), prop.MP_EMISSIVE_COLOR)
         if name == "M_VoxRistoroVetreria":
@@ -298,7 +375,8 @@ def master(name, maps=None, tiling=False):
             connect(rim, gain, "A")
             link(multiply(light, gain, -455, 205), prop.MP_EMISSIVE_COLOR)
         if name in {"M_VoxPanno", "M_VoxFodera", "M_VoxVelluto", "M_VoxDamasco", "M_VoxMoquetteCinema", "M_VoxPannoCabina",
-                    "M_VoxFoyerSaia", "M_VoxRistoroVelluto", "M_VoxRistoroLana"}:
+                    "M_VoxFoyerSaia", "M_VoxRistoroVelluto", "M_VoxRistoroLana", "M_VoxCiniglia", "M_VoxPlaid",
+                    "M_VoxTappeto", "M_VoxLana", "M_VoxFeltroNicchia"}:
             # Peluria illuminata di taglio sulle parti bombate, con il colore del filato.
             rim = expr(ue.MaterialExpressionFresnel, -430, -590, exponent=3.5, base_reflect_fraction=.0)
             gain = expr(ue.MaterialExpressionMultiply, -210, -600, const_b=1.42 if name == "M_VoxVelluto" else .54)
@@ -327,7 +405,7 @@ def master(name, maps=None, tiling=False):
                 connect(z, offset, "B")
                 connect(offset, switch, "Previous Frame" if previous else "Current Frame")
             link(switch, prop.MP_WORLD_POSITION_OFFSET)
-        elif name == "M_VoxLamina":
+        elif name in {"M_VoxLamina", "M_VoxStrelitzia", "M_VoxFicus", "M_VoxPalma", "M_VoxMonstera", "M_VoxSansevieria"}:
             link(_leaf_offset(base, expr, connect, multiply), prop.MP_WORLD_POSITION_OFFSET)
         elif name.startswith("M_VoxArchetto_"):
             # L'apertura è limitata a 0,55 cm da FVoxStudioProp.
@@ -344,6 +422,14 @@ def master(name, maps=None, tiling=False):
                                     (410, "Specular", .26, prop.MP_SPECULAR)]:
         if name == "M_VoxVetro" and param == "Roughness":
             value = .14
+        # La finitura del vetro è nel materiale della stampa per conservare la mesh opaca.
+        if name == "M_VoxStampa":
+            value = {"Roughness": .233, "Specular": .12}.get(param, value)
+        if name == "M_VoxLibro" and param == "Metallic":
+            # La lamina è già registrata nel verde della mappa lineare del libro.
+            if not LIB.connect_material_property(rough_map, "G", target):
+                raise RuntimeError("collegamento della lamina sulla copertina")
+            continue
         node = expr(ue.MaterialExpressionScalarParameter, -530, y, parameter_name=param, default_value=value)
         if tiling and param == "Roughness":
             # La mappa lineare varia intorno al valore dell'istanza. 128 è neutro.
@@ -359,6 +445,249 @@ def master(name, maps=None, tiling=False):
     # La generazione usa -nullrhi. La prima foto compila gli shader col renderer attivo.
     save(base)
     return base
+
+
+def strelitzia(folder):
+    """Un atlante mobile per la chioma, uno statico per gres e terriccio."""
+    foliage(folder, "Strelitzia", "Gres")
+
+
+def foliage(folder, *surfaces):
+    # Le specie con un vaso dedicato generano insieme i due atlanti.
+    for surface in surfaces:
+        maps = [texture(folder, f"T_{surface}_{kind}", kind == "Rilievo")
+                for kind in ("Tinta", "Rilievo", "Ruvido")]
+        parent = master("M_Vox"+surface, maps, tiling=True)
+        mi = get_or_create("MI_"+surface, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(mi, parent)
+        for key, value in (("Roughness", .48), ("Specular", .33)):
+            if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                raise RuntimeError(f"manca {key} su {surface}")
+        LIB.update_material_instance(mi)
+        save(mi)
+
+
+def piantana(folder):
+    """Un atlante comune. Solo la seta e la lampadina rispondono all'interruttore."""
+    maps = [texture(folder, f"T_Piantana_{kind}", kind == "Rilievo")
+            for kind in ("Tinta", "Rilievo", "Ruvido")]
+    body = master("M_VoxPiantana", maps, tiling=True)
+    shade = master("M_VoxParalume", maps, tiling=True)
+    for slot, parent, params in (
+            ("MI_Piantana", body, {"Roughness": .48, "Specular": .34}),
+            ("MI_OttoneLettura", body, {"Roughness": .44, "Specular": .49, "Metallic": .84}),
+            ("MI_Paralume", shade, {"Roughness": .62, "Specular": .31, "Glow": 2.45})):
+        mi = get_or_create(slot, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(mi, parent)
+        if parent == shade and not LIB.set_material_instance_vector_parameter_value(
+                mi, "Tint", ue.LinearColor(1., .675, .39, 1.)):
+            raise RuntimeError(f"manca Tint su {slot}")
+        for key, value in params.items():
+            if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                raise RuntimeError(f"manca {key} su {slot}")
+        LIB.update_material_instance(mi)
+        save(mi)
+
+
+def upholstery(folder, surface):
+    """Il bordino usa la stessa ciniglia del corpo, tinta più scura. UV0 già in scala."""
+    rough, specular, slots = {
+        "Ciniglia": (.76, .29, ("MI_Ciniglia", "MI_Bordino")),
+        "Plaid": (.83, .25, ("MI_Plaid",)),
+    }[surface]
+    maps = [texture(folder, f"T_{surface}_{kind}", kind == "Rilievo")
+            for kind in ("Tinta", "Rilievo", "Ruvido")]
+    parent = master("M_Vox"+surface, maps, tiling=True)
+    for slot in slots:
+        mi = get_or_create(slot, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(mi, parent)
+        tint = (.71, .55, .44) if slot == "MI_Bordino" else (1., 1., 1.)
+        if not LIB.set_material_instance_vector_parameter_value(mi, "Tint", ue.LinearColor(*tint, 1.)):
+            raise RuntimeError(f"manca Tint su {slot}")
+        for key, value in (("Roughness", rough), ("Specular", specular)):
+            if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                raise RuntimeError(f"manca {key} su {slot}")
+        LIB.update_material_instance(mi)
+        save(mi)
+
+
+def rug(folder):
+    """Un atlante per la faccia e un campione di filato per ordito, cimose e rovescio."""
+    def maps(surface):
+        return [texture(folder, f"T_{surface}_{kind}", kind == "Rilievo")
+                for kind in ("Tinta", "Rilievo", "Ruvido")]
+
+    yarn = maps("Lana")
+    threads = master("M_VoxLana", yarn, tiling=True)
+    colors = {
+        "MI_Ordito": (.81, .666, .443),
+        "MI_OrditoScuro": (.46, .30, .162),
+        "MI_OrditoMiele": (.64, .278, .043),
+        "MI_OrditoMare": (.022, .114, .121),
+        "MI_OrditoRame": (.509, .114, .038),
+        "MI_Rovescio": (.31, .191, .087),
+    }
+    _surface_instances(threads, ((slot, tint, .84, .22) for slot, tint in colors.items()))
+    face = master("M_VoxTappeto", [*maps("Tappeto"), yarn[1]], tiling=True)
+    _surface_instances(face, [("MI_Tappeto", (1., 1., 1.), .79, .25)])
+
+
+def lectern(folder, surface, *, with_pages):
+    """UV0 già in scala sul metallo e sulla pelle, in atlante sul noce e sulle due pagine."""
+    white = (1., 1., 1.)
+    # Tinta lineare, ruvidità e metallicità. Il campione da 20 cm serve anche la matita.
+    slots = {
+        "Officina": (
+            ("MI_Ghisa", (.022, .029, .035), .39, .40),
+            ("MI_Cromo", (.52, .56, .59), .29, .94),
+            ("MI_Tornito", (.69, .39, .135), .29, .92),
+            ("MI_Gomma", (.012, .016, .018), .69, 0.),
+            ("MI_SmaltoPetrolio", (.013, .119, .13), .31, .16),
+            ("MI_LaccaRame", (.58, .107, .035), .33, .15),
+            ("MI_Tampografia", (.90, .74, .50), .56, 0.),
+        ),
+        "ForiStudio": (("MI_ForiStudio", (.291, .306, .316), .82, 0.),),
+        "NoceLeggio": (("MI_NoceLeggio", white, .36, 0.),),
+        "NoceCornice": (("MI_NoceCornice", white, .334, 0.),),
+        "Edizione": (("MI_Edizione", white, .74, 0.),),
+        "Cartone": (
+            ("MI_Cotone", (.92, .832, .66), .83, 0.),
+            ("MI_Anima", (.992, .947, .818), .87, 0.),
+            ("MI_Kraft", (.337, .171, .089), .86, 0.),
+            ("MI_NastroCarta", (.526, .326, .168), .73, 0.),
+        ),
+        "TestaTasselli": (("MI_TestaTasselli", white, .47, 0.),),
+        "VenaTasselli": (("MI_VenaTasselli", white, .395, 0.),),
+        "TargaDiffusore": (("MI_TargaDiffusore", white, .41, .32),),
+        "TestaDoghe": (("MI_TestaDoghe", (.254, .114, .048), .52, 0.),),
+        "FeltroCosta": (("MI_FeltroCosta", (.026, .036, .038), .925, 0.),),
+        "CimosaSala": (
+            ("MI_CimosaSala", (.044, .137, .144), .805, 0.),
+            ("MI_FuneSala", (.071, .102, .107), .73, 0.),
+            ("MI_PuntoSala", (.73, .421, .172), .69, 0.),
+        ),
+        "PiumaNoce": (("MI_PiumaNoce", (.807, .817, .825), .341, 0.),),
+        "RovereStudio": (("MI_RovereStudio", white, .457, 0.),),
+        "TramaPareti": (("MI_TramaPareti", (.043, .084, .112), .87, 0.),),
+        "NocePareti": (("MI_NocePareti", white, .401, 0.),
+                       ("MI_CostaPareti", (.493, .541, .596), .427, 0.)),
+        "FeltroNicchia": (("MI_FeltroNicchia", (.044, .078, .091), .884, 0.),),
+        "ScrittaNicchia": (("MI_AvorioNicchia", (.874, .773, .565), .312, .176),
+                           ("MI_LuceNicchia", (.938, .731, .491), .27, 0.)),
+        "Serigrafia": (("MI_Serigrafia", white, .368, .265),),
+        "Quadrante": (("MI_Quadrante", white, .505, .015),),
+        "Cartellino": (("MI_Cartellino", white, .719, 0.),
+                       ("MI_Guida", white, .486, 0.)),
+        "Flangia": (("MI_Flangia", white, .348, .79),),
+        "FaldaNuvola": (("MI_FaldaNuvola", (.167, .139, .108), .868, 0.),
+                        ("MI_OrloNuvola", (.501, .229, .064), .651, 0.)),
+        "TrecciaNuvola": (("MI_TrecciaNuvola", white, .49, 0.),),
+        "MarcaNuvola": (("MI_MarcaNuvola", white, .58, 0.),),
+        "OttonePorta": (("MI_OttonePorta", (.812, .492, .182), .349, .936),),
+        "RoverePorta": (("MI_RoverePorta", white, .401, 0.),),
+        "Nastro": (("MI_Nastro", white, .432, .027),),
+        "TargaFaro": (("MI_TargaFaro", white, .412, .348),
+                      ("MI_FaseFaro", white, .445, .164)),
+        "GuscioFaro": (("MI_GuscioFaro", (.012, .107, .116), .335, .29),
+                       ("MI_SpecchioFaro", (.834, .825, .81), .129, .975)),
+        "TrecciaFaro": (("MI_TrecciaFaro", white, .512, 0.),),
+        "PelleSedia": (("MI_PelleSedia", (.009, .088, .103), .431, 0.),
+                       ("MI_BordoSedia", (.008, .046, .054), .39, 0.),
+                       ("MI_FiloSedia", (.665, .424, .185), .654, 0.)),
+        "PiastraDiffusore": (("MI_PiastraDiffusore", white, .399, .31),),
+        "LinoDiffusore": (("MI_LinoDiffusore", white, .638, 0.),),
+        "Canali": (("MI_Canali", white, .387, .21),),
+        "Ingressi": (("MI_Ingressi", white, .44, .34),),
+        "Terminale": (("MI_Terminale", white, .39, .27),),
+        "Tasti": (("MI_Tasti", white, .515, .025),),
+        "TargaTelo": (("MI_TargaTelo", white, .416, .271),),
+        "TargaSpia": (("MI_TargaSpia", white, .401, .41),),
+        "BordoPannello": (("MI_BordoPannello", (.029, .056, .069), .84, 0.),
+                          ("MI_FiloPannello", (.573, .311, .114), .682, 0.)),
+        "FibraPannello": (("MI_FibraPannello", (.677, .566, .435), .913, 0.),),
+        "TarghettaPannello": (("MI_TarghettaPannello", white, .67, 0.),),
+        "OpalinaSpia": (("MI_OpalinaSpia", (.972, .896, .687), .27, 0.),),
+        "TramaTelo": (("MI_FondoTelo", (.014, .018, .022), .731, 0.),
+                      ("MI_BordoTelo", (.005, .007, .009), .842, 0.),
+                      ("MI_FuneTelo", (.086, .072, .054), .68, .083)),
+        "CuoioOttanio": (("MI_CuoioOttanio", (.014, .078, .084), .59, 0.),),
+        "Canaletto": (("MI_Canaletto", white, .354, 0.),),
+        "Catalogo": (("MI_Catalogo", white, .543, .017),),
+        "Sughero": (("MI_Sughero", white, .758, 0.),),
+        "TelaArchivio": (
+            ("MI_TelaLaguna", (.016, .134, .139), .666, 0.),
+            ("MI_TelaMattone", (.409, .077, .034), .666, 0.),
+            ("MI_TelaMiele", (.661, .325, .061), .666, 0.),
+            ("MI_TelaBlu", (.03, .055, .092), .666, 0.),
+            ("MI_TelaLino", (.693, .531, .346), .666, 0.),
+            ("MI_TelaPino", (.052, .13, .087), .666, 0.),
+        ),
+        "Ascolto": (("MI_Ascolto", white, .364, .317),),
+        "Acetato": (("MI_Acetato", white, .211, 0.),),
+        "CalzaRack": (("MI_CavoGrafite", (.019, .022, .025), .56, 0.),
+                      ("MI_CavoVerde", (.014, .193, .18), .51, 0.),
+                      ("MI_CavoOcra", (.795, .266, .047), .51, 0.)),
+        "PelleLeggio": (("MI_PelleLeggio", white, .61, 0.),
+                        ("MI_PelleBanco", (.36, .431, .55), .55, 0.)),
+        "Copione": (("MI_CopioneSx", white, .83, 0.), ("MI_CopioneDx", white, .83, 0.)),
+    }[surface]
+    if surface == "Officina" and with_pages:
+        slots += (
+            ("MI_CartaLeggio", (.85, .753, .56), .86, 0.),
+            ("MI_Grafite", (.04, .034, .03), .53, .32),
+            ("MI_GommaRosa", (.62, .225, .153), .77, 0.),
+            ("MI_Cedro", (.75, .442, .196), .69, 0.),
+        )
+    # La satinatura della scritta usa le stesse mappe dell'ottone.
+    prefix = "Officina" if surface == "ScrittaNicchia" else surface
+    maps = [texture(folder, f"T_{prefix}_{kind}", kind == "Rilievo")
+            for kind in ("Tinta", "Rilievo", "Ruvido")]
+    parent = master("M_Vox"+surface, maps, tiling=True)
+    _surface_instances(parent, ((slot, tint, rough, .30, metal) for slot, tint, rough, metal in slots))
+
+
+def tabletop(folder, surface):
+    """Un atlante per pezzo. Gli smalti e la carta usano la superficie comune."""
+    white = (1., 1., 1.)
+    # Tinta lineare, ruvidità e riflessione speculare per istanza.
+    slots = {
+        "Radica": (("MI_Radica", white, .36, .34),
+                   ("MI_Ebano", (.24,.22,.21), .31, .36),
+                   ("MI_Acero", (2.18,2.50,2.82), .37, .34)),
+        "Frolla": (("MI_Frolla", white, .78, .21), ("MI_Cacao", white, .46, .32)),
+        "Rivista": (("MI_Rivista", white, .39, .33),),
+        "Libro": (("MI_Libro", white, .49, .31),),
+        "Carta": (("MI_Carta", (.75,.63,.435), .82, .22),),
+        "Smalti": (("MI_SmaltoPanna", (.916,.801,.579), .21, .46),
+                   ("MI_SmaltoMare", (.014,.131,.142), .196, .46),
+                   ("MI_SmaltoAmbra", (.88,.347,.037), .23, .46)),
+    }[surface]
+    if surface in {"Smalti", "Carta"}:
+        path = ROOT+"/M_VoxSuperficie"
+        parent = ue.load_asset(path) if ASSETS.does_asset_exist(path) else master("M_VoxSuperficie")
+    else:
+        maps = [texture(folder, f"T_{surface}_{kind}", kind == "Rilievo")
+                for kind in ("Tinta", "Rilievo", "Ruvido")]
+        parent = master("M_Vox"+surface, maps, tiling=True)
+    _surface_instances(parent, slots)
+
+
+def _surface_instances(parent, slots):
+    for slot, tint, rough, specular, *metallic in slots:
+        mi = get_or_create(slot, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(mi, parent)
+        if not LIB.set_material_instance_vector_parameter_value(mi, "Tint", ue.LinearColor(*tint, 1.)):
+            raise RuntimeError(f"manca Tint su {slot}")
+        params = {"Roughness": rough, "Specular": specular}
+        if metallic:
+            params["Metallic"] = metallic[0]
+        if slot == "MI_LuceNicchia":
+            params["Glow"] = 4.65
+        for key, value in params.items():
+            if not LIB.set_material_instance_scalar_parameter_value(mi, key, value):
+                raise RuntimeError(f"manca {key} su {slot}")
+        LIB.update_material_instance(mi)
+        save(mi)
 
 
 def _bow(expr, connect):
@@ -390,23 +719,34 @@ def _bow(expr, connect):
     return world
 
 
-def headphones():
-    # Varianti locali. I materiali del personaggio e degli altri arredi restano invariati.
-    for prefix, slots in (("Studio_Satinato", ("MI_Metallo", "MI_Alluminio", "MI_Ottone", "MI_Opale", "MI_Suola")),
-                          ("Vena", ("MI_Legno",)), ("Fibra", ("MI_Tela",))):
-        maps = tuple(ue.load_asset(f"{ROOT}/T_{prefix}_{kind}") for kind in ("Tinta", "Rilievo", "Ruvido"))
+def headphones(folder):
+    """Tutte le istanze seguono l'apertura dell'archetto, anche quelle con mappe proprie."""
+    white = (1., 1., 1.)
+    finishes = {
+        "Studio_Satinato": (
+            ("MI_Metallo", (.009, .078, .084), .31, .33),
+            ("MI_Alluminio", (.49, .535, .57), .29, .94),
+            ("MI_Ottone", (.66, .382, .123), .29, .91),
+            ("MI_Opale", *SURFACES["MI_Opale"][:3]),
+        ),
+        "Calotta": (("MI_Legno", white, .34, 0.),),
+        "Nappa": (("MI_Suola", white, .56, 0.),),
+        "ReteCuffie": (("MI_Tela", white, .77, 0.),),
+    }
+    for prefix, slots in finishes.items():
+        kinds = ("Tinta", "Rilievo", "Ruvido")
+        if prefix == "Studio_Satinato":
+            maps = [ue.load_asset(f"{ROOT}/T_{prefix}_{kind}") for kind in kinds]
+        else:
+            maps = [texture(folder, f"T_{prefix}_{kind}", kind == "Rilievo") for kind in kinds]
         if not all(maps):
             raise RuntimeError(f"mancano le finiture {prefix} per le cuffie")
         parent = master(f"M_VoxArchetto_{prefix}", maps, tiling=True)
-        for slot in slots:
+        for slot, rgb, rough, metal in slots:
             mi = get_or_create(instance_name(slot, "SM_Cuffie"), ue.MaterialInstanceConstant,
                                ue.MaterialInstanceConstantFactoryNew())
             LIB.set_material_instance_parent(mi, parent)
-            rgb, rough, metal, _ = SURFACES[slot]
-            repeat = 4. if slot == "MI_Tela" else 1.
-            if slot == "MI_Suola":
-                rgb, rough = (.079, .043, .028), .55
-            for key, value in (("Tint", ue.LinearColor(*rgb, 1.)), ("RepeatUV", ue.LinearColor(repeat, repeat, 0., 0.))):
+            for key, value in (("Tint", ue.LinearColor(*rgb, 1.)), ("RepeatUV", ue.LinearColor(1., 1., 0., 0.))):
                 if not LIB.set_material_instance_vector_parameter_value(mi, key, value):
                     raise RuntimeError(f"manca {key} per {slot}")
             for key, value in (("Roughness", rough), ("Metallic", metal), ("Specular", .29)):
@@ -495,6 +835,33 @@ def cinema_screen():
     save(base)
 
 
+def prints(folder):
+    master("M_VoxStampa", (texture(folder, "T_Studio_Stampa", False),))
+
+
+def studio_glass():
+    """Stesso Fresnel della finestra, con tinta propria sul vetro della regia."""
+    parent = ue.load_asset(f"{ROOT}/M_VoxVetro")
+    if not parent:
+        raise RuntimeError("Manca il materiale di base del vetro della regia")
+    _surface_instances(parent, [("MI_VetroRegia", (.087, .158, .204), .115, .26, 0.)])
+
+
+def ceiling_finishes():
+    """Con il riuso aggiorna solo i due slot nuovi sul materiale comune già installato."""
+    plain = ue.load_asset(f"{ROOT}/M_VoxSuperficie")
+    if not plain:
+        raise RuntimeError("Manca il materiale di base del soffitto")
+    for slot in ("MI_GessoStudio", "MI_GolaStudio"):
+        tint, rough, metal, glow = SURFACES[slot]
+        _surface_instances(plain, [(slot, tint, rough, .29, metal)])
+        mi = ue.load_asset(f"{ROOT}/{slot}")
+        if not LIB.set_material_instance_scalar_parameter_value(mi, "Glow", glow):
+            raise RuntimeError(f"manca Glow su {slot}")
+        LIB.update_material_instance(mi)
+        save(mi)
+
+
 def prepare(items, folder=None):
     plain = master("M_VoxSuperficie")
     folder = Path(folder) if folder is not None else Path(items[0]["fbx"]).parent
@@ -502,7 +869,7 @@ def prepare(items, folder=None):
     master("M_VoxFotogramma", (texture(folder, "T_Studio_Porto", False),))
     cinema_finishes(folder)
     master("M_VoxRegia", (texture(folder, "T_Studio_Regia", False),))
-    master("M_VoxStampa", (texture(folder, "T_Studio_Stampa", False),))
+    prints(folder)
     finishes = {}
     for kind, prefix, slots in (("Legno", "Vena", ("MI_Legno", "MI_Noce")),
                                 ("Satinato", "Studio_Satinato", ("MI_Metallo", "MI_Alluminio", "MI_Ottone")),

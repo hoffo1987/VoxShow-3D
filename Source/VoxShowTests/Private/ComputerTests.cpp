@@ -112,6 +112,8 @@ bool FVoxComputerPageWaitingTest::RunTest(const FString& Parameters)
 	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
 	CheckShape(*this, TEXT("host con la scena"), Page);
 	TestTrue(TEXT("la scena scelta è accesa"), Page.FindButton(TEXT("scena:voxshow:prova"))->bOn);
+	TestFalse(TEXT("un altro clic non azzera il cast"), Page.FindButton(TEXT("scena:voxshow:prova"))->bEnabled);
+	TestTrue(TEXT("si può ancora cambiare scena"), Page.FindButton(TEXT("scena:voxshow:altra"))->bEnabled);
 	In = Input(View, Host, TEXT("stanza_1"));
 	In.Packs.Insert({ TEXT("voxshow:prima"), TEXT("Prima"), 3, 1 }, 0);
 	TestEqual(TEXT("e sta in cima all'elenco"), VoxComputer::MakePage(In).Left.Rows[0].Name, FString(TEXT("Prova")));
@@ -159,6 +161,96 @@ bool FVoxComputerPageWaitingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("con i minuti scelti"), Go ? Go->N : -1, 5);
 	TestTrue(TEXT("5 minuti accesi"), Page.FindButton(TEXT("timer:5"))->bOn);
 	TestEqual(TEXT("quante battute si doppiano"), Page.Note, FString(TEXT("Si doppiano 3 battute su 4.")));
+	View.Scene.Clips[0].Characters.Add(TEXT("Due"));
+	TestTrue(TEXT("la battuta condivisa va al primo personaggio assegnato"), VoxComputer::MakePage(In).Right.Title.Contains(TEXT("1 battuta")));
+	TestTrue(TEXT("l'ospite vede il totale corretto"), VoxComputer::MakePage(Input(View, Guest, TEXT("stanza_2"))).Right.Title.Contains(TEXT("2 battute")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxComputerCastTest, "VoxShow.Computer.Pagina.Cast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxComputerCastTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxComputerTests;
+	FVoxEveningView View = MakeView();
+	SetScene(View);
+	const FVoxComputerPage HostPage = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
+	TestTrue(TEXT("l'host ha Distribuisci"), Has(HostPage, TEXT("distribuisci")));
+	TestFalse(TEXT("in due non si filtra"), Has(HostPage, TEXT("persala")));
+	TestFalse(TEXT("l'ospite non assegna il cast"), Has(VoxComputer::MakePage(Input(View, Guest, TEXT("stanza_2"))), TEXT("distribuisci")));
+
+	// Prima le voci più lunghe, in parità conta l'ordine d'ingresso.
+	TArray<FVoxEveningPair> Pairs = VoxComputer::Distribute(View);
+	if (TestEqual(TEXT("tutte le voci libere"), Pairs.Num(), 3))
+	{
+		TestTrue(TEXT("due battute a testa"), Pairs[0].B == Host && Pairs[1].B == Guest && Pairs[2].B == Guest);
+	}
+	View.Claims.Add({ TEXT("Uno"), Guest });
+	View.Scene.Characters[2].bPreselected = true;
+	Pairs = VoxComputer::Distribute(View);
+	TestTrue(TEXT("prima le principali senza sottrarre ruoli"), Pairs.Num() == 1 && Pairs[0].A == TEXT("Tre") && Pairs[0].B == Host);
+	View.Players[1].bHere = false;
+	View.Scene.Characters[2].bPreselected = false;
+	Pairs = VoxComputer::Distribute(View);
+	TestTrue(TEXT("la voce di chi non c'è torna libera"), Pairs.Num() == 3 && Pairs[0].A == TEXT("Uno") && Pairs[0].B == Host);
+
+	View.Players[1].bHere = true;
+	View.Players.AddDefaulted_GetRef().Key = TEXT("terzo");
+	FVoxComputerInput In = Input(View, Host, TEXT("stanza_1"));
+	In.bFitRoom = true;
+	In.Packs.Add({ TEXT("tre"), TEXT("Tre voci"), 10, 4, 3 });
+	In.Packs.Add({ TEXT("due"), TEXT("Due voci"), 10, 4, 2 });
+	const FVoxComputerPage Fit = VoxComputer::MakePage(In);
+	CheckShape(*this, TEXT("archivio filtrato"), Fit);
+	TestTrue(TEXT("per tre in sala"), Has(Fit, TEXT("persala")) && Fit.FindButton(TEXT("persala"))->bOn);
+	TestTrue(TEXT("resta la scelta e si contano solo le voci con battute"), Fit.Left.Rows.Num() == 2
+		&& Has(Fit, TEXT("scena:voxshow:prova")) && Has(Fit, TEXT("scena:tre")) && !Has(Fit, TEXT("scena:due")));
+	View.Phase = EVoxEveningPhase::Doppiaggio;
+	TestTrue(TEXT("nessuna assegnazione dopo il via"), VoxComputer::Distribute(View).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVoxComputerAllVoicesTest, "VoxShow.Computer.Pagina.TutteLeVoci",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FVoxComputerAllVoicesTest::RunTest(const FString& Parameters)
+{
+	using namespace VoxComputerTests;
+	FVoxEveningView View = MakeView();
+	SetScene(View);
+	const auto HostInput = Input(View, Host, TEXT("stanza_1"));
+	const auto GuestInput = Input(View, Guest, TEXT("stanza_2"));
+	View.Players[1].bHere = false;
+	View.Claims.Add({ TEXT("Uno"), Guest });
+	auto Page = VoxComputer::MakePage(HostInput);
+	CheckShape(*this, TEXT("un solo presente"), Page);
+	TestTrue(TEXT("da solo scelgo direttamente"), Has(Page, TEXT("prendo:Uno")) && Has(Page, TEXT("prendotutti"))
+		&& !Has(Page, TEXT("personaggio:Uno")) && !Has(Page, TEXT("distribuisci")));
+	TestEqual(TEXT("anche la voce di chi è uscito"), VoxComputer::CastTargets(View, Host, EVoxComputerDo::TakeAll).Num(), 3);
+	View.Claims.Add({ TEXT("Due"), Host });
+	Page = VoxComputer::MakePage(HostInput);
+	const auto* TakeMore = Page.FindButton(TEXT("prendotutti"));
+	TestTrue(TEXT("prendo le altre oppure lascio la mia"), TakeMore && TakeMore->Label == TEXT("Prendo le altre")
+		&& Has(Page, TEXT("lascio:Due")) && Page.Right.Summary.Contains(TEXT("Due")));
+
+	View.Players[1].bHere = true;
+	Page = VoxComputer::MakePage(HostInput);
+	const auto* Clear = Page.FindButton(TEXT("azzera"));
+	TestTrue(TEXT("con un ospite l'host può azzerare il cast"), Clear && Clear->bEnabled && !Has(Page, TEXT("prendotutti"))
+		&& VoxComputer::CastTargets(View, Host, Clear->Do).Num() == 2);
+	auto GuestPage = VoxComputer::MakePage(GuestInput);
+	TestFalse(TEXT("l'ospite non può azzerare il cast"), Has(GuestPage, TEXT("azzera")));
+	TestTrue(TEXT("un comando fuori pagina non autorizza l'ospite"), VoxComputer::CastTargets(View, Guest, EVoxComputerDo::ClearCast).IsEmpty());
+	const auto Free = VoxComputer::CastTargets(View, Guest, EVoxComputerDo::TakeAll);
+	TestTrue(TEXT("resta disponibile solo la voce libera"), Free.Num() == 1 && Free[0] == TEXT("Tre"));
+	View.Claims.Add({ TEXT("Tre"), Guest });
+	GuestPage = VoxComputer::MakePage(GuestInput);
+	TestTrue(TEXT("esaurite le voci libere, passa a lascia tutti"), Has(GuestPage, TEXT("lasciatutti")) && !Has(GuestPage, TEXT("prendotutti")));
+	const auto Mine = VoxComputer::CastTargets(View, Guest, EVoxComputerDo::LeaveAll);
+	TestTrue(TEXT("lascia soltanto le proprie voci"), Mine.Num() == 2 && Mine.Contains(TEXT("Uno")) && Mine.Contains(TEXT("Tre")));
+	View.Phase = EVoxEveningPhase::Doppiaggio;
+	TestTrue(TEXT("cast bloccato dopo il via"), VoxComputer::CastTargets(View, Host, EVoxComputerDo::ClearCast).IsEmpty());
 	return true;
 }
 
@@ -208,19 +300,27 @@ bool FVoxComputerPagePhasesTest::RunTest(const FString& Parameters)
 	SetScene(View);
 	View.Claims = { { TEXT("Uno"), Guest }, { TEXT("Due"), Host } };
 	View.Phase = EVoxEveningPhase::Doppiaggio;
-	View.TimerEnd = 1234.5;
+	View.Timer.Duration = 300;
+	View.Timer.EndSeconds = 1234.5;
 	View.Players[0].Lines = 1;
 	View.Players[1].Lines = 2;
 	View.Players[1].Takes = 1;
 
 	FVoxComputerPage Page = VoxComputer::MakePage(Input(View, Guest, TEXT("stanza_2")));
 	CheckShape(*this, TEXT("doppiaggio, ospite"), Page);
-	TestEqual(TEXT("il timer"), Page.TimerEnd, 1234.5);
+	TestEqual(TEXT("il timer"), Page.Timer.EndSeconds, 1234.5);
+	TestEqual(TEXT("orologio indietro di un secondo al via"), Page.Timer.SecondsLeft(933.5), 300);
+	TestEqual(TEXT("ultima frazione visibile"), Page.Timer.SecondsLeft(1234.4), 1);
+	TestEqual(TEXT("alla scadenza si ferma"), Page.Timer.SecondsLeft(1234.6), 0);
 	TestTrue(TEXT("«ho finito» in ambra"), Has(Page, TEXT("finito")) && Page.FindButton(TEXT("finito"))->bPrimary);
 	TestFalse(TEXT("l'ospite non chiude"), Has(Page, TEXT("chiudi")));
 	TestEqual(TEXT("i suoi personaggi"), Page.Left.Rows.Num(), 1);
 	TestEqual(TEXT("a che punto sono tutti"), Page.Right.Rows.Num(), 2);
 	TestTrue(TEXT("le sue take"), Page.Right.Rows[1].Detail.Contains(TEXT("1 take su 2 battute")));
+	FVoxComputerInput Busy = Input(View, Guest, TEXT("stanza_2"));
+	Busy.WaitForTake = TEXT("Aspetta la registrazione.");
+	Page = VoxComputer::MakePage(Busy);
+	TestTrue(TEXT("finito aspetta anche le take locali"), Has(Page, TEXT("finito")) && !Page.FindButton(TEXT("finito"))->bEnabled && Page.Note == Busy.WaitForTake);
 
 	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
 	CheckShape(*this, TEXT("doppiaggio, host"), Page);
@@ -234,12 +334,17 @@ bool FVoxComputerPagePhasesTest::RunTest(const FString& Parameters)
 	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
 	CheckShape(*this, TEXT("montaggio, host"), Page);
 	TestEqual(TEXT("nel montaggio non si aspetta più"), Page.FindButton(TEXT("chiudi"))->Label, FString(TEXT("Non aspettare più")));
-	TestEqual(TEXT("nel montaggio niente timer"), Page.TimerEnd, 0.0);
+	TestEqual(TEXT("nel montaggio niente timer"), Page.Timer.EndSeconds, 0.0);
+	TestFalse(TEXT("nel montaggio la conferma è automatica"), Has(Page, TEXT("finito")));
 
 	View.Phase = EVoxEveningPhase::Rullo;
 	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
 	CheckShape(*this, TEXT("rullo, host"), Page);
-	TestTrue(TEXT("l'host proietta, in ambra"), Has(Page, TEXT("proietta")) && Page.FindButton(TEXT("proietta"))->bPrimary);
+	TestTrue(TEXT("solo in cabina con E"), !Has(Page, TEXT("proietta")) && Page.Lead.Contains(TEXT("Premi E")));
+	View.bReelHeld = true;
+	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
+	TestTrue(TEXT("ora si indica il perno"), Page.Lead.Contains(TEXT("perno superiore")) && !Has(Page, TEXT("proietta")));
+	View.bReelHeld = false;
 	TestTrue(TEXT("o torna in attesa"), Has(Page, TEXT("inattesa")));
 	Page = VoxComputer::MakePage(Input(View, Guest, TEXT("stanza_2")));
 	TestEqual(TEXT("l'ospite aspetta il cinema"), Page.AllButtons().Num(), 0);
@@ -248,8 +353,21 @@ bool FVoxComputerPagePhasesTest::RunTest(const FString& Parameters)
 	View.bShowWaiting = true;
 	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
 	CheckShape(*this, TEXT("proiezione, host"), Page);
-	TestTrue(TEXT("ferma e un altro giro"), Has(Page, TEXT("ferma")) && Has(Page, TEXT("inattesa")));
+	TestTrue(TEXT("in attesa si può annullare il giro ma non fermare il caricamento"), !Has(Page, TEXT("ferma")) && Has(Page, TEXT("inattesa")));
 	TestFalse(TEXT("si rivede solo dopo la prima partenza"), Page.FindButton(TEXT("rivedi"))->bEnabled);
+	TestTrue(TEXT("spie e limite di attesa"), Page.Lead.Contains(TEXT("entro un minuto")) && !Page.Right.Rows.IsEmpty() && Page.Right.Rows[0].bPilot);
+	View.bShowWaiting = false;
+	View.ShowStart = 25.0;
+	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
+	TestTrue(TEXT("si può fermare la proiezione avviata"), Has(Page, TEXT("ferma")));
+	auto Ended = Input(View, Host, TEXT("stanza_1"));
+	Ended.bFilmEnded = true;
+	Page = VoxComputer::MakePage(Ended);
+	TestTrue(TEXT("a fine scena resta Riguarda"), !Has(Page, TEXT("ferma")) && Has(Page, TEXT("rivedi")) && Page.FindButton(TEXT("rivedi"))->bPrimary);
+	View.ShowStart = 0.0;
+	Page = VoxComputer::MakePage(Input(View, Host, TEXT("stanza_1")));
+	TestTrue(TEXT("dopo lo stop si rivede senza un altro fermo"), !Has(Page, TEXT("ferma")) && Page.Lead.Contains(TEXT("ferma"))
+		&& Has(Page, TEXT("rivedi")) && Page.FindButton(TEXT("rivedi"))->bPrimary);
 	return true;
 }
 

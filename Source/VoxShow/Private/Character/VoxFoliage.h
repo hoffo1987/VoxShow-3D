@@ -7,8 +7,8 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
-/** Sonde ricavate in gioco da UV1 e UV2 della strelitzia. Lo stesso campione
- * serve a tutte le piante. I moti, in cm mondo, sono indipendenti. */
+/** Sonde ricavate da UV1 e UV2 della specie montata su ogni vaso.
+ * I moti, in cm mondo, sono indipendenti. */
 struct FVoxFoliage
 {
 	bool Add(UStaticMeshComponent& Pot);
@@ -41,6 +41,11 @@ private:
 	{
 		FTransform Frame;
 		FStem Stems[Count];
+		TArray<FSample> Samples;
+		TArray<int32> Edges[Count];
+		double Radius = 0.;
+		double Height = 0.;
+		bool Sample(UStaticMesh* Mesh);
 		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Surfaces;
 		void Publish(int32 Index, const FVector& Previous) const;
 	};
@@ -49,13 +54,9 @@ private:
 		FVector Center = FVector::ZeroVector;
 		TArray<uint32> Overlap;
 	};
-	TArray<FSample> Samples;
-	// Indici di sonde sulla parte flessibile, distanziate fra loro nello spazio.
-	TArray<int32> Edges[Count];
 	void Separate(FPlant& Plant, double Seconds);
 	TArray<FPlant> Plants;
 	TArray<FSweep> Paths;
 
-	bool Sample(UStaticMesh* Mesh);
 	void Sweep(AVoxStudioProp& Prop, FSweep& Path, double Dt);
 };

@@ -13,6 +13,8 @@
 #   powershell -ExecutionPolicy Bypass -File Tools\modelli.ps1 -Modello SM_Porta,SM_Telaio   solo questi, comunque
 #   -SeServe: senza Blender non è un errore, lo dice e basta (lo usa Tools\build.ps1).
 #   -SoloEsportazione: ferma la coda prima di Unreal, per aggiornare il catalogo dei pezzi del ristoro.
+# -FbxIngresso: con -Modello e -RiusaMateriali usa direttamente i rientri verificati
+#   di Blender MCP (083-103). I blocchi LFS dei soli asset scelti devono essere attivi.
 # Blender: la variabile BLENDER, se no quello di Steam, se no quello di blender.org.
 # Dice in una riga com'è andata; i registri di ogni modello in Saved\Modelli\log, quello dell'editor in Saved\Logs.
 
@@ -22,7 +24,9 @@ param(
     [switch]$SeServe,
     [switch]$RiusaMateriali,
     [switch]$AttendiTurno,
-    [switch]$SoloEsportazione
+    [switch]$SoloEsportazione,
+    [switch]$FbxIngresso,
+    [ValidateRange(1,4)][int]$EsportazioniParallele = 4
 )
 
 . "$PSScriptRoot\comune.ps1"
@@ -33,6 +37,14 @@ $registri = Join-Path $cartella 'log'
 $fileImpronte = Join-Path $cartella 'impronte.json'
 New-Item -ItemType Directory -Force $fbx, $registri | Out-Null
 $inizio = Get-Date
+
+if ($FbxIngresso) {
+    if (!$RiusaMateriali -or !$Modello.Count -or $Tutti -or $SeServe -or $SoloEsportazione) {
+        throw 'Usa -FbxIngresso solo con -Modello e -RiusaMateriali.'
+    }
+    . "$PSScriptRoot\fbx_ingresso.ps1"
+    $verificati = Read-VoxEntranceExports $Progetto $Modello
+}
 
 $blender = Get-VoxBlender
 if (-not $blender) {
@@ -54,7 +66,7 @@ $comuni = @(
 $base = ($comuni | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ''
 $tessuto = (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\Personaggi\tessuto.py') -Algorithm SHA256).Hash
 $improntaFiniture = $versione + $tessuto
-foreach ($parte in 'Modelli\finiture.py', 'Modelli\superfici.py', 'Tools\materiali.py') {
+foreach ($parte in 'Modelli\finiture.py', 'Modelli\serigrafie_sala.py', 'Modelli\superfici.py', 'Tools\materiali.py') {
     $improntaFiniture += (Get-FileHash -LiteralPath (Join-Path $Progetto $parte) -Algorithm SHA256).Hash
 }
 $materiali = Join-Path $Progetto 'Content\VoxShow\Materiali'
@@ -67,10 +79,269 @@ if (Test-Path -LiteralPath $registro) {
         }
     }
 }
+# Dipendenze e serie di mappe per gli arredi rigenerabili singolarmente.
+$ceramica = @{ Parti = 'ceramica'; Slot = 'SmaltoPanna','SmaltoMare','SmaltoAmbra' }
+$supportoLeggio = @{
+    Parti = 'leggio','banco_ottico','superfici'
+    Serie = 'Officina','NoceLeggio'
+    Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','LaccaRame','Tampografia','NoceLeggio'
+}
+$pianoLeggio = @{
+    Parti = $supportoLeggio.Parti + @('fascicolo','stampa_copione')
+    Serie = $supportoLeggio.Serie + @('PelleLeggio','Copione')
+    Slot = $supportoLeggio.Slot + @('PelleLeggio','CopioneSx','CopioneDx','CartaLeggio','Grafite','GommaRosa','Cedro')
+}
+$partiAsta = $supportoLeggio.Parti + 'microfonia'
+$braccio = @{
+    Parti = $partiAsta + 'braccio'
+    Serie = $supportoLeggio.Serie
+    Slot = $supportoLeggio.Slot
+}
+$nicchia = @{
+    Parti = $supportoLeggio.Parti + @('regia','lettere_spia','cifre_nicchia','nicchia','finiture_nicchia')
+    Serie = @('Officina')
+    Slot = 'Ghisa','Cromo','Tornito','LuceNicchia','AvorioNicchia'
+}
+$arredi = @{
+    SM_Ficus = @{
+        Parti = 'chiome','ficus','ficus_foyer_blender','superfici'
+        Serie = @('FicusIngresso')
+        Slot = @('FicusIngresso')
+    }
+    SM_LastraRegia = @{
+        Parti = $supportoLeggio.Parti + @('regia','cassa_rack','divisorio','Stanze\SM_Vetrata')
+        Serie = @()
+        Slot = @('VetroRegia')
+    }
+    SM_Vetrata = @{
+        Parti = $supportoLeggio.Parti + @('regia','cassa_rack','divisorio','impiallacciatura')
+        Serie = 'Officina','PiumaNoce'
+        Slot = 'Ghisa','Cromo','Gomma','SmaltoPetrolio','PiumaNoce','Legno','Noce','Ottone','Opale','Tela'
+    }
+    SM_Porta = @{
+        Parti = $supportoLeggio.Parti + @('regia','cerniera_porta','maniglia_porta','finiture_porta')
+        Serie = $supportoLeggio.Serie + @('OttonePorta','RoverePorta')
+        Slot = $supportoLeggio.Slot + @('OttonePorta','RoverePorta')
+    }
+    SM_Telaio = @{
+        Parti = $supportoLeggio.Parti + @('regia','cerniera_porta','finiture_porta')
+        Serie = 'Officina','OttonePorta'
+        Slot = 'Ghisa','Cromo','Gomma','OttonePorta'
+    }
+    SM_ParquetStudio = @{
+        Parti = $supportoLeggio.Parti + @('regia','rovere_studio')
+        Serie = 'Officina','RovereStudio'
+        Slot = 'RovereStudio','Tornito','Gomma'
+    }
+    SM_ParetiStudio = @{
+        Parti = $supportoLeggio.Parti + @('regia','tappezzeria_studio','zoccolatura_studio','finiture_pareti_studio')
+        Serie = 'Officina','TramaPareti','NocePareti'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','TramaPareti','NocePareti','CostaPareti'
+    }
+    SM_SoffittoStudio = @{
+        Parti = $supportoLeggio.Parti + @('regia','finiture_soffitto')
+        Serie = 'Officina','NoceLeggio','ForiStudio'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','Tampografia','NoceLeggio','ForiStudio','GessoStudio','LED','GolaStudio'
+    }
+    SM_PannelloLuce = @{
+        Parti = $nicchia.Parti + 'pannello_luce'
+        Serie = $supportoLeggio.Serie
+        Slot = 'Ghisa','Cromo','Tornito','LuceNicchia','Gomma','NoceLeggio','SmaltoPetrolio','Tampografia'
+    }
+    SM_ManopolaLuce = @{
+        Parti = $nicchia.Parti + 'pannello_luce'
+        Serie = @('Officina')
+        Slot = 'Ghisa','Tornito','SmaltoPetrolio','LuceNicchia'
+    }
+    SM_NicchiaStudio = @{
+        Parti = $nicchia.Parti
+        Serie = $supportoLeggio.Serie + 'FeltroNicchia'
+        Slot = $nicchia.Slot + @('Gomma','NoceLeggio','FeltroNicchia')
+    }
+    SM_OnAir = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','lettere_spia','cassa_spia','piastra_insegna','finiture_spia')
+        Serie = 'Officina','OpalinaSpia','TargaSpia'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','LaccaRame','Tampografia','OpalinaSpia','InOnda','TargaSpia'
+    }
+    SM_Diffrazione = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','finiture_diffrazione')
+        Serie = $supportoLeggio.Serie + @('TestaTasselli','VenaTasselli','TargaDiffusore')
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','NoceLeggio','TestaTasselli','VenaTasselli','TargaDiffusore'
+    }
+    SM_Listelli = @{
+        Parti = $supportoLeggio.Parti + @('regia','serramenti')
+        Serie = 'Officina','TestaDoghe','FeltroCosta'
+        Slot = 'Ghisa','Cromo','Gomma','TestaDoghe','FeltroCosta','Ottone','Legno','Noce','Tela'
+    }
+    SM_Finestra = @{
+        Parti = $supportoLeggio.Parti + @('regia','serramenti')
+        Serie = 'Officina','CimosaSala'
+        Slot = 'Ghisa','Cromo','Gomma','SmaltoPetrolio','FuneSala','Ottone','Noce'
+    }
+    SM_Piega = @{
+        Parti = $supportoLeggio.Parti + @('regia','serramenti')
+        Serie = 'CimosaSala'
+        Slot = 'CimosaSala','FuneSala','PuntoSala','Ottone','Petrolio','Parete','Ocra'
+    }
+    SM_Schermo = @{
+        Parti = $supportoLeggio.Parti + @('regia','indici_telo','proiezione','telo','stampa_schermo','serigrafia')
+        Serie = 'Officina','TramaTelo','TargaTelo'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','FondoTelo','BordoTelo','FuneTelo','TargaTelo','Schermo'
+    }
+    SM_Stampe = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafie_sala')
+        Serie = 'Officina','Cartone','NoceCornice','Edizione'
+        Slot = 'Ghisa','Tornito','Gomma','SmaltoPetrolio','Schermo','Cotone','Anima','Kraft','NastroCarta','NoceCornice','Edizione'
+    }
+    SM_Archivio = @{
+        Parti = $supportoLeggio.Parti + @('regia','archivio','volumi_archivio','catalogo_archivio',
+                                         'serigrafia','finiture_scrivania','stampa_archivio')
+        Serie = 'Officina','Canaletto','Catalogo','TelaArchivio','Sughero'
+        Slot = 'Ghisa','Cromo','Tornito','Gomma','SmaltoPetrolio','Tampografia','Opale','Canaletto',
+               'Catalogo','TelaLaguna','TelaMattone','TelaMiele','TelaBlu','TelaLino','TelaPino','Sughero'
+    }
+    SM_Scrivania = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','telaio_pc','prese_pc','Stanze\SM_Computer',
+                                         'serigrafia','finiture_pc','banco_regia','accessori_scrivania','finiture_scrivania')
+        Serie = $supportoLeggio.Serie + @('Canaletto','CuoioOttanio','Ascolto','Quadrante','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('Canaletto','CuoioOttanio','Ascolto','Quadrante','CavoGrafite','CavoVerde',
+                                         'LED','Opale','Cedro','Grafite')
+    }
+    SM_Occhiali = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','banco_regia','finiture_scrivania')
+        Serie = 'Officina','Acetato'
+        Slot = 'Ghisa','Cromo','Tornito','Acetato'
+    }
+    SM_Computer = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','telaio_pc','prese_pc','serigrafia','finiture_pc')
+        Serie = $supportoLeggio.Serie + @('CuoioOttanio','Terminale','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('CuoioOttanio','Terminale','CavoGrafite','CavoVerde','LED','Opale','Schermo')
+    }
+    SM_Tastiera = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','tasti','serigrafia','finiture_pc')
+        Serie = $supportoLeggio.Serie + 'Tasti'
+        Slot = $supportoLeggio.Slot + @('Tasti','Opale')
+    }
+    SM_Mouse = @{
+        Parti = $supportoLeggio.Parti + @('regia','terminale','puntatore')
+        Serie = $supportoLeggio.Serie
+        Slot = $supportoLeggio.Slot + @('LED','Opale','InOnda')
+    }
+    SM_BaseLeggio = $supportoLeggio
+    SM_SteloLeggio = $supportoLeggio
+    SM_Leggio = $pianoLeggio
+    SM_Fogli = $pianoLeggio
+    SM_Faro = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','binario_faro','testa_faro','finiture_faro')
+        Serie = 'Officina','TargaFaro','GuscioFaro','TrecciaFaro'
+        Slot = 'Metallo','Ottone','Alluminio','Tela','Opale','Ghisa','Cromo','Gomma','Tornito','LaccaRame',
+               'GuscioFaro','SpecchioFaro','FaseFaro','TargaFaro','TrecciaFaro'
+    }
+    SM_Pannello = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','cassetta_acustica','profilo_acustico',
+                                         'trapuntatura','finiture_pannello')
+        Serie = 'Officina','BordoPannello','FibraPannello','TarghettaPannello'
+        Slot = 'Metallo','Ottone','Legno','Tela','Parete','LED','Ghisa','Cromo','Gomma','Tornito','LaccaRame',
+               'FibraPannello','BordoPannello','FiloPannello','TarghettaPannello'
+    }
+    SM_Bobina = @{
+        Parti = $supportoLeggio.Parti + @('regia','flange','avvolgimento','serigrafia','finiture_bobina')
+        Serie = 'Officina','Cartellino','Flangia','Nastro'
+        Slot = 'Ghisa','Cromo','Gomma','Tornito','SmaltoPetrolio','LaccaRame','Flangia','Nastro','Guida','Cartellino'
+    }
+    SM_Nuvola = @{
+        Parti = $supportoLeggio.Parti + @('regia','serigrafia','sospensione_nuvola','onda_acustica',
+                                         'finiture_nuvola')
+        Serie = 'Officina','FaldaNuvola','TrecciaNuvola','MarcaNuvola'
+        Slot = 'Metallo','Ottone','Legno','Noce','Tela','Petrolio','LED','Ghisa','Cromo','Gomma','Tornito',
+               'LaccaRame','FaldaNuvola','OrloNuvola','TrecciaNuvola','MarcaNuvola'
+    }
+    SM_Sedia = @{
+        Parti = $supportoLeggio.Parti + @('regia','selleria','schienale','basamento_sedia','braccioli_sedia','pelle_sedia')
+        Serie = $supportoLeggio.Serie + @('PelleSedia')
+        Slot = $supportoLeggio.Slot + @('PelleSedia','BordoSedia','FiloSedia')
+    }
+    SM_Diffusore = @{
+        Parti = $supportoLeggio.Parti + @('regia','trasduttori','amplificatore','prese_banco','retro_rack','serigrafia','finiture_diffusore')
+        Serie = $supportoLeggio.Serie + @('LinoDiffusore','PiastraDiffusore','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('LinoDiffusore','PiastraDiffusore','CavoGrafite','CavoVerde','LED','InOnda')
+    }
+    SM_Banco = @{
+        Parti = $supportoLeggio.Parti + @('regia','canali','mobile_banco','prese_banco','retro_rack','serigrafia','finiture_banco')
+        Serie = $supportoLeggio.Serie + @('Canali','Ingressi','Quadrante','CalzaRack','PelleLeggio')
+        Slot = $supportoLeggio.Slot + @('Canali','Ingressi','Quadrante','PelleBanco','CavoGrafite','CavoVerde','CavoOcra','LED','Opale','InOnda')
+    }
+    SM_Cursore = @{
+        Parti = $supportoLeggio.Parti + @('regia','canali')
+        Serie = @('Officina')
+        Slot = 'Cromo','Tornito','Gomma'
+    }
+    SM_Rack = @{
+        Parti = $supportoLeggio.Parti + @('regia','pannelli_rack','cassa_rack','patchbay','retro_rack','serigrafia')
+        Serie = $supportoLeggio.Serie + @('Serigrafia','Quadrante','CalzaRack')
+        Slot = $supportoLeggio.Slot + @('Serigrafia','Quadrante','CavoGrafite','CavoVerde','CavoOcra','LED','Opale','InOnda')
+    }
+    SM_Cuffie = @{
+        Parti = 'ascolto','archetto','cuscinetti','finiture_cuffie','superfici'
+        Serie = 'Studio_Satinato','Calotta','Nappa','ReteCuffie'
+        Slot = 'Metallo_Cuffie','Alluminio_Cuffie','Ottone_Cuffie','Opale_Cuffie','Suola_Cuffie','Legno_Cuffie','Tela_Cuffie'
+    }
+    SM_SupportoCuffie = @{
+        Parti = $partiAsta
+        Serie = $supportoLeggio.Serie
+        Slot = $supportoLeggio.Slot
+    }
+    SM_Asta = @{
+        Parti = $partiAsta
+        Serie = $supportoLeggio.Serie
+        Slot = $supportoLeggio.Slot + @('InOnda','Schermo')
+    }
+    SM_Morsetto = $braccio
+    SM_Bilanciere = $braccio
+    SM_Avambraccio = $braccio
+    SM_Microfono = @{
+        Parti = $braccio.Parti + 'antipop'
+        Serie = $braccio.Serie
+        Slot = $braccio.Slot + @('Ottone','Alluminio','Tela')
+    }
+    SM_Tappeto = @{
+        Parti = 'telaio','frange','annodatura','superfici'
+        Serie = 'Tappeto','Lana'
+        Slot = 'Tappeto','Ordito','OrditoScuro','OrditoMiele','OrditoMare','OrditoRame','Rovescio'
+    }
+    SM_Tavolino = @{ Parti = 'ebanisteria','superfici'; Serie = 'Radica'; Slot = 'Radica','Ebano','Acero' }
+    SM_Frollino = @{ Parti = 'frolla','superfici'; Serie = 'Frolla'; Slot = 'Frolla','Cacao' }
+    SM_Rivista = @{ Parti = 'edizioni','legatoria'; Serie = 'Rivista'; Slot = 'Rivista','Carta' }
+    SM_Libro = @{ Parti = 'edizioni','legatoria'; Serie = 'Libro'; Slot = 'Libro','Carta' }
+    SM_Tazza = $ceramica
+    SM_Piattino = $ceramica
+}
+foreach ($numero in 1..8) {
+    $nomeCifra = 'SM_NumeroStudio{0:D2}' -f $numero
+    $arredi[$nomeCifra] = @{
+        Parti = $nicchia.Parti + 'Stanze\SM_NicchiaStudio'
+        Serie = $nicchia.Serie
+        Slot = $nicchia.Slot
+    }
+}
+foreach ($specie in 'Ficus','Monstera','Palma','Sansevieria') {
+    $arredi["SM_Pianta$specie"] = @{
+        Parti = 'chiome',$specie.ToLowerInvariant(),'Stanze/SM_Pianta','regina','vaso','superfici',('vaso_' + $specie.ToLowerInvariant())
+        Serie = $specie,"Gres$specie"
+        Slot = $specie,"Gres$specie"
+    }
+}
 $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Include 'SM_*.py', 'SK_*.py' | Sort-Object Name |
     ForEach-Object {
         $impronta = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + $base + $versione
         $separa = $_.Directory.Name -eq 'Ristoro' -and (Select-String -LiteralPath $_.FullName -Quiet -SimpleMatch 'from loose import mark')
+        $pezzo = $arredi[$_.BaseName]
+        if ($pezzo) {
+            foreach ($parte in $pezzo.Parti) {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            if ('superfici' -in $pezzo.Parti) { $impronta += $tessuto }
+        }
         if ($_.Directory.Name -eq 'Ristoro') {
             foreach ($helper in 'banco_ala','parquet_ali','galleria') {
                 $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\Ali\$helper.py") -Algorithm SHA256).Hash
@@ -83,29 +354,51 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
                 $impronta += (Get-FileHash -LiteralPath $helper.FullName -Algorithm SHA256).Hash
             }
         }
-        if ($_.BaseName -in 'SM_Microfono','SM_Morsetto','SM_Avambraccio','SM_Bilanciere') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\braccio.py') -Algorithm SHA256).Hash
-        }
         if ($_.BaseName -eq 'SM_AppliqueSala') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_PannelloSala.py') -Algorithm SHA256).Hash
         }
-        if ($_.BaseName -eq 'SM_AntaIngresso') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Portone.py') -Algorithm SHA256).Hash
-        }
-        if ($_.BaseName -eq 'SM_Portone') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_VoxShow.py') -Algorithm SHA256).Hash
-        }
-        if ($_.BaseName -in 'SM_Caffe','SM_Pellicola','SM_VoxShow','SM_Portone') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'insegna.py') -Algorithm SHA256).Hash
+        if ($_.Directory.Name -eq 'Ingresso') {
+            # Include anche le importazioni indirette della geometria comune.
+            $rilievi = 'SM_Accordo','rilievi_setto','insegna'
+            $telaio = $rilievi + 'SM_VoxShow'
+            $pezzi = switch ($_.BaseName) {
+                'SM_Partitura'      { 'SM_Accordo' }
+                'SM_Solchi'         { 'SM_Accordo','SM_Partitura' }
+                'SM_VoxShow'        { 'insegna' }
+                'SM_Caffe'          { $rilievi + 'SM_Partitura' }
+                'SM_Pellicola'      { $rilievi + @('SM_Partitura','SM_Caffe') }
+                'SM_Portone'        { $telaio }
+                'SM_AntaIngresso'   { $telaio + 'SM_Portone' }
+                'SM_Bussola'        { 'SM_Accordo' }
+                'SM_Imbotte'        { $telaio + 'SM_Portone' }
+                'SM_Quinte'         { 'SM_Accordo' }
+                'SM_NuvolaIngresso' { $telaio + 'SM_Portone' }
+                'SM_Plafone'        { 'SM_Accordo' }
+            }
+            foreach ($parte in $pezzi) {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName "$parte.py") -Algorithm SHA256).Hash
+            }
         }
         if ($_.BaseName -eq 'SM_Seduta') {
             $impronta += (Get-FileHash -LiteralPath (Join-Path $_.DirectoryName 'SM_Divano.py') -Algorithm SHA256).Hash
         }
-        if ($_.BaseName -in 'SM_BaseLeggio','SM_SteloLeggio','SM_Leggio','SM_Fogli') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\leggio.py') -Algorithm SHA256).Hash
+        if ($_.BaseName -in 'SM_Divano','SM_Seduta') {
+            foreach ($parte in 'tappezzeria','superfici','coperta') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
         }
         if ($_.BaseName -eq 'SM_Pianta') {
-            $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto 'Modelli\vaso.py') -Algorithm SHA256).Hash
+            foreach ($parte in 'vaso','regina','superfici') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
+        }
+        if ($_.BaseName -eq 'SM_Lettura') {
+            foreach ($parte in 'paralume','cordone','superfici') {
+                $impronta += (Get-FileHash -LiteralPath (Join-Path $Progetto "Modelli\$parte.py") -Algorithm SHA256).Hash
+            }
+            $impronta += $tessuto
         }
         if ($_.BaseName -eq 'SK_Persona') {
             $impronta += $tessuto
@@ -118,13 +411,48 @@ $modelli = @(Get-ChildItem (Join-Path $Progetto 'Modelli') -Recurse -File -Inclu
         # Di un personaggio servono anche le animazioni riportate dal manichino.
         $asset = @(Join-Path $Progetto "Content\VoxShow\Modelli\$area\$nome.uasset")
         if ($separa) {
-            foreach ($pezzo in $catalogo[$nome]) {
-                $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\$pezzo.uasset"
+            foreach ($figlio in $catalogo[$nome]) {
+                $asset += Join-Path $Progetto "Content\VoxShow\Modelli\$area\$figlio.uasset"
             }
         }
-        if ($nome -eq 'SM_Cuffie') {
-            foreach ($parte in 'M_VoxArchetto_Studio_Satinato','M_VoxArchetto_Fibra','M_VoxArchetto_Vena','MI_Metallo_Cuffie','MI_Alluminio_Cuffie','MI_Ottone_Cuffie','MI_Opale_Cuffie','MI_Suola_Cuffie','MI_Legno_Cuffie','MI_Tela_Cuffie') {
-                $asset += Join-Path $Progetto "Content\VoxShow\Materiali\$parte.uasset"
+        if ($pezzo) {
+            foreach ($finitura in $pezzo.Slot) {
+                $asset += Join-Path $materiali "MI_$finitura.uasset"
+            }
+            if ('LuceNicchia' -in $pezzo.Slot) {
+                # La scritta usa le tre mappe Officina e un materiale con emissione.
+                $asset += Join-Path $materiali 'M_VoxScrittaNicchia.uasset'
+            }
+            $prefisso = if ($nome -eq 'SM_Cuffie') { 'M_VoxArchetto_' } else { 'M_Vox' }
+            foreach ($serie in $pezzo.Serie) {
+                $asset += Join-Path $materiali "$prefisso$serie.uasset"
+                foreach ($mappa in 'Tinta','Rilievo','Ruvido') {
+                    $asset += Join-Path $materiali "T_${serie}_$mappa.uasset"
+                }
+            }
+        }
+        if ($nome -eq 'SM_Pianta') {
+            foreach ($serie in 'Strelitzia','Gres') {
+                foreach ($parte in "M_Vox$serie","MI_$serie","T_${serie}_Tinta","T_${serie}_Rilievo","T_${serie}_Ruvido") {
+                    $asset += Join-Path $materiali "$parte.uasset"
+                }
+            }
+        }
+        if ($nome -eq 'SM_Lettura') {
+            foreach ($parte in 'M_VoxPiantana','M_VoxParalume','MI_Piantana','MI_Paralume','MI_OttoneLettura',
+                               'T_Piantana_Tinta','T_Piantana_Rilievo','T_Piantana_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
+            }
+        }
+        if ($nome -in 'SM_Divano','SM_Seduta') {
+            foreach ($parte in 'M_VoxCiniglia','MI_Ciniglia','MI_Bordino',
+                               'T_Ciniglia_Tinta','T_Ciniglia_Rilievo','T_Ciniglia_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
+            }
+        }
+        if ($nome -eq 'SM_Divano') {
+            foreach ($parte in 'M_VoxPlaid','MI_Plaid','T_Plaid_Tinta','T_Plaid_Rilievo','T_Plaid_Ruvido') {
+                $asset += Join-Path $materiali "$parte.uasset"
             }
         }
         if ($nome -eq 'SM_Microfono') {
@@ -227,9 +555,16 @@ if ($finiture) {
 $errori = @()
 $esportati = @()
 $coda = [Collections.Generic.Queue[object]]::new([object[]]$daFare)
+if ($FbxIngresso) {
+    foreach ($m in $daFare) {
+        if ($m.Area -ne 'Ingresso' -or !$verificati[$m.Nome]) { throw "FBX non previsto per $($m.Nome)" }
+        $esportati += $verificati[$m.Nome]
+    }
+    $coda.Clear()
+}
 $inCorso = @()
 while ($coda.Count -gt 0 -or $inCorso.Count -gt 0) {
-    while ($coda.Count -gt 0 -and $inCorso.Count -lt 4) {
+    while ($coda.Count -gt 0 -and $inCorso.Count -lt $EsportazioniParallele) {
         $m = $coda.Dequeue()
         $file = Join-Path $fbx "$($m.Nome).fbx"
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
@@ -276,15 +611,13 @@ if ($SoloEsportazione) {
     Write-Output "modelli: esportati $($esportati.Count) gruppi in $fbx"
     exit 0
 }
+. "$PSScriptRoot\pezzi_ristoro.ps1"
 $figli = @{}
 foreach ($padre in @($esportati)) {
     $nome = $padre.nome
     if (!($daFare | Where-Object { $_.Nome -eq $nome -and $_.Separa })) { continue }
     $listaPezzi = Join-Path $fbx "$nome.pieces.json"
-    $pezzi = @(Get-Content -LiteralPath $listaPezzi -Raw -Encoding UTF8 | ConvertFrom-Json)
-    if (!$catalogo[$nome] -or ($pezzi.nome -join ',') -ne ($catalogo[$nome] -join ',')) {
-        throw "Catalogo diverso per $nome. Eseguire Tools/ristoro_pezzi.py --scrivi e ricompilare."
-    }
+    $pezzi = @(Read-VoxLoungeItems $listaPezzi $nome $catalogo[$nome])
     foreach ($p in $pezzi) {
         $figli[$p.nome] = $p
         $esportati += [pscustomobject]@{ nome = $p.nome; area = 'Ristoro'; fbx = (($fbx -replace '\\','/') + '/' + $p.nome + '.fbx'); triangoli_fonte = $p.triangoli_fonte }
@@ -308,8 +641,9 @@ if ($esportati.Count -gt 0 -or $finiture) {
     $opzioni = if ($finiture) { '' } else { '--riusa-materiali ' }
     $riga = "`"$(Get-VoxEditorCmd)`" `"$Uproject`" `"-ExecutePythonScript=$script $opzioni--lista $($lista -replace '\\', '/') " +
             "--esito $($esito -replace '\\', '/') --esci`" `"-abslog=$log`" -unattended -nullrhi -nosplash -nosound -NoP4"
+    if ($FbxIngresso) { $riga += ' -NoSteam -NoLiveCoding -corelimit=6' }
     $codice = Invoke-VoxComando $riga (Join-Path $Logs 'modelli-console.log')
-    $risultati = if (Test-Path $esito) { @(Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json) } else { @() }
+    $risultati = if (Test-Path $esito) { Get-Content $esito -Raw -Encoding UTF8 | ConvertFrom-Json } else { @() }
     if ($finiture) {
         if ($codice -eq 0 -and @($risultati | Where-Object { $_.ok }).Count -gt 0) {
             $impronte['Finiture'] = $improntaFiniture
@@ -320,6 +654,12 @@ if ($esportati.Count -gt 0 -or $finiture) {
     foreach ($e in $esportati) {
         $r = $risultati | Where-Object { $_.nome -eq $e.nome } | Select-Object -First 1
         if ($r -and $r.ok) {
+            if ($FbxIngresso -and ($codice -ne 0 -or $r.asset -cne "/Game/VoxShow/Modelli/Ingresso/$($e.nome)" -or
+                !$r.nanite -or $r.triangoli_fonte -ne $e.triangoli_fonte -or
+                (Compare-Object @($e.materiali) @($r.agganciati) -CaseSensitive))) {
+                $errori += "$($e.nome): importazione o materiali non confermati"
+                continue
+            }
             $importati += $r
             $slot[$e.nome] = @($r.agganciati)
             if ($figli.ContainsKey($e.nome)) {

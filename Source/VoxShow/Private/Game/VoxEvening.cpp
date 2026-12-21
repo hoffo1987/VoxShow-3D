@@ -172,12 +172,61 @@ void FVoxEvening::Say(const FString& Text) const
 	}
 }
 
-void FVoxEvening::Join(const FString& Key, const FString& Name, bool bHost, double Now)
+FString FVoxEvening::CleanNickname(const FString& Text)
+{
+	// Come nickname di app.js. Il nome compare su una sola riga, anche se incollato.
+	FString Name = Text.TrimStartAndEnd().Left(24);
+	for (TCHAR& C : Name)
+	{
+		if (C < TEXT(' ') || C == 0x7f || C == 0x2028 || C == 0x2029) { C = TEXT(' '); }
+	}
+	// Su Windows il limite può cadere fra le due unità UTF-16 di un carattere.
+	if (!Name.IsEmpty() && Name[Name.Len()-1] >= 0xd800 && Name[Name.Len()-1] <= 0xdbff)
+	{
+		Name.LeftChopInline(1);
+	}
+	return Name.TrimEnd();
+}
+
+namespace
+{
+	// uniqueNick di server.js. Si tengono anche i nomi di chi può rientrare.
+	FString UniqueNickname(const FVoxEveningView& View, const FString& Key, const FString& Requested)
+	{
+		FString Base = FVoxEvening::CleanNickname(Requested);
+		if (Base.IsEmpty()) { Base = TEXT("Giocatore"); }
+		FString Result = Base;
+		int32 Number = 2;
+		while (View.Players.ContainsByPredicate([&](const FVoxEveningPlayer& Player)
+		{
+			return Player.Key != Key && Player.Name.Equals(Result, ESearchCase::IgnoreCase);
+		}))
+		{
+			Result = FString::Printf(TEXT("%s %d"), *Base, Number++);
+		}
+		return Result;
+	}
+}
+
+void FVoxEvening::Rename(const FString& Key, const FString& Requested)
+{
+	FVoxEveningPlayer* Player = Find(Key);
+	if (!Player || !Player->bHere) { return; }
+	const FString Name = UniqueNickname(State, Key, Requested);
+	if (Player->Name != Name)
+	{
+		Player->Name = Name;
+		Changed();
+	}
+}
+
+void FVoxEvening::Join(const FString& Key, const FString& Requested, bool bHost, double Now)
 {
 	if (Key.IsEmpty())
 	{
 		return;
 	}
+	const FString Name = UniqueNickname(State, Key, Requested);
 	if (FVoxEveningPlayer* Known = Find(Key))
 	{
 		Known->bHere = true;
@@ -212,6 +261,8 @@ void FVoxEvening::Leave(const FString& Key, double Now)
 	}
 	Player->bHere = false;
 	Player->bHasScene = false;
+	// I pezzi restano sul PC dell'ospite. Al rientro sarà lui a comunicare il progresso effettivo.
+	Player->SceneLoad = -1;
 	// Al rientro il suo PC dice di nuovo a che punto è il rullo.
 	Player->ReelLoad = -1;
 	LeftAt.Add(Key, Now);
@@ -266,6 +317,7 @@ FString FVoxEvening::SelectScene(const FString& By, const FVoxEveningScene& Scen
 	for (FVoxEveningPlayer& Player : State.Players)
 	{
 		Player.bHasScene = false;
+		Player.SceneLoad = -1;
 	}
 	Say(FString::Printf(TEXT("l'host ha scelto «%s»: %d battute, %d personaggi"), *Scene.Title, Scene.Clips.Num(), Scene.Characters.Num()));
 	Changed();
@@ -394,7 +446,8 @@ FString FVoxEvening::Start(const FString& By, int32 Minutes, double Now)
 	}
 	State.Assign = MoveTemp(Assign);
 	State.Reel.Reset();
-	State.TimerEnd = Minutes > 0 ? Now + Minutes * 60.0 : 0.0;
+	State.Timer.Duration = Minutes * 60;
+	State.Timer.EndSeconds = Minutes > 0 ? Now + State.Timer.Duration : 0.0;
 	++State.Round;
 	Takes.Reset();
 	int32 Dubbers = 0;
@@ -472,7 +525,7 @@ FString FVoxEvening::BackToWaiting(const FString& By)
 	State.Assign.Reset();
 	State.Reel.Reset();
 	State.ReelPrint.Reset();
-	State.TimerEnd = 0.0;
+	State.Timer = FVoxRoundTimer();
 	ClearShow();
 	Takes.Reset();
 	for (FVoxEveningPlayer& Player : State.Players)
@@ -571,7 +624,7 @@ void FVoxEvening::Update(double Now)
 	};
 	if (State.Phase == EVoxEveningPhase::Doppiaggio)
 	{
-		if (State.TimerEnd > 0.0 && Now >= State.TimerEnd)
+		if (State.Timer.EndSeconds > 0.0 && Now >= State.Timer.EndSeconds)
 		{
 			EnterMontage(TEXT("tempo scaduto"), Now);
 		}
@@ -605,7 +658,7 @@ void FVoxEvening::Update(double Now)
 void FVoxEvening::EnterMontage(const FString& Why, double Now)
 {
 	State.Phase = EVoxEveningPhase::Montaggio;
-	State.TimerEnd = 0.0;
+	State.Timer = FVoxRoundTimer();
 	MontageStart = Now;
 	Say(FString::Printf(TEXT("fine del doppiaggio (%s): %d take su %d battute, aspetto le ultime"), *Why, Takes.Num(), State.Assign.Num()));
 	Changed();
@@ -645,6 +698,7 @@ double FVoxEvening::ClockNow() const
 
 void FVoxEvening::ClearShow()
 {
+	State.bReelHeld = false;
 	State.ShowStart = 0.0;
 	State.bShowWaiting = false;
 	MountedAt = 0.0;
@@ -657,6 +711,21 @@ void FVoxEvening::StartShow(const FString& Why)
 	++State.ShowPlay;
 	Say(FString::Printf(TEXT("la proiezione di «%s» parte tra %.1f s (%s)"), *State.Scene.Title, ShowLead, *Why));
 	Changed();
+}
+
+FString FVoxEvening::PickUpReel(const FString& By)
+{
+	if (!IsHost(By))
+	{
+		return TEXT("Il rullo lo prende l'host.");
+	}
+	if (State.Phase != EVoxEveningPhase::Rullo || State.bReelHeld)
+	{
+		return TEXT("Sul banco non c'è un rullo da prendere.");
+	}
+	State.bReelHeld = true;
+	Changed();
+	return FString();
 }
 
 FString FVoxEvening::MountReel(const FString& By, double Now)
@@ -673,6 +742,11 @@ FString FVoxEvening::MountReel(const FString& By, double Now)
 	{
 		return TEXT("Il rullo non è ancora pronto.");
 	}
+	if (!State.bReelHeld)
+	{
+		return TEXT("Prima prendi il rullo dal banco in cabina.");
+	}
+	State.bReelHeld = false;
 	State.Phase = EVoxEveningPhase::Proiezione;
 	State.bShowWaiting = true;
 	State.ShowStart = 0.0;
@@ -712,7 +786,12 @@ FString FVoxEvening::StopShow(const FString& By)
 	{
 		return TEXT("Il rullo non è sul proiettore.");
 	}
-	if (State.ShowStart <= 0.0 && !State.bShowWaiting)
+	if (State.bShowWaiting)
+	{
+		// Non si può saltare il caricamento iniziale con Ferma seguito da Riguarda.
+		return TEXT("La proiezione parte quando tutti hanno il rullo.");
+	}
+	if (State.ShowStart <= 0.0)
 	{
 		return FString();
 	}

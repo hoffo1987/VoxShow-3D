@@ -10,6 +10,7 @@
 class AVoxCharacter;
 class AVoxPlayerController;
 class UCameraComponent;
+class UGameViewportClient;
 class USpringArmComponent;
 class UAudioComponent;
 class STextBlock;
@@ -38,6 +39,8 @@ private:
 	EStation Nearby() const;
 	AVoxStudioWindow* AimedWindow() const;
 	void Interact();
+	int32 AimedLightPanel() const;
+	bool AdjustLightPanel(int32 Step);
 	FHitResult Aim() const;
 	bool AimLeaf(const FHitResult& Hit, bool bPush);
 	void Seat(EVoxControl SeatType);
@@ -52,7 +55,7 @@ private:
 	bool bOnCouch = false;
 	float SeatYaw = 0.f;
 	FRotator BeforeSeat;
-	int32 Paint = 0;
+	int32 Paint = 2;
 	TSharedPtr<STextBlock> AimPoint;
 	void CreateOverlay();
 	void UpdateOverlay();
@@ -156,12 +159,13 @@ private:
 	FVector Eye;
 	float Fov = 90.f;
 	float VoiceTime = 0.f;
-	int32 Lighting = 0;
+	int32 Lighting = 2;
 	bool bStarted = false;
 	bool bFirstPerson = false;
 	bool bScreen = true;
 	bool bSpeaking = false;
 	bool bChecking = false;
+	TWeakObjectPtr<UGameViewportClient> MutedViewport;
 	bool bFinished = false;
 	bool bShowControls = true;
 	bool bCinemaGuide = false;
@@ -183,6 +187,7 @@ private:
 	int32 PropFrame = 0;
 	bool bFilmLeaves = false;
 	int32 LeafFrame = 0;
+	int32 PlantView = 0;
 	double PeakLeafBend = 0.;
 	bool bPassedPlant = false;
 	float CheckSeconds = 0.f;

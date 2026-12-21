@@ -262,7 +262,16 @@ namespace VoxComputerProbe
 				Report(TEXT("host: scena scelta dal computer"));
 				return Next(Now);
 			case 4:
-				if (!bPhotos && (!Other || View.ClaimOf(GuestCharacter) != Other->Key))
+				if (bPhotos)
+				{
+					// Da solo l'host vede direttamente «Prendo», come nel 2D.
+					if (!Mine.GetPage().FindButton(FString(TEXT("prendo:")) + HostCharacter) || !Shot(TEXT("2-cast"), Now))
+					{
+						return true;
+					}
+					return Next(Now);
+				}
+				if (!Other || View.ClaimOf(GuestCharacter) != Other->Key)
 				{
 					return true;
 				}
@@ -270,13 +279,10 @@ namespace VoxComputerProbe
 				{
 					return true;
 				}
-				if (bPhotos && !Shot(TEXT("2-cast"), Now))
-				{
-					return true;
-				}
 				return Next(Now);
 			case 5:
-				if (!Press(Mine, FString::Printf(TEXT("dai:%s:%s"), HostCharacter, *MyKey)) || View.ClaimOf(HostCharacter) != MyKey)
+				if (!Press(Mine, bPhotos ? FString(TEXT("prendo:")) + HostCharacter : FString::Printf(TEXT("dai:%s:%s"), HostCharacter, *MyKey))
+					|| View.ClaimOf(HostCharacter) != MyKey)
 				{
 					return true;
 				}
@@ -303,7 +309,7 @@ namespace VoxComputerProbe
 					return true;
 				}
 				const AGameStateBase* State = World.GetGameState();
-				const int32 Left = State ? FMath::RoundToInt(static_cast<float>(View.TimerEnd - State->GetServerWorldTimeSeconds())) : -1;
+				const int32 Left = State ? View.Timer.SecondsLeft(State->GetServerWorldTimeSeconds()) : -1;
 				Report(FString::Printf(TEXT("host: via dal computer, timer di %d s"), Left));
 				return Next(Now);
 			}
@@ -349,13 +355,14 @@ namespace VoxComputerProbe
 				return Next(Now);
 			case 4:
 			{
-				if (View.Phase != EVoxEveningPhase::Doppiaggio)
+				const FVoxComputerPage& Page = Mine.GetPage();
+				if (View.Phase != EVoxEveningPhase::Doppiaggio || Page.Timer.EndSeconds != View.Timer.EndSeconds)
 				{
 					return true;
 				}
 				const AGameStateBase* State = Me.GetWorld()->GetGameState();
-				const int32 Left = State ? FMath::RoundToInt(static_cast<float>(View.TimerEnd - State->GetServerWorldTimeSeconds())) : -1;
-				Report(FString::Printf(TEXT("ospite: il doppiaggio parte, il computer conta %s (timer di %d s)"), *Mine.GetPage().Phase, Left));
+				const int32 Left = State ? Page.Timer.SecondsLeft(State->GetServerWorldTimeSeconds()) : -1;
+				Report(FString::Printf(TEXT("ospite: il doppiaggio parte, il computer conta %s (timer di %d s)"), *Page.Phase, Left));
 				Me.LeaveComputer();
 				return End(TEXT("FATTO"));
 			}

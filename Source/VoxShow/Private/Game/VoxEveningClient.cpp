@@ -2,6 +2,7 @@
 
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Game/VoxDubbing.h"
 #include "Game/VoxGameState.h"
 #include "Game/VoxPlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -236,7 +237,11 @@ bool UVoxEveningClient::Tick(float DeltaTime)
 	{
 		Done.Request(Evening, View->Round);
 	}
-	if (Done.Poll(Evening, View->Round, bNothingToDo, Mail->IsSendingTo(Evening), Now))
+	// Prima che la take entri in posta può esserci ancora una registrazione in rifinitura.
+	// Dopo un rifiuto la posta è vuota, ma deve restare possibile riprovare al microfono.
+	const UVoxDubbing* Dubbing = GetWorld() ? GetWorld()->GetSubsystem<UVoxDubbing>() : nullptr;
+	const bool bWaiting = Mail->IsSendingTo(Evening) || (Dubbing && Dubbing->HasWorkForRound(View->Round));
+	if (Done.Poll(Evening, View->Round, bNothingToDo, bWaiting, Now))
 	{
 		Ask(EVoxEveningAsk::Finito);
 	}
@@ -331,7 +336,7 @@ namespace VoxEveningCommands
 			Simple(TEXT("Vox.Via"), TEXT("Solo l'host: comincia il doppiaggio, con un timer se si danno i minuti (Vox.Via [minuti])."), EVoxEveningAsk::Via);
 			Simple(TEXT("Vox.Chiudi"), TEXT("Solo l'host: chiude il doppiaggio (o smette di aspettare le ultime take)."), EVoxEveningAsk::Chiudi);
 			Simple(TEXT("Vox.InAttesa"), TEXT("Solo l'host: torna in attesa con la stessa scena."), EVoxEveningAsk::InAttesa);
-			Simple(TEXT("Vox.Proietta"), TEXT("Solo l'host: monta il rullo; la proiezione parte quando tutti i PC sono pronti."), EVoxEveningAsk::Proietta);
+			Simple(TEXT("Vox.Proietta"), TEXT("Solo l'host in cabina, con il rullo in mano e lo sguardo sul perno superiore."), EVoxEveningAsk::Proietta);
 			Simple(TEXT("Vox.Rivedi"), TEXT("Solo l'host: la proiezione riparte da capo per tutti."), EVoxEveningAsk::Rivedi);
 			Simple(TEXT("Vox.Ferma"), TEXT("Solo l'host: ferma la proiezione."), EVoxEveningAsk::Ferma);
 		}

@@ -10,7 +10,9 @@
 #include "Character/VoxPuppet.h"
 #include "World/VoxHouseLighting.h"
 #include "VoxAuditorium.h"
+#include "VoxStudioPlants.h"
 #include "VoxHouse.h"
+#include "UI/SVoxLightPicker.h"
 #include "VoxViewTimings.h"
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -28,6 +30,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Game/VoxCharacter.h"
+#include "Game/VoxPlayerController.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -35,6 +38,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Paths.h"
 #include "ShaderCompiler.h"
+#include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 #include "VoxShow.h"
 #include "World/VoxRoom.h"
@@ -90,6 +94,9 @@ namespace
 		TWeakObjectPtr<AActor> Model;
 		TArray<TWeakObjectPtr<ACameraActor>> Cameras;
 		TArray<FString> HouseViews;
+		TFunction<bool(APlayerController&,int32,bool)> PrepareShot;
+		TFunction<bool(APlayerController&,int32)> SetPicker;
+		bool bAdjusted = false;
 		TWeakObjectPtr<APointLight> Fill;
 		FString Folder;
 		FString Name;
@@ -143,13 +150,28 @@ namespace
 		const FString File = FPaths::Combine(Session->Folder, FString(ViewName) + TEXT(".png"));
 		if (Session->Since == 0.0)
 		{
+			if (Session->PrepareShot && !Session->PrepareShot(*Player,Session->View,false))
+			{
+				PhotoFinish(Session,TEXT("FALLITO, comando luci alla vista ")+FString(ViewName));
+				return false;
+			}
 			Player->SetViewTarget(Camera);
 			if (APointLight* Fill = Session->Fill.Get())
 			{
 				Fill->SetActorLocation(Camera->GetActorLocation());
 			}
+			Session->bAdjusted = false;
 			Session->Since = Now;
 			return true;
+		}
+		if (Session->SetPicker && !Session->bAdjusted && Now-Session->Since >= .45)
+		{
+			if (!Session->SetPicker(*Player,Session->View))
+			{
+				PhotoFinish(Session,TEXT("FALLITO, selettore alla vista ")+FString(ViewName));
+				return false;
+			}
+			Session->bAdjusted = true;
 		}
 		if (!Session->bRequested)
 		{
@@ -196,8 +218,14 @@ namespace
 						N, Session->Intervals[N / 2], Session->Intervals[(N - 1) * 95 / 100]);
 				}
 			}
+			if (Session->PrepareShot && !Session->PrepareShot(*Player,Session->View,true))
+			{
+				PhotoFinish(Session,TEXT("FALLITO, intensità o atmosfera errata alla vista ")+FString(ViewName));
+				return false;
+			}
 			IFileManager::Get().Delete(*File, false, true, true);
-			FScreenshotRequest::RequestScreenshot(File, false, false);
+			const bool bShowPicker = Session->SetPicker && Session->View == 1;
+			FScreenshotRequest::RequestScreenshot(File, bShowPicker, false);
 			Session->bRequested = true;
 			Session->Since = Now;
 			return true;
@@ -218,6 +246,133 @@ namespace
 	}
 
 #if !UE_BUILD_SHIPPING
+	// Coordinate dello studio 01 rispetto al centro del pavimento. Le due ali hanno il telo a est.
+	FVector StudioPhotoOffset(int32 Number, FVector Local)
+	{
+		Local.Y = (Local.Y + 60.) * (Number <= 4 ? 1. : -1.);
+		return Local;
+	}
+
+	// Verifichiamo le mesh effettivamente montate. Il morsetto e la base del leggio restano fermi
+	// anche se il braccio o il piano di lettura cambiano posizione.
+	FString CheckPhotoStudios(UWorld& World, const TMap<FName,FVector>& Floors)
+	{
+		struct FMount
+		{
+			FName Mesh;
+			FVector Local;
+			double Yaw;
+			bool bFacesEast = false;
+		};
+		const FMount Mounts[] = {
+			{TEXT("SM_Banco"), {-132,-448,.3}, -4.},
+			{TEXT("SM_Scrivania"), {10,-450,0}, 0.},
+			{TEXT("SM_Sedia"), {1,-353,.3}, 172.},
+			{TEXT("SM_Divano"), {211,317,.3}, 180.},
+			{TEXT("SM_Tavolino"), {213,188,.3}, -3.},
+			{TEXT("SM_Computer"), {10,-459,75}, 0.},
+			{TEXT("SM_Rack"), {137,-454,.3}, 12.},
+			{TEXT("SM_BaseLeggio"), {135,-45,.9}, 90.},
+			{TEXT("SM_Morsetto"), {108,30,68.5}, 90.},
+			{TEXT("SM_Schermo"), {427,0,62}, 90.},
+			{TEXT("SM_NicchiaStudio"), {-438,0,166}, 0., true},
+			{TEXT("SM_PannelloLuce"), {-438,72.5,145}, 0., true},
+			{TEXT("SM_ManopolaLuce"), {-438,72.5,144.5}, 0., true}
+		};
+		TMap<FName,TArray<FTransform>> Found;
+		TMap<FName,TArray<FVector>> Furniture;
+		for (const FMount& Mount : Mounts) { Found.Add(Mount.Mesh); }
+		for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+		{
+			if (!IsValid(*It) || !It->IsRegistered() || It->GetWorld()!=&World || !It->GetStaticMesh()) { continue; }
+			if (auto* Poses = Found.Find(It->GetStaticMesh()->GetFName()))
+			{
+				Poses->Add(It->GetComponentTransform());
+			}
+			if (It->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/VoxShow/Modelli/Stanze/")))
+			{
+				Furniture.FindOrAdd(It->GetStaticMesh()->GetFName()).Add(It->GetComponentLocation());
+			}
+		}
+		TMap<FName,int32> Reference;
+		for (int32 N=1; N<=8; ++N)
+		{
+			const FString Id = FString::Printf(TEXT("stanza_%d"),N);
+			const FVector* Floor = Floors.Find(FName(*Id));
+			if (!Floor || !Floor->Equals(FVector(500+900*((N-1)%4),N<=4 ? -1110 : 1110,0),1.))
+			{
+				return FString::Printf(TEXT("centro del pavimento errato in %s"),*Id);
+			}
+			// Dopo l'assestamento della fisica confronta anche gli oggetti liberi.
+			// Il numero e la composizione botanica sono specifici di ogni studio.
+			const FBox Bounds(*Floor-FVector(440,450,1),*Floor+FVector(440,450,320));
+			const FName Number(*FString::Printf(TEXT("SM_NumeroStudio%02d"),N));
+			int32 Pots = 0;
+			for (const auto& Pose : VoxStudioPlants::Layout[N-1])
+			{
+				const auto* Locations = Furniture.Find(FName(Pose.Species.Model));
+				const FVector At = *Floor + StudioPhotoOffset(N,Pose.Local);
+				if (!Locations || !Locations->ContainsByPredicate([&](const FVector& P) { return P.Equals(At,1.); }))
+				{
+					return FString::Printf(TEXT("%s mancante in %s a %s"),Pose.Species.Model,*Id,*At.ToCompactString());
+				}
+			}
+			for (const auto& Pair : Furniture)
+			{
+				int32 Count = 0;
+				for (const FVector& P : Pair.Value) { if (Bounds.IsInsideOrOn(P)) { ++Count; } }
+				if (Pair.Key.ToString().StartsWith(TEXT("SM_NumeroStudio")))
+				{
+					if (Count != (Pair.Key==Number ? 1 : 0)) { return TEXT("numero errato in ") + Id; }
+					continue;
+				}
+				if (Pair.Key.ToString().StartsWith(TEXT("SM_Pianta"))) { Pots += Count; continue; }
+				if (N==1) { Reference.Add(Pair.Key,Count); }
+				else if (Count != Reference.FindChecked(Pair.Key))
+				{
+					return FString::Printf(TEXT("%s in %s, trovati %d, attesi %d come in 01"),
+						*Pair.Key.ToString(),*Id,Count,Reference.FindChecked(Pair.Key));
+				}
+			}
+			if (Pots != VoxStudioPlants::PotsPerRoom) { return TEXT("numero di vasi errato in ") + Id; }
+			if (!Furniture.Contains(Number)) { return TEXT("numero mancante in ") + Id; }
+			for (TActorIterator<APointLight> It(&World); It; ++It)
+			{
+				if (It->ActorHasTag(TEXT("VoxGenerato")) && Bounds.IsInside(It->GetActorLocation()) &&
+					(It->PointLightComponent->IsVisible() || !It->GetComponentsByTag(ULightComponent::StaticClass(),TEXT("VoxHouseLight")).IsEmpty()))
+				{
+					return TEXT("luce di servizio fuori dal dimmer in ") + Id;
+				}
+			}
+			for (const FMount& Mount : Mounts)
+			{
+				const FVector At = *Floor + StudioPhotoOffset(N,Mount.Local);
+				const double Yaw = N<=4 || Mount.bFacesEast ? Mount.Yaw : 180.-Mount.Yaw;
+				int32 Matches = 0;
+				for (const FTransform& Pose : Found.FindChecked(Mount.Mesh))
+				{
+					if (Pose.GetLocation().Equals(At,1.) && FMath::Abs(FMath::FindDeltaAngleDegrees(Pose.Rotator().Yaw,Yaw)) < 1.)
+					{
+						++Matches;
+					}
+				}
+				if (Matches!=1)
+				{
+					return FString::Printf(TEXT("%s in %s, trovati %d a %s con angolo %.0f"),
+						*Mount.Mesh.ToString(),*Id,Matches,*At.ToCompactString(),Yaw);
+				}
+			}
+		}
+		int32 Types = 0, Instances = 0;
+		for (const auto& Pair : Reference)
+		{
+			if (Pair.Value>0) { ++Types; Instances += Pair.Value; }
+		}
+		UE_LOG(LogVoxShow,Display,TEXT("foto: verificati 8 studi, %d agganci, %d piante, %d modelli comuni in %d istanze per studio, seconda ala a specchio"),
+			int32(UE_ARRAY_COUNT(Mounts))*8,VoxStudioPlants::PotsPerRoom,Types,Instances);
+		return FString();
+	}
+
 	// Partita singola reale. Nessun arredamento o punto luce aggiunto dalla prova.
 	void HousePhotoRun(const TArray<FString>& Args, UWorld* World)
 	{
@@ -252,6 +407,12 @@ namespace
 			PhotoFinish(Tour,TEXT("FALLITO, casa di gioco incompleta"));
 			return;
 		}
+		const FString LayoutError = CheckPhotoStudios(*World,Floors);
+		if (!LayoutError.IsEmpty())
+		{
+			PhotoFinish(Tour,TEXT("FALLITO, ") + LayoutError);
+			return;
+		}
 		auto Shot = [&](const FString& File, FName Anchor, FVector Eye, FVector Aim, float Fov)
 		{
 			const FVector* Base = Floors.Find(Anchor);
@@ -265,25 +426,243 @@ namespace
 			Tour->Cameras.Add(Camera);
 			Tour->HouseViews.Add(File);
 		};
+		if (Args.Contains(TEXT("verde")))
+		{
+			// Le viste d'insieme lasciano fuori campo le piante ai lati del
+			// banco e dietro chi entra. Cambia solo la camera, a luci di gioco.
+			Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Foto/Verde"));
+			IFileManager::Get().MakeDirectory(*Tour->Folder,true);
+			for (int32 N=1; N<=8; ++N)
+			{
+				const FName Id(*FString::Printf(TEXT("stanza_%d"),N));
+				auto View = [&](const TCHAR* Name,FVector Eye,FVector Aim,float Fov)
+				{
+					Shot(FString::Printf(TEXT("%02d-%s"),N,Name),Id,StudioPhotoOffset(N,Eye),StudioPhotoOffset(N,Aim),Fov);
+				};
+				View(TEXT("salotto"),{128,76,122},{309,251,91},76);
+				View(TEXT("angolo"),{-80,80,132},{-268,276,95},74);
+				View(TEXT("vetrata"),{205,26,132},{344,-178,96},76);
+				View(TEXT("banco"),{-41,-265,146},{-208,-432,92},79);
+				if (VoxStudioPlants::Layout[N-1][4].Local.Y < 0.)
+				{
+					View(TEXT("rack"),{42,-264,145},{209,-432,92},79);
+				}
+				if (N==1 || N==5)
+				{
+					View(TEXT("dalla-regia"),{-68,-385,163},{109,104,144},82);
+					View(TEXT("verso-ingresso"),{307,-119,154},{76,238,126},90);
+				}
+			}
+			if (APawn* Pawn = Player->GetPawn()) { Pawn->SetActorHiddenInGame(true); }
+			Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+			return;
+		}
+		const bool bColors = Args.Contains(TEXT("colore"));
+		if (Args.Contains(TEXT("luci")) || bColors)
+		{
+			APawn* Pawn = Player->GetPawn();
+			TActorIterator<AVoxHouse> HouseIt(World);
+			if (!Pawn || !HouseIt || !Floors.Contains(TEXT("stanza_1")))
+			{
+				PhotoFinish(Tour,TEXT("FALLITO, nessuna postazione per la prova luci"));
+				return;
+			}
+			if (auto* Local = Cast<AVoxPlayerController>(Player)) { Local->SetMenuOpen(false); }
+			const FVector Floor = Floors.FindChecked(TEXT("stanza_1"));
+			Pawn->SetActorLocation(Floor+StudioPhotoOffset(1,{-312,72.5,92}),false,nullptr,ETeleportType::TeleportPhysics);
+			Pawn->SetActorHiddenInGame(true);
+			Tour->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(bColors ? TEXT("Foto/ColoreStudio") : TEXT("Foto/LuciStudio")));
+			IFileManager::Get().MakeDirectory(*Tour->Folder,true);
+			// Tutti gli scatti usano le luci montate e lo stesso comando dell'host.
+			TArray<FVoxLightSetting> Sequence;
+			auto Studio = [&](const TCHAR* Name,FVector Eye,FVector Aim,float Fov,FVoxLightSetting Scene={})
+			{
+				Shot(Name,TEXT("stanza_1"),StudioPhotoOffset(1,Eye),StudioPhotoOffset(1,Aim),Fov);
+				Sequence.Add(Scene);
+			};
+			const FVector Eye(-334,210,161), Aim(164,-23,135);
+			if (bColors)
+			{
+				// Apri davvero il pannello con C. Il drag cambia soltanto la luce
+				// locale, Applica cambia lo stato e Annulla lascia il valore di prima.
+				const FVector2f Ocean(214.f,.99f), Jade(159.f,.96f), Rose(329.f,.935f);
+				auto Color = [](FVector2f HS, int32 Level)
+				{
+					return FVoxLightSetting{2,Level,FVoxLightSetting::EncodeTint(FLinearColor(HS.X,HS.Y,1.f).HSVToLinearRGB())};
+				};
+				Studio(TEXT("pannello"),{-381,79,148},{-435,72.5,145},79);
+				Studio(TEXT("selettore"),Eye,Aim,83);
+				Studio(TEXT("oceano"),Eye,Aim,83,Color(Ocean,7));
+				Studio(TEXT("giada"),Eye,Aim,83,Color(Jade,3));
+				Studio(TEXT("rosa"),Eye,Aim,83,Color(Rose,8));
+				Studio(TEXT("personale"),{-385,93,150},{-435,72.5,145},80,Color(Rose,8));
+				Studio(TEXT("annulla"),{248,-292,145},{-36,-448,108},81,Color(Rose,8));
+				Studio(TEXT("bianco"),Eye,Aim,83,{2,10,0xffffffu});
+				Studio(TEXT("ripristino"),Eye,Aim,83,{2,10});
+				Studio(TEXT("minimo"),{-385,74,145},{-435,72.5,145},80,{2,1});
+				Shot(TEXT("specchio"),TEXT("stanza_5"),StudioPhotoOffset(5,{-358,94,152}),
+					StudioPhotoOffset(5,{-435,61,145}),66);
+				Sequence.Add(FVoxLightSetting{});
+				// Una tinta e una posizione diverse per ogni manopola. Dopo ogni
+				// conferma ricontrolliamo anche gli altri sette studi.
+				const int32 FirstVisit = Sequence.Num();
+				auto VisitColor = [](int32 N) { return FVector2f(float((N-1)*45),.88f); };
+				for (int32 N=2; N<=8; ++N)
+				{
+					Shot(FString::Printf(TEXT("sala-%02d"),N),FName(*FString::Printf(TEXT("stanza_%d"),N)),
+						StudioPhotoOffset(N,{-290,36,157}),StudioPhotoOffset(N,{-435,30,153}),63);
+					Sequence.Add(Color(VisitColor(N),N));
+				}
+				if (Tour->Cameras.Num()!=Sequence.Num()) { PhotoFinish(Tour,TEXT("FALLITO, mancano viste colore")); return; }
+				Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),FirstVisit,Floors]
+					(APlayerController& Controller,int32 Index,bool bVerify)
+				{
+					auto* Local = Cast<AVoxPlayerController>(&Controller);
+					APawn* Body = Controller.GetPawn();
+					if (!Local || !Body || !House.IsValid()) { return false; }
+					const int32 Number = Index>=FirstVisit ? 2+Index-FirstVisit : Index==10 ? 5 : 1;
+					if (bVerify)
+					{
+						const auto Actual = House->GetStudioLight(Number-1);
+						UE_LOG(LogVoxShow,Display,TEXT("colore: studio %02d %s %d%% %06X, richiesto %d%% %06X"),
+							Number,Actual.Name(),Actual.Level*10,Actual.RGB,Sequence[Index].Level*10,Sequence[Index].RGB);
+						if (Local->GetLightPicker().IsValid()!=(Index==1)) { return false; }
+						for (int32 N=1; N<=8; ++N)
+						{
+							const int32 Visit = FirstVisit+N-2;
+							const FVoxLightSetting Expected = N==1 ? Sequence[FMath::Min(Index,9)]
+								: Visit<=Index ? Sequence[Visit] : FVoxLightSetting{};
+							if (House->GetStudioLight(N-1).Pack()!=Expected.Pack())
+							{
+								UE_LOG(LogVoxShow,Display,TEXT("colore: variazione inattesa nello studio %02d"),N);
+								return false;
+							}
+						}
+						return true;
+					}
+					if (Index==10) { return true; }
+					const FVector Here = Floors.FindChecked(FName(*FString::Printf(TEXT("stanza_%d"),Number)));
+					if (Index>=FirstVisit && !Body->SetActorLocation(Here+StudioPhotoOffset(Number,{-312,72.5,92}),
+						false,nullptr,ETeleportType::TeleportPhysics)) { return false; }
+					Controller.SetControlRotation((Here+StudioPhotoOffset(Number,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation());
+					if (Index==0 || Index==5) { return true; }
+					if (Index==2)
+					{
+						auto Picker = Local->GetLightPicker();
+						if (!Picker) { return false; }
+						Picker->Finish(true);
+						return true;
+					}
+					const FKey Key = Index==8 ? EKeys::E : EKeys::C;
+					Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+					Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+					return true;
+				};
+				// Il controller legge C al fotogramma successivo. Usiamo il selettore
+				// solo dopo l'elaborazione del tasto, anche negli studi da 02 a 08.
+				Tour->SetPicker = [Ocean,Jade,Rose,FirstVisit,VisitColor](APlayerController& Controller,int32 Index)
+				{
+					if (Index==0 || Index==2 || Index==5 || Index==8 || Index==10) { return true; }
+					auto Picker = CastChecked<AVoxPlayerController>(&Controller)->GetLightPicker();
+					if (!Picker) { return false; }
+					if (Index>=FirstVisit)
+					{
+						const int32 N = 2+Index-FirstVisit;
+						const FVector2f Tint = VisitColor(N);
+						Picker->Pick(Tint.X,Tint.Y);
+						Picker->SetLevel(N);
+						Picker->Finish(true);
+						return true;
+					}
+					const FVector2f HS = Index==1 ? Ocean : Index==3 ? Jade : Index==4 ? Rose : FVector2f::ZeroVector;
+					if (Index!=9) { Picker->Pick(HS.X,HS.Y); }
+					Picker->SetLevel(Index==1 ? 7 : Index==3 ? 3 : Index==4 ? 8 : Index==7 ? 10 : 1);
+					if (Index!=1) { Picker->Finish(Index!=6); }
+					return true;
+				};
+				Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+				return;
+			}
+			Studio(TEXT("tramonto-50"),Eye,Aim,83);
+			Studio(TEXT("pannello"),{-381,79,148},{-435,72.5,145},79);
+			Studio(TEXT("parete"),{-232,28,155},{-430,17,159},68);
+			Studio(TEXT("salotto"),{25,86,120},{225,270,85},77);
+			Studio(TEXT("regia"),{248,-292,145},{-36,-448,108},81);
+			Studio(TEXT("lettura-10"),{9,-34,158},{151,-12,130},77,{2,1});
+			Studio(TEXT("tramonto-10"),Eye,Aim,83,{2,1});
+			Studio(TEXT("tramonto-100"),Eye,Aim,83,{2,10});
+			Studio(TEXT("lavanda-50"),Eye,Aim,83,{0,5});
+			Studio(TEXT("laguna-50"),Eye,Aim,83,{1,5});
+			Studio(TEXT("pannello-laguna"),{-386,65,147},{-435,72.5,145},82,{1,7});
+			Studio(TEXT("dalla-regia"),{-84,-400,172},{132,51,149},77);
+			if (Tour->Cameras.Num()!=Sequence.Num()) { PhotoFinish(Tour,TEXT("FALLITO, mancano viste dello studio")); return; }
+			Tour->PrepareShot = [House=TWeakObjectPtr<AVoxHouse>(*HouseIt),Sequence=MoveTemp(Sequence),Floor]
+				(APlayerController& Controller,int32 Index,bool bVerify)
+			{
+				APawn* Body = Controller.GetPawn();
+				if (!Body || !House.IsValid()) { return false; }
+				const FVoxLightSetting Target = Sequence[Index];
+				if (bVerify)
+				{
+					const auto Actual = House->GetStudioLight(0);
+					UE_LOG(LogVoxShow,Display,TEXT("luci: %s %d%%, richiesto %s %d%%"),
+						Actual.Name(),Actual.Level*10,Target.Name(),Target.Level*10);
+					return Actual.Pack()==Target.Pack() && House->GetStudioLight(1).Pack()==FVoxLightSetting{}.Pack();
+				}
+				const FRotator View = (Floor+StudioPhotoOffset(1,{-435,72.5,145})-Body->GetPawnViewLocation()).Rotation();
+				Controller.SetControlRotation(View);
+				// Prepara gli scatti più lontani. L'ultimo gesto passa sempre dall'input
+				// del giocatore e deve risultare alla casa prima di salvare il PNG.
+				for (int32 I=0; I<12; ++I)
+				{
+					const auto Current = House->GetStudioLight(0);
+					if (Current.Pack()==Target.Pack()) { return true; }
+					const int32 Step = FMath::Sign(Target.Level-Current.Level);
+					if ((Step==0 && (Current.Mode+1)%3==Target.Mode) ||
+						(Current.Mode==Target.Mode && FMath::Abs(Target.Level-Current.Level)==1))
+					{
+						const FKey Key = Step==0 ? EKeys::E : Step>0 ?
+							(Target.Level==10 ? EKeys::PageUp : EKeys::MouseScrollUp) :
+							(Target.Level==1 ? EKeys::MouseScrollDown : EKeys::PageDown);
+						Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+						Controller.InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+						return true;
+					}
+					uint32 Out = 0;
+					if (!House->AdjustLight(*Body,View,0,Step,Out)) { return false; }
+				}
+				return false;
+			};
+			Tour->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Tour](float) { return PhotoStep(Tour); }));
+			return;
+		}
 		Shot(TEXT("foyer"),TEXT("foyer"),{-240,0,162},{685,0,148},87);
 		Shot(TEXT("portone"),TEXT("foyer"),{-107,0,157},{-445,0,153},78);
 		for (const TCHAR* Id : {TEXT("corridoio_sx"),TEXT("corridoio_dx")})
 		{
 			Shot(Id,Id,{-1160,12,162},{800,0,138},84);
 		}
-		Shot(TEXT("stanza_1"),TEXT("stanza_1"),{-197,195,160},{220,22,141},87);
-		for (int32 N=2; N<=8; ++N)
+		for (int32 N=1; N<=8; ++N)
 		{
 			const FString Id = FString::Printf(TEXT("stanza_%d"),N);
-			const double Side = N%2==0 ? 1. : -1.;
-			const double Sign = N<5 ? -1. : 1.;
-			Shot(Id,FName(*Id),{-225*Side,-167*Sign,157},{148*Side,42*Sign,121},90);
+			const auto StudioShot = [&](const FString& File, FVector Eye, FVector Aim, float Fov)
+			{
+				Shot(File,FName(*Id),StudioPhotoOffset(N,Eye),StudioPhotoOffset(N,Aim),Fov);
+			};
+			StudioShot(Id,{-197,135,160},{220,-38,141},87);
+			if (N==1 || N==5)
+			{
+				// Oltre il divisorio (Y -230), sopra lo schienale, tra il mixer e il monitor.
+				StudioShot(FString::Printf(TEXT("regia_%d"),N),{-35,-253,183},{-19,-447,87},96);
+				// Dal tappeto verso i fogli e la capsula, con lo schermo in secondo piano.
+				StudioShot(FString::Printf(TEXT("leggio_%d"),N),{8,-14,159},{129,0,127},76);
+			}
 		}
 		Shot(TEXT("ristoro"),TEXT("ristoro"),{-350,0,162},{38,147,114},95);
 		Shot(TEXT("proiettore"),TEXT("proiettore"),{-226,130,162},{83,-60,127},89);
 		Shot(TEXT("cinema"),TEXT("proiettore"),FVector(4620,0,-288)-VoxAuditorium::PlanBooth,
 			FVector(2400,0,-395)-VoxAuditorium::PlanBooth,88);
-		if (Tour->Cameras.Num()!=15)
+		if (Tour->Cameras.Num()!=19)
 		{
 			PhotoFinish(Tour,TEXT("FALLITO, inquadrature della partita incomplete"));
 			return;
@@ -293,7 +672,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HousePhotoCommand(TEXT("Vox.FotoCasa"),
-		TEXT("Vox.FotoCasa esci fotografa i quattordici luoghi e il portone nella partita singola."),
+		TEXT("Vox.FotoCasa esci per la casa. Prima di esci aggiungere verde per le piante, luci per le atmosfere o colore per il selettore."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&HousePhotoRun));
 #endif
 

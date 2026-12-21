@@ -316,12 +316,66 @@ carico dalla parte del tavolino, poi lascia cadere il libro.
 
 ### La casa in partita
 
+Nella copia di sviluppo già compilata, avvia **Gioca-VoxShow.cmd** per entrare
+in partita con il menu della serata. **Prova-Sala.cmd** resta la visita guidata.
+Per giocare con la grafica leggera e senza Steam usa `Tools\gioca.ps1 -Leggera -SenzaSteam`.
+
 Host, ospiti e giocatori in solitaria partono nel foyer della stessa mappa.
 Girandoti vedi il portone, che si apre all'avvicinarsi di un giocatore. La tazza a sinistra indica
 gli studi 01–04 e la sala ristoro. La bobina a destra indica gli studi 05–08 e la cabina.
 In fondo alla cabina aggira il parapetto dal lato dell'archivio e scendi la scala verso **PLATEA**.
 Le spie ON AIR seguono chi registra in ciascuno studio. In proiezione il film della serata
 appare sullo schermo da 11,20 m e la platea si oscura. Le luci tornano a fine proiezione.
+
+Tutte le stanze hanno la pianta dello studio 01. Le quattro dell'ala destra sono
+specchiate rispetto a quelle dell'ala sinistra. La scrivania e il banco sono dietro
+la vetrata, il divano è accanto alla finestra. Per confrontarle apri la
+[galleria degli studi](docs/arte/modelli/index.html) nella copia locale.
+
+### Doppiare una scena nella casa
+
+Nel menu puoi scegliere un nome di scena. Il gioco lo ricorda anche alla prossima serata.
+Entra in uno studio libero. Il tuo nome compare sulla porta. Guarda il computer da vicino
+e premi **E**. L'host sceglie la scena e il timer, ciascuno può prendere una voce.
+L'host può anche assegnare i ruoli o distribuire quelli liberi. Quando tutti hanno la scena
+e il cast è pronto, l'host preme **Via**. Se sei da solo, **Prendo tutti** assegna tutte
+le voci in un clic. Con **E** o **Esc** lasci il computer.
+
+Mettiti sulla T chiara del tappeto per vedere tutto il film dal microfono.
+Guarda il leggio. A sinistra trovi la battuta da dire e il suo tempo
+nel film, a destra la prossima che spetta a te. Ai lati della spia ON AIR leggi
+il numero della battuta, quando entrare e quanto tempo ti resta. Il cartello
+sotto lo schermo riporta il testo e i comandi disponibili.
+
+| Tasto | Azione in partita |
+|---|---|
+| **R** | Registra, ferma o rifai la battuta. Allontanarti dal microfono interrompe la registrazione. |
+| **O** e **P** | Ascolta l'originale o la tua take. Premi di nuovo per fermare l'ascolto. |
+| **←** e **→** | Sfoglia le tue battute. |
+| **Backspace** | Scarta la take nuova. Se avevi già inviato una versione, resta quella dell'host. |
+| **Invio** | Manda la take e passa oltre. All'ultima torni agli eventuali invii da completare. |
+
+Il timbro **Buona** sul copione indica che l'host ha ricevuto la take. Puoi provare lo
+studio con due istanze locali e voce sintetica tramite `Tools/rete.ps1 -SoloStanza`.
+Per il computer usa `Tools/rete.ps1 -SoloComputer`. Le visite avviate da `Prova-Sala.cmd`
+mantengono il copione di esempio e i loro comandi.
+
+### Assistere a una registrazione
+
+Se una porta è chiusa, premi **E** per bussare. Se è chiusa a chiave, aspetta
+che ti aprano. Durante una take la spia rossa si accende. Entra nello studio e
+guarda il telo con la scritta **DAL VIVO**. Senti la voce di chi registra e vedi
+la clip con un ritardo che segue quello della voce. Chi è al microfono torna a
+sentirti a fine take. Per registrare le tue battute torna al tuo leggio.
+
+### Portare il rullo in cabina
+
+Quando il montaggio è finito, il computer indica quali giocatori hanno già il film.
+Se ospiti la serata, posa con **F** l'eventuale oggetto in mano. In cabina guarda
+il rullo sul banco e premi **E**. Portalo al perno superiore del proiettore e premi
+ancora **E**. Il film parte per tutti appena i presenti sono pronti o dopo un minuto.
+Gli altri possono già scendere in platea. A fine proiezione, per rivedere la scena
+usa **E** al perno o **Riguarda** sul computer.
 
 Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla volta.
 
@@ -331,18 +385,18 @@ Per provare una copia già preparata, a Unreal chiuso, esegui i comandi uno alla
 .\Tools\rete.ps1 -SenzaBuild -ConVideo
 ```
 
-Le 15 immagini della partita singola sono in `Saved/Foto/Partita`. Il registro `Saved/Logs/foto.log` riporta
+Le 19 immagini della partita singola sono in `Saved/Foto/Partita`. Il registro `Saved/Logs/foto.log` riporta
 i tempi a 1080p per vista. La prova in rete avvia host e ospite locali. Controlla fra l'altro il portone,
 la spia dello studio 01, la voce dalle due ali e il rientro durante il film. Per verificare la versione
 Windows già preparata con `Tools\pacchetto.ps1`, usa `Tools\rete.ps1 -Pacchetto -ConVideo`.
 
 ### Oggetti in partita
 
-Nella versione Windows **0.0.5** ci sono **305 oggetti mobili**. Nella sala ristoro puoi sfilare
+Il progetto **0.0.8** ha **431 oggetti mobili**. Nella sala ristoro puoi sfilare
 una bottiglia dal distributore, prendere un cornetto dalla vetrina e spostare perfino le singole
 bustine di zucchero. Tra i 275 pezzi della sala ci sono anche la radio, i dischi e la pallina del
-calcetto. Restano i 19 oggetti dello studio 01, i libri degli studi 02–08 e i quattro secchielli
-di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
+calcetto. Ognuno degli otto studi ha 19 oggetti mobili, ai quali si aggiungono quattro
+secchielli di popcorn in platea. Valgono gli stessi comandi in solitaria e in rete.
 
 | Comando | Azione |
 |---|---|

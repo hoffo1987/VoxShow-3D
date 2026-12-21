@@ -25,5 +25,12 @@ public class VoxShow : ModuleRules
 
 		// Il computer della stanza (compito 026): lo schermo nel mondo e il puntatore che ci clicca sopra.
 		PrivateDependencyModuleNames.Add("UMG");
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription" });
+		}
+
+		// Copione in Courier Prime e licenza. Slate legge i file anche dal pacchetto.
+		RuntimeDependencies.Add("$(ProjectDir)/Content/VoxShow/Interfaccia/Fonts/*", StagedFileType.UFS);
 	}
 }
